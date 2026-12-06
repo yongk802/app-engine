@@ -1448,3 +1448,49 @@ async def test_startup_sweep_never_signals_a_process_it_cannot_identify(tmp_path
     finally:
         await owner.shutdown()
     assert await _wait_gone(server)
+
+@pytest.mark.asyncio
+async def test_rotated_secret_restarts_warm_process_and_invalidates_old_value(tmp_path):
+    root = tmp_path / 'app'
+    root.mkdir()
+    (root / 'rotation.py').write_text('''
+import os
+from http.server import BaseHTTPRequestHandler, HTTPServer
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = (b'ok' if self.path == '/health' else os.environ['APP_SECRET'].encode())
+        self.send_response(200)
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+    def log_message(self, *args): pass
+HTTPServer(('127.0.0.1', int(os.environ['PORT'])), Handler).serve_forever()
+'''.lstrip())
+    start = CommandStep(argv=(sys.executable, 'rotation.py'), environment=(
+        EnvironmentBinding('APP_SECRET', EnvironmentSource.CONFIGURATION, 'token'),
+    ))
+    manifest = replace(_manifest(root, start=start), configuration=(
+        ConfigurationField('token', ConfigurationType.SECRET, 'Token', required=True),
+    ))
+    host = _ConfigHost((ConfigurationValue('token', 'first-secret', secret=True),))
+    manager = _manager(tmp_path, manifest, host=host)
+    first = await manager.launch(_request(), approval=None)
+    try:
+        first_endpoint = manager._records[first.launch_id].endpoint
+        assert first_endpoint is not None
+        def secret_at(port):
+            with urllib.request.urlopen(f'http://127.0.0.1:{port}/token', timeout=2) as response:
+                return response.read().decode()
+        assert await asyncio.to_thread(secret_at, first_endpoint.port) == 'first-secret'
+        host.values = (ConfigurationValue('token', 'second-secret', secret=True),)
+        second = await manager.launch(_request(), approval=None)
+        try:
+            assert second.launch_id != first.launch_id
+            assert (await manager.status(first.launch_id)).state is RuntimeState.STOPPED
+            second_endpoint = manager._records[second.launch_id].endpoint
+            assert second_endpoint is not None
+            assert await asyncio.to_thread(secret_at, second_endpoint.port) == 'second-secret'
+        finally:
+            await manager.stop(second.launch_id, StopReason.USER)
+    finally:
+        await manager.stop(first.launch_id, StopReason.USER)

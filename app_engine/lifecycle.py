@@ -424,6 +424,9 @@ class ProcessLifecycleManager(LifecycleManager):
             # approval binding cannot change between authorization and spawn.
             plan = await self.preview(request)
             self._validate_approval(plan, request, approval)
+            configuration = await self._host.configuration(
+                request.subject, plan.request.app_id
+            )
             existing_id = self._active.get(plan.scope_key)
             if existing_id is not None:
                 existing = self._records.get(existing_id)
@@ -434,6 +437,7 @@ class ProcessLifecycleManager(LifecycleManager):
                             and existing.process is not None
                             and existing.process.returncode is None
                             and existing.fingerprint == plan.fingerprint
+                            and existing.configuration == configuration
                             and not request.force_rebuild
                         ):
                             self._disarm_idle(existing)
@@ -446,9 +450,6 @@ class ProcessLifecycleManager(LifecycleManager):
                     await self.stop(existing.launch_id, StopReason.RESTART)
 
             manifest, target = self._resolve_target(request)
-            configuration = await self._host.configuration(
-                request.subject, manifest.app_id
-            )
             await self._prepare(plan, manifest, configuration)
 
             launch_id = LaunchId(uuid.uuid4().hex)

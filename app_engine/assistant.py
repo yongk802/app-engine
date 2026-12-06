@@ -182,6 +182,9 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
         if protocol not in VERSIONS:
             raise HTTPException(400, 'Unsupported MCP protocol version')
         data = await payload(request)
+        # Reading a streamed body can outlive key rotation or revocation.
+        # Recheck before dispatching any operation under the old credential.
+        authenticate(request)
         if not isinstance(data, dict) or data.get('jsonrpc') != '2.0' or not isinstance(data.get('method'), str) or not isinstance(data.get('params', {}), dict):
             return JSONResponse({'jsonrpc': '2.0', 'id': None, 'error': {'code': -32600, 'message': 'Invalid JSON-RPC request'}}, status_code=400, headers=NO_STORE)
         method, params = data['method'], data.get('params', {})

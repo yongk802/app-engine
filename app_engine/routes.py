@@ -585,7 +585,7 @@ def create_app_engine_router(
     async def save_configuration(app_id: str, request: Request, subject: HostSubject = Depends(authenticate)):
         await _configuration_form(runtime, subject, app_id)
         values = _configuration_values(await _json_object(request))
-        result = await _studio(runtime.studio.save_configuration(subject, values))
+        result = await _studio(runtime.studio.save_configuration(subject, AppId(app_id), values))
         return {"app_id": str(result.app_id), "saved_keys": list(result.saved_keys)}
 
     @router.get("/studio/", response_class=HTMLResponse)

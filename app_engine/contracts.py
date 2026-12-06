@@ -859,8 +859,9 @@ class StudioService(ABC):
 
     @abstractmethod
     async def save_configuration(
-        self, subject: HostSubject, values: tuple[ConfigurationValue, ...]
+        self, subject: HostSubject, app_id: AppId, values: tuple[ConfigurationValue, ...]
     ) -> ConfigurationResult:
+        """Validate and save values for this app, independent of any open form."""
         raise NotImplementedError
 
 

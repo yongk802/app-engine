@@ -122,6 +122,11 @@ static web, generic HTTP, Python/uv, Node.js, Go, and Rust starters. It previews
 every filesystem or process plan before applying it and never overwrites an
 existing project directory.
 
+Embedding hosts must pass the destination app explicitly when saving Studio
+configuration: `studio.save_configuration(subject, app_id, values)`. This replaces
+the former two-argument call; opening a configuration form is no longer required
+before saving. HTTP configuration routes and request bodies are unchanged.
+
 Managed apps are language-neutral. A version-2 `app.json` declares argv arrays,
 not shell strings; app-engine assigns `PORT`, starts the process, waits for its
 HTTP health endpoint, captures logs, and reuses unchanged builds and warm

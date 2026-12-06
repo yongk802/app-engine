@@ -430,7 +430,8 @@ async def test_manifest_preview_rejects_embedded_configuration_values(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_configuration_form_and_save_delegate_declared_keys_only(tmp_path):
+@pytest.mark.parametrize("open_form", [False, True])
+async def test_configuration_form_and_save_delegate_declared_keys_only(tmp_path, open_form):
     service, host, _, catalog = await _service(tmp_path)
     source_root = tmp_path / "catalog"
     app_root = source_root / "configured"
@@ -457,19 +458,19 @@ async def test_configuration_form_and_save_delegate_declared_keys_only(tmp_path)
     )
     host.save_app_id = AppId("configured-app")
 
-    form = await service.configuration_form(SUBJECT, AppId("configured-app"))
-
-    assert [field.key for field in form.fields] == ["TOKEN"]
-    assert form.values == (current,)
+    if open_form:
+        form = await service.configuration_form(SUBJECT, AppId("configured-app"))
+        assert [field.key for field in form.fields] == ["TOKEN"]
+        assert form.values == (current,)
 
     with pytest.raises(ConfigurationError):
         await service.save_configuration(
-            SUBJECT, (ConfigurationValue(key="UNDECLARED", value="x"),)
+            SUBJECT, AppId("configured-app"), (ConfigurationValue(key="UNDECLARED", value="x"),)
         )
     assert host.saved == []
 
     supplied = (ConfigurationValue(key="TOKEN", value="new", secret=True),)
-    result = await service.save_configuration(SUBJECT, supplied)
+    result = await service.save_configuration(SUBJECT, AppId("configured-app"), supplied)
     assert result == ConfigurationResult(
         app_id=AppId("configured-app"), saved_keys=("TOKEN",)
     )

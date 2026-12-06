@@ -324,14 +324,7 @@ class PortableStudioService(StudioService):
         self._toolchain_inventory: ToolchainInventory | None = None
         self._toolchain_checked_monotonic = 0.0
         self._toolchain_lock = asyncio.Lock()
-        self._configuration_context: dict[
-            HostSubject,
-            tuple[
-                AppManifest,
-                frozenset[str],
-                tuple[ConfigurationValue, ...],
-            ],
-        ] = {}
+        self._inspection_subject_hint: HostSubject | None = None
 
     def _all_templates(self) -> tuple[ProjectTemplate, ...]:
         templates = list(self._bundled_templates)
@@ -521,9 +514,7 @@ class PortableStudioService(StudioService):
         remember the subject from prior requests, or use an explicit local
         administrative subject for this read-only inspection.
         """
-        if self._configuration_context:
-            return next(reversed(self._configuration_context))
-        return HostSubject(subject_id="local", role="admin")
+        return self._inspection_subject_hint or HostSubject(subject_id="local", role="admin")
 
     async def _project_material(
         self, request: CreateProjectRequest
@@ -774,21 +765,18 @@ class PortableStudioService(StudioService):
         declared = frozenset(field.key for field in manifest.configuration)
         resolved = await self._host.configuration(subject, app_id)
         values = tuple(value for value in resolved.values if value.key in declared)
-        self._configuration_context[subject] = (manifest, declared, values)
+        self._inspection_subject_hint = subject
         return ConfigurationForm(
             app_id=app_id, fields=manifest.configuration, values=values
         )
 
     async def save_configuration(
-        self, subject: HostSubject, values: tuple[ConfigurationValue, ...]
+        self, subject: HostSubject, app_id: AppId, values: tuple[ConfigurationValue, ...]
     ) -> ConfigurationResult:
-        context = self._configuration_context.get(subject)
-        if context is None:
-            raise ConfigurationError(
-                "configuration_context_required",
-                "Open an app's configuration form before saving values.",
-            )
-        manifest, declared, existing = context
+        manifest = self._catalog_manifest(app_id)
+        declared = frozenset(field.key for field in manifest.configuration)
+        resolved = await self._host.configuration(subject, app_id)
+        existing = tuple(value for value in resolved.values if value.key in declared)
         keys = tuple(value.key for value in values)
         if len(set(keys)) != len(keys):
             raise ConfigurationError(
@@ -833,11 +821,6 @@ class PortableStudioService(StudioService):
             )
         result = await self._host.save_configuration(
             subject, manifest.app_id, values
-        )
-        self._configuration_context[subject] = (
-            manifest,
-            declared,
-            tuple(effective[key] for key in sorted(effective)),
         )
         return result
 

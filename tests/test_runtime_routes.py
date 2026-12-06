@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,6 +10,75 @@ import pytest
 from fastapi import FastAPI, HTTPException
 
 from app_engine.contracts import HostSubject
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("other_method", ["GET", "PUT"])
+async def test_overlapping_configuration_requests_keep_secrets_in_their_app(tmp_path, other_method):
+    from app_engine.contracts import AppId, ConfigurationValue
+    from app_engine.routes import create_app_engine_router
+    from app_engine.runtime import DefaultAppEngineRuntime, LocalHostAdapter
+
+    apps = tmp_path / "apps"
+    for app_id in ("alpha", "beta"):
+        root = apps / app_id
+        root.mkdir(parents=True)
+        (root / "index.html").write_text("fixture", encoding="utf-8")
+        (root / "app.json").write_text(json.dumps({
+            "manifest_version": 2, "id": app_id, "label": app_id, "icon": "X",
+            "configuration": [{"key": "TOKEN", "type": "secret", "required": True}],
+        }), encoding="utf-8")
+    subject = HostSubject("local", "admin")
+    host = LocalHostAdapter(apps_roots=(apps,), state_root=tmp_path / "state", subject=subject)
+    runtime = DefaultAppEngineRuntime(host=host, subject=subject, runtime_root=tmp_path / "runtime")
+    original_beta = ConfigurationValue("TOKEN", "synthetic-beta-original", True)
+    await host.save_configuration(subject, AppId("beta"), (original_beta,))
+
+    async def authenticate():
+        return subject
+
+    app = FastAPI()
+    app.include_router(create_app_engine_router(runtime, authenticate=authenticate))
+    reading_body, release_body = asyncio.Event(), asyncio.Event()
+    alpha_secret = "synthetic-alpha-only"
+    beta_secret = "synthetic-beta-replacement"
+
+    async def delayed_body():
+        reading_body.set()
+        await release_body.wait()
+        yield json.dumps({"values": [{"key": "TOKEN", "value": alpha_secret, "secret": True}]}).encode()
+
+    await runtime.start()
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost") as client:
+            pending = asyncio.create_task(client.put(
+                "/api/app-engine/apps/alpha/configuration", content=delayed_body(),
+                headers={"content-type": "application/json"},
+            ))
+            try:
+                # Pause A after selecting its app but before its body arrives.
+                await asyncio.wait_for(reading_body.wait(), timeout=5)
+                kwargs = ({"json": {"values": [{"key": "TOKEN", "value": beta_secret, "secret": True}]}}
+                          if other_method == "PUT" else {})
+                other = await client.request(other_method, "/api/app-engine/apps/beta/configuration", **kwargs)
+                assert other.status_code == 200, other.text
+            finally:
+                release_body.set()
+                response = await asyncio.wait_for(pending, timeout=5)
+
+            assert response.status_code == 200, response.text
+            assert response.json() == {"app_id": "alpha", "saved_keys": ["TOKEN"]}
+            assert (await host.configuration(subject, AppId("alpha"))).values == (
+                ConfigurationValue("TOKEN", alpha_secret, True),
+            )
+            expected_beta = ConfigurationValue("TOKEN", beta_secret, True) if other_method == "PUT" else original_beta
+            assert (await host.configuration(subject, AppId("beta"))).values == (expected_beta,)
+            for app_id in ("alpha", "beta"):
+                form = await client.get(f"/api/app-engine/apps/{app_id}/configuration")
+                assert form.status_code == 200
+                assert form.json()["values"] == [{"key": "TOKEN", "value": "", "configured": True, "secret": True}]
+    finally:
+        await runtime.close(1.0)
 
 
 def _write_static_app(root: Path) -> None:

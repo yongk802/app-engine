@@ -33,6 +33,7 @@ from .contracts import (
     PROXY_TOKEN_ENV,
     PROXY_TOKEN_HEADER,
     AppCatalog,
+    AppId,
     AppManifest,
     ApprovalReceipt,
     AuthorizationError,
@@ -44,6 +45,7 @@ from .contracts import (
     EnvironmentSource,
     HealthCheckError,
     HostAdapter,
+    HostSubject,
     LaunchError,
     LaunchHandle,
     LaunchId,
@@ -502,6 +504,21 @@ class ProcessLifecycleManager(LifecycleManager):
                 scope_key=record.scope_key,
                 initial_state=RuntimeState.READY,
             )
+
+    async def invalidate_configuration(self, subject: HostSubject, app_id: AppId) -> None:
+        """Stop affected launches after a configuration save has completed."""
+        for scope_key, launch_id in tuple(self._active.items()):
+            if scope_key.app_id != app_id or (scope_key.subject_id is not None and
+                                                scope_key.subject_id != subject.subject_id):
+                continue
+            lock = self._scope_locks.setdefault(scope_key, asyncio.Lock())
+            async with lock:
+                if self._active.get(scope_key) != launch_id:
+                    continue
+                record = self._records.get(launch_id)
+                configuration = await self._host.configuration(subject, app_id)
+                if record is not None and record.configuration != configuration:
+                    await self.stop(launch_id, StopReason.RESTART)
 
     async def stop(self, launch_id: LaunchId, reason: StopReason) -> StopResult:
         record = self._record(launch_id)

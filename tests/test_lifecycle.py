@@ -1494,3 +1494,27 @@ HTTPServer(('127.0.0.1', int(os.environ['PORT'])), Handler).serve_forever()
             await manager.stop(second.launch_id, StopReason.USER)
     finally:
         await manager.stop(first.launch_id, StopReason.USER)
+
+@pytest.mark.asyncio
+async def test_configuration_invalidation_stops_running_process_without_reopen(tmp_path):
+    start = CommandStep(argv=(sys.executable, 'server.py'), environment=(
+        EnvironmentBinding('APP_SECRET', EnvironmentSource.CONFIGURATION, 'token'),
+    ))
+    manifest = replace(_manifest(tmp_path / 'app', start=start), configuration=(
+        ConfigurationField('token', ConfigurationType.SECRET, 'Token', required=True),
+    ))
+    host = _ConfigHost((ConfigurationValue('token', 'first-secret', secret=True),))
+    manager = _manager(tmp_path, manifest, host=host)
+    handle = await manager.launch(_request(), approval=None)
+    try:
+        host.values = (ConfigurationValue('token', 'second-secret', secret=True),)
+        await manager.invalidate_configuration(_request().subject, AppId('demo'))
+        assert (await manager.status(handle.launch_id)).state is RuntimeState.STOPPED
+        replacement = await manager.launch(_request(), approval=None)
+        try:
+            assert replacement.launch_id != handle.launch_id
+            assert manager._records[replacement.launch_id].configuration.values[0].value == 'second-secret'
+        finally:
+            await manager.stop(replacement.launch_id, StopReason.USER)
+    finally:
+        await manager.stop(handle.launch_id, StopReason.USER)

@@ -586,6 +586,7 @@ def create_app_engine_router(
         await _configuration_form(runtime, subject, app_id)
         values = _configuration_values(await _json_object(request))
         result = await _studio(runtime.studio.save_configuration(subject, AppId(app_id), values))
+        await runtime.lifecycle.invalidate_configuration(subject, AppId(app_id))
         return {"app_id": str(result.app_id), "saved_keys": list(result.saved_keys)}
 
     @router.get("/studio/", response_class=HTMLResponse)

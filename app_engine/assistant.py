@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from . import __version__
 from .app_tools import AppTools
+from .scoped_keys import ScopedKeys
 from .contracts import AppEngineError
 
 log = logging.getLogger(__name__)
@@ -100,6 +101,7 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
                             mcp_url: str = ''):
     router = APIRouter()
     settings = AssistantSettings(state_dir)
+    scoped_keys = ScopedKeys(state_dir)
     app_tools = AppTools(runtime, state_dir, approved)
     slots = asyncio.Semaphore(4)
 
@@ -120,8 +122,13 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
             raise HTTPException(403, 'Origin denied')
         if not mtls_request and public_requires_mtls:
             raise HTTPException(403, 'mTLS gateway required')
-        if not settings.accepts(request):
+        if settings.accepts(request):
+            return None
+        authorization = request.headers.get('authorization', '')
+        record = scoped_keys.match(authorization[7:]) if authorization.startswith('Bearer ') else None
+        if record is None:
             raise HTTPException(401, 'MCP key required', headers={'WWW-Authenticate': 'Bearer'})
+        return record
 
     def status(request):
         return {'available': available, 'chat_url': settings.url,
@@ -165,6 +172,30 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
         settings.save(key_hash='')
         return Response(status_code=204, headers=NO_STORE)
 
+    @router.get('/api/assistant/scoped-keys')
+    async def list_scoped_keys(request: Request):
+        owner(request)
+        return JSONResponse({'keys': scoped_keys.list()}, headers=NO_STORE)
+
+    @router.post('/api/assistant/scoped-keys')
+    async def create_scoped_key(request: Request):
+        owner(request)
+        data = await payload(request)
+        try:
+            if not isinstance(data, dict) or set(data) != {'name', 'apps', 'tools'}:
+                raise ValueError('Send name, apps and tools')
+            created = scoped_keys.create(data['name'], data['apps'], data['tools'])
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        return JSONResponse(created, headers=NO_STORE)
+
+    @router.delete('/api/assistant/scoped-keys/{key_id}', status_code=204)
+    async def revoke_scoped_key(key_id: str, request: Request):
+        owner(request)
+        if not scoped_keys.revoke(key_id):
+            raise HTTPException(404, 'Unknown scoped key')
+        return Response(status_code=204, headers=NO_STORE)
+
     @router.get('/api/assistant/events')
     async def events(request: Request, after: int = 0):
         owner(request)
@@ -176,7 +207,7 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
         return Response(status_code=405, headers={'Allow': 'POST', **NO_STORE})
 
     @router.post('/api/mcp')
-    async def mcp(request: Request):
+    async def mcp(request: Request):  # noqa: C901 — protocol dispatch branches remain explicit
         authenticate(request)
         protocol = request.headers.get('mcp-protocol-version', '2025-03-26')
         if protocol not in VERSIONS:
@@ -184,7 +215,7 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
         data = await payload(request)
         # Reading a streamed body can outlive key rotation or revocation.
         # Recheck before dispatching any operation under the old credential.
-        authenticate(request)
+        grant = authenticate(request)
         if not isinstance(data, dict) or data.get('jsonrpc') != '2.0' or not isinstance(data.get('method'), str) or not isinstance(data.get('params', {}), dict):
             return JSONResponse({'jsonrpc': '2.0', 'id': None, 'error': {'code': -32600, 'message': 'Invalid JSON-RPC request'}}, status_code=400, headers=NO_STORE)
         method, params = data['method'], data.get('params', {})
@@ -207,6 +238,9 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
                 reply['result'] = {}
             elif method == 'tools/list':
                 tools = await app_tools.list_tools()
+                if grant is not None:
+                    tools = [tool for tool in tools if tool['name'] in grant['tools'] and
+                             (not tool['name'].startswith('app__') or tool['name'].split('__')[1] in grant['apps'])]
                 cursor = params.get('cursor', '0')
                 if not isinstance(cursor, str) or not cursor.isascii() or not cursor.isdigit() or len(cursor) > 8:
                     reply['error'] = {'code': -32602, 'message': 'Invalid cursor'}
@@ -221,7 +255,16 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
                     reply['error'] = {'code': -32602, 'message': 'Tool name and object arguments required'}
                 else:
                     try:
+                        if grant is not None:
+                            allowed_app = (arguments.get('app_id') if name.startswith('apps_') and name != 'apps_list'
+                                           else name.split('__')[1] if name.startswith('app__') else None)
+                            if name not in grant['tools'] or (allowed_app is not None and allowed_app not in grant['apps']):
+                                raise ValueError('Tool is outside this key grant')
                         result = await app_tools.call(name, arguments)
+                        if grant is not None and name == 'apps_list':
+                            result['apps'] = [item for item in result['apps'] if item['id'] in grant['apps']]
+                            for item in result['apps']:
+                                item['tools'] = [tool for tool in item['tools'] if tool in grant['tools']]
                         content = json.dumps(result, ensure_ascii=False, allow_nan=False)
                         if len(content.encode()) > 512 * 1024:
                             raise ValueError('Result is too large; narrow the request')

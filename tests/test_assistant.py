@@ -167,3 +167,32 @@ def test_invalid_tool_cursors_are_protocol_errors(engine_client, cursor):
     response = rpc(client, key(client, admin), 'tools/list', {'cursor': cursor})
     assert response.status_code == 200
     assert response.json()['error']['code'] == -32602
+
+
+def test_scoped_key_limits_apps_actions_and_can_be_revoked(engine_client):
+    module, client, admin = engine_client
+    other = module.APPS_DIR / 'other'
+    other.mkdir()
+    (other / 'app.json').write_text('{"id":"other","label":"Other","icon":"O"}')
+    (other / 'index.html').write_text('other')
+    assert client.post('/api/app-engine/catalog/refresh', headers=admin).status_code == 200
+    created = client.post('/api/assistant/scoped-keys', headers=admin, json={
+        'name': 'notes-reader', 'apps': ['notes'], 'tools': ['apps_list', 'apps_read_state'],
+    })
+    assert created.status_code == 200, created.text
+    data = created.json()
+    token = data['key']
+    saved = (module.STATE_DIR / '.assistant' / 'scoped-keys.json').read_text()
+    assert token not in saved
+    assert token not in str(client.get('/api/assistant/scoped-keys', headers=admin).json())
+    tools = rpc(client, token, 'tools/list').json()['result']['tools']
+    assert {item['name'] for item in tools} == {'apps_list', 'apps_read_state'}
+    def call(name, arguments):
+        return rpc(client, token, 'tools/call', {'name': name, 'arguments': arguments}).json()['result']
+    assert [item['id'] for item in call('apps_list', {})['structuredContent']['apps']] == ['notes']
+    assert call('apps_read_state', {'app_id':'notes'})['structuredContent']['state'] == {}
+    assert call('apps_read_state', {'app_id':'other'})['isError']
+    assert call('apps_write_state', {'app_id':'notes', 'revision':'x', 'state':{'bad':True}})['isError']
+    assert not (module.STATE_DIR / 'saves' / 'owner' / 'notes.json').exists()
+    assert client.delete('/api/assistant/scoped-keys/' + data['id'], headers=admin).status_code == 204
+    assert rpc(client, token, 'tools/list').status_code == 401

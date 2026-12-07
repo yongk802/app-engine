@@ -27,6 +27,17 @@ the key to the iframe, through its URL or through browser messages. Configure it
 in the harness explicitly. Revocation blocks new requests; it cannot undo an
 app action already dispatched.
 
+For a narrower client, the owner can issue a scoped key with
+`POST /api/assistant/scoped-keys` and JSON such as
+`{"name":"notes reader","apps":["notes"],"tools":["apps_list","apps_read_state"]}`.
+The response shows the bearer key once. `GET /api/assistant/scoped-keys` lists
+names, IDs and grants without keys; `DELETE /api/assistant/scoped-keys/{id}`
+revokes one. These are owner-only launcher routes. Scoped keys are stored only
+as hashes in `.assistant/scoped-keys.json`; the owner-wide key remains supported.
+A scoped client sees only granted tools and app entries. Each tool call checks
+both its exact name and target app, including writes. For direct app-to-app
+backend calls, the app still needs its own authentication and network grant.
+
 The state tools use the same owner saves as the browser under
 `APP_ENGINE_STATE_DIR/saves/owner/<app-id>.json`. They do not read engine control
 files at the state-directory root. See the README's per-app state isolation

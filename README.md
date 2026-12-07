@@ -585,6 +585,8 @@ allowed origin. An embedding host using `create_app_engine_router` should supply
 `session_origin`, `session_principal` and `authorize_session` for its own origin
 and identity model; the standalone engine supplies all three.
 
+Saving a changed app configuration through Studio stops affected running managed processes; the next launch reads the new values. External provider keys still require provider-side revocation.
+
 Browser saves and the MCP state tools share `APP_ENGINE_STATE_DIR/saves/owner/<id>.json`.
 Public players use `saves/players/<player-id>/<id>.json`; their browser and bearer
 APIs read the same save. Engine files such as `players.json`, `stores.json`,

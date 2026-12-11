@@ -70,22 +70,28 @@ worker isolates computation, not arbitrary executable app code.
 ## Publisher and builder trust (atrium-0m9g25)
 
 `APP_ENGINE_PUBLISHER_POLICY` selects an operator-controlled JSON file. The
-engine fails startup for a malformed policy or app-writable file/ancestor. Keys are raw 32-byte
-Ed25519 public keys, base64 encoded. Example schema (replace placeholders):
+engine fails startup for a malformed policy or app-writable file/ancestor. A key
+is either a base64 raw 32-byte Ed25519 public key (the original form) or an
+object `{"alg": "ed25519" | "ml-dsa-65" | "ml-dsa-87", "public_key": BASE64}`,
+where an ML-DSA public key is its raw FIPS 204 encoding. Example schema (replace
+placeholders):
 
 ```json
 {
   "mode": "require_signed",
+  "signature_policy": "hybrid",
   "publishers": {
     "owner": {
-      "keys": {"2026": "BASE64_PUBLISHER_PUBLIC_KEY"},
+      "keys": {"2026": "BASE64_PUBLISHER_PUBLIC_KEY",
+               "2026-pq": {"alg": "ml-dsa-65", "public_key": "BASE64_PUBLISHER_MLDSA_KEY"}},
       "revoked_keys": [], "apps": ["demo"],
       "repository": "https://example.com/owner/demo", "builders": ["ci"]
     }
   },
   "builders": {
     "ci": {
-      "keys": {"2026": "BASE64_BUILDER_PUBLIC_KEY"},
+      "keys": {"2026": "BASE64_BUILDER_PUBLIC_KEY",
+               "2026-pq": {"alg": "ml-dsa-65", "public_key": "BASE64_BUILDER_MLDSA_KEY"}},
       "revoked_keys": [], "apps": ["demo"],
       "repository": "https://example.com/owner/demo"
     }
@@ -101,8 +107,28 @@ The catalog's optional `attestation` object contains `publisher`, `key_id`,
 bytes. The publisher signs the result of `release_statement`, binding **every
 release metadata field**, publisher/key identity and the whole builder envelope.
 `canonical` uses ASCII JSON, sorted keys and compact separators. Signatures are
-base64 Ed25519. The adversarial fixtures in `tests/test_signed_releases.py`
-provide an executable producer example with separate generated keys.
+base64; the policy key named by `key_id` decides the algorithm, so an envelope
+never names one. ML-DSA signatures are FIPS 204 pure signatures over the same
+bytes with an empty context. The adversarial fixtures in
+`tests/test_signed_releases.py` provide an executable producer example with
+separate generated keys (`sign` for Ed25519, `sign_hybrid` for hybrid).
+
+**Post-quantum and hybrid signing.** Both the attestation and its provenance
+may add `signatures`, a non-empty list of `{"key_id", "signature"}` made by
+further keys of the same identity over the same bytes (at most four signatures
+per identity, each key once). Every listed signature must verify. The builder's
+extra signatures are part of the provenance object, so the publisher's
+signatures cover them. `signature_policy` applies to the publisher and the
+builder separately:
+
+| `signature_policy` | Each identity needs |
+|---|---|
+| `classical` (default) | any valid signatures; Ed25519 alone passes |
+| `hybrid` | a valid Ed25519 **and** a valid ML-DSA signature |
+| `post-quantum` | a valid ML-DSA signature |
+
+Move to `hybrid` once publishers and builders sign with both keys; it stays
+secure if either algorithm is broken. ML-DSA needs `cryptography` 50 or later.
 
 Provision both trust roots independently of the store, verify fingerprints out
 of band, and keep private publisher and builder keys separate from store servers.

@@ -191,3 +191,142 @@ async def test_valid_signed_package_installs_and_policy_is_rechecked_before_down
         assert installed.app_id == 'demo'
         assert (tmp_path/'apps/demo/index.html').is_file()
         assert len(package_requests) == 1
+
+
+# --- Post-quantum (ML-DSA) and hybrid signatures -------------------------------
+
+from cryptography.hazmat.primitives.asymmetric import mldsa  # noqa: E402
+
+
+def typed(key, alg):
+    return {'alg': alg, 'public_key': public(key)}
+
+
+def pq_fixture(policy='hybrid'):
+    """Each identity holds an Ed25519 and an ML-DSA-65 key."""
+    raw, release, publisher, builder, _ = fixture()
+    publisher_pq, builder_pq = mldsa.MLDSA65PrivateKey.generate(), mldsa.MLDSA65PrivateKey.generate()
+    raw['signature_policy'] = policy
+    raw['publishers']['owner']['keys']['pq'] = typed(publisher_pq, 'ml-dsa-65')
+    raw['builders']['ci']['keys']['build-pq'] = typed(builder_pq, 'ml-dsa-65')
+    return raw, release, (publisher, publisher_pq), (builder, builder_pq)
+
+
+def b64sig(key, message):
+    return base64.b64encode(key.sign(message)).decode()
+
+
+def sign_hybrid(release, publisher_keys, builder_keys, *, publisher_ids=('old', 'pq'),
+                builder_ids=('build', 'build-pq'), **provenance_changes):
+    """Sign with the first listed key as primary and the rest under `signatures`."""
+    statement = {'type': 'app-engine-provenance-v1', 'app_id': release.id, 'version': release.version,
+                 'sha256': release.sha256, 'size_bytes': release.size_bytes, 'builder': 'ci',
+                 'repository': 'https://example.test/repo', 'commit': '1'*40, **provenance_changes}
+    message = canonical(statement)
+    signed = [{'key_id': kid, 'signature': b64sig(key, message)} for kid, key in zip(builder_ids, builder_keys)]
+    provenance = {'statement': statement, **signed[0]}
+    if signed[1:]:
+        provenance['signatures'] = signed[1:]
+    message = canonical(release_statement(release, 'owner', publisher_ids[0], provenance))
+    signed = [{'key_id': kid, 'signature': b64sig(key, message)} for kid, key in zip(publisher_ids, publisher_keys)]
+    envelope = {'publisher': 'owner', 'provenance': provenance, **signed[0]}
+    if signed[1:]:
+        envelope['signatures'] = signed[1:]
+    return replace(release, attestation=json.dumps(envelope))
+
+
+@pytest.mark.parametrize('policy,shape,accepted', [
+    ('classical', 'ed25519', True), ('hybrid', 'ed25519', False), ('post-quantum', 'ed25519', False),
+    ('classical', 'hybrid', True), ('hybrid', 'hybrid', True), ('post-quantum', 'hybrid', True),
+    ('classical', 'ml-dsa', True), ('hybrid', 'ml-dsa', False), ('post-quantum', 'ml-dsa', True),
+])
+def test_signature_policy_matrix(policy, shape, accepted):
+    raw, release, (pub, pub_pq), (bld, bld_pq) = pq_fixture(policy)
+    signed = {
+        'ed25519': lambda: sign_hybrid(release, (pub,), (bld,), publisher_ids=('old',), builder_ids=('build',)),
+        'hybrid': lambda: sign_hybrid(release, (pub, pub_pq), (bld, bld_pq)),
+        'ml-dsa': lambda: sign_hybrid(release, (pub_pq,), (bld_pq,), publisher_ids=('pq',), builder_ids=('build-pq',)),
+    }[shape]()
+    policy_obj = PublisherPolicy(raw)
+    if accepted:
+        policy_obj.verify(signed)
+    else:
+        with pytest.raises(StoreError, match='verification failed'):
+            policy_obj.verify(signed)
+
+
+def test_policy_applies_to_builder_and_publisher_separately():
+    raw, release, (pub, pub_pq), (bld, _) = pq_fixture('hybrid')
+    # Publisher is hybrid, builder only classical: rejected.
+    signed = sign_hybrid(release, (pub, pub_pq), (bld,), builder_ids=('build',))
+    with pytest.raises(StoreError):
+        PublisherPolicy(raw).verify(signed)
+
+
+def test_every_hybrid_signature_must_verify_and_bind_everything():
+    raw, release, (pub, pub_pq), (bld, bld_pq) = pq_fixture('classical')
+    policy = PublisherPolicy(raw)
+    signed = sign_hybrid(release, (pub, pub_pq), (bld, bld_pq))
+    policy.verify(signed)
+    for changes in ({'sha256': 'b'*64}, {'version': '2'}, {'author': 'Impersonator'}):
+        with pytest.raises(StoreError):
+            policy.verify(replace(signed, **changes))
+    envelope = json.loads(signed.attestation)
+    # A broken ML-DSA signature fails even though Ed25519 alone would satisfy `classical`.
+    bad = json.loads(signed.attestation)
+    sig = bytearray(base64.b64decode(bad['signatures'][0]['signature']))
+    sig[5] ^= 1
+    bad['signatures'][0]['signature'] = base64.b64encode(bytes(sig)).decode()
+    with pytest.raises(StoreError):
+        policy.verify(replace(release, attestation=json.dumps(bad)))
+    # Dropping the builder's extra signature changes what the publisher signed.
+    stripped = json.loads(signed.attestation)
+    del stripped['provenance']['signatures']
+    with pytest.raises(StoreError):
+        policy.verify(replace(release, attestation=json.dumps(stripped)))
+    # Repeating a key, an unknown key, an empty list, or too many entries is refused.
+    for extra in ([envelope['signatures'][0], envelope['signatures'][0]],
+                  [{'key_id': 'missing', 'signature': envelope['signatures'][0]['signature']}],
+                  [],
+                  [envelope['signatures'][0]] * 4,
+                  [{'key_id': 'pq', 'signature': envelope['signatures'][0]['signature'], 'alg': 'ed25519'}]):
+        changed = dict(envelope, signatures=extra)
+        with pytest.raises(StoreError):
+            policy.verify(replace(release, attestation=json.dumps(changed)))
+
+
+def test_revoked_post_quantum_key_and_algorithm_comes_from_policy():
+    raw, release, (pub, pub_pq), (bld, bld_pq) = pq_fixture('post-quantum')
+    signed = sign_hybrid(release, (pub, pub_pq), (bld, bld_pq))
+    PublisherPolicy(raw).verify(signed)
+    raw['publishers']['owner']['revoked_keys'] = ['pq']
+    with pytest.raises(StoreError):
+        PublisherPolicy(raw).verify(signed)
+    # An Ed25519 signature presented under the ML-DSA key ID does not verify.
+    raw['publishers']['owner']['revoked_keys'] = []
+    swapped = sign_hybrid(release, (pub,), (bld, bld_pq), publisher_ids=('pq',))
+    with pytest.raises(StoreError):
+        PublisherPolicy(raw).verify(swapped)
+
+
+@pytest.mark.parametrize('mutate', [
+    lambda raw: raw.update(signature_policy='quantum-ish'),
+    lambda raw: raw['publishers']['owner']['keys'].update(bad={'alg': 'ml-dsa-44', 'public_key': 'AAAA'}),
+    lambda raw: raw['publishers']['owner']['keys'].update(bad={'alg': 'ml-dsa-65', 'public_key': 'AAAA'}),
+    lambda raw: raw['publishers']['owner']['keys'].update(bad={'alg': 'ml-dsa-65'}),
+    lambda raw: raw['builders']['ci']['keys'].update(
+        shared=dict(raw['publishers']['owner']['keys']['pq'])),
+])
+def test_invalid_post_quantum_policy_is_rejected(mutate):
+    raw, *_ = pq_fixture()
+    mutate(raw)
+    with pytest.raises(StoreError, match='policy is invalid'):
+        PublisherPolicy(raw)
+
+
+def test_ml_dsa_87_keys_verify():
+    raw, release, (pub, _), (bld, bld_pq) = pq_fixture('post-quantum')
+    strong = mldsa.MLDSA87PrivateKey.generate()
+    raw['publishers']['owner']['keys']['pq87'] = typed(strong, 'ml-dsa-87')
+    PublisherPolicy(raw).verify(sign_hybrid(release, (strong,), (bld_pq,), publisher_ids=('pq87',),
+                                            builder_ids=('build-pq',)))

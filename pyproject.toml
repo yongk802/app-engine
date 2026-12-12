@@ -14,7 +14,7 @@ dependencies = [
     "starlette>=0.49.1",
     "uvicorn>=0.27",
     "httpx>=0.27",
-    "cryptography>=46",
+    "cryptography>=50",
 ]
 
 [project.scripts]

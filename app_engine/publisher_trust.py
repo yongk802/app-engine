@@ -3,6 +3,10 @@
 No key, repository or builder is learned from the store. These signatures
 authenticate claims by selected identities; they do not prove code is benign
 or that a build is reproducible, and never replace execution approval.
+
+Keys may be Ed25519 or ML-DSA (FIPS 204). ``signature_policy`` decides whether
+a classical Ed25519 signature alone is enough, or whether post-quantum ML-DSA
+signatures are also (``hybrid``) or instead (``post-quantum``) required.
 """
 from __future__ import annotations
 
@@ -14,10 +18,37 @@ from pathlib import Path
 import re
 import stat
 
-from cryptography.exceptions import InvalidSignature
+from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
+from cryptography.hazmat.primitives.asymmetric import mldsa
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .store_contracts import Release, StoreError
+
+
+SIGNATURE_POLICIES = ('classical', 'hybrid', 'post-quantum')
+_KEY_TYPES = {
+    'ed25519': Ed25519PublicKey.from_public_bytes,
+    'ml-dsa-65': mldsa.MLDSA65PublicKey.from_public_bytes,
+    'ml-dsa-87': mldsa.MLDSA87PublicKey.from_public_bytes,
+}
+_MAX_SIGNATURES = 4
+
+
+def load_public_key(value: object) -> tuple[str, bytes, object]:
+    """A policy key: a base64 Ed25519 key, or ``{"alg", "public_key"}``."""
+    if isinstance(value, str):
+        algorithm, encoded = 'ed25519', value
+    elif isinstance(value, dict) and set(value) == {'alg', 'public_key'} and value['alg'] in _KEY_TYPES:
+        algorithm, encoded = value['alg'], value['public_key']
+    else:
+        raise ValueError('unsupported key')
+    if not isinstance(encoded, str):
+        raise ValueError('unsupported key')
+    raw = base64.b64decode(encoded, validate=True)
+    try:
+        return algorithm, raw, _KEY_TYPES[algorithm](raw)
+    except UnsupportedAlgorithm as exc:
+        raise ValueError(f'{algorithm} is not supported by this cryptography backend') from exc
 
 
 def canonical(value: object) -> bytes:
@@ -36,7 +67,9 @@ class PublisherPolicy:
     def __init__(self, raw: dict | None = None):
         raw = raw if raw is not None else {'mode': 'allow_unsigned', 'publishers': {}, 'builders': {}}
         try:
-            if set(raw) != {'mode', 'publishers', 'builders'} or raw['mode'] not in {'require_signed', 'allow_unsigned'}:
+            if (not {'mode', 'publishers', 'builders'} <= set(raw) <= {'mode', 'publishers', 'builders', 'signature_policy'}
+                    or raw['mode'] not in {'require_signed', 'allow_unsigned'}
+                    or raw.get('signature_policy', 'classical') not in SIGNATURE_POLICIES):
                 raise ValueError()
             for kind in ('publishers', 'builders'):
                 group = raw[kind]
@@ -54,16 +87,16 @@ class PublisherPolicy:
                     for key_id, key in identity['keys'].items():
                         if not isinstance(key_id, str) or not key_id or len(key_id) > 100:
                             raise ValueError()
-                        Ed25519PublicKey.from_public_bytes(base64.b64decode(key, validate=True))
+                        load_public_key(key)
                     for field in ('apps', 'revoked_keys', *(('builders',) if kind == 'publishers' else ())):
                         if (not isinstance(identity[field], list) or len(identity[field]) > 128
                                 or any(not isinstance(item, str) or not item or len(item) > 200 for item in identity[field])):
                             raise ValueError()
             for publisher in raw['publishers'].values():
-                publisher_keys = {base64.b64decode(key, validate=True) for key in publisher['keys'].values()}
+                publisher_keys = {load_public_key(key)[1] for key in publisher['keys'].values()}
                 for builder_name in publisher['builders']:
                     builder = raw['builders'][builder_name]
-                    builder_keys = {base64.b64decode(key, validate=True) for key in builder['keys'].values()}
+                    builder_keys = {load_public_key(key)[1] for key in builder['keys'].values()}
                     if publisher_keys & builder_keys:
                         raise ValueError('publisher and builder keys must be separate')
             # Snapshot caller-owned data, so changing a parsed store cannot mutate policy.
@@ -92,14 +125,49 @@ class PublisherPolicy:
         except (ValueError, UnicodeError) as exc:
             raise StoreError('invalid_publisher_policy', 'Publisher trust policy is invalid.') from exc
 
-    def _verify(self, kind: str, name: str, key_id: str, signature: str, statement: dict,
-                app_id: str, repository: str) -> None:
+    @property
+    def signature_policy(self) -> str:
+        return self.raw.get('signature_policy', 'classical')
+
+    def _verify(self, kind: str, name: str, signer: dict, statement: dict,
+                app_id: str, repository: str) -> list[str]:
+        """Verify every signature by one identity and return their algorithms.
+
+        ``signer`` is the envelope (or provenance) object: its primary
+        ``key_id``/``signature`` plus optional extra ``signatures``. Each must be
+        made by a distinct, current key of this identity, and all must verify.
+        """
         identity = self.raw[kind][name]
-        if (key_id in identity['revoked_keys'] or app_id not in identity['apps']
-                or repository != identity['repository']):
+        if app_id not in identity['apps'] or repository != identity['repository']:
             raise ValueError('untrusted identity or scope')
-        public = Ed25519PublicKey.from_public_bytes(base64.b64decode(identity['keys'][key_id], validate=True))
-        public.verify(base64.b64decode(signature, validate=True), canonical(statement))
+        extra = signer.get('signatures', [])
+        if not isinstance(extra, list) or not extra and 'signatures' in signer:
+            raise ValueError('signatures must be a non-empty list')
+        pairs = [{'key_id': signer['key_id'], 'signature': signer['signature']}, *extra]
+        if len(pairs) > _MAX_SIGNATURES:
+            raise ValueError('too many signatures')
+        message = canonical(statement)
+        seen: set[str] = set()
+        algorithms: list[str] = []
+        for pair in pairs:
+            if not isinstance(pair, dict) or set(pair) != {'key_id', 'signature'}:
+                raise ValueError('malformed signature')
+            key_id, signature = pair['key_id'], pair['signature']
+            if not isinstance(key_id, str) or not isinstance(signature, str) or key_id in seen:
+                raise ValueError('malformed or repeated signature')
+            seen.add(key_id)
+            if key_id in identity['revoked_keys']:
+                raise ValueError('revoked key')
+            algorithm, _, public = load_public_key(identity['keys'][key_id])
+            public.verify(base64.b64decode(signature, validate=True), message)
+            algorithms.append(algorithm)
+        classical = 'ed25519' in algorithms
+        post_quantum = any(algorithm.startswith('ml-dsa') for algorithm in algorithms)
+        if self.signature_policy == 'hybrid' and not (classical and post_quantum):
+            raise ValueError('hybrid policy needs Ed25519 and ML-DSA signatures')
+        if self.signature_policy == 'post-quantum' and not post_quantum:
+            raise ValueError('post-quantum policy needs an ML-DSA signature')
+        return sorted(set(algorithms))
 
     def verify(self, release: Release) -> None:
         if not release.attestation:
@@ -108,10 +176,12 @@ class PublisherPolicy:
             return
         try:
             envelope = json.loads(release.attestation)
-            if set(envelope) != {'publisher', 'key_id', 'signature', 'provenance'}:
+            base = {'publisher', 'key_id', 'signature', 'provenance'}
+            if not isinstance(envelope, dict) or not base <= set(envelope) <= base | {'signatures'}:
                 raise ValueError()
             provenance = envelope['provenance']
-            if not isinstance(provenance, dict) or set(provenance) != {'statement', 'key_id', 'signature'}:
+            base = {'statement', 'key_id', 'signature'}
+            if not isinstance(provenance, dict) or not base <= set(provenance) <= base | {'signatures'}:
                 raise ValueError()
             statement = provenance['statement']
             if (not isinstance(statement, dict)
@@ -126,9 +196,8 @@ class PublisherPolicy:
             builder, repository = statement['builder'], statement['repository']
             if builder not in self.raw['publishers'][publisher]['builders']:
                 raise ValueError()
-            self._verify('builders', builder, provenance['key_id'], provenance['signature'], statement,
-                         release.id, repository)
-            self._verify('publishers', publisher, key_id, envelope['signature'],
+            self._verify('builders', builder, provenance, statement, release.id, repository)
+            self._verify('publishers', publisher, envelope,
                          release_statement(release, publisher, key_id, provenance), release.id, repository)
         except (ValueError, TypeError, KeyError, AttributeError, InvalidSignature) as exc:
             raise StoreError('publisher_verification_failed', 'Publisher or build provenance verification failed.') from exc

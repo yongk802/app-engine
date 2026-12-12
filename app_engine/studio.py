@@ -13,6 +13,7 @@ import json
 import math
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -267,32 +268,57 @@ def _load_bundled_templates() -> tuple[ProjectTemplate, ...]:
     return tuple(templates)
 
 
+def _home_cargo() -> str | None:
+    try:
+        home = Path.home()
+    except RuntimeError:
+        return None
+    if not home.is_absolute():
+        return None
+    filename = "cargo.exe" if os.name == "nt" else "cargo"
+    return shutil.which(str(home / ".cargo" / "bin" / filename))
+
+
 def _probe_executable(
     toolchain_id: str, display_name: str, command: str
 ) -> ToolchainInfo:
     executable_value = command if os.path.isabs(command) else shutil.which(command)
-    executable = Path(executable_value).resolve() if executable_value else None
+    if executable_value is None and toolchain_id == "cargo":
+        executable_value = _home_cargo()
+    # Preserve the name that dispatches multicall executables such as rustup.
+    executable = Path(executable_value).absolute() if executable_value else None
     version = ""
+    available = False
     if executable is not None:
+        version_arg = "version" if toolchain_id == "go" else "--version"
+        # Diagnostics can query installed toolchains without triggering downloads.
+        env = None
+        if toolchain_id == "go":
+            env = {**os.environ, "GOTOOLCHAIN": "local"}
+        elif toolchain_id == "cargo":
+            env = {**os.environ, "RUSTUP_AUTO_INSTALL": "0"}
         try:
-            import subprocess
-
             result = subprocess.run(
-                [str(executable), "--version"],
-                check=False,
+                [str(executable), version_arg],
+                check=True,
                 capture_output=True,
                 text=True,
+                errors="replace",
                 timeout=2,
+                env=env,
             )
-            version = (result.stdout or result.stderr).strip().splitlines()[0]
-        except (OSError, subprocess.SubprocessError, IndexError):
-            version = ""
+        except (OSError, subprocess.SubprocessError):
+            pass
+        else:
+            available = True
+            output = result.stdout.strip() or result.stderr.strip()
+            version = output.splitlines()[0] if output else ""
     return ToolchainInfo(
         toolchain_id=toolchain_id,
         display_name=display_name,
         executable=executable,
         version=version,
-        available=executable is not None,
+        available=available,
     )
 
 

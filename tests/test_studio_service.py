@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -214,6 +215,85 @@ def _v2_manifest(
     if configuration is not None:
         payload["configuration"] = configuration
     return payload
+
+
+def _write_tool(path: Path, script: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"#!/bin/sh\n{script}\n", encoding="utf-8")
+    path.chmod(0o755)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="uses executable POSIX fixtures")
+@pytest.mark.asyncio
+async def test_go_toolchain_uses_version_subcommand(tmp_path, monkeypatch):
+    tool_bin = tmp_path / "bin"
+    monkeypatch.setenv("PATH", str(tool_bin))
+    _write_tool(
+        tool_bin / "go",
+        'if [ "$#:$1" != "1:version" ]; then\n'
+        "    echo 'flag provided but not defined: -version' >&2\n"
+        "    exit 2\n"
+        "fi\n"
+        '[ "$GOTOOLCHAIN" = local ] || exit 1\n'
+        "echo 'go version go1.27.2 test/arch'",
+    )
+    service, _, _, _ = await _service(tmp_path)
+
+    inventory = await service.toolchains()
+    go = next(item for item in inventory.report.toolchains if item.toolchain_id == "go")
+
+    assert go.available is True
+    assert go.version == "go version go1.27.2 test/arch"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="uses executable POSIX fixtures")
+@pytest.mark.asyncio
+async def test_failed_version_probe_does_not_report_an_available_toolchain(
+    tmp_path, monkeypatch
+):
+    tool_bin = tmp_path / "bin"
+    monkeypatch.setenv("PATH", str(tool_bin))
+    _write_tool(tool_bin / "go", "echo 'go: toolchain could not start' >&2\nexit 1")
+    service, _, _, _ = await _service(tmp_path)
+
+    inventory = await service.toolchains()
+    go = next(item for item in inventory.report.toolchains if item.toolchain_id == "go")
+
+    assert go.version == ""
+    assert go.available is False
+    assert go.executable == tool_bin / "go"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="uses executable POSIX fixtures")
+@pytest.mark.asyncio
+@pytest.mark.parametrize("on_path", [False, True])
+async def test_cargo_probe_preserves_the_rustup_proxy_name(tmp_path, monkeypatch, on_path):
+    home = tmp_path / "home"
+    tool_bin = tmp_path / "bin"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("PATH", str(tool_bin))
+    cargo_bin = tool_bin if on_path else home / ".cargo" / "bin"
+    if on_path:
+        _write_tool(home / ".cargo" / "bin" / "cargo", "exit 1")
+    _write_tool(
+        cargo_bin / "rustup",
+        '[ "${0##*/}:$1" = "cargo:--version" ] || exit 1\n'
+        '[ "$RUSTUP_AUTO_INSTALL" = 0 ] || exit 1\n'
+        "echo 'cargo 1.98.1'",
+    )
+    cargo_path = cargo_bin / "cargo"
+    cargo_path.symlink_to("rustup")
+    service, _, _, _ = await _service(tmp_path)
+
+    inventory = await service.toolchains()
+    cargo = next(
+        item for item in inventory.report.toolchains if item.toolchain_id == "cargo"
+    )
+
+    assert cargo.available is True
+    assert cargo.version == "cargo 1.98.1"
+    assert cargo.executable == cargo_path
+    assert os.environ["PATH"] == str(tool_bin)
 
 
 @pytest.mark.asyncio

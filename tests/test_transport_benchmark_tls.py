@@ -60,58 +60,66 @@ def test_edge_negotiates_verified_http1_over_tls13(tmp_path, upstream_port):
         assert edge.verify.check_hostname
         assert edge.metadata["nginx_version"].startswith("nginx/")
         edge.verify.set_alpn_protocols(["h3", "h2", "http/1.1"])
-        with socket.create_connection(("127.0.0.1", edge.port), timeout=2) as raw:
-            with edge.verify.wrap_socket(raw, server_hostname="127.0.0.1") as conn:
-                assert conn.version() == "TLSv1.3"
-                assert conn.selected_alpn_protocol() == "http/1.1"
-                assert edge.metadata["tls_version"] == conn.version()
-                assert edge.metadata["alpn"] == conn.selected_alpn_protocol()
-                assert edge.metadata["certificate_sha256"] == hashlib.sha256(
-                    conn.getpeercert(binary_form=True)
-                ).hexdigest()
-                conn.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
-                with conn.makefile("rb") as response:
-                    assert response.readline().startswith(b"HTTP/1.1 200 ")
-                    response.read()
-                assert not conn.session.has_ticket
-        with httpx.Client(trust_env=False, timeout=2) as client:
-            with pytest.raises(httpx.ConnectError, match="CERTIFICATE_VERIFY_FAILED"):
-                client.get(edge.base_url)
+        with (
+            socket.create_connection(("127.0.0.1", edge.port), timeout=2) as raw,
+            edge.verify.wrap_socket(raw, server_hostname="127.0.0.1") as conn,
+        ):
+            assert conn.version() == "TLSv1.3"
+            assert conn.selected_alpn_protocol() == "http/1.1"
+            assert edge.metadata["tls_version"] == conn.version()
+            assert edge.metadata["alpn"] == conn.selected_alpn_protocol()
+            assert edge.metadata["certificate_sha256"] == hashlib.sha256(
+                conn.getpeercert(binary_form=True)
+            ).hexdigest()
+            conn.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+            with conn.makefile("rb") as response:
+                assert response.readline().startswith(b"HTTP/1.1 200 ")
+                response.read()
+            assert not conn.session.has_ticket
+        with (
+            httpx.Client(trust_env=False, timeout=2) as client,
+            pytest.raises(httpx.ConnectError, match="CERTIFICATE_VERIFY_FAILED"),
+        ):
+            client.get(edge.base_url)
         old_tls = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         old_tls.load_verify_locations(cadata=edge.verify.get_ca_certs(binary_form=True)[0])
         old_tls.maximum_version = ssl.TLSVersion.TLSv1_2
-        with socket.create_connection(("127.0.0.1", edge.port), timeout=2) as raw:
-            with pytest.raises(ssl.SSLError, match="PROTOCOL_VERSION"):
-                old_tls.wrap_socket(raw, server_hostname="127.0.0.1")
+        with (
+            socket.create_connection(("127.0.0.1", edge.port), timeout=2) as raw,
+            pytest.raises(ssl.SSLError, match="PROTOCOL_VERSION"),
+        ):
+            old_tls.wrap_socket(raw, server_hostname="127.0.0.1")
 
 
 def test_edge_preserves_host_and_replaces_forwarding_headers(tmp_path, upstream_port):
     host = "transport-managed.localhost:43210"
-    with tls_edge(tmp_path, upstream_port) as edge:
-        with httpx.Client(verify=edge.verify, trust_env=False, timeout=2) as client:
-            response = client.get(edge.base_url, headers={
-                "Host": host,
-                "X-Forwarded-Proto": "http",
-                "X-Forwarded-For": "192.0.2.1",
-                "X-Real-IP": "192.0.2.1",
-                "X-Forwarded-Host": "spoofed.example",
-                "X-Forwarded-Port": "80",
-                "Forwarded": "for=192.0.2.1;proto=http",
-                "Early-Data": "1",
-            })
-            assert response.http_version == "HTTP/1.1"
-            assert response.status_code == 200
-            assert response.json() == {
-                "http_version": "HTTP/1.1",
-                "Host": [host],
-                "X-Forwarded-Proto": ["https"],
-                "X-Forwarded-For": ["127.0.0.1"],
-                "X-Real-IP": ["127.0.0.1"],
-                "X-Forwarded-Host": [host],
-                "X-Forwarded-Port": [str(edge.port)],
-                "Forwarded": None,
-                "Early-Data": None,
-            }
+    with (
+        tls_edge(tmp_path, upstream_port) as edge,
+        httpx.Client(verify=edge.verify, trust_env=False, timeout=2) as client,
+    ):
+        response = client.get(edge.base_url, headers={
+            "Host": host,
+            "X-Forwarded-Proto": "http",
+            "X-Forwarded-For": "192.0.2.1",
+            "X-Real-IP": "192.0.2.1",
+            "X-Forwarded-Host": "spoofed.example",
+            "X-Forwarded-Port": "80",
+            "Forwarded": "for=192.0.2.1;proto=http",
+            "Early-Data": "1",
+        })
+        assert response.http_version == "HTTP/1.1"
+        assert response.status_code == 200
+        assert response.json() == {
+            "http_version": "HTTP/1.1",
+            "Host": [host],
+            "X-Forwarded-Proto": ["https"],
+            "X-Forwarded-For": ["127.0.0.1"],
+            "X-Real-IP": ["127.0.0.1"],
+            "X-Forwarded-Host": [host],
+            "X-Forwarded-Port": [str(edge.port)],
+            "Forwarded": None,
+            "Early-Data": None,
+        }
 
 
 @pytest.mark.parametrize("body_raises", [False, True])

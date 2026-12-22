@@ -173,13 +173,15 @@ def _wait_for_tls(
     last_error = None
     while time.monotonic() < deadline and process.poll() is None:
         try:
-            with socket.create_connection((LOOPBACK, port), timeout=0.25) as raw:
-                with verify.wrap_socket(raw, server_hostname=LOOPBACK) as connection:
-                    tls_version = connection.version()
-                    alpn = connection.selected_alpn_protocol()
-                    if tls_version != TLS_VERSION or alpn != ALPN or connection.session_reused:
-                        raise RuntimeError("nginx did not negotiate fresh TLS 1.3 with HTTP/1.1")
-                    return {"tls_version": tls_version, "alpn": alpn, "cipher": connection.cipher()[0]}
+            with (
+                socket.create_connection((LOOPBACK, port), timeout=0.25) as raw,
+                verify.wrap_socket(raw, server_hostname=LOOPBACK) as connection,
+            ):
+                tls_version = connection.version()
+                alpn = connection.selected_alpn_protocol()
+                if tls_version != TLS_VERSION or alpn != ALPN or connection.session_reused:
+                    raise RuntimeError("nginx did not negotiate fresh TLS 1.3 with HTTP/1.1")
+                return {"tls_version": tls_version, "alpn": alpn, "cipher": connection.cipher()[0]}
         except (ConnectionRefusedError, TimeoutError) as error:
             last_error = error
             time.sleep(0.02)

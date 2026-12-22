@@ -1,0 +1,609 @@
+{
+  "schema_version": 1,
+  "gate_set": "AE-TRANSPORT-GATES-v1",
+  "freeze_date": "2026-12-22",
+  "definition_state": "frozen_before_candidate_trials",
+  "scope": "Standalone App Engine, opt-in HTTP/3. Production and Atrium changes require separate authorization.",
+  "baseline": {
+    "release_engine_commit": "1d0b1a9e606b6025f9ea930b3b681e81ec1ea445",
+    "evidence_commit": "5b42748087123ceaa588792d51cb4218bc3d1f5d",
+    "receipts": [
+      {
+        "path": "benchmarks/results/2026-12-22-transport-http1-baseline.json",
+        "sha256": "b5d93f25b2794ac2d07551a5fdca5bfd6caf1063ece37d1fa23a678a2b5fcb43"
+      },
+      {
+        "path": "benchmarks/results/2026-12-22-transport-managed-http1.json",
+        "sha256": "274d809661ae5bd6a8ebdd24e1ec58cdb60b8b64930f118d0b33151d2144f45c"
+      },
+      {
+        "path": "benchmarks/results/2026-12-22-transport-resource-tls.json",
+        "sha256": "44e8164fc81e005403dbd57cea6ec8491f2b2b6f6b4b6d89115e6218b71f19ac"
+      }
+    ],
+    "observations": {
+      "static_requests_in_matched_tcp_baseline": 12960,
+      "fresh_tls_handshakes": 3240,
+      "median_fresh_tls_ms": 1.33,
+      "matched_static_requests_per_trial": 120,
+      "sample_architecture": "macOS ARM64 same-host loopback, legacy local managed fixture",
+      "scope": [
+        "HTTP/1.1 plaintext and HTTPS/TCP",
+        "managed SSE, upload and cancellation",
+        "scoped MCP finite JSON",
+        "process CPU and RSS",
+        "verified client reconnect and active Uvicorn drain"
+      ],
+      "outstanding": [
+        "H3 negotiation and comparison",
+        "named hybrid key exchange result",
+        "enforced Linux isolation",
+        "impairment and sustained load",
+        "production endpoint and mobile claims"
+      ]
+    }
+  },
+  "profiles": {
+    "incumbent_direct": {
+      "runtime": "1d0b1a9e606b6025f9ea930b3b681e81ec1ea445",
+      "transport": "HTTP/1.1 plaintext",
+      "use": "loopback incumbent comparison"
+    },
+    "incumbent_verified_tcp": {
+      "runtime": "1d0b1a9e606b6025f9ea930b3b681e81ec1ea445",
+      "transport": "certificate-verified TLS over TCP",
+      "http_version_policy": "Reproduce verified HTTP/1.1 and any HTTP/2 advertised by the incumbent profile. For the primary mixed trial, enable and prove the documented H2 configuration with a compatible pinned client where the incumbent supports it. A missing build, client or setup for an advertised mode is BLOCKED. Use verified HTTP/1.1 as the primary control only when a controlled preflight with applicable versions establishes that the incumbent does not support H2 in the matched deployment mode. Record the decision before the candidate run.",
+      "use": "equivalent secured incumbent comparison"
+    },
+    "proxy_h3": {
+      "runtime": "1d0b1a9e606b6025f9ea930b3b681e81ec1ea445",
+      "transport": "conventional HTTP/3 proxy plus loopback Uvicorn",
+      "use": "Select and pin the proxy, version, and effective deployment and TLS policy in control preflight. Use the matched H3 reference with its verified TCP fallback reported separately."
+    },
+    "native_conventional": {
+      "runtime": "candidate",
+      "transport": "existing HTTP path and supported TLS path with H3 disabled",
+      "use": "test conventional non-regression, app and MCP compatibility"
+    },
+    "native_h3": {
+      "runtime": "candidate",
+      "transport": "App Engine-owned HTTP/3",
+      "use": "opt-in candidate measured against both secured controls"
+    }
+  },
+  "acceptance_policy": {
+    "statuses": [
+      "PASS",
+      "FAIL",
+      "BLOCKED",
+      "NOT TESTED"
+    ],
+    "required_gates_all_pass": true,
+    "critical_or_high_finding_requires_owner_review": true,
+    "observed_invariant_failure_remains_fail": true,
+    "allowed_scope_of_unsupported_claims": "Record unsupported optional configurations explicitly. Required missing results remain blocked or not tested and cannot count as pass.",
+    "revisions": "Any threshold, workload, required platform or exclusion change requires retained evidence, written justification, a new gate revision, and explicit owner review before a fresh comparison. Preserve the previous verdict.",
+    "dimension_status": "At least one failed required check makes the dimension FAIL. Otherwise a required BLOCKED check makes it BLOCKED, or a required NOT TESTED check makes it NOT TESTED. A required unsupported mode is BLOCKED."
+  },
+  "perf": {
+    "pairing": {
+      "block_order": "Counterbalance implementations in each block with the run seed fixed before measurement. Match binaries per profile, host, shapes, payloads, admission, app state, client/profile, TLS policy and network settings. Use identical impairment seeds across paired arms.",
+      "incomplete_block": "Reject the entire pair or triplet only for a predeclared, independently evidenced instrumentation or environment fault. Preserve its raw data and reason. Candidate errors, refusals, timeouts and resource failures are results.",
+      "estimator": "Median of within-block candidate/control metric ratios.",
+      "ci": {
+        "kind": "paired block percentile bootstrap",
+        "confidence": 0.95,
+        "resamples": 10000,
+        "seed": 20261222
+      },
+      "min_successful_samples_per_arm_per_block": {
+        "p95": 200,
+        "p99": 1000,
+        "p99_9": 10000
+      },
+      "p99_9_policy": "Optional reporting where sample minimum is met; otherwise report null with sample count. P99.9 never substitutes for a required gate.",
+      "precision_policy": "Record raw outcomes and denominators. Apply the exact performance verdict rules below. Insufficient measurement precision or candidate-independent evidence is BLOCKED.",
+      "control_preflight": "Document control-to-control repeatability, selected fixture versions, proof of route/ALPN and instrumentation resolution before exposing candidate measurements. Use the frozen methods and margins.",
+      "required_complete_blocks": 20,
+      "maximum_attempted_blocks": 24,
+      "replacement_and_stop_rule": "Before measurement fix ordered block IDs 1\u201324 with arm order and seeds. Use the first 20 complete valid blocks in order. Predeclared independent instrumentation/environment faults can invalidate a whole block when supported by retained evidence; candidate failures count as outcomes and cannot be replaced. Stop at 20 valid blocks or after attempt 24. Fewer than 20 valid blocks makes the comparison BLOCKED."
+    },
+    "conventional_matrix": {
+      "concurrency": [
+        1,
+        4,
+        16
+      ],
+      "connection_modes": [
+        "warm_reuse",
+        "fresh_connection"
+      ],
+      "workloads": [
+        {
+          "id": "engine_identity",
+          "bytes": "current fixture"
+        },
+        {
+          "id": "static_json",
+          "bytes": 1048576
+        },
+        {
+          "id": "file_download",
+          "bytes": 1048576
+        }
+      ],
+      "comparisons": [
+        {
+          "candidate": "native_conventional",
+          "reference": "incumbent_direct",
+          "condition": "matched plaintext HTTP/1.1 loopback"
+        },
+        {
+          "candidate": "native_conventional",
+          "reference": "incumbent_verified_tcp",
+          "condition": "matched existing secured TCP topology and protocol"
+        }
+      ],
+      "warm_policy": "Pre-establish one reusable frontend connection per client; record actual handshakes and use as predecessor evidence.",
+      "cold_policy": "Use a fresh frontend connection for each measured request. Use full verified handshakes for paired TLS cells; record observed ALPN and reuse diagnostics.",
+      "candidate_feature_states": [
+        "h3_disabled",
+        "h3_enabled_forced_tcp"
+      ],
+      "secured_http_versions": [
+        "HTTP/1.1",
+        "HTTP/2 if advertised in the equivalent incumbent deployment profile; failure to stand it up is BLOCKED"
+      ]
+    },
+    "primary": {
+      "metric": "p95_managed_short_request_latency_ms",
+      "comparisons": [
+        "proxy_h3",
+        "incumbent_verified_tcp"
+      ],
+      "app_origin": "Use one verified managed app origin for short requests, SSE and upload; four logical clients hold distinct valid managed sessions.",
+      "network": {
+        "rtt_ms": 50,
+        "packet_loss_percent_per_direction": 1,
+        "jitter_ms": 0,
+        "bandwidth": "no extra cap",
+        "seed_policy": "Independent random loss per direction, paired deterministic seed per block; verify actual shaping before runs."
+      },
+      "load": {
+        "sessions": 4,
+        "long_sse_streams": 4,
+        "sse_events_per_stream": 48,
+        "sse_payload_bytes_per_event": 8192,
+        "sse_interval_ms": 25,
+        "active_upload_slots": 1,
+        "upload_bytes": 1048576,
+        "short_request_slots": 8,
+        "requirement": "Open one SSE stream in each of four valid managed sessions at the start of the epoch. After all four emit their first event, start a paced 1 MiB upload in one session and schedule 64 short requests round-robin at 12.5 ms intervals with at most two active short requests per session. Rotate the upload session across epochs. Verify at least 32 scheduled arrivals and eight issued short requests occur while all four streams and the upload are active. Keep all scheduled requests and outcomes, including queued requests and completions after the stream or upload finishes. Short latency is scheduled enqueue to complete response, including local queue time. Await all expected stream events, upload and short responses before the next epoch. Count the exact eight-epoch batch for CPU normalization.",
+        "epochs_per_block": 8,
+        "short_requests_per_epoch": 64,
+        "short_enqueue_interval_ms": 12.5,
+        "uploads_per_epoch": 1,
+        "upload_chunk_bytes": 65536,
+        "upload_chunk_interval_ms": 40,
+        "h3_connections_per_logical_client": 1,
+        "h2_connections_per_logical_client": 1,
+        "h1_pool_max_connections_per_logical_client": 4,
+        "min_scheduled_short_arrivals_with_all_streams_and_upload_active_per_epoch": 32,
+        "min_issued_short_requests_with_all_streams_and_upload_active_per_epoch": 8
+      }
+    },
+    "numeric": {
+      "conventional_success_throughput_ratio_min": 0.95,
+      "conventional_p99_ratio_max": 1.1,
+      "primary_proxy_h3_point_ratio_max": 0.9,
+      "primary_proxy_h3_upper_ci_exclusive_max": 1,
+      "primary_incumbent_verified_tcp_upper_ci_exclusive_max": 1,
+      "cpu_seconds_per_equivalent_successful_work_ratio_max": 1.1,
+      "request_error_rate_delta_max_percentage_points": 0,
+      "fixture_integrity_failures_max": 0,
+      "unexpected_request_failures_max": 0
+    },
+    "cpu_scope": "Sum CPU time of all required engine, edge, and app processes. Normalize by completed static requests or the identical complete eight-epoch batch specified for the primary profile. Include each batch from SSE launch to completion of all scheduled work. Record precise process counters; coarsely quantized or zero references cannot certify this gate.",
+    "verdict_rules": {
+      "conventional_throughput": {
+        "pass": "lower_ci >= 0.95",
+        "fail": "upper_ci < 0.95",
+        "otherwise": "BLOCKED"
+      },
+      "conventional_p99": {
+        "pass": "upper_ci <= 1.10",
+        "fail": "lower_ci > 1.10",
+        "otherwise": "BLOCKED"
+      },
+      "primary_proxy_h3": {
+        "pass": "point <= 0.90 and upper_ci < 1.00",
+        "fail": "lower_ci > 0.90",
+        "otherwise": "BLOCKED"
+      },
+      "primary_incumbent_verified_tcp": {
+        "pass": "upper_ci < 1.00",
+        "fail": "lower_ci >= 1.00",
+        "otherwise": "BLOCKED"
+      },
+      "cpu_efficiency": {
+        "pass": "upper_ci <= 1.10",
+        "fail": "lower_ci > 1.10",
+        "otherwise": "BLOCKED"
+      },
+      "overrides": "Observed unauthorized activity, unexpected fixture request failure, or payload/side-effect integrity failure fails the applicable gate independently of interval estimates. Evaluate FAIL first if conditions overlap."
+    }
+  },
+  "limits": {
+    "qualification_only": {
+      "open_connections": 32,
+      "bidirectional_request_streams_per_connection": 16,
+      "in_flight_requests_per_identity": 16,
+      "active_executions_per_app": 16,
+      "pending_adapter_payload_global_bytes": 16777216,
+      "resource_run_minutes_after_warmup": 30,
+      "warmup_minutes": 5,
+      "plateau_window_minutes": 5,
+      "maximum_rss_growth_floor_bytes": 10485760,
+      "maximum_rss_growth_fraction": 0.05,
+      "payload_buffer_accounting": "Adapter-owned payload queued across pending requests and responses. Separate transport and kernel buffers in evidence.",
+      "pending_payload_per_stream_bytes": 262144
+    },
+    "policy": "Test against this repeatable lab profile, then verify effective limits for each supported deployment profile. Preserve existing effective request/body/MCP/security budgets and document actual limits, idle and handshake deadlines, queue bounds and threshold behavior. Lab caps are not production defaults.",
+    "plateau": "Compare first and last five-minute windows after warm-up per component and summed RSS. Maximum acceptable rise is the larger of 10 MiB or 5% of the first-window median. Track live tasks, streams and queued bytes, and reconcile retained allocator pages in the receipt.",
+    "overload": "Test configured limits through bounded normal fixture traffic and confirm predictable refusal/backpressure, successful permitted work afterwards, and zero retained request work after cleanup.",
+    "sustained_transport_mix": "Exercise concurrent native H3 and conventional TCP requests inside the same declared candidate limits; pair with control workload/resource pressure. Record per-protocol success, refusal and recovery. Use bounded normal fixture traffic without targeting public services.",
+    "sustained_load": {
+      "logical_lanes": 2,
+      "sse_streams_per_lane": 8,
+      "sse_events_per_stream": 24,
+      "sse_payload_bytes_per_event": 8192,
+      "sse_interval_ms": 40,
+      "short_requests_per_second_per_lane": 10,
+      "upload_bytes": 1048576,
+      "upload_every_seconds_per_lane": 5,
+      "protocol_assignment": "One H3 lane and one verified TCP lane on each H3-capable path. Use two matched TCP lanes on the incumbent path.",
+      "admission": "Use a separately authorized synthetic identity per lane. Replace completed streams, record offered and observed load, and retain all completions and refusals."
+    },
+    "transport_buffer_evidence": "Record configured or otherwise effective provider, transport and kernel socket buffering bounds and the corresponding queue/resource evidence. Missing evidence at a required boundary is BLOCKED."
+  },
+  "timing": {
+    "cancellation_min_observations_per_profile": 200,
+    "cancellation_p95_loopback_ms_max": 100,
+    "cancellation_p95_primary_impairment_ms_max": 250,
+    "owned_resource_cleanup_seconds_max": 10,
+    "fresh_client_reconnect_after_link_restoration_ms_max": 2000,
+    "ready_to_drain_finite_stream_seconds_max": 5,
+    "rollback_recovery_seconds_max": 120,
+    "lab_h3_advertisement_max_age_seconds": 60,
+    "measurement_domain": "Use a common monotonic clock or a causal observation with separately reported uncertainty.",
+    "fresh_client_reconnect_clock": "Start when the harness confirms link restoration. End on the first verified authorized result or expected resumed event, including same-child proof where the existing gateway session is supported.",
+    "ready_to_drain_finite_stream_clock": "Start when the harness requests graceful shutdown during a verified active finite stream. End after the complete stream is delivered and required engine and managed-child processes have exited."
+  },
+  "clients": {
+    "required_h3": [
+      "pinned Chromium browser on a supported desktop",
+      "independent pinned H3-capable CLI implementation"
+    ],
+    "required_legacy": [
+      "HTTP/1.1 CLI and launcher browser",
+      "HTTP/2 client on existing advertised H2 systems",
+      "standalone clients on current supported platforms"
+    ],
+    "mcp_protocol_versions": [
+      "2025-03-26",
+      "2025-06-18",
+      "2025-11-25"
+    ],
+    "mobile_claim": "Real Android Chrome and iOS Safari evidence is required for corresponding mobile claims. Exercise forced TCP fallback, negotiation, and the actual launcher workflow on each claimed device family."
+  },
+  "platforms": {
+    "native_lab_required": [
+      "Linux x86-64",
+      "Linux ARM64",
+      "macOS ARM64",
+      "Linux container profile for supported deployment"
+    ],
+    "compatibility_required": [
+      "existing Linux and macOS targets",
+      "Windows native desktop and supported WSL configuration where applicable"
+    ],
+    "optional_native_exclusions_policy": "Evaluate native Windows/WSL where applicable and record evidence or an explicit unsupported result. Preserve conventional access on supported deployments.",
+    "isolation": "Evaluate required broker boundaries on an isolated supported Linux runner with enforce mode. Local legacy fixtures only qualify trusted-app behavior.",
+    "lanes": {
+      "reference_performance_and_timing": {
+        "host": "One pinned reference host chosen during control preflight before candidate measurements. Prefer the baseline macOS ARM64 M4 Max; any substitution requires rerunning all controls on the selected host.",
+        "gates": [
+          "P01",
+          "P02",
+          "P03",
+          "P04",
+          "P05",
+          "R02",
+          "R03"
+        ],
+        "coverage": "Full paired performance and numeric recovery timings. Repeat the same budgets and treatments for the compared controls."
+      },
+      "each_required_native_platform": {
+        "gates": [
+          "F01",
+          "F02",
+          "F03",
+          "F04",
+          "S01",
+          "S02",
+          "S05",
+          "S06",
+          "R02",
+          "R03"
+        ],
+        "coverage": "Live functional and security smoke with real negotiation and fallback. R02/R03 verify correct outcomes and cleanup. Reference timing thresholds are evaluated in the reference lane."
+      },
+      "each_distinct_listener_provider_or_backhaul_profile": {
+        "gates": [
+          "S01",
+          "S05",
+          "S06",
+          "S07",
+          "S08",
+          "O01"
+        ],
+        "coverage": "Run the protocol and budget assertions, supported configured TLS profiles, and isolated rollback on every distinct shipping configuration."
+      },
+      "linux_enforce_and_public_identity_profiles": {
+        "gates": [
+          "S03",
+          "S04",
+          "S09",
+          "R01",
+          "R03"
+        ],
+        "coverage": "Exercise enforced broker boundaries on supported isolated Linux and public-role mTLS on the supported lab edge profile. Qualify execution failure and retry semantics where implemented."
+      },
+      "existing_conventional_platforms": {
+        "gates": [
+          "F01",
+          "F02",
+          "F03",
+          "S01",
+          "S02",
+          "R03"
+        ],
+        "coverage": "Verify supported conventional traffic, granted client behavior and ordinary release or shutdown, plus existing platform/interpreter CI."
+      },
+      "release_artifacts_and_integration": {
+        "gates": [
+          "S09",
+          "S10",
+          "L01",
+          "L02"
+        ],
+        "coverage": "Review release provenance and evidence for each platform and provider artifact; document the independently exercised interface and platform restrictions."
+      }
+    }
+  },
+  "tls": {
+    "quic_minimum_version": "TLS 1.3",
+    "early_data_enabled": false,
+    "hybrid_required_group": "X25519MLKEM768",
+    "profiles": {
+      "compatibility": "Keep the existing independently verified policy on every affected hop. Classical operation is permitted only on an explicitly compatible route.",
+      "hybrid_required": "Record the actual standardized group from the pinned provider and independent client on each claimed hop. A hybrid-capable verified client succeeds. A verified classical-only profile is refused here."
+    },
+    "evidence": [
+      "endpoint and role alias",
+      "provider and client versions",
+      "TLS and ALPN",
+      "named group",
+      "certificate verification and authentication role",
+      "observed success or refusal",
+      "optional fallback policy"
+    ],
+    "preserve_public_mcp_mtls": true
+  },
+  "adr_weights_percent": {
+    "security_and_cryptography": 25,
+    "reliability": 20,
+    "performance": 15,
+    "compatibility": 10,
+    "maintainability": 10,
+    "atrium_portability": 10,
+    "deployment_complexity": 5,
+    "implementation_cost": 5
+  },
+  "evidence": {
+    "allowed": [
+      "test and cohort IDs",
+      "exact source and artifact hashes",
+      "declared effective policy and versions",
+      "outcomes and timing",
+      "public TLS metadata",
+      "resource counters",
+      "sanitized bounded structured logs"
+    ],
+    "exclude": [
+      "private keys",
+      "bearer and capability values",
+      "session secrets or IDs",
+      "key logs",
+      "application payloads and personal data",
+      "unredacted environment or config",
+      "sensitive deployment topology"
+    ],
+    "retained": [
+      "manifest and setup commands",
+      "seeds and raw per-block samples including errors",
+      "comparison method and confidence interval",
+      "required matrix coverage and reason for exclusions",
+      "rollback and cleanup proof",
+      "finding disposition and owner review where required"
+    ]
+  },
+  "gates": [
+    {
+      "id": "F01",
+      "category": "functional",
+      "required": true,
+      "pass": "Existing launcher, static and managed apps, app manifests, scope approvals, app origins, saves, uploads and supported WebSocket behavior match the incumbent through normal entry points."
+    },
+    {
+      "id": "F02",
+      "category": "functional",
+      "required": true,
+      "pass": "Independent CLI and browser verify H3 ALPN and ordinary request parity. Existing HTTP/1.1 and advertised HTTP/2 work with UDP unavailable, H3 disabled, and stale advertisement cleared or expired."
+    },
+    {
+      "id": "F03",
+      "category": "functional",
+      "required": true,
+      "pass": "Existing MCP versions negotiate and support normal discovery, invocation, authorization and error behavior. Current finite JSON behavior remains supported. Claims about additional streaming require separate evidence."
+    },
+    {
+      "id": "F04",
+      "category": "functional",
+      "required": true,
+      "pass": "Observe first event, payload integrity, pacing, cancellation and recovery of a real managed stream through the selected normal transport."
+    },
+    {
+      "id": "S01",
+      "category": "security",
+      "required": true,
+      "pass": "Private engine/backhaul remains scoped; trusted connection identity, scheme and authority are derived at the verified boundary and preserved end to end."
+    },
+    {
+      "id": "S02",
+      "category": "security",
+      "required": true,
+      "pass": "Browser principal, exact app origin, client role, request scope and current authorization remain enforced; owned valid/denied fixtures agree with the policy."
+    },
+    {
+      "id": "S03",
+      "category": "security",
+      "required": true,
+      "pass": "Public MCP keeps the separate mTLS role plus bearer and scoped app/tool permissions, revocation before dispatch, and least privilege independent of model text."
+    },
+    {
+      "id": "S04",
+      "category": "security",
+      "required": true,
+      "pass": "Two-app, two-principal synthetic fixture proves app, state, filesystem, egress, secret and approval separation in enforce mode, including refusal when broker enforcement is unavailable."
+    },
+    {
+      "id": "S05",
+      "category": "security",
+      "required": true,
+      "pass": "Actual verified TLS/ALPN/group/role outcomes meet the compatibility and hybrid-required profiles per hop, without a policy-bypassing fallback."
+    },
+    {
+      "id": "S06",
+      "category": "security",
+      "required": true,
+      "pass": "Early data stays off. Reconnect or supported migration preserves or re-establishes authorized identity. No covered state-changing operation is duplicated through replay or retry."
+    },
+    {
+      "id": "S07",
+      "category": "security",
+      "required": true,
+      "pass": "Maintained parser and adapter enforce canonical request metadata, header/body/deadline budgets, equivalent rejection, and protocol-appropriate stream termination."
+    },
+    {
+      "id": "S08",
+      "category": "security",
+      "required": true,
+      "pass": "Provider address validation and anti-amplification follow QUIC conformance. Handshake, admission, app/identity, stream and byte budgets bound request work. Bounded overload preserves predictable refusal, permitted work and cleanup."
+    },
+    {
+      "id": "S09",
+      "category": "security",
+      "required": true,
+      "pass": "Synthetic secrets and app payloads are absent from logs and artifacts. Public TLS diagnostics and correlation are bounded and redacted."
+    },
+    {
+      "id": "S10",
+      "category": "security",
+      "required": true,
+      "pass": "Pin and audit transport, provider and packages. Required high/critical findings have an explicit owner disposition; invariant failures remain failed."
+    },
+    {
+      "id": "P01",
+      "category": "performance",
+      "required": true,
+      "pass": "Each required comparable conventional cell meets both non-regression margins, with the confidence interval in the passing range."
+    },
+    {
+      "id": "P02",
+      "category": "performance",
+      "required": true,
+      "pass": "The fixed complete primary workload satisfies overlap, proxy and secured incumbent benefit rules, payload integrity and error limits. F04/R02 separately require cancellation evidence for the same impairment profile."
+    },
+    {
+      "id": "P03",
+      "category": "performance",
+      "required": true,
+      "pass": "CPU efficiency stays within its bound in comparable cells and the primary scenario; measured timing and throughput account for the entire required process stack."
+    },
+    {
+      "id": "P04",
+      "category": "performance",
+      "required": true,
+      "pass": "Live-connection/stream process memory and queue budget measurements stay bounded through the sustained profile and satisfy the resident-growth check."
+    },
+    {
+      "id": "P05",
+      "category": "performance",
+      "required": true,
+      "pass": "Static, upload, stream, mixed-session and MCP receipts include latency/throughput as appropriate, confidence and missing data. Byte integrity and request outcome parity are verified."
+    },
+    {
+      "id": "R01",
+      "category": "reliability",
+      "required": true,
+      "pass": "Supported state-changing retries and idempotency cases preserve one authorized outcome; uncertain outcomes are reported explicitly."
+    },
+    {
+      "id": "R02",
+      "category": "reliability",
+      "required": true,
+      "pass": "Observe upstream cancellation before lease teardown, preserve the healthy child where applicable, and reclaim owned stream, task and process resources within the timing gates."
+    },
+    {
+      "id": "R03",
+      "category": "reliability",
+      "required": true,
+      "pass": "Exercise client reconnect, supported failure cases and active graceful drain. Verify recovery/loss semantics and no orphaned task, lease, or process."
+    },
+    {
+      "id": "L01",
+      "category": "portability",
+      "required": true,
+      "pass": "Required platform/client lanes have reproducible artifacts and evidence. Preserve conventional access and document unsupported optional modes."
+    },
+    {
+      "id": "L02",
+      "category": "portability",
+      "required": true,
+      "pass": "The versioned transport interfaces have an independent consumer fixture and an incremental adoption boundary compatible with a retained FastAPI runtime."
+    },
+    {
+      "id": "O01",
+      "category": "operations",
+      "required": true,
+      "pass": "H3 and its advertisement default off and can be independently disabled. Rehearse isolated rollback, conventional verified access, state preservation and drained cleanup within the bound."
+    }
+  ],
+  "recovery_cases": {
+    "zero_duplicate_side_effects_for_idempotent_operations": true,
+    "zero_retained_owned_resources_after_cleanup": true,
+    "required_cases": [
+      "client cancellation with concurrent successful sibling stream",
+      "client disconnect and fresh reconnect after link restoration",
+      "concurrent completion and cancellation",
+      "retry after lost acknowledgement",
+      "managed app process failure",
+      "transport runtime failure",
+      "execution runtime restart",
+      "active finite-stream graceful drain",
+      "rollback with cached H3 advertisement"
+    ],
+    "replay_and_durability": "For each advertised resume or durable-execution capability, verify its supported recovery. Otherwise provide an explicit terminal or uncertain outcome and reclaim resources."
+  }
+}

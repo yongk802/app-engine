@@ -1,0 +1,903 @@
+{
+  "schema_version": 1,
+  "matrix_id": "AE-TRANSPORT-QUALIFICATION-v1",
+  "gate_set": "AE-TRANSPORT-GATES-v1",
+  "gate_source": "docs/transport/acceptance-gates.v1.json",
+  "threat_source": "docs/transport/threat-model.md",
+  "plan": "docs/transport/qualification-plan.md",
+  "paths_relative_to": "repository_root",
+  "statuses": [
+    "PASS",
+    "FAIL",
+    "BLOCKED",
+    "NOT TESTED"
+  ],
+  "required_lanes": {
+    "reference_performance_and_timing": {
+      "gate_ids": [
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "R02",
+        "R03"
+      ],
+      "test_ids": [
+        "Q-P01",
+        "Q-P02",
+        "Q-P03",
+        "Q-P04",
+        "Q-P05",
+        "Q-R02",
+        "Q-R03"
+      ]
+    },
+    "each_required_native_platform": {
+      "gate_ids": [
+        "F01",
+        "F02",
+        "F03",
+        "F04",
+        "S01",
+        "S02",
+        "S05",
+        "S06",
+        "R02",
+        "R03"
+      ],
+      "test_ids": [
+        "Q-F01",
+        "Q-F02",
+        "Q-F03",
+        "Q-F04",
+        "Q-S01",
+        "Q-S02",
+        "Q-S05",
+        "Q-S06",
+        "Q-R02",
+        "Q-R03"
+      ]
+    },
+    "each_distinct_listener_provider_or_backhaul_profile": {
+      "gate_ids": [
+        "S01",
+        "S05",
+        "S06",
+        "S07",
+        "S08",
+        "O01"
+      ],
+      "test_ids": [
+        "Q-S01",
+        "Q-S05",
+        "Q-S06",
+        "Q-S07",
+        "Q-S08",
+        "Q-O01"
+      ]
+    },
+    "linux_enforce_and_public_identity_profiles": {
+      "gate_ids": [
+        "S03",
+        "S04",
+        "S09",
+        "R01",
+        "R03"
+      ],
+      "test_ids": [
+        "Q-S03",
+        "Q-S04",
+        "Q-S09",
+        "Q-R01",
+        "Q-R03"
+      ]
+    },
+    "existing_conventional_platforms": {
+      "gate_ids": [
+        "F01",
+        "F02",
+        "F03",
+        "S01",
+        "S02",
+        "R03"
+      ],
+      "test_ids": [
+        "Q-F01",
+        "Q-F02",
+        "Q-F03",
+        "Q-S01",
+        "Q-S02",
+        "Q-R03"
+      ]
+    },
+    "release_artifacts_and_integration": {
+      "gate_ids": [
+        "S09",
+        "S10",
+        "L01",
+        "L02"
+      ],
+      "test_ids": [
+        "Q-S09",
+        "Q-S10",
+        "Q-L01",
+        "Q-L02"
+      ]
+    }
+  },
+  "prerequisites": {
+    "isolated_network_impairment": {
+      "path": "scripts/transport_network_lab.py",
+      "evidence": "Machine-readable owned link observation, route and treatment verification, restoration when applicable, and cleanup.",
+      "applies_to": [
+        {
+          "test_id": "Q-F02",
+          "condition": "UDP-unavailable fallback case where the Linux lab provides the treatment"
+        },
+        {
+          "test_id": "Q-F04",
+          "condition": "Primary impairment streaming case"
+        },
+        {
+          "test_id": "Q-P02",
+          "condition": "Every arm of the primary workload"
+        },
+        {
+          "test_id": "Q-P03",
+          "condition": "Primary CPU comparison references the same treated batch as Q-P02"
+        },
+        {
+          "test_id": "Q-R02",
+          "condition": "Primary impairment cancellation case"
+        },
+        {
+          "test_id": "Q-R03",
+          "condition": "Controlled link interruption and restoration case"
+        }
+      ]
+    }
+  },
+  "fixtures": {
+    "FX-LAUNCHER": {
+      "description": "Synthetic static and managed apps, launcher browser, distinct scopes, saves and supported conventional upgrade.",
+      "source_paths": [
+        "browser_tests/conftest.py",
+        "browser_tests/fixtures/notes.html",
+        "browser_tests/test_launcher_flow.py",
+        "tests/test_multiplayer_host.py",
+        "tests/test_manifest.py",
+        "tests/test_execution_approval.py"
+      ]
+    },
+    "FX-IDENTITIES": {
+      "description": "Owner, player, separate app origins and disposable grants, invitations and browser sessions. Clone state between arms.",
+      "source_paths": [
+        "tests/test_app_saves.py",
+        "tests/test_app_state_isolation.py",
+        "tests/test_public_origin.py",
+        "tests/test_origin_gate.py",
+        "tests/test_session_boundaries.py"
+      ]
+    },
+    "FX-STATIC": {
+      "description": "Deterministic engine identity, 1 MiB JSON and file workloads with byte integrity, reuse and fresh connection probes.",
+      "source_paths": [
+        "scripts/benchmark_transport.py",
+        "scripts/benchmark_transport_capacity.py",
+        "tests/test_transport_benchmark.py"
+      ]
+    },
+    "FX-MANAGED": {
+      "description": "Managed SSE, upload, short response and same-child probe, with synthetic payloads and owned child.",
+      "source_paths": [
+        "scripts/transport_benchmark_app.py",
+        "scripts/benchmark_managed_transport.py",
+        "tests/test_managed_transport_benchmark.py",
+        "tests/test_gateway_service.py"
+      ]
+    },
+    "FX-MCP": {
+      "description": "Finite JSON and synthetic scoped MCP tools, current versions, grants and dispatch counters.",
+      "source_paths": [
+        "docs/assistant.md",
+        "tests/test_assistant.py",
+        "tests/test_assistant_revocation_race.py"
+      ]
+    },
+    "FX-TLS": {
+      "description": "Private CA, distinct browser and MCP edge roles, verified clients, observed hop and provider evidence. Extend existing verified TCP fixture with pinned H3 and configured TLS profiles.",
+      "source_paths": [
+        "scripts/transport_benchmark_tls.py",
+        "tests/test_transport_benchmark_tls.py",
+        "tests/test_mtls_gateway.py",
+        "tests/test_outbound_tls.py",
+        "tests/test_host_gate.py"
+      ]
+    },
+    "FX-BROKER": {
+      "description": "Disposable supported Linux enforce profile with two-app file, storage, service and secret canaries, and broker availability controls.",
+      "source_paths": [
+        "security_tests/isolated_vm.py",
+        "tests/test_isolation_broker.py",
+        "tests/test_process_isolation_policy.py",
+        "docs/process-isolation.md",
+        "docs/operations/isolated-runner.md"
+      ]
+    },
+    "FX-BOUNDS": {
+      "description": "Existing defensive request and resource checks, extended with bounded provider conformance and owned normalized-request checks.",
+      "source_paths": [
+        "tests/test_bad_requests.py",
+        "tests/test_request_limits.py",
+        "tests/test_resource_limits.py",
+        "security_tests/resource_vm.py"
+      ]
+    },
+    "FX-RESOURCES": {
+      "description": "Live connection/stream resource and process probes with ownership, counters, queue observations and independent cleanup verification.",
+      "source_paths": [
+        "scripts/benchmark_transport_capacity.py",
+        "tests/test_transport_capacity_benchmark.py",
+        "tests/test_lifecycle.py"
+      ]
+    },
+    "FX-LIFECYCLE": {
+      "description": "Fixture-owned execution effect ledger, scoped process control and declared failure schedule extended from existing session and drain probes.",
+      "source_paths": [
+        "scripts/benchmark_transport_capacity.py",
+        "tests/test_gateway_service.py",
+        "tests/test_process_boundaries.py",
+        "tests/test_lifecycle.py"
+      ]
+    },
+    "FX-RELEASE": {
+      "description": "Existing pinned CI, release smoke and lock/provenance evidence plus versioned candidate build manifests per platform and provider.",
+      "source_paths": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/security-isolation.yml",
+        "scripts/release_smoke.py",
+        "docs/release-testing.md",
+        "docs/release-inputs.md",
+        "tests/test_signed_releases.py",
+        "tests/test_locked_install.py"
+      ]
+    },
+    "FX-CONSUMER": {
+      "description": "Independent consumer built from the candidate versioned interface with FastAPI retained. Derive assertions from existing engine behavior.",
+      "source_paths": [
+        "engine.py",
+        "tests/test_api.py",
+        "tests/test_gateway_service.py"
+      ]
+    }
+  },
+  "cell_receipt": {
+    "required_fields": [
+      "run_id",
+      "test_id",
+      "gate_id",
+      "lane_id",
+      "cohort_id",
+      "status",
+      "reason",
+      "evidence"
+    ],
+    "status_precedence": [
+      "FAIL",
+      "BLOCKED",
+      "NOT TESTED",
+      "PASS"
+    ]
+  },
+  "checks": [
+    {
+      "test_id": "Q-F01",
+      "gate_id": "F01",
+      "initial_status": "NOT TESTED",
+      "title": "Launcher and app parity",
+      "lane_ids": [
+        "each_required_native_platform",
+        "existing_conventional_platforms"
+      ],
+      "threat_ids": [
+        "T03"
+      ],
+      "fixture_ids": [
+        "FX-LAUNCHER",
+        "FX-IDENTITIES",
+        "FX-MANAGED"
+      ],
+      "assertions": [
+        "Launcher owner and granted player, declared manifests and app origins, normal approval and managed session reuse",
+        "Static and managed app content, saves across reopen/restart, uploads and supported conventional WebSocket behavior"
+      ],
+      "evidence": [
+        "Browser workflow and protocol evidence, verified status and payload digests, approval and save outcomes"
+      ]
+    },
+    {
+      "test_id": "Q-F02",
+      "gate_id": "F02",
+      "initial_status": "NOT TESTED",
+      "title": "HTTP negotiation and fallback",
+      "lane_ids": [
+        "each_required_native_platform",
+        "existing_conventional_platforms"
+      ],
+      "threat_ids": [
+        "T09"
+      ],
+      "fixture_ids": [
+        "FX-LAUNCHER",
+        "FX-TLS",
+        "FX-STATIC"
+      ],
+      "assertions": [
+        "Pinned Chromium and independent pinned CLI verify actual native H3 ALPN and ordinary request parity",
+        "Verify H1 and advertised H2 under disabled H3, cleared or expired advertisement, and UDP unavailable. Record H3-only unavailability and ordinary verified TCP fallback"
+      ],
+      "evidence": [
+        "Client and boundary negotiation, normal response outcome, route and fallback observations"
+      ]
+    },
+    {
+      "test_id": "Q-F03",
+      "gate_id": "F03",
+      "initial_status": "NOT TESTED",
+      "title": "Existing MCP client and finite JSON parity",
+      "lane_ids": [
+        "each_required_native_platform",
+        "existing_conventional_platforms"
+      ],
+      "threat_ids": [
+        "T06"
+      ],
+      "fixture_ids": [
+        "FX-MCP",
+        "FX-IDENTITIES"
+      ],
+      "assertions": [
+        "Initialize and exercise scoped discovery and invocation for every frozen MCP version",
+        "Verify finite JSON, authorized dispatch, normal permission refusals and protocol error parity"
+      ],
+      "evidence": [
+        "Version and transport by client, response outcomes, scoped effects and dispatch counters"
+      ]
+    },
+    {
+      "test_id": "Q-F04",
+      "gate_id": "F04",
+      "initial_status": "NOT TESTED",
+      "title": "Managed stream and upload behavior",
+      "lane_ids": [
+        "each_required_native_platform"
+      ],
+      "threat_ids": [
+        "T14"
+      ],
+      "fixture_ids": [
+        "FX-MANAGED",
+        "FX-LIFECYCLE"
+      ],
+      "assertions": [
+        "Verify first SSE event, pacing, event order and payload integrity through the normal request path, including primary impairment in the reference context",
+        "Observe cancellation, intact sibling or subsequent authorized work and upload integrity"
+      ],
+      "evidence": [
+        "First-event and event cadence timings, event and upload byte counts/digests, cancellation and subsequent result"
+      ]
+    },
+    {
+      "test_id": "Q-S01",
+      "gate_id": "S01",
+      "initial_status": "NOT TESTED",
+      "title": "Listener and backhaul boundary",
+      "lane_ids": [
+        "each_required_native_platform",
+        "each_distinct_listener_provider_or_backhaul_profile",
+        "existing_conventional_platforms"
+      ],
+      "threat_ids": [
+        "T01"
+      ],
+      "fixture_ids": [
+        "FX-IDENTITIES",
+        "FX-TLS"
+      ],
+      "assertions": [
+        "Verify expected roles and scope of listener and private backhaul",
+        "Authorized scheme, authority and identity survive to the receiving hop. Client without the required hop identity or role receives ordinary refusal"
+      ],
+      "evidence": [
+        "Role aliases, listener and intended route, permitted and refused outcomes, canonical hop metadata"
+      ]
+    },
+    {
+      "test_id": "Q-S02",
+      "gate_id": "S02",
+      "initial_status": "NOT TESTED",
+      "title": "Browser and machine authorization",
+      "lane_ids": [
+        "each_required_native_platform",
+        "existing_conventional_platforms"
+      ],
+      "threat_ids": [
+        "T01",
+        "T02",
+        "T03",
+        "T06"
+      ],
+      "fixture_ids": [
+        "FX-IDENTITIES",
+        "FX-MCP"
+      ],
+      "assertions": [
+        "Exercise granted and refused requests across two principals and exact app origins",
+        "Verify current grant, role, scope and revocation, including a fixture-controlled in-flight body"
+      ],
+      "evidence": [
+        "Declared policy, observed allow/refuse results and dispatch/effect count"
+      ]
+    },
+    {
+      "test_id": "Q-S03",
+      "gate_id": "S03",
+      "initial_status": "NOT TESTED",
+      "title": "Public-role MCP authorization",
+      "lane_ids": [
+        "linux_enforce_and_public_identity_profiles"
+      ],
+      "threat_ids": [
+        "T02",
+        "T06"
+      ],
+      "fixture_ids": [
+        "FX-MCP",
+        "FX-TLS",
+        "FX-IDENTITIES"
+      ],
+      "assertions": [
+        "Public lab edge requires both valid MCP mTLS role and bearer, plus app and tool grants separately",
+        "Verify allowed call, missing or wrong role, missing bearer, insufficient scope, revoke-before-dispatch and least privilege under untrusted model text"
+      ],
+      "evidence": [
+        "Verified role and bearer state aliases, scope outcome and dispatch count"
+      ]
+    },
+    {
+      "test_id": "Q-S04",
+      "gate_id": "S04",
+      "initial_status": "NOT TESTED",
+      "title": "Broker enforcement and separation",
+      "lane_ids": [
+        "linux_enforce_and_public_identity_profiles"
+      ],
+      "threat_ids": [
+        "T03",
+        "T04",
+        "T05",
+        "T11"
+      ],
+      "fixture_ids": [
+        "FX-BROKER",
+        "FX-IDENTITIES"
+      ],
+      "assertions": [
+        "Two apps and two principals verify state/filesystem, approval, process ownership, service/egress and secret separation using safe canaries",
+        "Require supported enforce mode and verify clean refusal when the broker is unavailable"
+      ],
+      "evidence": [
+        "Effective broker mode, canary allow/refuse outcomes, dispatch and isolation ledger"
+      ]
+    },
+    {
+      "test_id": "Q-S05",
+      "gate_id": "S05",
+      "initial_status": "NOT TESTED",
+      "title": "Verified TLS policy and interop",
+      "lane_ids": [
+        "each_required_native_platform",
+        "each_distinct_listener_provider_or_backhaul_profile"
+      ],
+      "threat_ids": [
+        "T07",
+        "T08"
+      ],
+      "fixture_ids": [
+        "FX-TLS"
+      ],
+      "assertions": [
+        "Observe actual per-hop verification, certificate role, TLS, ALPN and named group in configured compatibility and hybrid-required modes",
+        "Standard X25519MLKEM768 on a claimed hybrid-required hop, classical-only client refusal there and verified compatibility where permitted. Any fallback preserves the applied policy"
+      ],
+      "evidence": [
+        "Effective provider/client versions and policy, actual negotiated metadata, accepted/refused identity and route"
+      ]
+    },
+    {
+      "test_id": "Q-S06",
+      "gate_id": "S06",
+      "initial_status": "NOT TESTED",
+      "title": "Early-data policy and authorized reconnect",
+      "lane_ids": [
+        "each_required_native_platform",
+        "each_distinct_listener_provider_or_backhaul_profile"
+      ],
+      "threat_ids": [
+        "T08"
+      ],
+      "fixture_ids": [
+        "FX-TLS",
+        "FX-IDENTITIES",
+        "FX-LIFECYCLE"
+      ],
+      "assertions": [
+        "Verify early data disabled using effective policy and maintained conformance",
+        "Normal reconnect or supported migration preserves or re-establishes scope. Correlate supported retry with one authorized effect"
+      ],
+      "evidence": [
+        "Effective policy and conformance receipt, reconnect/migration outcome, identity aliases and effect count"
+      ]
+    },
+    {
+      "test_id": "Q-S07",
+      "gate_id": "S07",
+      "initial_status": "NOT TESTED",
+      "title": "Request normalization and conformance",
+      "lane_ids": [
+        "each_distinct_listener_provider_or_backhaul_profile"
+      ],
+      "threat_ids": [
+        "T09"
+      ],
+      "fixture_ids": [
+        "FX-BOUNDS",
+        "FX-TLS"
+      ],
+      "assertions": [
+        "Confirm canonical request metadata, supported headers and equivalent budgets and refusal through actual adapter paths",
+        "Use maintained conformance for protocol errors and stream termination. Bound offline robustness checks to owned normalization and validation with synthetic inputs"
+      ],
+      "evidence": [
+        "Provider suite identity and results, application allowance/refusal and dispatch counts, bounded robustness manifest and outcomes"
+      ]
+    },
+    {
+      "test_id": "Q-S08",
+      "gate_id": "S08",
+      "initial_status": "NOT TESTED",
+      "title": "Provider and admission budget conformance",
+      "lane_ids": [
+        "each_distinct_listener_provider_or_backhaul_profile"
+      ],
+      "threat_ids": [
+        "T10"
+      ],
+      "fixture_ids": [
+        "FX-BOUNDS",
+        "FX-RESOURCES",
+        "FX-TLS"
+      ],
+      "assertions": [
+        "Verify maintained provider address-validation and anti-amplification conformance",
+        "Exercise bounded ordinary work at effective handshake, idle, identity, app, connection, stream and byte limits. Verify refusal/backpressure, permitted work and cleanup"
+      ],
+      "evidence": [
+        "Provider conformance and configuration, limits, live request/buffer counters and resource cleanup ledger"
+      ]
+    },
+    {
+      "test_id": "Q-S09",
+      "gate_id": "S09",
+      "initial_status": "NOT TESTED",
+      "title": "Evidence redaction",
+      "lane_ids": [
+        "linux_enforce_and_public_identity_profiles",
+        "release_artifacts_and_integration"
+      ],
+      "threat_ids": [
+        "T05",
+        "T12"
+      ],
+      "fixture_ids": [
+        "FX-IDENTITIES",
+        "FX-MANAGED",
+        "FX-RELEASE"
+      ],
+      "assertions": [
+        "Scan each affected hop and artifact with synthetic redaction canaries",
+        "Verify bounded public TLS metadata and correlation fields across success and failure"
+      ],
+      "evidence": [
+        "Canary scan counts, artifacts reviewed and sanitized schema/metadata evidence"
+      ]
+    },
+    {
+      "test_id": "Q-S10",
+      "gate_id": "S10",
+      "initial_status": "NOT TESTED",
+      "title": "Pinning, provenance and dependency review",
+      "lane_ids": [
+        "release_artifacts_and_integration"
+      ],
+      "threat_ids": [
+        "T11"
+      ],
+      "fixture_ids": [
+        "FX-RELEASE",
+        "FX-TLS"
+      ],
+      "assertions": [
+        "Verify actual transport, provider and dependency pins against release provenance and audit scope",
+        "Record required high/critical owner dispositions and preserve failed invariant verdicts"
+      ],
+      "evidence": [
+        "Lock, source and artifact digests, advisory evidence and applicable owner disposition"
+      ]
+    },
+    {
+      "test_id": "Q-P01",
+      "gate_id": "P01",
+      "initial_status": "NOT TESTED",
+      "title": "Conventional non-regression",
+      "lane_ids": [
+        "reference_performance_and_timing"
+      ],
+      "threat_ids": [],
+      "fixture_ids": [
+        "FX-STATIC",
+        "FX-TLS",
+        "FX-RESOURCES"
+      ],
+      "assertions": [
+        "All frozen conventional cells in both candidate flag states, verified warm reuse or fresh handshakes and incumbent parity",
+        "Apply frozen paired throughput and P99 verdicts"
+      ],
+      "evidence": [
+        "Per-cell block timings, successes and body checks, verified transport, point ratios and intervals"
+      ]
+    },
+    {
+      "test_id": "Q-P02",
+      "gate_id": "P02",
+      "initial_status": "NOT TESTED",
+      "title": "Primary managed mixed workload",
+      "lane_ids": [
+        "reference_performance_and_timing"
+      ],
+      "threat_ids": [],
+      "fixture_ids": [
+        "FX-MANAGED",
+        "FX-TLS",
+        "FX-RESOURCES"
+      ],
+      "assertions": [
+        "Complete paired eight-epoch schedule at frozen impairment with verified connection allocation, overlap and integrity",
+        "Apply frozen P95 rules against both secured incumbent and H3 proxy with error overrides"
+      ],
+      "evidence": [
+        "Impairment and protocol receipts, scheduled/issued/completed events and timings, overlap, content digests, ratios and intervals"
+      ]
+    },
+    {
+      "test_id": "Q-P03",
+      "gate_id": "P03",
+      "initial_status": "NOT TESTED",
+      "title": "Process-stack CPU efficiency",
+      "lane_ids": [
+        "reference_performance_and_timing"
+      ],
+      "threat_ids": [],
+      "fixture_ids": [
+        "FX-STATIC",
+        "FX-MANAGED",
+        "FX-RESOURCES"
+      ],
+      "assertions": [
+        "Sum required engine, edge and app CPU in required conventional cells and both primary comparisons, normalized by frozen successful work",
+        "Apply frozen CPU CI bound with verified counters and resolution"
+      ],
+      "evidence": [
+        "Per-process counter deltas, timing window and denominator, ratios and intervals"
+      ]
+    },
+    {
+      "test_id": "Q-P04",
+      "gate_id": "P04",
+      "initial_status": "NOT TESTED",
+      "title": "Sustained mixed-transport capacity and memory",
+      "lane_ids": [
+        "reference_performance_and_timing"
+      ],
+      "threat_ids": [
+        "T10"
+      ],
+      "fixture_ids": [
+        "FX-MANAGED",
+        "FX-BOUNDS",
+        "FX-RESOURCES"
+      ],
+      "assertions": [
+        "Run frozen mixed-transport sustained workload and matching control pressure through warmup, plateau and cleanup",
+        "Verify RSS growth per component and summed, live connection/stream resources, adapter/transport/kernel buffering and predictable bounded overload"
+      ],
+      "evidence": [
+        "Offered/observed load and outcomes by lane, memory windows and live resource/queue counters, recovery and cleanup"
+      ]
+    },
+    {
+      "test_id": "Q-P05",
+      "gate_id": "P05",
+      "initial_status": "NOT TESTED",
+      "title": "Workload evidence quality and parity",
+      "lane_ids": [
+        "reference_performance_and_timing"
+      ],
+      "threat_ids": [
+        "T10"
+      ],
+      "fixture_ids": [
+        "FX-STATIC",
+        "FX-MANAGED",
+        "FX-MCP",
+        "FX-RESOURCES"
+      ],
+      "assertions": [
+        "Record appropriate latency, throughput, integrity, confidence and missing data for static, upload, SSE, mixed-session and MCP",
+        "Verify complete outcome denominators, payload integrity and parity"
+      ],
+      "evidence": [
+        "Redacted workload receipts with quantiles or null and sample counts, expected/observed digests, errors and confidence"
+      ]
+    },
+    {
+      "test_id": "Q-R01",
+      "gate_id": "R01",
+      "initial_status": "NOT TESTED",
+      "title": "State-changing outcome under lost acknowledgement and retry",
+      "lane_ids": [
+        "linux_enforce_and_public_identity_profiles"
+      ],
+      "threat_ids": [
+        "T08",
+        "T13"
+      ],
+      "fixture_ids": [
+        "FX-LIFECYCLE",
+        "FX-MANAGED",
+        "FX-MCP"
+      ],
+      "assertions": [
+        "Verify scoped idempotency and one authorized outcome where supported under normal retry after lost acknowledgement",
+        "Exercise concurrent completion and cancellation and show explicit terminal/uncertain outcomes where required"
+      ],
+      "evidence": [
+        "Predeclared timeline, operation outcome, effect counts and cleanup"
+      ]
+    },
+    {
+      "test_id": "Q-R02",
+      "gate_id": "R02",
+      "initial_status": "NOT TESTED",
+      "title": "Upstream cancellation and reclamation",
+      "lane_ids": [
+        "reference_performance_and_timing",
+        "each_required_native_platform"
+      ],
+      "threat_ids": [
+        "T10",
+        "T14"
+      ],
+      "fixture_ids": [
+        "FX-MANAGED",
+        "FX-LIFECYCLE",
+        "FX-RESOURCES"
+      ],
+      "assertions": [
+        "Cancel one active stream while a sibling succeeds. Observe upstream cancellation before lease teardown and preserve supported healthy child",
+        "Verify reference cancellation and reclamation bounds on loopback and under primary impairment. Check outcome and cleanup on each native lane"
+      ],
+      "evidence": [
+        "Causally ordered cancellation and lease events, child identity alias, sample count, P95, sibling outcome and cleanup"
+      ]
+    },
+    {
+      "test_id": "Q-R03",
+      "gate_id": "R03",
+      "initial_status": "NOT TESTED",
+      "title": "Reconnect, failure and active graceful drain",
+      "lane_ids": [
+        "reference_performance_and_timing",
+        "each_required_native_platform",
+        "linux_enforce_and_public_identity_profiles",
+        "existing_conventional_platforms"
+      ],
+      "threat_ids": [
+        "T13",
+        "T14"
+      ],
+      "fixture_ids": [
+        "FX-MANAGED",
+        "FX-LIFECYCLE",
+        "FX-RESOURCES"
+      ],
+      "assertions": [
+        "Fresh reconnect after link restoration with same-child proof where supported",
+        "Exercise managed app failure, transport runtime failure and execution runtime restart in applicable profiles. Verify supported recovery or explicit loss/uncertainty",
+        "Graceful shutdown with active finite stream, complete delivery, required process exit and no owned resources left"
+      ],
+      "evidence": [
+        "Link, recovery and drain timeline, outcomes and side effects, final resource inventory"
+      ]
+    },
+    {
+      "test_id": "Q-L01",
+      "gate_id": "L01",
+      "initial_status": "NOT TESTED",
+      "title": "Platform and client evidence",
+      "lane_ids": [
+        "release_artifacts_and_integration"
+      ],
+      "threat_ids": [],
+      "fixture_ids": [
+        "FX-RELEASE",
+        "FX-LAUNCHER",
+        "FX-TLS"
+      ],
+      "assertions": [
+        "Collect reproducible receipts for frozen native and compatibility platforms and required clients, preserving existing CI",
+        "Record optional native Windows/WSL result and evidence from each corresponding real device before a mobile claim"
+      ],
+      "evidence": [
+        "Platform, image or device, versions, artifact hashes, relevant receipts and support exclusion records"
+      ]
+    },
+    {
+      "test_id": "Q-L02",
+      "gate_id": "L02",
+      "initial_status": "NOT TESTED",
+      "title": "Independent versioned transport consumer",
+      "lane_ids": [
+        "release_artifacts_and_integration"
+      ],
+      "threat_ids": [],
+      "fixture_ids": [
+        "FX-CONSUMER",
+        "FX-LIFECYCLE"
+      ],
+      "assertions": [
+        "Independent consumer exercises request, response, cancellation and version behavior with a retained FastAPI runtime",
+        "Document reviewed incremental reuse boundary"
+      ],
+      "evidence": [
+        "Interface version, independent fixture build and run, outcome and documented scope"
+      ]
+    },
+    {
+      "test_id": "Q-O01",
+      "gate_id": "O01",
+      "initial_status": "NOT TESTED",
+      "title": "Independent disable and rollback",
+      "lane_ids": [
+        "each_distinct_listener_provider_or_backhaul_profile"
+      ],
+      "threat_ids": [
+        "T14"
+      ],
+      "fixture_ids": [
+        "FX-LAUNCHER",
+        "FX-TLS",
+        "FX-LIFECYCLE",
+        "FX-RESOURCES"
+      ],
+      "assertions": [
+        "Prove listener and advertisement default off and can be independently disabled",
+        "Rehearse held advertisement and fresh clients, verify bounded rollback timing, verified conventional recovery, preserved state and drained cleanup"
+      ],
+      "evidence": [
+        "Flag/advertisement observations, rollback timeline, state and grant parity, verified client and cleanup outcomes"
+      ]
+    }
+  ]
+}

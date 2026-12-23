@@ -278,20 +278,23 @@ async def lifespan(_: FastAPI):
         else:
             print("            warning: APP_ENGINE_PUBLIC_APPS is not set, so every app in the collection is listed; each one needs its own name in the certificate.", flush=True)
         _audit.record("engine.start", origin=_PUBLIC.origin, layout=_PUBLIC.layout)
-    await _app_runtime.start()
-    if _atrium_status_probe is not None:
-        _atrium_status_probe.start()
-    yield
-    if _atrium_status_probe is not None:
-        await _atrium_status_probe.close()
-    await _app_runtime.close(5.0)
-    if _proxy and not _proxy.is_closed:
-        await _proxy.aclose()
-    await _ollama_manager.close()
-    await _multiplayer.close()
-    await _store_bridge.close()
-    if _speech:
-        await _speech.close()
+    try:
+        await _app_runtime.start()
+        if _atrium_status_probe is not None:
+            _atrium_status_probe.start()
+        yield
+    finally:
+        # A failed or cancelled startup can already own recovered or autostarted work.
+        if _atrium_status_probe is not None:
+            await _atrium_status_probe.close()
+        await _app_runtime.close(5.0)
+        if _proxy and not _proxy.is_closed:
+            await _proxy.aclose()
+        await _ollama_manager.close()
+        await _multiplayer.close()
+        await _store_bridge.close()
+        if _speech:
+            await _speech.close()
 
 
 # No /docs, /redoc or /openapi.json: nothing uses them, and they hand anyone who

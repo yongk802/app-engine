@@ -93,6 +93,10 @@ func newBridge(target *url.URL, generation string, advertise bool, port int, tra
 			http.Error(w, "edge busy", http.StatusServiceUnavailable)
 			return
 		}
+		if req.ProtoMajor == 1 && req.Body != nil && req.Body != http.NoBody {
+			// Send early application responses before discarding unread body bytes.
+			_ = http.NewResponseController(w).EnableFullDuplex()
+		}
 		proxy.ServeHTTP(edgeResponse{ResponseWriter: w}, req)
 	})
 }

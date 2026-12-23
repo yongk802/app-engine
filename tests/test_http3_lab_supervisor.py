@@ -142,3 +142,42 @@ async def test_child_observes_eof_before_backend_shutdown(tmp_path, capsys):
     finally:
         stop.set()
         await asyncio.wait_for(work, timeout=3)
+
+
+@pytest.mark.asyncio
+async def test_signal_during_backend_startup_allows_lifespan_shutdown(tmp_path):
+    entered = asyncio.Event()
+    complete_startup = asyncio.Event()
+    stop = asyncio.Event()
+    closed = asyncio.Event()
+
+    class Backend:
+        started = False
+        should_exit = False
+
+        async def serve(self, sockets):
+            entered.set()
+            try:
+                await complete_startup.wait()
+                self.started = True
+                assert self.should_exit
+            finally:
+                if self.started:
+                    closed.set()
+
+    server = Backend()
+    launch = asyncio.create_task(_supervise(server, object(), tmp_path / "unused-edge", {}, 0, stop, 1))
+    try:
+        await asyncio.wait_for(entered.wait(), timeout=3)
+        stop.set()
+        async def wait_for_shutdown_request():
+            while not server.should_exit:
+                await asyncio.sleep(.01)
+
+        await asyncio.wait_for(wait_for_shutdown_request(), timeout=3)
+        assert not launch.done()
+    finally:
+        complete_startup.set()
+        await asyncio.wait_for(launch, timeout=3)
+
+    assert closed.is_set()

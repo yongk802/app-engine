@@ -124,18 +124,26 @@ def verified(sample: dict, version: str) -> bool:
     return (sample["exit"], sample["status"], sample["version"], sample["tls_verify_result"]) == (0, 200, version, 0)
 
 
-def early_http1_response(port: int, tls: ssl.SSLContext | None = None) -> int:
+def early_http1_response(port: int, tls: ssl.SSLContext | None = None, *, expect: bool) -> int:
     connection = (http.client.HTTPSConnection(LOOPBACK, port, timeout=2, context=tls) if tls else
                   http.client.HTTPConnection(LOOPBACK, port, timeout=2))
     try:
         # A sender that has only begun its body can still receive the method rejection.
         connection.putrequest("POST", "/api/engine")
         connection.putheader("Content-Length", "4096")
-        connection.putheader("Expect", "100-continue")
-        connection.endheaders()
+        if expect:
+            connection.putheader("Expect", "100-continue")
+        connection.endheaders(None if expect else b"disposable upload prefix")
         return connection.getresponse().status
     finally:
         connection.close()
+
+
+def early_http1_responses(port: int, tls: ssl.SSLContext | None = None) -> dict:
+    return {
+        "expect_continue": early_http1_response(port, tls, expect=True),
+        "partially_sent": early_http1_response(port, tls, expect=False),
+    }
 
 
 def backhaul_requires_client(port: int) -> dict:
@@ -329,8 +337,8 @@ def verify(root: Path, args: argparse.Namespace, report: dict) -> None:
         for key, version in [("h3", "3"), ("h2", "2"), ("h1", "1.1")]:
             managed.require(verified(native[key], version), f"could not verify {key} with independent curl")
         managed.require(native["h2"]["alt_svc"] == f'h3=":{port}"; ma=60', "unexpected H3 advertisement")
-        native["http1_early_rejection_status"] = early_http1_response(port, tls)
-        managed.require(native["http1_early_rejection_status"] == 405,
+        rejected = native["http1_early_rejection"] = early_http1_responses(port, tls)
+        managed.require(all(status == 405 for status in rejected.values()),
                         "Go edge did not deliver the application's early HTTP/1.1 response")
         managed.require("h3" in cache.read_text(), "client did not cache H3 advertisement")
         with block_udp(port):
@@ -371,13 +379,13 @@ def verify(root: Path, args: argparse.Namespace, report: dict) -> None:
             fresh = probe(ca, port, "--http1.1")
             managed.require(verified(fresh, "1.1"), "fresh TCP client could not reach the restored service")
             asyncio.run(verify_state(port, tls, key))
-            control_status = early_http1_response(conventional_port)
-            managed.require(control_status == native["http1_early_rejection_status"],
+            control_status = early_http1_responses(conventional_port)
+            managed.require(control_status == native["http1_early_rejection"],
                             "Go and direct Uvicorn returned different HTTP/1.1 method rejections")
             report["rollback"] = {"same_https_origin": True, "cached_client": https, "fresh_client": fresh, "version": version,
                                   "cached_alternative_cleared": True, "saved_app_state": True,
                                   "standalone_launch_reapproved": True,
-                                  "direct_http1_early_rejection_status": control_status,
+                                  "direct_http1_early_rejection": control_status,
                                   "scoped_key_and_revocation": True,
                                   "elapsed_seconds": time.monotonic() - rollback_start}
             managed.require(report["rollback"]["elapsed_seconds"] <= 120, "conventional rollback exceeded 120 seconds")

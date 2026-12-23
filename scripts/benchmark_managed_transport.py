@@ -401,7 +401,12 @@ class ManagedBenchmark:
                                                      event_bytes=SLOW_EVENT_BYTES, slow_read_ms=self.args.slow_read_ms)
             trial["concurrent_streams"] = await self.concurrent_streams(sessions)
             trial["mixed"] = await self.mixed(sessions)
-            trial["cancellation"] = await self.cancellation(cold, repetition, pid)
+            try:
+                trial["cancellation"] = await self.cancellation(cold, repetition, pid)
+            except (BenchmarkError, TimeoutError, httpx.RequestError) as exc:
+                if not getattr(self.args, "keep_cancellation_failure", False):
+                    raise
+                trial["cancellation"] = {"error": type(exc).__name__}
             trial["mcp"]["invocation"] = await self.mcp_invocation()
         finally:
             trial["cleanup"] = await self.release_sessions(sessions, pid)

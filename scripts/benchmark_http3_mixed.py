@@ -112,6 +112,8 @@ async def _short(client, headers, session, receipt, elapsed) -> None:
         receipt["complete_ms"] = elapsed()
         _checked(response, receipt)
         require(response.json() == {"ok": True}, "short response mismatch")
+        if timing := response.extensions.get("curl_timing"):
+            receipt["curl"] = timing.copy()
     except (httpx.HTTPError, RuntimeError, ValueError) as exc:
         receipt["error"] = _error(exc)
     receipt.setdefault("complete_ms", elapsed())
@@ -161,7 +163,9 @@ def _overlap(streams: list[dict], upload: dict, shorts: list[dict]) -> dict:
             and counts["issued_requests"] >= MIN_OVERLAPPING_ISSUES}
 
 
-async def _epoch(clients, headers, sessions, index: int, elapsed: Callable[[], float]) -> dict:
+async def _epoch(
+    clients, headers, sessions, index: int, elapsed: Callable[[], float], upload_client: httpx.AsyncClient | None,
+) -> dict:
     records = [{"request_index": short_id, "session_index": short_id % SESSIONS, "error": "not scheduled"}
                for short_id in range(SHORT_REQUESTS)]
     ready = [asyncio.Event() for _ in clients]
@@ -176,7 +180,7 @@ async def _epoch(clients, headers, sessions, index: int, elapsed: Callable[[], f
             upload = {"session_index": upload_session, "chunk_send_ms": [], "error": "SSE first event unavailable"}
         else:
             upload_task = asyncio.create_task(_upload(
-                clients[upload_session], headers, sessions[upload_session], upload_session, started, elapsed,
+                upload_client or clients[upload_session], headers, sessions[upload_session], upload_session, started, elapsed,
             ))
             tasks.append(upload_task)
             await started.wait()
@@ -197,6 +201,7 @@ async def _epoch(clients, headers, sessions, index: int, elapsed: Callable[[], f
 
 async def primary(
     suite: ManagedBenchmark, session_clients: Sequence[httpx.AsyncClient], sessions: Sequence[dict],
+    *, upload_client: httpx.AsyncClient | None = None,
 ) -> dict:
     """Run the eight epochs after the caller validates and primes the frontend paths."""
     require(len(session_clients) == SESSIONS and len({id(client) for client in session_clients}) == SESSIONS,
@@ -211,7 +216,7 @@ async def primary(
         def elapsed(epoch_start: int = epoch_start) -> float:
             return (time.monotonic_ns() - epoch_start) / 1e6
 
-        epoch = await _epoch(session_clients, suite.app_headers, sessions, index, elapsed)
+        epoch = await _epoch(session_clients, suite.app_headers, sessions, index, elapsed, upload_client)
         epochs.append({**epoch, "start_offset_ms": (epoch_start - started) / 1e6, "duration_ms": elapsed()})
     finished = time.monotonic_ns()
     latencies = [item["latency_ms"] for epoch in epochs for item in epoch["short_requests"] if item["error"] is None]

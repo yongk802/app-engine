@@ -207,6 +207,9 @@ class CurlTransport(httpx.AsyncBaseTransport):
             self.new_connections += connects
             transfer.timing.update(
                 new_connections=connects,
+                queue_ms=handle.getinfo(pycurl.QUEUE_TIME_T) / 1000,
+                pretransfer_ms=handle.getinfo(pycurl.PRETRANSFER_TIME_T) / 1000,
+                starttransfer_ms=handle.getinfo(pycurl.STARTTRANSFER_TIME_T) / 1000,
                 connect_ms=handle.getinfo(pycurl.CONNECT_TIME) * 1000,
                 secure_ms=max(0, handle.getinfo(pycurl.APPCONNECT_TIME) - handle.getinfo(pycurl.CONNECT_TIME)) * 1000,
             )

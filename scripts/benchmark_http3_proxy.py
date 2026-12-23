@@ -15,6 +15,7 @@ import sys
 import threading
 import time
 from contextlib import AsyncExitStack, ExitStack, contextmanager
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -28,10 +29,44 @@ from transport_benchmark_tls import _make_certificate, _nginx_config
 PINNED_ENGINE = "1d0b1a9e606b6025f9ea930b3b681e81ec1ea445"
 INCUMBENT = Path("/opt/app-engine-incumbent")
 ROOT = Path("/tmp/http3-proxy-control")
+IMPORT_VERSION = ROOT / "in-process-version.txt"
 PAYLOAD_BYTES = 1024 * 1024
 PORTS = {"nginx_h1": 19443, "caddy_h2": 18443, "caddy_h3": 18443}
 PROTOCOLS = {"nginx_h1": "HTTP/1.1", "caddy_h2": "HTTP/2", "caddy_h3": "HTTP/3"}
-CURL_FLAGS = {"nginx_h1": "--http1.1", "caddy_h2": "--http2", "caddy_h3": "--http3-only"}
+
+CONTROL_ARMS = tuple(PORTS)
+NATIVE_ARMS = ("python_h3", "go_h3", "rust_h3")
+PORTS.update(python_h3=22443, go_h3=20443, rust_h3=21443, uvicorn_h1=19777)
+PROTOCOLS.update(dict.fromkeys(NATIVE_ARMS, "HTTP/3"), uvicorn_h1="HTTP/1.1")
+CURL_FLAGS = {"HTTP/1.1": "--http1.1", "HTTP/2": "--http2", "HTTP/3": "--http3-only"}
+
+
+@dataclass(frozen=True)
+class CandidateSpec:
+    process: str
+    command: list[str]
+    ready_protocol: str
+    upstream: str | None
+
+
+def candidate_spec(arm: str, address: str, engine_port: int | None) -> CandidateSpec:
+    if arm in {"uvicorn_h1", "python_h3"} and address != "127.0.0.1":
+        raise ValueError("in-process engine trials require a real loopback listener")
+    listen = f"{address}:{PORTS[arm]}"
+    if arm == "uvicorn_h1":
+        return CandidateSpec("uvicorn", [sys.executable, str(INCUMBENT / "engine.py")], "1.1", None)
+    if arm == "python_h3":
+        runner = Path(__file__).with_name("hypercorn_candidate.py")
+        return CandidateSpec("hypercorn", [sys.executable, str(runner), "--listen", listen], "3", None)
+    if engine_port is None:
+        raise ValueError("bridged candidate needs the loopback engine port")
+    upstream = f"127.0.0.1:{engine_port}"
+    binary = {"go_h3": "app-engine-go-h3", "rust_h3": "app-engine-h3-rust-lab"}[arm]
+    return CandidateSpec(arm, [
+        binary, "--listen", listen, "--upstream", upstream,
+        "--cert", str(ROOT / "server.pem"), "--key", str(ROOT / "server.key"),
+    ], "3", upstream)
+
 
 
 def caddy_config(address: str, port: int, engine_port: int, prefix: Path) -> dict:
@@ -75,52 +110,80 @@ def service(stack: ExitStack, name: str, argv: list[str], *, env: dict | None = 
                 process.wait()
 
 
-def serve(address: str) -> None:
+def start_engine(stack: ExitStack, env: dict) -> tuple[subprocess.Popen, int, str]:
+    engine, log = stack.enter_context(service(
+        stack, "uvicorn", [sys.executable, str(INCUMBENT / "engine.py")], env=env,
+    ))
+    port, version = direct.wait_for_engine(engine, log)
+    return engine, port, version
+
+
+def start_controls(stack: ExitStack, address: str, engine_port: int) -> tuple[dict, dict]:
+    caddy = ROOT / "caddy.json"
+    caddy.write_text(json.dumps(caddy_config(address, PORTS["caddy_h3"], engine_port, ROOT)))
+    nginx = ROOT / "nginx.conf"
+    nginx_port = PORTS["nginx_h1"]
+    nginx.write_text(_nginx_config(nginx_port, engine_port).replace(
+        f"listen 127.0.0.1:{nginx_port}", f"listen {address}:{nginx_port}",
+    ))
+    edge_env = {**os.environ, "HOME": str(ROOT / "home")}
+    processes = {
+        "caddy": stack.enter_context(service(stack, "caddy", ["caddy", "run", "--config", str(caddy)], env=edge_env))[0],
+        "nginx": stack.enter_context(service(
+            stack, "nginx", ["nginx", "-p", f"{ROOT}/", "-c", str(nginx), "-e", "stderr"], env=edge_env,
+        ))[0],
+    }
+    for process, port in zip(processes.values(), (PORTS["caddy_h3"], nginx_port), strict=True):
+        wait_for_frontend(address, port, "1.1", process)
+    return processes, {"caddy": caddy.read_text(), "nginx": nginx.read_text()}
+
+
+def serve(address: str, arm: str | None = None) -> None:
     stopping = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stopping.set())
     ROOT.mkdir(mode=0o700)
     try:
-        # The engine resolves executable symlinks. Keep the BusyBox applet name explicit on Alpine.
         managed.seed_fixture(ROOT, shell=("/bin/busybox", "sh"))
         static = ROOT / "static"
         direct.seed_fixture(static, PAYLOAD_BYTES)
         (static / "apps" / direct.APP_ID).rename(ROOT / "apps" / direct.APP_ID)
         verify, cert = _make_certificate(ROOT, address)
         (ROOT / "ca.pem").write_text(ssl.DER_cert_to_PEM_cert(verify.get_ca_certs(binary_form=True)[0]))
-        env = {
-            **direct.engine_environment(ROOT), "APP_ENGINE_TRUST_PROXY": "1",
-            "APP_ENGINE_PROCESS_ISOLATION": "legacy",
-        }
+        env = {**direct.engine_environment(ROOT), "APP_ENGINE_PROCESS_ISOLATION": "legacy"}
         with ExitStack() as stack:
-            engine, log = stack.enter_context(service(
-                stack, "uvicorn", [sys.executable, str(INCUMBENT / "engine.py")], env=env,
-            ))
-            engine_port, engine_version = direct.wait_for_engine(engine, log)
-            caddy = ROOT / "caddy.json"
-            caddy.write_text(json.dumps(caddy_config(address, PORTS["caddy_h3"], engine_port, ROOT)))
-            nginx = ROOT / "nginx.conf"
-            nginx_port = PORTS["nginx_h1"]
-            nginx.write_text(_nginx_config(nginx_port, engine_port).replace(
-                f"listen 127.0.0.1:{nginx_port}", f"listen {address}:{nginx_port}",
-            ))
-            edge_env = {**os.environ, "HOME": str(ROOT / "home")}
-            proxies = [
-                stack.enter_context(service(stack, "caddy", ["caddy", "run", "--config", str(caddy)], env=edge_env)),
-                stack.enter_context(service(
-                    stack, "nginx", ["nginx", "-p", f"{ROOT}/", "-c", str(nginx), "-e", "stderr"], env=edge_env,
-                )),
-            ]
-            wait_for_proxies(address, proxies)
+            processes = {}
+            engine_port = None
+            if arm != "python_h3":
+                env["APP_ENGINE_TRUST_PROXY"] = "0" if arm == "uvicorn_h1" else "1"
+                if arm == "uvicorn_h1":
+                    env["APP_ENGINE_PORT"] = str(PORTS[arm])
+                processes["uvicorn"], engine_port, engine_version = start_engine(stack, env)
+            if arm is None or arm in CONTROL_ARMS:
+                edges, settings = start_controls(stack, address, engine_port)
+                processes.update(edges)
+                upstream = f"127.0.0.1:{engine_port}"
+            else:
+                spec = candidate_spec(arm, address, engine_port)
+                upstream = spec.upstream
+                settings = {"argv": spec.command[1:], "process": spec.process}
+                if arm != "uvicorn_h1":
+                    child, _ = stack.enter_context(service(
+                        stack, spec.process, spec.command, env={**os.environ, **env},
+                    ))
+                    processes[spec.process] = child
+                    wait_for_frontend(address, PORTS[arm], spec.ready_protocol, child)
+                if arm == "python_h3":
+                    engine_version = IMPORT_VERSION.read_text().strip()
             ready = ROOT / "ready.tmp"
             ready.write_text(json.dumps({
-                "upstream": f"127.0.0.1:{engine_port}", "engine_version": engine_version,
+                "upstream": upstream, "engine_version": engine_version,
                 "engine_commit": (INCUMBENT / "benchmark-revision").read_text().strip(),
-                "pids": {"uvicorn": engine.pid, **dict(zip(("caddy", "nginx"), (p.pid for p, _ in proxies), strict=True))},
-                "tls": cert, "settings": {"caddy": caddy.read_text(), "nginx": nginx.read_text()},
+                "pids": {name: process.pid for name, process in processes.items()},
+                "tls": None if arm == "uvicorn_h1" else cert, "settings": settings,
             }))
             ready.rename(ROOT / "ready.json")
             while not stopping.wait(.2):
-                if engine.poll() is not None or any(p.poll() is not None for p, _ in proxies):
+                if any(p.poll() is not None for p in processes.values()):
                     raise RuntimeError("a benchmark server exited")
     except (OSError, RuntimeError, subprocess.SubprocessError, ValueError) as exc:
         (ROOT / "launch-error.txt").write_text(str(exc))
@@ -128,27 +191,29 @@ def serve(address: str) -> None:
         raise
 
 
-def wait_for_proxies(address: str, proxies: list) -> None:
-    deadline = time.monotonic() + 10
-    probes = []
+def wait_for_frontend(address: str, port: int, version: str, process: subprocess.Popen) -> None:
+    deadline = time.monotonic() + 15
+    probe = {}
     while time.monotonic() < deadline:
-        for proc, log in proxies:
-            if proc.poll() is not None:
-                raise RuntimeError(f"{log.name} failed to start: {log.read_text()[-1000:]}")
-        probes = [curl_probe(address, port, "--http1.1", timeout=1) for port in set(PORTS.values())]
-        if all(verified(probe, "1.1") for probe in probes):
+        if process.poll() is not None:
+            raise RuntimeError(f"benchmark listener port {port} exited with status {process.returncode}")
+        probe = curl_probe(address, port, CURL_FLAGS[f"HTTP/{version}"], timeout=2)
+        if verified(probe, version):
             return
         time.sleep(.05)
-    raise RuntimeError(f"TLS proxy readiness timed out: {probes}")
+    raise RuntimeError(f"TLS listener {port} readiness timed out: {probe}")
 
 
-def curl_probe(address: str, port: int, option: str, *, timeout: int = 5, path: str = "/api/engine") -> dict:
+def curl_probe(
+    address: str, port: int, option: str, *, timeout: int = 5, path: str = "/api/engine",
+    secure: bool = True,
+) -> dict:
     result = subprocess.run([
         "curl", "--disable", "--noproxy", "*", "--cacert", str(ROOT / "ca.pem"),
         "--tlsv1.3", "--tls-max", "1.3", "--header", f"Host: localhost:{port}", option, "--max-time", str(timeout), "--verbose",
         "--output", "/dev/null", "--write-out",
         "%{http_version}\t%{response_code}\t%{num_connects}\t%{time_appconnect}\t%{ssl_verify_result}\t%header{alt-svc}",
-        f"https://{address}:{port}{path}",
+        f"{'https' if secure else 'http'}://{address}:{port}{path}",
     ], capture_output=True, check=False, text=True, timeout=timeout + 3)
     protocol, status, connects, secure_seconds, verify, alt_svc = result.stdout.split("\t")
     return {"exit_code": result.returncode, "http_version": protocol, "status": int(status),
@@ -159,18 +224,40 @@ def curl_probe(address: str, port: int, option: str, *, timeout: int = 5, path: 
             ]}
 
 
-def verified(probe: dict, version: str) -> bool:
+def openssl_h3_probe(address: str, port: int, *, group: str | None = None) -> dict:
+    """Observe public handshake metadata using the Alpine OpenSSL QUIC client."""
+    argv = [
+        "openssl", "s_client", "-quic", "-alpn", "h3", "-brief", "-verify_return_error",
+        "-verify_ip", address, "-CAfile", str(ROOT / "ca.pem"), "-connect", f"{address}:{port}",
+    ]
+    if group:
+        argv.extend(["-groups", group])
+    try:
+        result = subprocess.run(argv, input="", text=True, capture_output=True, check=False, timeout=7)
+    except subprocess.TimeoutExpired:
+        return {"group_requested": group, "verified": False, "error": "timeout"}
+    lines = result.stdout.splitlines() + result.stderr.splitlines()
+    metadata = [line for line in lines if line.startswith((
+        "Protocol version:", "Ciphersuite:", "Verification:", "Negotiated TLS",
+        "Peer Temp Key:", "Server Temp Key:", "ALPN protocol:",
+    ))]
+    return {"group_requested": group, "exit_code": result.returncode, "metadata": metadata,
+            "verified": "Verification: OK" in metadata and "Protocol version: TLSv1.3" in metadata}
+
+
+def verified(probe: dict, version: str, *, secure: bool = True) -> bool:
     return (
         probe["exit_code"] == 0 and probe["status"] == 200 and probe["http_version"] == version
-        and probe["ssl_verify_result"] == 0 and probe["appconnect_ms"] > 0
+        and probe["ssl_verify_result"] == 0 and (probe["appconnect_ms"] > 0) == secure
     )
 
 
 def client(address: str, arm: str, connections: int, *, cold: bool = False) -> httpx.AsyncClient:
     from http3_proxy_client import CurlTransport
 
+    scheme = "http" if arm == "uvicorn_h1" else "https"
     return httpx.AsyncClient(
-        base_url=f"https://{address}:{PORTS[arm]}", headers={"Host": f"localhost:{PORTS[arm]}"}, trust_env=False,
+        base_url=f"{scheme}://{address}:{PORTS[arm]}", headers={"Host": f"localhost:{PORTS[arm]}"}, trust_env=False,
         transport=CurlTransport(arm.split("_")[1], ROOT / "ca.pem", connections, cold=cold),
     )
 
@@ -269,14 +356,17 @@ async def workload(address: str, args: argparse.Namespace, receipt: dict) -> Non
         managed.require(all(cell["valid"] for cell in receipt["static"]), "a static cell failed")
 
     fixture_args = argparse.Namespace(repetitions=3, sessions=4, upload_bytes=PAYLOAD_BYTES,
-                                      event_count=12, event_interval_ms=25, slow_read_ms=40)
+                                      event_count=12, event_interval_ms=25, slow_read_ms=40,
+                                      keep_cancellation_failure=args.arm in NATIVE_ARMS)
     async with AsyncExitStack() as scope:
-        host_limit = 1 if args.arm != "nginx_h1" else 10
+        host_limit = 10 if PROTOCOLS[args.arm] == "HTTP/1.1" else 1
         edge = await scope.enter_async_context(client(address, args.arm, host_limit))
         suite = managed.ManagedBenchmark(edge, PORTS[args.arm], fixture_args, version=PROTOCOLS[args.arm])
         if args.scenario in {"clean", "smoke"}:
             managed_receipt = receipt["managed"] = {"trials": []}
             await suite.run(managed_receipt)
+            failed = sum("error" in trial["cancellation"] for trial in managed_receipt["trials"])
+            managed.require(not failed, f"managed cancellation failed in {failed} of {fixture_args.repetitions} trials")
             return
         await suite.setup_approval()
         sessions = []
@@ -286,23 +376,31 @@ async def workload(address: str, args: argparse.Namespace, receipt: dict) -> Non
                 session, _ = await suite.open_session()
                 sessions.append(session)
             pid = await suite.child_pid(sessions[0])
-            pools = [await scope.enter_async_context(client(address, args.arm, 4 if args.arm == "nginx_h1" else 1))
+            pools = [await scope.enter_async_context(client(address, args.arm, 4 if PROTOCOLS[args.arm] == "HTTP/1.1" else 1))
                      for _ in sessions]
             for pool, session in zip(pools, sessions, strict=True):
                 await managed.ManagedBenchmark(
                     pool, PORTS[args.arm], fixture_args, version=PROTOCOLS[args.arm],
                 ).child_pid(session)
+            upload_client = None
+            if args.scenario == "upload-isolated":
+                upload_client = await scope.enter_async_context(client(address, args.arm, 1))
+                await managed.ManagedBenchmark(
+                    upload_client, PORTS[args.arm], fixture_args, version=PROTOCOLS[args.arm],
+                ).child_pid(sessions[0])
+                pools.append(upload_client)
             before = [pool._transport.new_connections for pool in pools]
             cancelled_before = [pool._transport.cancelled for pool in pools]
             active_roles = {**receipt["server"]["pids"], "managed_child": pid, "client": os.getpid()}
             receipt["primary_resources"] = {"before": resources(active_roles)}
-            receipt["primary"] = await primary(suite, pools, sessions)
+            receipt["primary"] = await primary(suite, pools[:len(sessions)], sessions, upload_client=upload_client)
+            receipt["primary"]["upload_lane"] = "separate_connection" if upload_client else "session_pool"
             receipt["primary_resources"]["after"] = resources(active_roles)
             after = [pool._transport.new_connections for pool in pools]
             receipt["primary_connections"] = {"before": before, "after": after,
                                               "cancelled_before": cancelled_before,
                                               "cancelled_after": [pool._transport.cancelled for pool in pools]}
-            if args.arm != "nginx_h1":
+            if PROTOCOLS[args.arm] != "HTTP/1.1":
                 managed.require(before == after == [1] * len(pools), "mixed HTTP/2 or HTTP/3 pools reconnected")
         finally:
             receipt["cleanup"] = await suite.release_sessions(sessions, pid)
@@ -333,6 +431,7 @@ def run_client(address: str, args: argparse.Namespace) -> int:
                             "logical_cpus": os.cpu_count(),
                             "dependencies": {name: version(name) for name in (
                                 "fastapi", "starlette", "uvicorn", "httpx", "httpcore", "pycurl",
+                                *(("hypercorn", "aioquic", "pylsqpack") if args.arm == "python_h3" else ()),
                             )},
                             "curl": subprocess.check_output(["curl", "-V"], text=True),
                             "caddy": subprocess.check_output(["caddy", "version"], text=True).strip(),
@@ -359,9 +458,17 @@ def run_client(address: str, args: argparse.Namespace) -> int:
                 "UDP-blocked strict/automatic negotiation did not show verified TCP fallback",
             )
         else:
-            probe = receipt["probes"] = {"strict": curl_probe(address, port, CURL_FLAGS[args.arm])}
-            version_text = {"nginx_h1": "1.1", "caddy_h2": "2", "caddy_h3": "3"}[args.arm]
-            managed.require(verified(probe["strict"], version_text), f"failed strict HTTP/{version_text} discovery")
+            protocol = PROTOCOLS[args.arm]
+            secure = args.arm != "uvicorn_h1"
+            probe = receipt["probes"] = {"strict": curl_probe(address, port, CURL_FLAGS[protocol], secure=secure)}
+            version_text = protocol.removeprefix("HTTP/")
+            managed.require(verified(probe["strict"], version_text, secure=secure),
+                            f"failed strict HTTP/{version_text} discovery")
+            if args.scenario == "clean" and protocol == "HTTP/3":
+                probe["openssl"] = openssl_h3_probe(address, port)
+                probe["openssl_hybrid"] = openssl_h3_probe(address, port, group="X25519MLKEM768")
+                probe["tcp_h1"] = curl_probe(address, port, "--http1.1", timeout=2)
+                probe["tcp_h2"] = curl_probe(address, port, "--http2", timeout=2)
             asyncio.run(workload(address, args, receipt))
         receipt["resources"]["after"] = resources({**pids, "client": os.getpid()})
     except (RuntimeError, OSError, ValueError, AttributeError, subprocess.SubprocessError, httpx.HTTPError) as exc:
@@ -373,19 +480,22 @@ def run_client(address: str, args: argparse.Namespace) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="role", required=True)
-    subparsers.add_parser("server")
+    server = subparsers.add_parser("server")
+    server.add_argument("--arm", choices=PORTS)
     consumer = subparsers.add_parser("client")
-    consumer.add_argument("scenario", choices=("clean", "smoke", "primary", "fallback"))
+    consumer.add_argument("scenario", choices=("clean", "smoke", "primary", "fallback", "upload-isolated"))
     consumer.add_argument("arm", choices=PORTS)
     consumer.add_argument("--samples", type=int, choices=(16, 120), default=120)
     consumer.add_argument("--repetitions", type=int, choices=(1, 3), default=3)
     args = parser.parse_args()
     # The namespace lab sets these exact addresses and drops privileges before invoking either role.
     address = os.environ.get("AE_LAB_SERVER_IP")
-    if address != "192.0.2.2" or os.environ.get("AE_LAB_CLIENT_IP") != "192.0.2.1" or os.geteuid() == 0:
+    client_address = os.environ.get("AE_LAB_CLIENT_IP")
+    expected = ("127.0.0.1", "127.0.0.1") if args.arm in {"uvicorn_h1", "python_h3"} else ("192.0.2.2", "192.0.2.1")
+    if (address, client_address) != expected or os.geteuid() == 0:
         parser.error("run with an unprivileged user in the isolated App Engine network lab")
     if args.role == "server":
-        serve(address)
+        serve(address, args.arm)
         return 0
     return run_client(address, args)
 

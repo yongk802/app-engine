@@ -203,6 +203,9 @@ def wrap_asgi(app: ASGIApp, *, observe: Callable[[ExchangeObservation], None] | 
             raise InvalidTransportContext("the Phase 1 adapter requires one context producer")
         request_id = uuid4().hex
         adapted = {**scope, "extensions": {**extensions, EXTENSION: {"version": VERSION, "request_id": request_id}}}
+        if observe is None:
+            await app(adapted, receive, send)
+            return
         loop = asyncio.get_running_loop()
         count = active.get(loop, 0) + 1
         exchange = _Exchange(request_id, count, scope, receive, send)
@@ -222,10 +225,9 @@ def wrap_asgi(app: ASGIApp, *, observe: Callable[[ExchangeObservation], None] | 
                 del active[loop]
             else:
                 active[loop] -= 1
-            if observe is not None:
-                try:
-                    observe(exchange.receipt())
-                except Exception:  # noqa: BLE001 — optional observation cannot break the exchange
-                    _log.warning("ASGI exchange observer failed")
+            try:
+                observe(exchange.receipt())
+            except Exception:  # noqa: BLE001 — optional observation cannot break the exchange
+                _log.warning("ASGI exchange observer failed")
 
     return wrapped

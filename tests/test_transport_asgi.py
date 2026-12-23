@@ -112,6 +112,15 @@ async def test_non_http_scopes_pass_through_verbatim(transport, kind):
 
 
 @pytest.mark.asyncio
+async def test_context_only_adapter_leaves_provider_io_callables_in_place(transport):
+    async def app(scope, receive, send):
+        assert transport.read_context(scope).version == "1.0"
+        assert receive is send is unused
+
+    await transport.wrap_asgi(app)({"type": "http"}, unused, unused)
+
+
+@pytest.mark.asyncio
 async def test_blocked_send_does_not_pull_another_request_chunk(transport):
     entered, release = asyncio.Event(), asyncio.Event()
     bodies = iter((b"first", b"second"))
@@ -135,7 +144,7 @@ async def test_blocked_send_does_not_pull_another_request_chunk(transport):
             if not chunk["more_body"]:
                 return
 
-    task = asyncio.create_task(transport.wrap_asgi(app)({"type": "http"}, receive, send))
+    task = asyncio.create_task(transport.wrap_asgi(app, observe=lambda _receipt: None)({"type": "http"}, receive, send))
     try:
         await asyncio.wait_for(entered.wait(), timeout=1)
         assert pulls == [b"first"]

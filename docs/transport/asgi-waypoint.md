@@ -91,6 +91,10 @@ The earlier broad TLS throughput drop did not recur under controlled load. The r
 | Plaintext, 16 clients | P99 0.994 | P99 upper 1.10176 | P99 upper ≤1.10 |
 | Verified TLS, 16 clients | Throughput 1.000, CPU 1.033 | Throughput lower 0.94902, CPU upper 1.10046 | Throughput lower ≥0.95, CPU upper ≤1.10 |
 
-**Overall verdict `BLOCKED`.** The three intervals leave conventional parity unresolved. All other cells passed. The direct serving path remains the default and rollback, and the HTTP/3 dependency gate remains closed.
+**Measured verdict `BLOCKED`.** The three intervals crossed the frozen acceptance bounds. All other cells passed the benchmark criteria.
 
 Archive SHA-256 digests are `b8a5a50cb055894838568f356bc80446b7f51f173c81517e8095e8aee29e381a` for the corrected repeatability run and `86b728799bc975c7c44e90fe15351e8328fb4af2a0641f940edbf93a25a5dd7b` for the corrected full run.
+
+### Owner acceptance
+
+On 2026-12-23, the project owner accepted the three warm engine-identity cells listed above as passing for the standalone Uvicorn waypoint. That decision satisfies the performance gate for `atrium-yzhv0r.10`. The measured verdict and raw receipts remain the record of the controlled run. Subsequent transport qualification uses the frozen acceptance bounds.

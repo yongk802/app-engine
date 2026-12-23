@@ -201,7 +201,8 @@ async def connections(frontend: Frontend, pids: dict, args: argparse.Namespace, 
     }
 
 
-async def static_profile(frontend: Frontend, pids: dict, args: argparse.Namespace, report: dict) -> None:
+async def static_profile(frontend: Frontend, pids: dict, args: argparse.Namespace, report: dict,
+                         *, retain_failures: bool = False) -> None:
     report.update(trials=[], connection_resources=[])
     for repetition in range(1, args.repetitions + 1):
         for level in args.levels:
@@ -210,15 +211,35 @@ async def static_profile(frontend: Frontend, pids: dict, args: argparse.Namespac
                 for mode in modes:
                     result = await static_trial(frontend, pids, args, level, workload, mode, repetition)
                     report["trials"].append(result)
-                    managed.require(
-                        not result["summary"]["errors"] and not result["warmup_errors"]
-                        and result["connection_mode_verified"],
-                        f"static trial failed for {workload}, {mode}, concurrency {level}",
-                    )
+                    if not retain_failures:
+                        managed.require(
+                            not result["summary"]["errors"] and not result["warmup_errors"]
+                            and result["connection_mode_verified"],
+                            f"static trial failed for {workload}, {mode}, concurrency {level}",
+                        )
     for repetition in range(1, args.repetitions + 1):
         for level in args.levels:
             result = await connections(frontend, pids, args, level)
             report["connection_resources"].append({"repetition": repetition, **result})
+
+
+async def verify_static_fixture(frontend: Frontend, root: Path) -> dict:
+    receipts = {}
+    async with client(frontend) as connection:
+        for workload, (path, asset) in plain.WORKLOADS.items():
+            headers = {"Accept-Encoding": "identity"}
+            if asset:
+                headers["Host"] = f"{plain.APP_ID}.localhost:{frontend.port}"
+            response = await connection.get(path, headers=headers)
+            response.raise_for_status()
+            managed.require(response.http_version == "HTTP/1.1", "static preflight did not use HTTP/1.1")
+            if asset:
+                expected = root / "apps" / plain.APP_ID / path.rsplit("/", 1)[-1]
+                managed.require(response.content == expected.read_bytes(), "static preflight fixture content changed")
+            else:
+                managed.require(response.json().get("name") == "app-engine", "unexpected engine identity")
+            receipts[workload] = {"bytes": len(response.content), "sha256": hashlib.sha256(response.content).hexdigest()}
+    return receipts
 
 
 async def probe_state(suite: managed.ManagedBenchmark, session: dict, probe: str) -> str:
@@ -350,7 +371,8 @@ async def managed_profile(frontend: Frontend, pids: dict, args: argparse.Namespa
         report["drain"] = await drain(suite, session, process, pid)
 
 
-def run_profile(root: Path, tls: bool, key: str, args: argparse.Namespace, report: dict) -> None:
+def run_profile(root: Path, tls: bool, key: str, args: argparse.Namespace, report: dict,
+                *, asgi_adapter: bool | None = None) -> None:
     root.mkdir()
     if key == "static":
         plain.seed_fixture(root, args.payload_bytes)
@@ -358,6 +380,8 @@ def run_profile(root: Path, tls: bool, key: str, args: argparse.Namespace, repor
         managed.seed_fixture(root)
     log_path = root / "uvicorn.log"
     env = {**plain.engine_environment(root), "APP_ENGINE_TRUST_PROXY": "1" if tls else "0"}
+    if asgi_adapter is not None:
+        env["APP_ENGINE_ASGI_ADAPTER"] = str(int(asgi_adapter))
     if key == "managed":
         env["APP_ENGINE_PROCESS_ISOLATION"] = "legacy"
 
@@ -373,6 +397,10 @@ def run_profile(root: Path, tls: bool, key: str, args: argparse.Namespace, repor
                 "version": version, "startup_to_ready_ms": plain.elapsed_ms(start),
                 "trust_proxy": tls, "managed_fixture_process_mode": "legacy" if key == "managed" else None,
             }
+            if asgi_adapter is not None:
+                observed = "app-engine -> ASGI adapter enabled" in log_path.read_text(errors="replace").splitlines()
+                report["engine"].update(asgi_adapter_requested=asgi_adapter, asgi_adapter_observed=observed)
+                managed.require(observed == asgi_adapter, "ASGI adapter startup mode did not match the requested mode")
             edge_root = root / "edge"
             if tls:
                 edge_root.mkdir()
@@ -385,7 +413,9 @@ def run_profile(root: Path, tls: bool, key: str, args: argparse.Namespace, repor
                     pids["edge"] = edge.pid
                     report["edge"] = dict(edge.metadata)
                 if key == "static":
-                    asyncio.run(static_profile(frontend, pids, args, report))
+                    if asgi_adapter is not None:
+                        report["fixture_preflight"] = asyncio.run(verify_static_fixture(frontend, root))
+                    asyncio.run(static_profile(frontend, pids, args, report, retain_failures=asgi_adapter is not None))
                 else:
                     asyncio.run(managed_profile(frontend, pids, args, report, process))
             if edge:

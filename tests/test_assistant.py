@@ -4,9 +4,11 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+from app_engine.transport import wrap_asgi
+
 
 @pytest.fixture
-def engine_client(tmp_path, monkeypatch):
+def engine_client(tmp_path, monkeypatch, request):
     monkeypatch.delenv('APP_ENGINE_PUBLIC_ORIGIN', raising=False)
     monkeypatch.setenv('APP_ENGINE_STATE_DIR', str(tmp_path / 'state'))
     monkeypatch.setenv('APP_ENGINE_APPS_DIR', str(tmp_path / 'apps'))
@@ -16,7 +18,8 @@ def engine_client(tmp_path, monkeypatch):
     (root / 'index.html').write_text('<h1>Notes</h1>')
     import engine
     module = importlib.reload(engine)
-    with TestClient(module.app, base_url='http://localhost') as client:
+    app = wrap_asgi(module.app) if getattr(request, 'param', False) else module.app
+    with TestClient(app, base_url='http://localhost') as client:
         yield module, client, {'x-app-engine-admin': module._admin_capability}
 
 
@@ -28,6 +31,22 @@ def key(client, admin):
 
 def rpc(client, token, method, params=None, **kwargs):
     return client.post('/api/mcp', headers={'Authorization': f'Bearer {token}', 'Accept': 'application/json, text/event-stream', **kwargs}, json={'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params or {}})
+
+
+@pytest.mark.parametrize('engine_client', [False, True], indirect=True, ids=['direct', 'adapted'])
+@pytest.mark.parametrize('version', ['2025-03-26', '2025-06-18', '2025-11-25'])
+def test_mcp_initialization_and_discovery_match_on_each_supported_version(engine_client, version):
+    _, client, admin = engine_client
+    token = key(client, admin)
+    headers = {'MCP-Protocol-Version': version}
+    initialized = rpc(client, token, 'initialize', {
+        'protocolVersion': version, 'capabilities': {}, 'clientInfo': {'name': 'adapter-test', 'version': '1'},
+    }, **headers)
+    assert initialized.status_code == 200
+    assert initialized.json()['result']['protocolVersion'] == version
+    discovered = rpc(client, token, 'tools/list', **headers)
+    assert discovered.status_code == 200
+    assert 'apps_list' in {tool['name'] for tool in discovered.json()['result']['tools']}
 
 
 def test_mcp_and_browser_share_isolated_app_saves(engine_client):

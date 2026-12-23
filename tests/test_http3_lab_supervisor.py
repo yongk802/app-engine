@@ -145,7 +145,8 @@ async def test_child_observes_eof_before_backend_shutdown(tmp_path, capsys):
 
 
 @pytest.mark.asyncio
-async def test_signal_during_backend_startup_allows_lifespan_shutdown(tmp_path):
+async def test_signal_during_backend_startup_allows_lifespan_shutdown(tmp_path, monkeypatch):
+    monkeypatch.setattr("app_engine.http3_lab._STARTUP_SECONDS", 0.1)
     entered = asyncio.Event()
     complete_startup = asyncio.Event()
     stop = asyncio.Event()
@@ -161,9 +162,10 @@ async def test_signal_during_backend_startup_allows_lifespan_shutdown(tmp_path):
                 await complete_startup.wait()
                 self.started = True
                 assert self.should_exit
-            finally:
-                if self.started:
-                    closed.set()
+                await asyncio.sleep(.15)
+                closed.set()
+            except asyncio.CancelledError:
+                raise AssertionError("ordinary lifespan shutdown was cancelled") from None
 
     server = Backend()
     launch = asyncio.create_task(_supervise(server, object(), tmp_path / "unused-edge", {}, 0, stop, 1))

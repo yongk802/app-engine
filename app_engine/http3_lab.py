@@ -275,16 +275,17 @@ async def _supervise(
                     task.cancel()
             await asyncio.gather(*auxiliaries, return_exceptions=True)
             server.should_exit = True
-            if server.started or backend.done():
-                # Uvicorn bounds requests itself and then lets the lifespan finish.
-                await backend
-            else:
-                # A stop during lifespan startup is drained through the normal
-                # Uvicorn shutdown path if startup can finish.
-                try:
-                    await asyncio.wait_for(backend, timeout=_STARTUP_SECONDS)
-                except asyncio.TimeoutError:
-                    raise RuntimeError("Go lab stopped while backend startup was stalled") from None
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + _STARTUP_SECONDS
+            while not server.started and not backend.done():
+                if loop.time() >= deadline:
+                    backend.cancel()
+                    await asyncio.gather(backend, return_exceptions=True)
+                    raise RuntimeError("Go lab stopped while backend startup was stalled")
+                await asyncio.sleep(0.01)
+            # The startup deadline ends when Uvicorn starts. Its request drain
+            # and separate application lifespan cleanup then run normally.
+            await backend
 
 
 def run_lab(

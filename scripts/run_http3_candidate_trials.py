@@ -25,7 +25,7 @@ STAGES = {
                 "app-engine-h3-rust-lab"),
 }
 ARMS = ("uvicorn_h1", "nginx_h1", "caddy_h2", "caddy_h3", *NATIVE_ARMS)
-PROFILES = ("fallback", "smoke", "clean", "primary", "upload-isolated")
+PROFILES = ("fallback", "smoke", "clean", "primary", "upload-isolated", "cleanup-diagnostic", "managed")
 LOOPBACK_ARMS = {"uvicorn_h1", "python_h3"}
 
 
@@ -91,9 +91,10 @@ def workload_args(arm: str, phase: str) -> list[str]:
 
 
 def network_trial(context: Path, image: str, arm: str, phase: str, seed: int) -> tuple[list, dict]:
-    profile = "udp-blocked" if phase == "fallback" else "primary" if phase == "upload-isolated" else phase
-    if profile == "smoke":
-        profile = "clean"
+    profile = {
+        "fallback": "udp-blocked", "smoke": "clean", "managed": "clean",
+        "upload-isolated": "primary", "cleanup-diagnostic": "primary",
+    }.get(phase, phase)
     manifest = {
         "schema_version": 1, "server": [PYTHON, ENTRY, "server", "--arm", arm],
         "client": workload_args(arm, phase), "startup_delay_ms": 1000,
@@ -150,8 +151,10 @@ def eligible(arm: str, phase: str) -> bool:
     if phase == "fallback":
         return arm in {"caddy_h3", "go_h3"}
     if phase == "upload-isolated":
-        return arm == "caddy_h3"
-    return arm not in LOOPBACK_ARMS or phase in {"clean", "smoke"}
+        return arm in {"caddy_h3", "go_h3", "rust_h3"}
+    if phase == "cleanup-diagnostic":
+        return arm == "go_h3"
+    return arm not in LOOPBACK_ARMS or phase in {"clean", "smoke", "managed"}
 
 
 def main() -> int:
@@ -167,7 +170,7 @@ def main() -> int:
         image, provenance = build(context, args.arms)
         outcomes = []
         for phase in args.phases:
-            seeds = args.seeds if phase in {"primary", "upload-isolated"} else args.seeds[:1]
+            seeds = args.seeds if phase in {"primary", "upload-isolated", "cleanup-diagnostic"} else args.seeds[:1]
             for index, seed in enumerate(seeds):
                 arms = args.arms if index % 2 == 0 else args.arms[::-1]
                 outcomes.extend(run(args.output, context, image, provenance, arm, phase, seed)

@@ -233,16 +233,20 @@ def openssl_h3_probe(address: str, port: int, *, group: str | None = None) -> di
     if group:
         argv.extend(["-groups", group])
     try:
-        result = subprocess.run(argv, input="", text=True, capture_output=True, check=False, timeout=7)
+        result = subprocess.run(
+            argv, input="", text=True, errors="replace", stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE, check=False, timeout=7,
+        )
     except subprocess.TimeoutExpired:
         return {"group_requested": group, "verified": False, "error": "timeout"}
-    lines = result.stdout.splitlines() + result.stderr.splitlines()
+    lines = result.stderr.splitlines()
     metadata = [line for line in lines if line.startswith((
         "Protocol version:", "Ciphersuite:", "Verification:", "Negotiated TLS",
         "Peer Temp Key:", "Server Temp Key:", "ALPN protocol:",
     ))]
     return {"group_requested": group, "exit_code": result.returncode, "metadata": metadata,
-            "verified": "Verification: OK" in metadata and "Protocol version: TLSv1.3" in metadata}
+            "verified": result.returncode == 0 and "Verification: OK" in metadata
+            and "Protocol version: TLSv1.3" in metadata}
 
 
 def verified(probe: dict, version: str, *, secure: bool = True) -> bool:
@@ -362,7 +366,7 @@ async def workload(address: str, args: argparse.Namespace, receipt: dict) -> Non
         host_limit = 10 if PROTOCOLS[args.arm] == "HTTP/1.1" else 1
         edge = await scope.enter_async_context(client(address, args.arm, host_limit))
         suite = managed.ManagedBenchmark(edge, PORTS[args.arm], fixture_args, version=PROTOCOLS[args.arm])
-        if args.scenario in {"clean", "smoke"}:
+        if args.scenario in {"clean", "smoke", "managed"}:
             managed_receipt = receipt["managed"] = {"trials": []}
             await suite.run(managed_receipt)
             failed = sum("error" in trial["cancellation"] for trial in managed_receipt["trials"])
@@ -403,7 +407,10 @@ async def workload(address: str, args: argparse.Namespace, receipt: dict) -> Non
             if PROTOCOLS[args.arm] != "HTTP/1.1":
                 managed.require(before == after == [1] * len(pools), "mixed HTTP/2 or HTTP/3 pools reconnected")
         finally:
-            receipt["cleanup"] = await suite.release_sessions(sessions, pid)
+            timeline = {} if args.scenario == "cleanup-diagnostic" else None
+            if timeline is not None:
+                receipt["cleanup_timings"] = timeline
+            receipt["cleanup"] = await suite.release_sessions(sessions, pid, timings=timeline)
         managed.require(receipt["primary"]["valid"], "primary mixed workload did not conform")
 
 
@@ -442,6 +449,12 @@ def run_client(address: str, args: argparse.Namespace) -> int:
                             "cpu_limit": Path("/sys/fs/cgroup/cpu.max").read_text().strip(),
                             "memory_limit_bytes": Path("/sys/fs/cgroup/memory.max").read_text().strip()}}
     try:
+        if args.arm in {"uvicorn_h1", "python_h3"}:
+            interfaces = [iface["ifname"] for iface in json.loads(
+                (ROOT.parent / "loopback-addresses.json").read_text(),
+            )]
+            managed.require(interfaces == ["lo"], "direct trial requires only the loopback interface")
+            receipt["loopback_interfaces"] = interfaces
         receipt["server"] = server_receipt()
         pids = receipt["server"]["pids"]
         receipt["resources"] = {"before": resources({**pids, "client": os.getpid()})}
@@ -483,7 +496,7 @@ def main() -> int:
     server = subparsers.add_parser("server")
     server.add_argument("--arm", choices=PORTS)
     consumer = subparsers.add_parser("client")
-    consumer.add_argument("scenario", choices=("clean", "smoke", "primary", "fallback", "upload-isolated"))
+    consumer.add_argument("scenario", choices=("clean", "smoke", "primary", "fallback", "upload-isolated", "cleanup-diagnostic", "managed"))
     consumer.add_argument("arm", choices=PORTS)
     consumer.add_argument("--samples", type=int, choices=(16, 120), default=120)
     consumer.add_argument("--repetitions", type=int, choices=(1, 3), default=3)

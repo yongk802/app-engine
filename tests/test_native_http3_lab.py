@@ -21,3 +21,24 @@ def test_candidate_listeners_describe_how_they_reach_the_engine(monkeypatch):
     direct = lab.candidate_spec("uvicorn_h1", "127.0.0.1", None)
     assert direct.upstream is None
     assert direct.ready_protocol == "1.1"
+
+
+def test_openssl_probe_discards_quic_stream_bytes_and_requires_success(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    lab = importlib.import_module("benchmark_http3_proxy")
+    outcomes = iter((0, 1))
+
+    def s_client(argv, **kwargs):
+        assert argv[:3] == ["openssl", "s_client", "-quic"]
+        assert kwargs["stdout"] == lab.subprocess.DEVNULL
+        assert kwargs["stderr"] == lab.subprocess.PIPE
+        return lab.subprocess.CompletedProcess(
+            argv, next(outcomes), None,
+            "Protocol version: TLSv1.3\n"
+            "Verification: OK\n"
+            "Negotiated TLSv1.3 group: X25519MLKEM768\n",
+        )
+
+    monkeypatch.setattr(lab.subprocess, "run", s_client)
+    assert lab.openssl_h3_probe("127.0.0.1", 22443)["verified"]
+    assert not lab.openssl_h3_probe("127.0.0.1", 22443)["verified"]

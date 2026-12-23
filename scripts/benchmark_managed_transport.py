@@ -340,24 +340,45 @@ class ManagedBenchmark:
             require(state["state"] == "streaming", "upstream stream completed without observing cancellation")
             await asyncio.sleep(.01)
 
-    async def release_sessions(self, sessions: list[dict], pid: int | None) -> dict:
+    async def release_sessions(
+        self, sessions: list[dict], pid: int | None, *, timings: dict | None = None,
+    ) -> dict:
         start = time.perf_counter()
+        if timings is not None:
+            timings.update(releases=[], poll_transitions=[], status_polls=0)
         for session in sessions:
+            started_ms = elapsed_ms(start)
             path = f"{API}/sessions/{session['session_id']}"
             self.checked(await self.client.delete(path, headers=self.admin_headers), 204, "release session")
+            deleted_ms = elapsed_ms(start)
             invalid = await self.client.get(session_path(session, "health"), headers=self.app_headers)
             self.checked(invalid, 404, "confirm released session is unavailable")
+            if timings is not None:
+                timings["releases"].append({
+                    "started_ms": started_ms, "deleted_ms": deleted_ms, "invalidated_ms": elapsed_ms(start),
+                })
         if not sessions:
             return {}
 
         launch_id = sessions[0]["launch_id"]
+        if timings is not None:
+            timings["poll_started_ms"] = elapsed_ms(start)
+        prior_state = None
         while elapsed_ms(start) < CLEANUP_TIMEOUT * 1000:
             response = await self.client.get(f"{API}/launches/{launch_id}", headers=self.admin_headers)
             state = self.checked(response, 200, "read launch status after release").json()
-            if state["state"] == "stopped":
+            state_name = state["state"]
+            if timings is not None:
+                timings["status_polls"] += 1
+                if state_name != prior_state:
+                    timings["poll_transitions"].append({"state": state_name, "observed_ms": elapsed_ms(start)})
+                prior_state = state_name
+            if state_name == "stopped":
                 break
             await asyncio.sleep(.025)
         else:
+            if timings is not None:
+                timings["deadline_observed_ms"] = elapsed_ms(start)
             raise BenchmarkError("managed launch did not stop after session leases were released")
 
         active = await self.active_launches()

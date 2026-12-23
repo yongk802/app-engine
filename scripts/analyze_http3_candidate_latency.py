@@ -26,6 +26,9 @@ def short_summary(requests: list[dict]) -> dict:
         "observed_p95_end_to_end_ms": observed_rank(latency, 0.95),
         "observed_p95_scheduler_delay_ms": observed_rank([row["scheduler_delay_ms"] for row in successful], 0.95),
         "observed_p95_wait_for_short_slot_ms": observed_rank([row["queue_ms"] for row in successful], 0.95),
+        "observed_p95_libcurl_queue_ms": observed_rank(
+            [row["curl"]["queue_ms"] for row in successful if "curl" in row], 0.95,
+        ),
         "observed_p95_after_client_issue_ms": observed_rank(
             [row["complete_ms"] - row["issued_ms"] for row in successful], 0.95,
         ),
@@ -85,6 +88,7 @@ def analyze(receipt: dict) -> dict:
     tail = successes[:math.ceil(len(successes) * 0.05)]
     return report | {
         "primary_valid": primary["valid"],
+        "upload_lane": primary.get("upload_lane", "session_pool"),
         "all_shorts": short_summary(all_requests),
         "uploading_session_shorts": short_summary([row for row in all_requests if row["shares_upload_session"]]),
         "other_session_shorts": short_summary([row for row in all_requests if not row["shares_upload_session"]]),

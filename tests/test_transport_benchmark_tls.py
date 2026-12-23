@@ -75,7 +75,13 @@ def test_edge_negotiates_verified_http1_over_tls13(tmp_path, upstream_port):
             with conn.makefile("rb") as response:
                 assert response.readline().startswith(b"HTTP/1.1 200 ")
                 response.read()
-            assert not conn.session.has_ticket
+            session = conn.session
+        # Some TLS 1.3 providers issue a stateful ticket even with the cache off.
+        with (
+            socket.create_connection(("127.0.0.1", edge.port), timeout=2) as raw,
+            edge.verify.wrap_socket(raw, server_hostname="127.0.0.1", session=session) as conn,
+        ):
+            assert not conn.session_reused
         with (
             httpx.Client(trust_env=False, timeout=2) as client,
             pytest.raises(httpx.ConnectError, match="CERTIFICATE_VERIFY_FAILED"),

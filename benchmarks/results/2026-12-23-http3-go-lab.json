@@ -1,0 +1,569 @@
+{
+  "schema_version": 1,
+  "provenance": {
+    "source_commit": "9ff85b0cd188b3c3f18ec9a543029ad73e759fd0",
+    "edge_image": "sha256:61bb320f487fec6775e63e1177b35c814e2452d0603b48f0238110aad7a779aa",
+    "edge_binary_sha256": "922649ab865cf9424798e983754c9e648aac1016152bdcd004d960de3f2c6b34",
+    "client_image": "sha256:195b1c0fa0b166964506bc22ebba98ddca070e277fface14d20ed3226d52f8a6",
+    "locked_requirements_sha256": "9ead77cc82fa25281cc0c69f8232876e2a6d8b5c0e8d8a2c9bf76c278f3715b9",
+    "runtime": "Docker network-none, read-only, no published ports",
+    "go": "1.27.2",
+    "quic_go": "0.67.0",
+    "uvicorn": "0.54.0",
+    "nginx": "1.28.3"
+  },
+  "advertisement_off_udp_0": {
+    "h1": {
+      "alt_svc": "",
+      "exit": 0,
+      "status": 200,
+      "tls_verify_result": 0,
+      "version": "1.1"
+    },
+    "h2": {
+      "alt_svc": "",
+      "exit": 0,
+      "status": 200,
+      "tls_verify_result": 0,
+      "version": "2"
+    },
+    "strict_h3": {
+      "alt_svc": "",
+      "exit": 7,
+      "status": 0,
+      "tls_verify_result": 0,
+      "version": "0"
+    }
+  },
+  "advertisement_off_udp_1": {
+    "h1": {
+      "alt_svc": "",
+      "exit": 0,
+      "status": 200,
+      "tls_verify_result": 0,
+      "version": "1.1"
+    },
+    "h2": {
+      "alt_svc": "",
+      "exit": 0,
+      "status": 200,
+      "tls_verify_result": 0,
+      "version": "2"
+    },
+    "strict_h3": {
+      "alt_svc": "",
+      "exit": 0,
+      "status": 200,
+      "tls_verify_result": 0,
+      "version": "3"
+    }
+  },
+  "architecture": "aarch64",
+  "backhaul_without_client_certificate": {
+    "exit": 1,
+    "received_http": false,
+    "server_certificate_received": true
+  },
+  "curl": "curl 8.23.0 (aarch64-unknown-linux-musl) libcurl/8.23.0 GnuTLS/3.8.14 zlib/1.4 nghttp2/1.69.0 ngtcp2/1.22.1 nghttp3/1.13.1",
+  "date_utc": "2026-12-23T14:57:14.200923+00:00",
+  "edge_crash_closed_all_listeners": true,
+  "finite_stream_drain": {
+    "event_arrival_ms": [
+      49.934041999222245,
+      50.73116700077662,
+      92.5608329998795,
+      137.1233750032843,
+      180.8536250027828,
+      221.48195800400572,
+      264.3683330024942,
+      307.54779199924087,
+      348.77316700294614,
+      393.68950000061886,
+      435.99395899946103,
+      479.97466700326186,
+      526.6554589979933,
+      564.2061670005205,
+      606.2165420007659,
+      650.6497500013211
+    ],
+    "event_count": 16,
+    "event_payload_bytes": 0,
+    "first_event_ms": 49.934041999222245,
+    "http_version": "HTTP/3",
+    "latency_ms": 651.7471250044764,
+    "shutdown_to_stream_end_seconds": 0.601800791999267,
+    "status": 200
+  },
+  "h3_after_unblock": {
+    "alt_svc": "h3=\":42551\"; ma=60",
+    "elapsed_seconds": 0.08583179199922597,
+    "exit": 0,
+    "status": 200,
+    "tls_verify_result": 0,
+    "version": "3"
+  },
+  "impairment": {
+    "added_rtt_ms": 50,
+    "client_to_edge": {
+      "drops": 1,
+      "packets": 3650
+    },
+    "edge_to_client": {
+      "drops": 9,
+      "packets": 2584
+    },
+    "loss_percent_per_direction": 0.5,
+    "seeds": [
+      20261222,
+      20261223
+    ],
+    "stream": {
+      "event_arrival_ms": [
+        87.30658300191863,
+        107.61612500209594,
+        129.68541699956404,
+        150.0376670010155,
+        170.798332997947,
+        191.72216700098943,
+        263.45287499862025,
+        263.72470799833536,
+        263.9933749960619,
+        288.2114169988199,
+        353.4157920003054,
+        353.6979999989853,
+        383.29137500113575,
+        446.7436670020106,
+        480.1372919973801,
+        532.9427089964156,
+        586.6539589987951,
+        686.3152500009164,
+        708.8064999989001,
+        792.6714589993935,
+        915.2510420026374,
+        941.810958996939,
+        1107.0152499960386,
+        1161.2294590013335,
+        1266.7193340021186,
+        1376.9412089968682,
+        1476.3011670002015,
+        1578.69320899772,
+        1735.2658759991755,
+        1786.5554590025567,
+        1891.944709001109,
+        1996.1598340014461,
+        2081.4170009980444,
+        2188.9665010021417,
+        2267.4716679975973,
+        2379.8909179968177,
+        2483.3125840013963,
+        2592.8347099979874,
+        2696.0065429957467,
+        2776.9268350020866,
+        2886.2960429978557,
+        2964.8795429966412,
+        3100.7979179994436,
+        3129.658584999561,
+        3236.808834997646,
+        3337.287793001451,
+        3413.408834996517,
+        3502.0199599966872
+      ],
+      "event_count": 48,
+      "event_payload_bytes": 65536,
+      "first_event_ms": 87.30658300191863,
+      "http_version": "HTTP/3",
+      "latency_ms": 3502.1509599973797,
+      "status": 200
+    },
+    "upload": {
+      "bytes": 4194304,
+      "digest_verified": true,
+      "latency_ms": 3582.0653770060744,
+      "sha256": "8c7631389970cde5de2c18211fd7b0e8f0618c6ea0221542f518ce4336149203",
+      "status": 200
+    }
+  },
+  "kernel": "6.18.60-0-virt",
+  "managed": {
+    "approval": {
+      "approved_status": 204,
+      "unapproved_status": 409
+    },
+    "mcp": {
+      "after_revocation_status": 401,
+      "get_events_status": 405,
+      "initialize": {
+        "latency_ms": 46.337624997249804,
+        "protocol_version": "2025-11-25",
+        "status": 200
+      },
+      "initialized_notification_status": 202,
+      "unauthenticated_status": 401,
+      "ungranted_tool_denied": true
+    },
+    "trials": [
+      {
+        "cancellation": {
+          "client_close_ms": 0.255875,
+          "first_event_ms": 48.04958299791906,
+          "same_child_after_abort": true,
+          "session_responsive_after_abort": true,
+          "upstream_cancel_ms": 1.873708,
+          "upstream_event_count": 2,
+          "upstream_state": "cancelled"
+        },
+        "cleanup": {
+          "active_launches": 0,
+          "child_exited": true,
+          "closed_sessions": 4,
+          "idle_cleanup_ms": 758.7402919962187,
+          "launch_state": "stopped"
+        },
+        "concurrent_streams": {
+          "overlap_ms": 276.8966250005178,
+          "streams": [
+            {
+              "event_arrival_ms": [
+                53.81779200251913,
+                53.83199999778299,
+                70.54633300140267,
+                98.93508299865061,
+                126.44424999598414,
+                157.2030419993098,
+                187.71700000070268,
+                212.80687500257045,
+                241.2272919973475,
+                272.0329169969773,
+                300.71604200202273,
+                331.9842080018134
+              ],
+              "event_count": 12,
+              "event_payload_bytes": 0,
+              "finish_offset_ms": 332.6621249943855,
+              "first_event_ms": 53.81779200251913,
+              "http_version": "HTTP/3",
+              "latency_ms": 332.5304169993615,
+              "start_offset_ms": 0.12362499546725303,
+              "status": 200
+            },
+            {
+              "event_arrival_ms": [
+                54.979624997940846,
+                54.98779199842829,
+                70.3745419959887,
+                98.47433399409056,
+                127.31987499864772,
+                156.92133399716113,
+                189.05129199993098,
+                212.95479199761758,
+                241.64237499644514,
+                273.28866699826904,
+                300.77416700078174,
+                332.7704589974019
+              ],
+              "event_count": 12,
+              "event_payload_bytes": 0,
+              "finish_offset_ms": 335.1720829959959,
+              "first_event_ms": 54.979624997940846,
+              "http_version": "HTTP/3",
+              "latency_ms": 334.3791669976781,
+              "start_offset_ms": 0.7858749959268607,
+              "status": 200
+            },
+            {
+              "event_arrival_ms": [
+                54.449041999760084,
+                54.4667499998468,
+                69.89895799779333,
+                98.24562499852618,
+                126.74045799940359,
+                156.64724999805912,
+                189.64491700171493,
+                212.36933299951488,
+                241.1710000014864,
+                272.8124580025906,
+                300.3085000018473,
+                332.84054199612
+              ],
+              "event_count": 12,
+              "event_payload_bytes": 0,
+              "finish_offset_ms": 335.6594579963712,
+              "first_event_ms": 54.449041999760084,
+              "http_version": "HTTP/3",
+              "latency_ms": 334.37004200095544,
+              "start_offset_ms": 1.2845419987570494,
+              "status": 200
+            },
+            {
+              "event_arrival_ms": [
+                53.880332998232916,
+                53.89258299692301,
+                68.97841599857202,
+                97.29595799581148,
+                124.88762499560835,
+                155.61495799920522,
+                187.10141599876806,
+                211.98820800054818,
+                240.32133299624547,
+                272.19583300029626,
+                299.34908299765084,
+                331.37587500095833
+              ],
+              "event_count": 12,
+              "event_payload_bytes": 0,
+              "finish_offset_ms": 334.81249999749707,
+              "first_event_ms": 53.880332998232916,
+              "http_version": "HTTP/3",
+              "latency_ms": 332.9873749971739,
+              "start_offset_ms": 1.8160420004278421,
+              "status": 200
+            }
+          ]
+        },
+        "finite_stream": {
+          "event_arrival_ms": [
+            53.85987499903422,
+            53.905624998151325,
+            68.03999999829102,
+            96.52470899891341,
+            123.57404199428856,
+            152.50258399464656,
+            182.59520900028292,
+            213.4896249990561,
+            243.97999999928288,
+            271.65654199779965,
+            300.0891249976121,
+            327.71745899663074
+          ],
+          "event_count": 12,
+          "event_payload_bytes": 0,
+          "first_event_ms": 53.85987499903422,
+          "http_version": "HTTP/3",
+          "latency_ms": 329.34137499978533,
+          "status": 200
+        },
+        "launch": {
+          "cold_ms": 322.9046249980456,
+          "cold_verified": true,
+          "warm_ms": [
+            51.281207997817546,
+            53.32616699888604,
+            50.104624999221414
+          ],
+          "warm_verified": true
+        },
+        "mcp": {
+          "discovery": {
+            "active_launches_before_and_after": [
+              0,
+              0
+            ],
+            "latency_ms": 44.85504199692514,
+            "only_granted_tool": true,
+            "status": 200
+          },
+          "invocation": {
+            "echo_verified": true,
+            "latency_ms": 55.49737499677576,
+            "media_type": "application/json",
+            "session_header_present": false,
+            "status": 200
+          }
+        },
+        "mixed": {
+          "long_stream": {
+            "event_arrival_ms": [
+              47.05925000598654,
+              47.07804200006649,
+              57.08891700487584,
+              84.01616700575687,
+              109.55891699995846,
+              135.64283300365787,
+              162.90466700593242,
+              189.85991700174054,
+              217.82108399929712,
+              244.6617919995333,
+              270.6077090042527,
+              297.8458750003483,
+              327.7985000022454,
+              356.10591700242367,
+              384.8409170022933,
+              411.37362500012387,
+              440.3511670025182,
+              469.5972920017084,
+              499.5440420025261,
+              524.2940419993829,
+              552.0878750030533,
+              583.0875000028755,
+              612.9908750008326,
+              642.5159170030383,
+              670.6365840000217,
+              697.6459170036833,
+              724.464375001844,
+              754.0359170016018,
+              781.5679590057698,
+              809.4484169996576,
+              838.3878750028089,
+              865.6986260029953,
+              892.4144170014188,
+              920.5856670014327,
+              949.5371670054737,
+              977.8632510060561,
+              1004.3249170048512,
+              1031.7814170048223,
+              1063.6337510004523,
+              1089.0986670056009,
+              1117.1631260003778,
+              1145.4235010023694,
+              1173.9072510026745,
+              1198.8091670064023,
+              1229.0926260029664,
+              1257.0731260057073,
+              1287.3371259993291,
+              1313.4312920010416
+            ],
+            "event_count": 48,
+            "event_payload_bytes": 0,
+            "first_event_ms": 47.05925000598654,
+            "http_version": "HTTP/3",
+            "latency_ms": 1314.7584590042243,
+            "status": 200
+          },
+          "short_finished_before_long": true,
+          "short_requests_ms": [
+            52.559208997990936,
+            51.78687499574153,
+            51.02854100550758
+          ]
+        },
+        "repetition": 1,
+        "slow_reader": {
+          "event_arrival_ms": [
+            34.72758400312159,
+            76.43033400381682,
+            117.68820900033461,
+            161.60250000393717,
+            203.3311670020339,
+            247.86450000101468,
+            291.01187600463163,
+            332.1323760028463,
+            373.75120900105685,
+            416.2377920001745,
+            456.9692510049208,
+            499.37591700290795
+          ],
+          "event_count": 12,
+          "event_payload_bytes": 32768,
+          "first_event_ms": 34.72758400312159,
+          "http_version": "HTTP/3",
+          "latency_ms": 499.46370900579495,
+          "status": 200
+        },
+        "upload": {
+          "bytes": 1048576,
+          "digest_verified": true,
+          "latency_ms": 83.90983400022378,
+          "sha256": "16c7f1d8a38b4b84560e558ab03b13c82e2ff374d87eaacb4df22f03604e7a4f",
+          "status": 200
+        }
+      }
+    ]
+  },
+  "native": {
+    "h1": {
+      "alt_svc": "h3=\":42551\"; ma=60",
+      "exit": 0,
+      "status": 200,
+      "tls_verify_result": 0,
+      "version": "1.1"
+    },
+    "h2": {
+      "alt_svc": "h3=\":42551\"; ma=60",
+      "exit": 0,
+      "status": 200,
+      "tls_verify_result": 0,
+      "version": "2"
+    },
+    "h3": {
+      "alt_svc": "h3=\":42551\"; ma=60",
+      "exit": 0,
+      "status": 200,
+      "tls_verify_result": 0,
+      "version": "3"
+    },
+    "http1_early_rejection": {
+      "expect_continue": 405,
+      "partially_sent": 405
+    }
+  },
+  "native_shutdown": {
+    "clean_exit": true,
+    "elapsed_seconds": 1.1496439590046066,
+    "managed_child_exited": true
+  },
+  "occupied_udp_failed_closed": true,
+  "python": "3.12.16",
+  "rollback": {
+    "cached_alternative_cleared": true,
+    "cached_client": {
+      "alt_svc": "clear",
+      "exit": 0,
+      "status": 200,
+      "tls_verify_result": 0,
+      "version": "2"
+    },
+    "direct_http1_early_rejection": {
+      "expect_continue": 405,
+      "partially_sent": 405
+    },
+    "elapsed_seconds": 3.1647177929989994,
+    "fresh_client": {
+      "alt_svc": "clear",
+      "exit": 0,
+      "status": 200,
+      "tls_verify_result": 0,
+      "version": "1.1"
+    },
+    "same_https_origin": true,
+    "saved_app_state": true,
+    "scoped_key_and_revocation": true,
+    "standalone_launch_reapproved": true,
+    "version": "0.3.6"
+  },
+  "shared_connection_stream_reset": {
+    "cancellation": {
+      "client_close_ms": 0.142458,
+      "first_event_ms": 48.33075000351528,
+      "same_child_after_abort": true,
+      "session_responsive_after_abort": true,
+      "upstream_cancel_ms": 1.465958,
+      "upstream_event_count": 2,
+      "upstream_state": "cancelled"
+    },
+    "connections": 1,
+    "sibling_events": 24
+  },
+  "udp_blocked": {
+    "cached": {
+      "alt_svc": "h3=\":42551\"; ma=60",
+      "exit": 0,
+      "status": 200,
+      "tls_verify_result": 0,
+      "version": "2"
+    },
+    "fresh": {
+      "alt_svc": "h3=\":42551\"; ma=60",
+      "exit": 0,
+      "status": 200,
+      "tls_verify_result": 0,
+      "version": "2"
+    },
+    "strict": {
+      "alt_svc": "",
+      "exit": 28,
+      "status": 0,
+      "tls_verify_result": 0,
+      "version": "0"
+    }
+  }
+}

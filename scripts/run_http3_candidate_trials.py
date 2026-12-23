@@ -7,6 +7,7 @@ import gzip
 import hashlib
 import json
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -108,7 +109,7 @@ def network_trial(context: Path, image: str, arm: str, phase: str, seed: int) ->
     return argv, manifest
 
 
-def loopback_trial(image: str, arm: str, phase: str) -> tuple[list, dict]:
+def loopback_trial(image: str, arm: str, phase: str, cidfile: Path) -> tuple[list, dict]:
     manifest = {"server": [PYTHON, ENTRY, "server", "--arm", arm], "client": workload_args(arm, phase),
                 "network": "Docker --network none", "published_ports": 0}
     shell = (
@@ -119,6 +120,7 @@ def loopback_trial(image: str, arm: str, phase: str) -> tuple[list, dict]:
     )
     argv = [
         "docker", "run", "--rm", "--pull=never", "--network", "none", "--read-only", "--user", "65534:65534",
+        "--cidfile", str(cidfile),
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--tmpfs", "/tmp:size=16m",
         "--env", "AE_LAB_SERVER_IP=127.0.0.1", "--env", "AE_LAB_CLIENT_IP=127.0.0.1",
         "--entrypoint", "/bin/sh", image, "-ec", shell, "trial", *manifest["client"],
@@ -127,12 +129,16 @@ def loopback_trial(image: str, arm: str, phase: str) -> tuple[list, dict]:
 
 
 def run(output: Path, context: Path, image: str, provenance: dict, arm: str, phase: str, seed: int) -> bool:
-    argv, manifest = (loopback_trial(image, arm, phase) if arm in LOOPBACK_ARMS
+    cidfile = context / f"{phase}-{arm}-{seed}.cid"
+    argv, manifest = (loopback_trial(image, arm, phase, cidfile) if arm in LOOPBACK_ARMS
                       else network_trial(context, image, arm, phase, seed))
     try:
         process = subprocess.run(argv, capture_output=True, text=True, check=False, timeout=420)
     except subprocess.TimeoutExpired as error:
         receipt = {"return_code": None, "error": type(error).__name__}
+        if cidfile.is_file() and re.fullmatch(r"[0-9a-f]{64}", container := cidfile.read_text().strip()):
+            subprocess.run(["docker", "stop", "--time", "2", container], check=False,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
     else:
         receipt = {"return_code": process.returncode, "stderr": process.stderr}
         try:

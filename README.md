@@ -669,7 +669,7 @@ Released under the [MIT License](LICENSE). Free to use, modify, and distribute.
 
 ### Launcher regression tests
 
-Run `npm ci` followed by `npm test` for the browser-launcher tests. These cover managed runtime launch, approval cancellation, browser permissions, and Night City Table focus messages. The Python API tests remain `python -m pytest tests/test_api.py`.
+Use the CI-pinned Node.js 22.23.5 to run `npm ci` followed by `npm test` for the browser-launcher tests. These cover managed runtime launch, approval cancellation, browser permissions, and Night City Table focus messages. The Python API tests remain `python -m pytest tests/test_api.py`.
 
 ### External assistant panel
 

@@ -16,6 +16,7 @@ import (
 	"os/signal"
 	"runtime/debug"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -40,6 +41,15 @@ func allowedAddress(address, labAddress string) bool {
 	return err == nil && port != 0 && (host == loopback || (host == labIP && labAddress == labIP))
 }
 
+func tracesManagedShort(r *http.Request) bool {
+	if r.Method != http.MethodGet || r.Header.Get("X-AE-Ingress-Trace") != "1" {
+		return false
+	}
+	path, managed := strings.CutPrefix(r.URL.Path, "/api/app-engine/sessions/")
+	session, short := strings.CutSuffix(path, "/proxy/short")
+	return managed && short && session != "" && !strings.Contains(session, "/")
+}
+
 func newBridge(target *url.URL) (http.Handler, *http.Transport) {
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
@@ -61,6 +71,13 @@ func newBridge(target *url.URL) (http.Handler, *http.Transport) {
 			r.SetXForwarded()
 			r.Out.Header.Del("Early-Data")
 		},
+		ModifyResponse: func(response *http.Response) error {
+			if tracesManagedShort(response.Request) {
+				response.Header.Del("X-AE-Edge-Entered-Ns")
+				response.Header.Set("X-AE-Edge-Headers-Ns", strconv.FormatInt(time.Now().UnixNano(), 10))
+			}
+			return nil
+		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			if r.Context().Err() == nil {
 				log.Printf("loopback bridge failure (%T)", err)
@@ -70,6 +87,9 @@ func newBridge(target *url.URL) (http.Handler, *http.Transport) {
 	}
 	active := make(chan struct{}, maxActive)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if tracesManagedShort(r) {
+			w.Header().Set("X-AE-Edge-Entered-Ns", strconv.FormatInt(time.Now().UnixNano(), 10))
+		}
 		select {
 		case active <- struct{}{}:
 			defer func() { <-active }()

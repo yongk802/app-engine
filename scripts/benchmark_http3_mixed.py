@@ -31,6 +31,7 @@ SHORT_INTERVAL_MS = 12.5
 SHORT_SLOTS_PER_SESSION = 2
 MIN_OVERLAPPING_ARRIVALS = 32
 MIN_OVERLAPPING_ISSUES = 8
+TRACE_HEADER = "X-AE-Ingress-Trace"
 
 
 def _checked(response: httpx.Response, receipt: dict) -> None:
@@ -75,7 +76,7 @@ async def _stream(client, headers, session, index, ready, elapsed) -> dict:
             "payload_verified": receipt["error"] is None}
 
 
-async def _upload(client, headers, session, index, started, elapsed) -> dict:
+async def _upload(client, headers, session, index, started, elapsed, *, trace: bool = False) -> dict:
     sends: list[float] = []
     receipt = {"session_index": index, "start_ms": elapsed(), "chunk_send_ms": sends, "error": None}
 
@@ -88,9 +89,12 @@ async def _upload(client, headers, session, index, started, elapsed) -> dict:
             yield UPLOAD_CHUNK
 
     try:
-        response = await client.post(session_path(session, "upload"), content=body(), headers={
-            **headers, "Content-Type": "application/octet-stream",
-        })
+        upload_headers = {**headers, "Content-Type": "application/octet-stream"}
+        if trace:
+            upload_headers[TRACE_HEADER] = "1"
+        response = await client.post(session_path(session, "upload"), content=body(), headers=upload_headers)
+        if trace and (timing := response.extensions.get("curl_timing")):
+            receipt["curl"] = timing.copy()
         receipt["response_complete_ms"] = elapsed()
         _checked(response, receipt)
         result = response.json()
@@ -105,11 +109,22 @@ async def _upload(client, headers, session, index, started, elapsed) -> dict:
     return {**receipt, "digest_verified": receipt["error"] is None}
 
 
-async def _short(client, headers, session, receipt, elapsed) -> None:
+async def _short(client, headers, session, receipt, elapsed, *, trace: bool = False) -> None:
     receipt["issued_ms"] = elapsed()
+    if trace:
+        headers = {**headers, TRACE_HEADER: "1"}
+        issued_wall_ns = time.time_ns()
     try:
         response = await client.get(session_path(session, "short"), headers=headers)
         receipt["complete_ms"] = elapsed()
+        if trace:
+            receipt["ingress_ms_from_issue"] = {
+                location: (int(stamp) - issued_wall_ns) / 1e6
+                for location, header in (("edge", "X-AE-Edge-Entered-Ns"),
+                                         ("app", "X-AE-App-Entered-Ns"),
+                                         ("edge_response", "X-AE-Edge-Headers-Ns"))
+                if (stamp := response.headers.get(header, "")).isascii() and stamp.isdecimal()
+            }
         _checked(response, receipt)
         require(response.json() == {"ok": True}, "short response mismatch")
         if timing := response.extensions.get("curl_timing"):
@@ -121,13 +136,12 @@ async def _short(client, headers, session, receipt, elapsed) -> None:
     receipt["latency_ms"] = receipt["complete_ms"] - receipt["scheduled_ms"]
 
 
-async def _short_requests(clients, headers, sessions, records, elapsed) -> None:
+async def _short_requests(clients, headers, sessions, records, elapsed, *, trace: bool = False) -> None:
     queues = [asyncio.Queue(maxsize=SHORTS_PER_SESSION) for _ in clients]
 
     async def worker(client, session, queue):
-        for _ in range(SHORTS_PER_SESSION // SHORT_SLOTS_PER_SESSION):
-            receipt = await queue.get()
-            await _short(client, headers, session, receipt, elapsed)
+        while (receipt := await queue.get()) is not None:
+            await _short(client, headers, session, receipt, elapsed, trace=trace)
 
     workers = [asyncio.create_task(worker(client, session, queue))
                for client, session, queue in zip(clients, sessions, queues)
@@ -141,6 +155,9 @@ async def _short_requests(clients, headers, sessions, records, elapsed) -> None:
             receipt.update(scheduled_ms=scheduled_ms, enqueued_ms=enqueued_ms,
                            scheduler_delay_ms=enqueued_ms - scheduled_ms, error=None)
             queues[receipt["session_index"]].put_nowait(receipt)
+        for queue in queues:
+            for _ in range(SHORT_SLOTS_PER_SESSION):
+                await queue.put(None)
         await asyncio.gather(*workers)
     finally:
         for worker_task in workers:
@@ -165,6 +182,7 @@ def _overlap(streams: list[dict], upload: dict, shorts: list[dict]) -> dict:
 
 async def _epoch(
     clients, headers, sessions, index: int, elapsed: Callable[[], float], upload_client: httpx.AsyncClient | None,
+    trace: bool,
 ) -> dict:
     records = [{"request_index": short_id, "session_index": short_id % SESSIONS, "error": "not scheduled"}
                for short_id in range(SHORT_REQUESTS)]
@@ -180,12 +198,12 @@ async def _epoch(
             upload = {"session_index": upload_session, "chunk_send_ms": [], "error": "SSE first event unavailable"}
         else:
             upload_task = asyncio.create_task(_upload(
-                upload_client or clients[upload_session], headers, sessions[upload_session], upload_session, started, elapsed,
+                upload_client or clients[upload_session], headers, sessions[upload_session], upload_session, started, elapsed, trace=trace,
             ))
             tasks.append(upload_task)
             await started.wait()
             if not upload_task.done() or upload_task.result()["chunk_send_ms"]:
-                await _short_requests(clients, headers, sessions, records, elapsed)
+                await _short_requests(clients, headers, sessions, records, elapsed, trace=trace)
             upload = await upload_task
         streams = await asyncio.gather(*stream_tasks)
     finally:
@@ -201,7 +219,7 @@ async def _epoch(
 
 async def primary(
     suite: ManagedBenchmark, session_clients: Sequence[httpx.AsyncClient], sessions: Sequence[dict],
-    *, upload_client: httpx.AsyncClient | None = None,
+    *, upload_client: httpx.AsyncClient | None = None, trace: bool = False,
 ) -> dict:
     """Run the eight epochs after the caller validates and primes the frontend paths."""
     require(len(session_clients) == SESSIONS and len({id(client) for client in session_clients}) == SESSIONS,
@@ -216,10 +234,10 @@ async def primary(
         def elapsed(epoch_start: int = epoch_start) -> float:
             return (time.monotonic_ns() - epoch_start) / 1e6
 
-        epoch = await _epoch(session_clients, suite.app_headers, sessions, index, elapsed, upload_client)
+        epoch = await _epoch(session_clients, suite.app_headers, sessions, index, elapsed, upload_client, trace)
         epochs.append({**epoch, "start_offset_ms": (epoch_start - started) / 1e6, "duration_ms": elapsed()})
     finished = time.monotonic_ns()
     latencies = [item["latency_ms"] for epoch in epochs for item in epoch["short_requests"] if item["error"] is None]
     return {"started_monotonic_ns": started, "finished_monotonic_ns": finished,
             "duration_ms": (finished - started) / 1e6, "valid": all(epoch["valid"] for epoch in epochs),
-            "successful_short_requests": len(latencies), "short_latency_ms": latencies, "epochs": epochs}
+            "trace_short_path": trace, "successful_short_requests": len(latencies), "short_latency_ms": latencies, "epochs": epochs}

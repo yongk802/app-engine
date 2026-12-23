@@ -24,6 +24,7 @@ import benchmark_transport as direct
 import httpx
 from benchmark_http3_mixed import primary
 from benchmark_transport_capacity import resources
+from http3_alternate_client import alternate_client
 from transport_benchmark_tls import _make_certificate, _nginx_config
 
 PINNED_ENGINE = "1d0b1a9e606b6025f9ea930b3b681e81ec1ea445"
@@ -347,6 +348,13 @@ async def verify_assets(address: str, arm: str) -> None:
             managed.require(response.content == content, f"fixture mismatch: {name}")
 
 
+async def pool_counts(pools: list, alternative) -> dict:
+    if alternative:
+        return await alternative.counters(len(pools))
+    return {"connections": [pool._transport.new_connections for pool in pools],
+            "cancelled": [pool._transport.cancelled for pool in pools]}
+
+
 async def workload(address: str, args: argparse.Namespace, receipt: dict) -> None:
     if args.scenario in {"clean", "smoke"}:
         await verify_assets(address, args.arm)
@@ -380,32 +388,44 @@ async def workload(address: str, args: argparse.Namespace, receipt: dict) -> Non
                 session, _ = await suite.open_session()
                 sessions.append(session)
             pid = await suite.child_pid(sessions[0])
-            pools = [await scope.enter_async_context(client(address, args.arm, 4 if PROTOCOLS[args.arm] == "HTTP/1.1" else 1))
-                     for _ in sessions]
+            alternative = None
+            connections = 4 if PROTOCOLS[args.arm] == "HTTP/1.1" else 1
+            if args.h3_client == "go-uds":
+                alternative = await scope.enter_async_context(alternate_client(ROOT, address, PORTS[args.arm]))
+            pools = [
+                await scope.enter_async_context(alternative.pool(index) if alternative else
+                                                client(address, args.arm, connections))
+                for index in range(len(sessions))
+            ]
             for pool, session in zip(pools, sessions, strict=True):
                 await managed.ManagedBenchmark(
                     pool, PORTS[args.arm], fixture_args, version=PROTOCOLS[args.arm],
                 ).child_pid(session)
             upload_client = None
             if args.scenario == "upload-isolated":
-                upload_client = await scope.enter_async_context(client(address, args.arm, 1))
+                upload_client = await scope.enter_async_context(
+                    alternative.pool(len(sessions)) if alternative else client(address, args.arm, 1),
+                )
                 await managed.ManagedBenchmark(
                     upload_client, PORTS[args.arm], fixture_args, version=PROTOCOLS[args.arm],
                 ).child_pid(sessions[0])
                 pools.append(upload_client)
-            before = [pool._transport.new_connections for pool in pools]
-            cancelled_before = [pool._transport.cancelled for pool in pools]
+            before = await pool_counts(pools, alternative)
             active_roles = {**receipt["server"]["pids"], "managed_child": pid, "client": os.getpid()}
             receipt["primary_resources"] = {"before": resources(active_roles)}
-            receipt["primary"] = await primary(suite, pools[:len(sessions)], sessions, upload_client=upload_client)
+            receipt["primary"] = await primary(
+                suite, pools[:len(sessions)], sessions, upload_client=upload_client, trace=args.trace_short_path,
+            )
             receipt["primary"]["upload_lane"] = "separate_connection" if upload_client else "session_pool"
             receipt["primary_resources"]["after"] = resources(active_roles)
-            after = [pool._transport.new_connections for pool in pools]
-            receipt["primary_connections"] = {"before": before, "after": after,
-                                              "cancelled_before": cancelled_before,
-                                              "cancelled_after": [pool._transport.cancelled for pool in pools]}
+            after = await pool_counts(pools, alternative)
+            receipt["primary_connections"] = {
+                "before": before["connections"], "after": after["connections"],
+                "cancelled_before": before["cancelled"], "cancelled_after": after["cancelled"],
+            }
             if PROTOCOLS[args.arm] != "HTTP/1.1":
-                managed.require(before == after == [1] * len(pools), "mixed HTTP/2 or HTTP/3 pools reconnected")
+                managed.require(before["connections"] == after["connections"] == [1] * len(pools),
+                                "mixed HTTP/2 or HTTP/3 pools reconnected")
         finally:
             timeline = {} if args.scenario == "cleanup-diagnostic" else None
             if timeline is not None:
@@ -431,7 +451,7 @@ def run_client(address: str, args: argparse.Namespace) -> int:
     from importlib.metadata import version
 
     receipt = {"schema_version": 1, "recorded_at_utc": datetime.now(timezone.utc).isoformat(),
-               "scenario": args.scenario, "arm": args.arm,
+               "scenario": args.scenario, "arm": args.arm, "h3_client": args.h3_client,
                "sample_fields": ["latency_ms", "first_byte_ms", "response_bytes", "new_connections",
                                  "connect_ms", "secure_ms", "error"],
                "platform": {"platform": platform.platform(), "python": platform.python_version(),
@@ -501,6 +521,8 @@ def main() -> int:
     consumer.add_argument("scenario", choices=("clean", "smoke", "primary", "fallback", "upload-isolated", "cleanup-diagnostic", "managed", "handshake"))
     consumer.add_argument("arm", choices=PORTS)
     consumer.add_argument("--samples", type=int, choices=(16, 120), default=120)
+    consumer.add_argument("--h3-client", choices=("curl", "go-uds"), default="curl")
+    consumer.add_argument("--trace-short-path", action="store_true")
     consumer.add_argument("--repetitions", type=int, choices=(1, 3), default=3)
     args = parser.parse_args()
     # The namespace lab sets these exact addresses and drops privileges before invoking either role.
@@ -512,6 +534,10 @@ def main() -> int:
     if args.role == "server":
         serve(address, args.arm)
         return 0
+    if args.h3_client == "go-uds" and (PROTOCOLS[args.arm] != "HTTP/3" or args.scenario not in {
+        "primary", "upload-isolated",
+    }):
+        parser.error("the alternate client is scoped to HTTP/3 mixed-workload diagnostics")
     return run_client(address, args)
 
 

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Annotated, Literal
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from starlette.requests import ClientDisconnect
@@ -61,7 +61,9 @@ async def health() -> dict[str, bool | int]:
 
 
 @app.get("/short")
-async def short() -> dict[str, bool]:
+async def short(request: Request, response: Response) -> dict[str, bool]:
+    if request.headers.get("X-AE-Ingress-Trace") == "1":
+        response.headers["X-AE-App-Entered-Ns"] = str(time.time_ns())
     return {"ok": True}
 
 

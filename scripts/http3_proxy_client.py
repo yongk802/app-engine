@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from collections import deque
 from contextlib import suppress
 from pathlib import Path
@@ -36,6 +37,10 @@ class Transfer(httpx.AsyncByteStream):
         self.error = None
         self.upload_task = None
         self.timing = {}
+        self.trace = request.headers.get("X-AE-Ingress-Trace") == "1"
+        self.started_ns = time.monotonic_ns()
+        self.upload_ready_ms = []
+        self.upload_drained_ms = []
 
     def configure(self):
         handle = self.handle
@@ -97,6 +102,8 @@ class Transfer(httpx.AsyncByteStream):
             data = self.upload_chunk[:amount]
             self.upload_chunk = self.upload_chunk[len(data):]
             if not self.upload_chunk:
+                if self.trace:
+                    self.upload_drained_ms.append((time.monotonic_ns() - self.started_ns) / 1e6)
                 self.upload_ready.set()
             return data
         if self.upload_finished:
@@ -117,6 +124,8 @@ class Transfer(httpx.AsyncByteStream):
                     await self.upload_ready.wait()
                     self.upload_ready.clear()
                     self.upload_chunk = chunk
+                    if self.trace:
+                        self.upload_ready_ms.append((time.monotonic_ns() - self.started_ns) / 1e6)
                     self.unpause(pycurl.PAUSE_SEND)
             await self.upload_ready.wait()
             self.upload_finished = True
@@ -213,6 +222,12 @@ class CurlTransport(httpx.AsyncBaseTransport):
                 connect_ms=handle.getinfo(pycurl.CONNECT_TIME) * 1000,
                 secure_ms=max(0, handle.getinfo(pycurl.APPCONNECT_TIME) - handle.getinfo(pycurl.CONNECT_TIME)) * 1000,
             )
+            if transfer.trace:
+                transfer.timing.update(
+                    posttransfer_ms=handle.getinfo(pycurl.POSTTRANSFER_TIME_T) / 1000,
+                    upload_ready_ms=transfer.upload_ready_ms,
+                    upload_drained_ms=transfer.upload_drained_ms,
+                )
         else:
             self.cancelled += 1
         transfer.done, transfer.error = True, error

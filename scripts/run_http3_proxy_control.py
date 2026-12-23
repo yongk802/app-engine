@@ -17,7 +17,7 @@ from benchmark_http3_proxy import PINNED_ENGINE
 
 SCRIPTS = Path(__file__).resolve().parent
 HARNESS = (
-    "benchmark_http3_proxy", "http3_proxy_client", "benchmark_http3_mixed", "benchmark_transport",
+    "benchmark_http3_proxy", "http3_proxy_client", "http3_alternate_client", "benchmark_http3_mixed", "benchmark_transport",
     "benchmark_transport_capacity", "benchmark_managed_transport", "transport_benchmark_app",
     "transport_benchmark_tls",
 )

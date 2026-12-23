@@ -71,3 +71,26 @@ All 18 plaintext cells and 15 of 18 TLS cells passed. Among valid TLS cells, the
 The [first full raw receipt](../../benchmarks/results/2026-12-23-asgi-controlled-first-run.jsonl.gz) records a failed overall verdict. For every block in each of the three single-client warm TLS workloads, both arms made an extra handshake precisely at timed request 1,000. The warm-up request plus the first 999 timed requests reached [nginx's default client keepalive limit](https://nginx.org/en/docs/http/ngx_http_core_module.html#keepalive_requests). That violated the required connection state, so those cells have no qualifying timing estimates.
 
 The corrected benchmark fixture explicitly allows 4,096 requests on each frontend keepalive connection. The live regression test covers one warm-up plus 1,000 timed requests and confirms one TCP connection. Both arms use the same fixture and retain the frozen request counts and thresholds. The rerun starts again from the direct-control preflight.
+
+### Corrected full run
+
+[App Engine Actions run 51279521630](https://github.com/yongk802/app-engine/actions/runs/51279521630) completed at revision `93d4683c12124c9100e3853a19724f14eb038447`. The fresh VM reported the same CPU model, kernel and nginx release as the first full run. Its one-minute load at arm completion ranged from 1.37 to 2.50 on four logical CPUs, with zero reported CPU steal. The [direct repeatability receipt](../../benchmarks/results/2026-12-23-asgi-controlled-corrected-repeatability.jsonl.gz) contains eight valid pairs per cell. Of 144 ratios per profile, 37 plaintext and 30 TLS ratios fell outside the descriptive control band.
+
+The [corrected full raw receipt](../../benchmarks/results/2026-12-23-asgi-controlled-corrected.jsonl.gz) contains 20 complete pairs for every cell. All 1,440,000 timed requests succeeded, there were no connection-verification failures, and both arms recorded exactly 180,000 fresh, full TLS 1.3 handshakes each. All four managed profiles passed. The artifact and revision were verified, and the paired medians and bootstrap endpoints were recomputed from the trial records.
+
+| Profile | Passing cells | Inconclusive cells | Median throughput ratio across cells | Median P99 ratio across cells |
+| --- | ---: | ---: | ---: | ---: |
+| Loopback HTTP/1.1 | 16 | 2 | 0.9974 | 1.0017 |
+| Verified TLS 1.3 HTTP/1.1 | 17 | 1 | 0.9974 | 1.0054 |
+
+The earlier broad TLS throughput drop did not recur under controlled load. The remaining TLS cell had a throughput point estimate of 1.0004, with a confidence interval crossing the acceptance bound. In the corrected cold TLS measurements, 1,495 direct and 1,308 adapted requests took at least 100 ms to the first response byte. Those counts describe tails and carry no additional performance verdict.
+
+| Inconclusive cell, all warm engine identity | Point estimates | Bounds outside acceptance | Required bound |
+| --- | --- | --- | --- |
+| Plaintext, one client | Throughput 0.960, CPU 1.062 | Throughput lower 0.94852, CPU upper 1.11001 | Throughput lower ≥0.95, CPU upper ≤1.10 |
+| Plaintext, 16 clients | P99 0.994 | P99 upper 1.10176 | P99 upper ≤1.10 |
+| Verified TLS, 16 clients | Throughput 1.000, CPU 1.033 | Throughput lower 0.94902, CPU upper 1.10046 | Throughput lower ≥0.95, CPU upper ≤1.10 |
+
+**Overall verdict `BLOCKED`.** The three intervals leave conventional parity unresolved. All other cells passed. The direct serving path remains the default and rollback, and the HTTP/3 dependency gate remains closed.
+
+Archive SHA-256 digests are `b8a5a50cb055894838568f356bc80446b7f51f173c81517e8095e8aee29e381a` for the corrected repeatability run and `86b728799bc975c7c44e90fe15351e8328fb4af2a0641f940edbf93a25a5dd7b` for the corrected full run.

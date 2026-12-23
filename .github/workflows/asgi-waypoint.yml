@@ -36,6 +36,7 @@ jobs:
             nginx -V 2>&1
           } > "$RUNNER_TEMP/asgi-waypoint/runner.txt"
           uv run --no-sync python -m pytest -q tests/test_asgi_waypoint_control.py
+          uv run --no-sync python -m pytest -q tests/test_transport_benchmark_tls.py::test_edge_keeps_one_tls_connection_for_a_full_warm_trial
       - name: Measure repeatability of the direct control
         run: |
           status=0

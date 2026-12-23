@@ -24,6 +24,10 @@ pytestmark = [
 class Upstream(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def setup(self):
+        super().setup()
+        self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+
     def do_GET(self):
         headers = ("Host", "X-Forwarded-Proto", "X-Forwarded-For", "X-Real-IP",
                    "X-Forwarded-Host", "X-Forwarded-Port", "Forwarded", "Early-Data")
@@ -126,6 +130,24 @@ def test_edge_preserves_host_and_replaces_forwarding_headers(tmp_path, upstream_
             "Forwarded": None,
             "Early-Data": None,
         }
+
+
+def test_edge_keeps_one_tls_connection_for_a_full_warm_trial(tmp_path, upstream_port):
+    connects = []
+
+    def trace(event, _info):
+        if event == "connection.connect_tcp.started":
+            connects.append(event)
+
+    with (
+        tls_edge(tmp_path, upstream_port) as edge,
+        httpx.Client(verify=edge.verify, trust_env=False, timeout=2) as client,
+    ):
+        # One warm-up request and 1,000 measured requests on the same connection.
+        for _ in range(1001):
+            response = client.get(edge.base_url, extensions={"trace": trace})
+            assert response.status_code == 200 and response.http_version == "HTTP/1.1"
+        assert len(connects) == 1
 
 
 @pytest.mark.parametrize("body_raises", [False, True])

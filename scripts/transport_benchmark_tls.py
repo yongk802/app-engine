@@ -27,6 +27,8 @@ LOOPBACK = "127.0.0.1"
 ALPN = "http/1.1"
 TLS_VERSION = "TLSv1.3"
 UPSTREAM_KEEPALIVE = 32
+# The isolated fixture must keep one frontend connection through warm-up and a full trial.
+FRONTEND_KEEPALIVE_REQUESTS = 4096
 START_TIMEOUT = 5.0
 STOP_TIMEOUT = 5.0
 NGINX_ENV = {"LC_ALL": "C", "OPENSSL_CONF": os.devnull}
@@ -123,6 +125,7 @@ http {{
 
     server {{
         listen {LOOPBACK}:{port} ssl;
+        keepalive_requests {FRONTEND_KEEPALIVE_REQUESTS};
         ssl_certificate server.pem;
         ssl_certificate_key server.key;
         ssl_protocols TLSv1.3;
@@ -243,6 +246,7 @@ def tls_edge(root: Path, upstream_port: int) -> Iterator[TLSEdge]:
                 "shutdown_scope": "quiescent_sigquit_reap",
                 "frontend_transport": "HTTPS/TCP",
                 "frontend_http_version": "HTTP/1.1",
+                "frontend_keepalive_requests": FRONTEND_KEEPALIVE_REQUESTS,
                 "upstream_http_version": "HTTP/1.1",
                 "http3": False,
                 "tls_early_data": False,

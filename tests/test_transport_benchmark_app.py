@@ -22,10 +22,16 @@ def backend(tmp_path):
     server = tmp_path / "server.py"
     shutil.copyfile(APP_SCRIPT, server)
     log_path = tmp_path / "backend.log"
+    executable = sys.executable
+    env = {**os.environ, "PORT": "0"}
+    if os.name == "nt" and sys.prefix != sys.base_prefix:
+        # Keep the venv imports while making Popen own the actual server PID.
+        env["__PYVENV_LAUNCHER__"] = executable
+        executable = sys._base_executable
     with log_path.open("w") as log, subprocess.Popen(
-        [sys.executable, str(server)],
+        [executable, str(server)],
         cwd=tmp_path,
-        env={**os.environ, "PORT": "0"},
+        env=env,
         stdout=log,
         stderr=subprocess.STDOUT,
     ) as process:

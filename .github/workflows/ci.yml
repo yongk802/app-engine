@@ -96,8 +96,6 @@ jobs:
       - run: uv run --no-sync python scripts/ci-loopback-probe.py
         if: runner.os == 'macOS'
         working-directory: app-engine
-      - run: uv run --no-sync python -m pytest tests/ -vv --timeout=60
-        working-directory: app-engine
       - name: Verify isolated transport impairment fixtures
         if: runner.os == 'Linux' && matrix.python == '3.12.15'
         working-directory: app-engine
@@ -107,6 +105,8 @@ jobs:
           sudo modprobe -a sch_netem sch_ingress cls_flower act_gact veth
           docker build --tag "$APP_ENGINE_NETWORK_LAB_IMAGE" scripts/network-lab
           uv run --no-sync python -m pytest tests/test_transport_network_lab.py -v --timeout=90
+      - run: uv run --no-sync python -m pytest tests/ -vv --timeout=60
+        working-directory: app-engine
       - run: node --test "app_engine/multiplayer/test/*.test.mjs"
         working-directory: app-engine
         shell: bash

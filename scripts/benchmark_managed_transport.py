@@ -54,11 +54,19 @@ def require(condition: bool, message: str) -> None:
         raise BenchmarkError(message)
 
 
-def checked(response: httpx.Response, status: int, operation: str) -> httpx.Response:
-    require(
-        response.status_code == status and response.http_version == "HTTP/1.1",
-        f"{operation}: expected HTTP/1.1 {status}, got {response.http_version} {response.status_code}",
-    )
+def checked(
+    response: httpx.Response, status: int, operation: str, version: str = "HTTP/1.1",
+) -> httpx.Response:
+    if response.status_code != status or response.http_version != version:
+        code = ""
+        if response.is_stream_consumed:
+            with suppress(ValueError, AttributeError):
+                detail = response.json().get("detail")
+                if isinstance(detail, dict) and re.fullmatch(r"[a-z_]{1,64}", str(detail.get("code"))):
+                    code = f" ({detail['code']})"
+        raise BenchmarkError(
+            f"{operation}: expected {version} {status}, got {response.http_version} {response.status_code}{code}",
+        )
     return response
 
 
@@ -70,7 +78,7 @@ async def finish_cohort(*operations):
     return outcomes
 
 
-def seed_fixture(root: Path) -> None:
+def seed_fixture(root: Path, *, shell: tuple[str, ...] = ("/bin/sh",)) -> None:
     (root / "home").mkdir()
     directory = root / "apps" / APP
     directory.mkdir(parents=True)
@@ -83,7 +91,7 @@ def seed_fixture(root: Path) -> None:
         "default_target": "web",
         "targets": {"web": {"kind": "web", "runtime": {
             "driver": "process",
-            "start": {"argv": ["/bin/sh", "start.sh"], "inputs": ["start.sh", "server.py"]},
+            "start": {"argv": [*shell, "start.sh"], "inputs": ["start.sh", "server.py"]},
             "health": {"path": "/health", "timeout_seconds": 8, "interval_seconds": .05},
             "idle_timeout_seconds": IDLE_SECONDS,
         }}},
@@ -104,33 +112,39 @@ def session_path(session: dict, path: str) -> str:
 
 
 class ManagedBenchmark:
-    def __init__(self, client: httpx.AsyncClient, port: int, args: argparse.Namespace):
+    def __init__(
+        self, client: httpx.AsyncClient, port: int, args: argparse.Namespace, *, version: str = "HTTP/1.1",
+    ):
         self.client = client
         self.args = args
+        self.version = version
         self.app_headers = {"Host": f"{APP}.localhost:{port}", "Accept-Encoding": "identity"}
         self.admin_headers: dict[str, str] = {}
         self.mcp_headers: dict[str, str] = {}
         self.last_launch: str | None = None
 
+    def checked(self, response: httpx.Response, status: int, operation: str) -> httpx.Response:
+        return checked(response, status, operation, self.version)
+
     async def setup_approval(self) -> dict:
-        launcher = checked(await self.client.get("/"), 200, "load launcher")
+        launcher = self.checked(await self.client.get("/"), 200, "load launcher")
         match = ADMIN_PATTERN.search(launcher.text)
         if match is None:
             raise BenchmarkError("launcher did not expose its disposable local owner capability")
         self.admin_headers = {"X-App-Engine-Admin": match[1]}
-        pending = checked(await self.client.post(OPEN, json={}, headers=self.admin_headers), 409, "unapproved launch")
+        pending = self.checked(await self.client.post(OPEN, json={}, headers=self.admin_headers), 409, "unapproved launch")
         require(pending.json()["detail"]["code"] == "approval_required", "unexpected pre-approval decision")
-        preview = checked(await self.client.post(f"{API}/apps/{APP}/preview", json={}, headers=self.admin_headers),
+        preview = self.checked(await self.client.post(f"{API}/apps/{APP}/preview", json={}, headers=self.admin_headers),
                           200, "preview launch")
         plan = preview.json()
         require(plan["approval_required"], "fixture preview did not require approval")
-        approved = checked(await self.client.post(f"{API}/plans/{plan['fingerprint']}/approve",
+        approved = self.checked(await self.client.post(f"{API}/plans/{plan['fingerprint']}/approve",
                                                  headers=self.admin_headers), 204, "approve fixture")
         return {"unapproved_status": pending.status_code, "approved_status": approved.status_code}
 
     async def active_launches(self) -> int:
         response = await self.client.get(f"{API}/diagnostics", headers=self.admin_headers)
-        return checked(response, 200, "runtime diagnostics").json()["active_launch_count"]
+        return self.checked(response, 200, "runtime diagnostics").json()["active_launch_count"]
 
     async def rpc(
         self, method: str, params: dict | None = None, *,
@@ -141,7 +155,7 @@ class ManagedBenchmark:
             payload["id"] = 1
         start = time.perf_counter()
         response = await self.client.post("/api/mcp", json=payload, headers=self.mcp_headers if authorized else {})
-        return checked(response, expected_status, f"MCP {method}"), elapsed_ms(start)
+        return self.checked(response, expected_status, f"MCP {method}"), elapsed_ms(start)
 
     async def setup_mcp(self, receipt: dict) -> None:
         unauthenticated, _ = await self.rpc("tools/list", expected_status=401, authorized=False)
@@ -167,7 +181,7 @@ class ManagedBenchmark:
                 "status": initialized.status_code, "protocol_version": protocol, "latency_ms": milliseconds,
             },
             "initialized_notification_status": notification.status_code,
-            "get_events_status": checked(events, 405, "MCP GET event stream").status_code,
+            "get_events_status": self.checked(events, 405, "MCP GET event stream").status_code,
             "ungranted_tool_denied": True,
         })
 
@@ -201,11 +215,11 @@ class ManagedBenchmark:
     async def open_session(self) -> tuple[dict, float]:
         start = time.perf_counter()
         response = await self.client.post(OPEN, json={}, headers=self.admin_headers)
-        return checked(response, 200, "open managed session").json(), elapsed_ms(start)
+        return self.checked(response, 200, "open managed session").json(), elapsed_ms(start)
 
     async def child_pid(self, session: dict) -> int:
         response = await self.client.get(session_path(session, "health"), headers=self.app_headers)
-        payload = checked(response, 200, "read fixture health").json()
+        payload = self.checked(response, 200, "read fixture health").json()
         require(payload["ok"] and type(payload["pid"]) is int and payload["pid"] > 1, "invalid fixture child identity")
         return payload["pid"]
 
@@ -224,7 +238,7 @@ class ManagedBenchmark:
         response = await self.client.post(session_path(session, "upload"), content=body(), headers={
             **self.app_headers, "Content-Type": "application/octet-stream",
         })
-        result = checked(response, 200, "streamed upload").json()
+        result = self.checked(response, 200, "streamed upload").json()
         require(result == {"bytes": size, "sha256": digest.hexdigest()}, "upload byte count or digest mismatch")
         return {"bytes": size, "latency_ms": elapsed_ms(start), "status": response.status_code,
                 "sha256": result["sha256"], "digest_verified": True}
@@ -237,7 +251,7 @@ class ManagedBenchmark:
         arrivals = []
         async with self.client.stream("GET", session_path(session, "events"), headers=self.app_headers,
                                       params={"count": count, "interval_ms": interval_ms, "event_bytes": event_bytes}) as response:
-            checked(response, 200, "managed SSE")
+            self.checked(response, 200, "managed SSE")
             require(response.headers.get("content-type", "").startswith("text/event-stream"), "SSE media type missing")
             async for line in response.aiter_lines():
                 if not line.startswith("data: "):
@@ -274,7 +288,7 @@ class ManagedBenchmark:
     async def short_request(self, session: dict) -> float:
         start = time.perf_counter()
         response = await self.client.get(session_path(session, "short"), headers=self.app_headers)
-        require(checked(response, 200, "short managed request").json() == {"ok": True}, "short response mismatch")
+        require(self.checked(response, 200, "short managed request").json() == {"ok": True}, "short response mismatch")
         return elapsed_ms(start)
 
     async def mixed(self, sessions: list[dict]) -> dict:
@@ -299,7 +313,7 @@ class ManagedBenchmark:
         start = time.perf_counter()
         async with self.client.stream("GET", session_path(session, "events"), headers=self.app_headers,
                                       params={"count": 200, "interval_ms": 25, "event_bytes": 0, "probe": probe}) as response:
-            checked(response, 200, "cancelled SSE")
+            self.checked(response, 200, "cancelled SSE")
             first_line = await anext(response.aiter_lines())
             require(first_line.startswith("data: ") and json.loads(first_line[6:])["index"] == 0,
                     "cancelled stream did not emit its first event")
@@ -320,7 +334,7 @@ class ManagedBenchmark:
     async def wait_for_probe(self, session: dict, probe: str) -> dict:
         while True:
             response = await self.client.get(session_path(session, f"probe/{probe}"), headers=self.app_headers)
-            state = checked(response, 200, "read upstream cancellation probe").json()
+            state = self.checked(response, 200, "read upstream cancellation probe").json()
             if state["state"] == "cancelled":
                 return state
             require(state["state"] == "streaming", "upstream stream completed without observing cancellation")
@@ -330,16 +344,16 @@ class ManagedBenchmark:
         start = time.perf_counter()
         for session in sessions:
             path = f"{API}/sessions/{session['session_id']}"
-            checked(await self.client.delete(path, headers=self.admin_headers), 204, "release session")
+            self.checked(await self.client.delete(path, headers=self.admin_headers), 204, "release session")
             invalid = await self.client.get(session_path(session, "health"), headers=self.app_headers)
-            checked(invalid, 404, "confirm released session is unavailable")
+            self.checked(invalid, 404, "confirm released session is unavailable")
         if not sessions:
             return {}
 
         launch_id = sessions[0]["launch_id"]
         while elapsed_ms(start) < CLEANUP_TIMEOUT * 1000:
             response = await self.client.get(f"{API}/launches/{launch_id}", headers=self.admin_headers)
-            state = checked(response, 200, "read launch status after release").json()
+            state = self.checked(response, 200, "read launch status after release").json()
             if state["state"] == "stopped":
                 break
             await asyncio.sleep(.025)
@@ -397,7 +411,7 @@ class ManagedBenchmark:
         response = await self.client.post(KEYS, headers=self.admin_headers, json={
             "name": "transport-benchmark", "apps": [APP], "tools": [TOOL],
         })
-        key = checked(response, 200, "create disposable scoped MCP key").json()
+        key = self.checked(response, 200, "create disposable scoped MCP key").json()
         self.mcp_headers = {"Authorization": f"Bearer {key['key']}", "Accept": "application/json, text/event-stream"}
         receipt = report["mcp"] = {}
         try:
@@ -406,7 +420,7 @@ class ManagedBenchmark:
                 await self.run_trial(report, repetition)
         finally:
             revoked = await self.client.delete(f"{KEYS}/{key['id']}", headers=self.admin_headers)
-            checked(revoked, 204, "revoke scoped MCP key")
+            self.checked(revoked, 204, "revoke scoped MCP key")
             response, _ = await self.rpc("tools/list", expected_status=401)
             receipt["after_revocation_status"] = response.status_code
 

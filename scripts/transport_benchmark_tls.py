@@ -44,11 +44,11 @@ class TLSEdge:
     graceful_shutdown: bool = False
 
 
-def _make_certificate(prefix: Path) -> tuple[ssl.SSLContext, dict]:
+def _make_certificate(prefix: Path, address: str = LOOPBACK) -> tuple[ssl.SSLContext, dict]:
     ca_key = ec.generate_private_key(ec.SECP256R1())
     server_key = ec.generate_private_key(ec.SECP256R1())
     ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Transport benchmark CA")])
-    server_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, LOOPBACK)])
+    server_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, address)])
     now = datetime.now(timezone.utc)
     certificate = (x509.CertificateBuilder()
                    .not_valid_before(now - timedelta(minutes=5))
@@ -71,7 +71,7 @@ def _make_certificate(prefix: Path) -> tuple[ssl.SSLContext, dict]:
               .serial_number(x509.random_serial_number())
               .public_key(server_key.public_key())
               .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-              .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(LOOPBACK))]),
+              .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(address))]),
                              critical=False)
               .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
               .add_extension(x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(ca_id),

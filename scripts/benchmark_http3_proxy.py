@@ -246,7 +246,7 @@ def openssl_h3_probe(address: str, port: int, *, group: str | None = None) -> di
     ))]
     return {"group_requested": group, "exit_code": result.returncode, "metadata": metadata,
             "verified": result.returncode == 0 and "Verification: OK" in metadata
-            and "Protocol version: TLSv1.3" in metadata}
+            and any(line in metadata for line in ("Protocol version: QUICv1", "Protocol version: QUICv2"))}
 
 
 def verified(probe: dict, version: str, *, secure: bool = True) -> bool:
@@ -441,6 +441,7 @@ def run_client(address: str, args: argparse.Namespace) -> int:
                                 *(("hypercorn", "aioquic", "pylsqpack") if args.arm == "python_h3" else ()),
                             )},
                             "curl": subprocess.check_output(["curl", "-V"], text=True),
+                            "openssl": subprocess.check_output(["openssl", "version"], text=True).strip(),
                             "caddy": subprocess.check_output(["caddy", "version"], text=True).strip(),
                             "nginx": subprocess.check_output(["nginx", "-V"], stderr=subprocess.STDOUT,
                                                              text=True).splitlines()[:3],
@@ -477,12 +478,13 @@ def run_client(address: str, args: argparse.Namespace) -> int:
             version_text = protocol.removeprefix("HTTP/")
             managed.require(verified(probe["strict"], version_text, secure=secure),
                             f"failed strict HTTP/{version_text} discovery")
-            if args.scenario == "clean" and protocol == "HTTP/3":
+            if args.scenario in {"clean", "handshake"} and protocol == "HTTP/3":
                 probe["openssl"] = openssl_h3_probe(address, port)
                 probe["openssl_hybrid"] = openssl_h3_probe(address, port, group="X25519MLKEM768")
                 probe["tcp_h1"] = curl_probe(address, port, "--http1.1", timeout=2)
                 probe["tcp_h2"] = curl_probe(address, port, "--http2", timeout=2)
-            asyncio.run(workload(address, args, receipt))
+            if args.scenario != "handshake":
+                asyncio.run(workload(address, args, receipt))
         receipt["resources"]["after"] = resources({**pids, "client": os.getpid()})
     except (RuntimeError, OSError, ValueError, AttributeError, subprocess.SubprocessError, httpx.HTTPError) as exc:
         receipt["error"] = f"{type(exc).__name__}: {exc}"
@@ -496,7 +498,7 @@ def main() -> int:
     server = subparsers.add_parser("server")
     server.add_argument("--arm", choices=PORTS)
     consumer = subparsers.add_parser("client")
-    consumer.add_argument("scenario", choices=("clean", "smoke", "primary", "fallback", "upload-isolated", "cleanup-diagnostic", "managed"))
+    consumer.add_argument("scenario", choices=("clean", "smoke", "primary", "fallback", "upload-isolated", "cleanup-diagnostic", "managed", "handshake"))
     consumer.add_argument("arm", choices=PORTS)
     consumer.add_argument("--samples", type=int, choices=(16, 120), default=120)
     consumer.add_argument("--repetitions", type=int, choices=(1, 3), default=3)

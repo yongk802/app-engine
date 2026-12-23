@@ -34,7 +34,7 @@ def test_openssl_probe_discards_quic_stream_bytes_and_requires_success(monkeypat
         assert kwargs["stderr"] == lab.subprocess.PIPE
         return lab.subprocess.CompletedProcess(
             argv, next(outcomes), None,
-            "Protocol version: TLSv1.3\n"
+            "Protocol version: QUICv1\n"
             "Verification: OK\n"
             "Negotiated TLSv1.3 group: X25519MLKEM768\n",
         )

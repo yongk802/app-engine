@@ -25,7 +25,7 @@ STAGES = {
                 "app-engine-h3-rust-lab"),
 }
 ARMS = ("uvicorn_h1", "nginx_h1", "caddy_h2", "caddy_h3", *NATIVE_ARMS)
-PROFILES = ("fallback", "smoke", "clean", "primary", "upload-isolated", "cleanup-diagnostic", "managed")
+PROFILES = ("fallback", "smoke", "clean", "primary", "upload-isolated", "cleanup-diagnostic", "managed", "handshake")
 LOOPBACK_ARMS = {"uvicorn_h1", "python_h3"}
 
 
@@ -92,7 +92,7 @@ def workload_args(arm: str, phase: str) -> list[str]:
 
 def network_trial(context: Path, image: str, arm: str, phase: str, seed: int) -> tuple[list, dict]:
     profile = {
-        "fallback": "udp-blocked", "smoke": "clean", "managed": "clean",
+        "fallback": "udp-blocked", "smoke": "clean", "managed": "clean", "handshake": "clean",
         "upload-isolated": "primary", "cleanup-diagnostic": "primary",
     }.get(phase, phase)
     manifest = {
@@ -154,6 +154,8 @@ def eligible(arm: str, phase: str) -> bool:
         return arm in {"caddy_h3", "go_h3", "rust_h3"}
     if phase == "cleanup-diagnostic":
         return arm == "go_h3"
+    if phase == "handshake":
+        return arm == "caddy_h3" or arm in NATIVE_ARMS
     return arm not in LOOPBACK_ARMS or phase in {"clean", "smoke", "managed"}
 
 

@@ -46,7 +46,19 @@ def ps_cpu_seconds(value: str) -> float:
     return seconds
 
 
-def resources(pids: dict[str, int]) -> dict:
+def linux_process_resources(stat: str, *, ticks_per_second: int, page_size: int) -> tuple[int, float]:
+    # The executable name can contain spaces or closing parentheses.
+    fields = stat.rsplit(")", 1)[1].split()
+    return int(fields[21]) * page_size // 1024, (int(fields[11]) + int(fields[12])) / ticks_per_second
+
+
+def processes_resources(pids: dict[str, int]) -> dict[int, tuple[int, float]]:
+    if sys.platform == "linux":
+        ticks, page_size = os.sysconf("SC_CLK_TCK"), os.sysconf("SC_PAGE_SIZE")
+        return {
+            pid: linux_process_resources(Path(f"/proc/{pid}/stat").read_text(), ticks_per_second=ticks, page_size=page_size)
+            for pid in pids.values()
+        }
     payload = subprocess.check_output(
         ["ps", "-p", ",".join(map(str, pids.values())), "-o", "pid=,rss=,time="],
         text=True, timeout=5,
@@ -55,6 +67,11 @@ def resources(pids: dict[str, int]) -> dict:
     for line in payload.splitlines():
         pid, rss, cpu = line.split()
         processes[int(pid)] = (int(rss), ps_cpu_seconds(cpu))
+    return processes
+
+
+def resources(pids: dict[str, int]) -> dict:
+    processes = processes_resources(pids)
     managed.require(set(pids.values()) <= processes.keys(), "resource sample missed an expected process")
     return {
         "rss_kib": {role: processes[pid][0] for role, pid in pids.items()},

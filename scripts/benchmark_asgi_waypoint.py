@@ -32,12 +32,22 @@ ARMS = ("direct", "adapted")
 LABELS = ("throughput", "p99", "cpu")
 
 
-def schedule() -> list[dict]:
+def schedule(arms: tuple[str, str] = ARMS) -> list[dict]:
     return [
-        {"id": index, "arms": ARMS if index % 2 else ARMS[::-1],
+        {"id": index, "arms": arms if index % 2 else arms[::-1],
          "profiles": PROFILES if index % 4 in (1, 2) else PROFILES[::-1]}
         for index in range(1, 25)
     ]
+
+
+def host_resources() -> dict:
+    status = {"load_average": os.getloadavg()}
+    if platform.system() == "Linux":
+        with Path("/proc/stat").open() as report:
+            _, *cpu = report.readline().split()
+        status["cpu_ticks"] = dict(zip(("user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal"),
+                                       map(int, cpu[:8]), strict=True))
+    return status
 
 
 def manifest(args: argparse.Namespace) -> dict:
@@ -55,15 +65,19 @@ def manifest(args: argparse.Namespace) -> dict:
     host = platform.processor()
     if platform.system() == "Darwin":
         host = subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
+    comparison = "direct-repeatability" if args.control_only else "direct-vs-adapted"
+    arms = ("direct", "repeat") if args.control_only else ARMS
+    resolution = 1 / os.sysconf("SC_CLK_TCK") if platform.system() == "Linux" else 0.01
     return {
         "kind": "manifest", "schema_version": 1, "recorded_at_utc": datetime.now(timezone.utc).isoformat(),
         "environment": {**plain.environment(), "processor": host, "engine_source_sha256": sources.hexdigest(),
-                        "client_tls_provider": ssl.OPENSSL_VERSION, "load_average": os.getloadavg()},
+                        "client_tls_provider": ssl.OPENSSL_VERSION, "counter_resolution_seconds": resolution,
+                        "host_at_start": host_resources()},
         "fixture_sha256": {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in harness_paths},
         "requests_per_cell_and_arm": args.requests, "planned_blocks": args.blocks,
-        "required_blocks": REQUIRED_BLOCKS, "schedule": schedule(), "concurrency": LEVELS,
+        "required_blocks": REQUIRED_BLOCKS, "comparison": comparison, "schedule": schedule(arms), "concurrency": LEVELS,
         "workloads": list(plain.WORKLOADS), "connection_modes": ["warm", "cold"], "asset_bytes": 2**20,
-        "environment_flag": "APP_ENGINE_ASGI_ADAPTER", "flag_values": {"direct": "0", "adapted": "1"},
+        "environment_flag": "APP_ENGINE_ASGI_ADAPTER", "flag_values": {arm: str(int(arm == "adapted")) for arm in arms},
         "secured_profile": "TLS 1.3 with verified HTTP/1.1 ALPN on the matched nginx/Uvicorn fixture",
         "http2_profile": "unadvertised and unconfigured by the matched fixture",
         "managed_repetitions": args.managed_repetitions,
@@ -114,11 +128,12 @@ def normalize_trial(trial: dict) -> dict:
 
 
 def collect_profile(root: Path, profile: str, arm: str, kind: str, args: argparse.Namespace) -> dict:
-    report = {}
+    report = {"host_before": host_resources()}
     try:
         capacity.run_profile(root, profile == "https_tcp", kind, args, report, asgi_adapter=(arm == "adapted"))
     except (httpx.HTTPError, RuntimeError, OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         report["error"] = str(error) if isinstance(error, managed.BenchmarkError) else type(error).__name__
+    report["host_after"] = host_resources()
     return report
 
 
@@ -157,8 +172,10 @@ def compare_pair(direct: dict, adapted: dict, profile: str, all_cells: dict) -> 
             cell["p99"].append(b["latency_ms"]["p99"] / a["latency_ms"]["p99"])
         cpu_a = sum(first["cpu_seconds"].values())
         cpu_b = sum(second["cpu_seconds"].values())
-        # ps reports hundredths of a second on the reference host. Near-zero denominators are unqualified.
-        if platform.system() == "Darwin" and cpu_a > 0.01 and cpu_b > 0.01:
+        # Neither rounded ps seconds nor near-zero denominators qualify.
+        system = platform.system()
+        resolution = 1 / os.sysconf("SC_CLK_TCK") if system == "Linux" else 0.01
+        if system in {"Darwin", "Linux"} and min(cpu_a, cpu_b) > resolution:
             cell["cpu"].append((cpu_b / b["successes"]) / (cpu_a / a["successes"]))
 
 
@@ -184,28 +201,30 @@ def run(args: argparse.Namespace) -> dict:
             output.write(json.dumps(value, separators=(",", ":"), allow_nan=False) + "\n")
             output.flush()
 
-        record(manifest(args))
-        for profile, arm in product(PROFILES, ARMS):
+        plan = manifest(args)
+        record(plan)
+        profiles = () if args.control_only else product(PROFILES, ARMS)
+        for profile, arm in profiles:
             with tempfile.TemporaryDirectory(prefix="app-engine-asgi-managed-") as directory:
                 report = collect_profile(Path(directory) / "fixture", profile, arm, "managed", managed_args)
             outcome = "FAIL" if report.get("error") else "PASS"
             record({"kind": "managed", "profile": profile, "arm": arm, "verdict": outcome, "report": report})
             outcomes.append(outcome)
             print(f"managed {profile} {arm}: {outcome}", flush=True)
-        for block in schedule()[:args.blocks]:
+        for block in plan["schedule"][:args.blocks]:
             for profile in block["profiles"]:
                 records = {}
                 for arm in block["arms"]:
                     with tempfile.TemporaryDirectory(prefix="app-engine-asgi-static-") as directory:
                         records[arm] = collect_profile(Path(directory) / "fixture", profile, arm, "static", static_args)
-                compare_pair(records["direct"], records["adapted"], profile, cells)
+                compare_pair(records["direct"], records["repeat" if args.control_only else "adapted"], profile, cells)
                 for report in records.values():
                     report["trials"] = [compact_trial(trial) for trial in report.get("trials", [])]
                 record({"kind": "static_pair", "block": block["id"], "profile": profile, "arms": records})
                 print(f"block {block['id']:02d} {profile} recorded", flush=True)
         summary = verdicts(cells, outcomes)
         summary["finished_at_utc"] = datetime.now(timezone.utc).isoformat()
-        summary["load_average_end"] = os.getloadavg()
+        summary["host_at_end"] = host_resources()
         record(summary)
     return summary
 
@@ -216,6 +235,7 @@ def main() -> int:
     parser.add_argument("--blocks", type=int, default=REQUIRED_BLOCKS)
     parser.add_argument("--requests", type=int, default=1000)
     parser.add_argument("--managed-repetitions", type=int, default=3)
+    parser.add_argument("--control-only", action="store_true", help="repeat both static arms in direct mode")
     args = parser.parse_args()
     if os.name != "posix" or not shutil.which("nginx"):
         parser.error("requires a POSIX host and installed nginx for the matched TLS profile")

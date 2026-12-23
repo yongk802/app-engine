@@ -89,7 +89,7 @@ matching live evidence.
 
 ### Network impairment prerequisite
 
-Use the isolated Linux helper at `scripts/transport_network_lab.py` for live
+Use the [isolated Linux helper](network-lab.md) for live
 link conditions and attach its machine-readable observation receipt to the
 consuming cells. Run probes and application traffic between the owned private
 endpoints through the same shaped path. Verify the actual treatment and

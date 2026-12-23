@@ -1,0 +1,144 @@
+"""Tests for the private TLS and startup receipts of the standalone H3 lab."""
+
+import asyncio
+import json
+import socket
+import ssl
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
+
+import pytest
+
+from app_engine.http3_lab import (
+    _backhaul_credentials,
+    _read_ready,
+    _supervise,
+    _write_private,
+)
+
+
+def _exchange(server_context, client_context):
+    backend, peer = socket.socketpair()
+    backend.settimeout(2)
+    peer.settimeout(2)
+
+    def receive():
+        with server_context.wrap_socket(backend, server_side=True) as connection:
+            connection.sendall(b"x")
+            return connection.version()
+
+    with backend, peer, ThreadPoolExecutor(max_workers=1) as workers:
+        served = workers.submit(receive)
+        client_error = None
+        try:
+            with client_context.wrap_socket(peer, server_hostname="127.0.0.1") as connection:
+                assert connection.recv(1) == b"x"
+                assert connection.version() == "TLSv1.3"
+        except OSError as error:
+            # TLS 1.3 certificate rejection can be raised during the first read.
+            client_error = error
+        version = served.result(3)
+        if client_error is not None:
+            raise client_error
+        return version
+
+
+def _client_context(tmp_path, trust, identity=None):
+    context = ssl.create_default_context(cadata=trust.server_ca_pem)
+    context.minimum_version = ssl.TLSVersion.TLSv1_3
+    if identity is not None:
+        cert = tmp_path / "test-client.pem"
+        key = tmp_path / "test-key.pem"
+        _write_private(cert, identity.client_cert_pem)
+        _write_private(key, identity.client_key_pem)
+        try:
+            if sys.platform != "win32":
+                assert (key.stat().st_mode & 0o777) == 0o600
+            context.load_cert_chain(cert, key)
+        finally:
+            cert.unlink()
+            key.unlink()
+    return context
+
+
+def test_backhaul_authenticates_only_the_current_generation(tmp_path):
+    trusted = tmp_path / "trusted"
+    previous = tmp_path / "previous"
+    trusted.mkdir(mode=0o700)
+    previous.mkdir(mode=0o700)
+    current = _backhaul_credentials(trusted, "a" * 32)
+    retired = _backhaul_credentials(previous, "b" * 32)
+
+    assert current.server_context.verify_mode == ssl.CERT_REQUIRED
+    assert current.server_context.num_tickets == 0
+    assert not list(trusted.iterdir())
+    assert not list(previous.iterdir())
+    assert _exchange(current.server_context, _client_context(tmp_path, current, current)) == "TLSv1.3"
+    with pytest.raises(ssl.SSLError):
+        _exchange(current.server_context, _client_context(tmp_path, current))
+    with pytest.raises(ssl.SSLError):
+        _exchange(current.server_context, _client_context(tmp_path, current, retired))
+    with pytest.raises(ssl.SSLError):
+        _exchange(current.server_context, _client_context(tmp_path, retired, current))
+
+
+def test_readiness_is_bound_to_generation_port_and_udp():
+    generation = "a" * 32
+    ready = {"version": 1, "generation": generation, "state": "ready", "port": 2345, "udp": True}
+
+    def encoded(changes):
+        return json.dumps({**ready, **changes}).encode() + b"\n"
+
+    assert _read_ready(encoded({}), generation, 0, True) == 2345
+    for change in (
+        {"version": True}, {"state": "starting"}, {"generation": "b" * 32},
+        {"port": False}, {"port": 0}, {"port": 65536}, {"udp": False}, {"other": "value"},
+    ):
+        with pytest.raises(RuntimeError, match="readiness"):
+            _read_ready(encoded(change), generation, 0, True)
+    with pytest.raises(RuntimeError, match="readiness"):
+        _read_ready(encoded({}), generation, 2346, True)
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(sys.platform == "win32", reason="fake lab edge uses a POSIX executable script")
+async def test_child_observes_eof_before_backend_shutdown(tmp_path, capsys):
+    observed = tmp_path / "child-eof"
+    child = tmp_path / "fake-edge"
+    await asyncio.to_thread(
+        child.write_text,
+        f"#!{sys.executable}\n"
+        "import json, pathlib, sys\n"
+        "config = json.loads(sys.stdin.readline())\n"
+        "print(json.dumps({'version': 1, 'generation': config['generation'], "
+        "'state': 'ready', 'port': 2345, 'udp': True}), flush=True)\n"
+        f"if sys.stdin.read() == '': pathlib.Path({str(observed)!r}).touch()\n"
+    )
+    await asyncio.to_thread(child.chmod, 0o700)
+
+    class Backend:
+        started = False
+        should_exit = False
+
+        async def serve(self, sockets):
+            assert len(sockets) == 1
+            self.started = True
+            while not self.should_exit:
+                await asyncio.sleep(.01)
+            assert await asyncio.to_thread(observed.is_file)
+
+    stop = asyncio.Event()
+    bootstrap = {"version": 1, "generation": "a" * 32, "udp": True}
+    address = SimpleNamespace(getsockname=lambda: ("127.0.0.1", 2346))
+    work = asyncio.create_task(_supervise(Backend(), address, child, bootstrap, 0, stop, 1))
+
+    async def wait_ready():
+        while "App Engine Go lab ready" not in capsys.readouterr().out:
+            await asyncio.sleep(.01)
+
+    try:
+        await asyncio.wait_for(wait_ready(), timeout=3)
+    finally:
+        stop.set()
+        await asyncio.wait_for(work, timeout=3)

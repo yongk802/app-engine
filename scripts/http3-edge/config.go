@@ -1,0 +1,162 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"strconv"
+)
+
+const (
+	loopback          = "127.0.0.1"
+	maxBootstrapBytes = 64 * 1024
+)
+
+type config struct {
+	Version    int    `json:"version"`
+	Generation string `json:"generation"`
+	Listen     string `json:"listen"`
+	UDP        bool   `json:"udp"`
+	Advertise  bool   `json:"advertise"`
+	Upstream   string `json:"upstream"`
+	ServerCA   string `json:"server_ca_pem"`
+	ClientCert string `json:"client_cert_pem"`
+	ClientKey  string `json:"client_key_pem"`
+	EdgeCert   string `json:"edge_cert_pem"`
+	EdgeKey    string `json:"edge_key_pem"`
+}
+
+func isHex128(value string) bool {
+	if len(value) != 32 {
+		return false
+	}
+	for _, char := range value {
+		if !(char >= '0' && char <= '9') && !(char >= 'a' && char <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+func loopbackAddress(address string, allowZero bool) bool {
+	host, rawPort, err := net.SplitHostPort(address)
+	if err != nil || host != loopback {
+		return false
+	}
+	port, err := strconv.ParseUint(rawPort, 10, 16)
+	return err == nil && (port != 0 || allowZero) && rawPort == strconv.FormatUint(port, 10)
+}
+
+func readConfig(source *bufio.Reader) (config, *url.URL, error) {
+	var cfg config
+	line, err := source.ReadSlice('\n')
+	if err != nil || len(line) > maxBootstrapBytes {
+		return cfg, nil, errors.New("invalid bootstrap frame")
+	}
+	decoder := json.NewDecoder(bytes.NewReader(line))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&cfg); err != nil || decoder.Decode(&struct{}{}) != io.EOF {
+		return cfg, nil, errors.New("invalid bootstrap configuration")
+	}
+	if cfg.Version != 1 || !isHex128(cfg.Generation) || !loopbackAddress(cfg.Listen, true) ||
+		(cfg.Advertise && !cfg.UDP) {
+		return cfg, nil, errors.New("invalid lab profile")
+	}
+	target, err := url.Parse(cfg.Upstream)
+	if err != nil || target == nil || cfg.Upstream != "https://"+target.Host ||
+		!loopbackAddress(target.Host, false) {
+		return cfg, nil, errors.New("invalid upstream endpoint")
+	}
+	return cfg, target, nil
+}
+
+func tlsConfig(cert tls.Certificate) *tls.Config {
+	return &tls.Config{
+		MinVersion:             tls.VersionTLS13,
+		MaxVersion:             tls.VersionTLS13,
+		SessionTicketsDisabled: true,
+		Certificates:           []tls.Certificate{cert},
+	}
+}
+
+func upstreamTLS(cfg config) (*tls.Config, error) {
+	cert, err := tls.X509KeyPair([]byte(cfg.ClientCert), []byte(cfg.ClientKey))
+	if err != nil {
+		return nil, errors.New("invalid upstream client credentials")
+	}
+	roots := x509.NewCertPool()
+	if !roots.AppendCertsFromPEM([]byte(cfg.ServerCA)) {
+		return nil, errors.New("invalid upstream trust anchor")
+	}
+	client := tlsConfig(cert)
+	client.RootCAs = roots
+	client.ServerName = loopback
+	return client, nil
+}
+
+func probeUpstream(ctx context.Context, target *url.URL, client *tls.Config, generation, authority string) error {
+	probe := client.Clone()
+	requested := false
+	probe.GetClientCertificate = func(info *tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		requested = true
+		cert := &probe.Certificates[0]
+		if err := info.SupportsCertificate(cert); err != nil {
+			return nil, err
+		}
+		return cert, nil
+	}
+	dialer := tls.Dialer{Config: probe}
+	conn, err := dialer.DialContext(ctx, "tcp4", target.Host)
+	if err != nil {
+		return errors.New("upstream mTLS handshake failed")
+	}
+	defer conn.Close()
+	if !requested {
+		return errors.New("upstream did not request a client certificate")
+	}
+	// The client can finish a TLS 1.3 handshake before it sees the server
+	// accept or reject its certificate. Require a response to a read-only
+	// request to confirm both sides can use the private HTTP channel.
+	deadline, _ := ctx.Deadline()
+	if err := conn.SetDeadline(deadline); err != nil {
+		return errors.New("upstream readiness deadline unavailable")
+	}
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String()+"/api/engine", nil)
+	if err != nil {
+		return errors.New("upstream readiness request unavailable")
+	}
+	req.Close = true
+	req.Host = authority
+	req.Header.Set(contextHeader, encodeBridgeContext(generation, authority, loopback))
+	if err := req.Write(conn); err != nil {
+		return errors.New("upstream mTLS readiness failed")
+	}
+	resp, err := http.ReadResponse(bufio.NewReader(conn), req)
+	if err != nil {
+		return errors.New("upstream mTLS readiness failed")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return errors.New("upstream readiness response invalid")
+	}
+	return nil
+}
+
+// requestID is an opaque, fresh exchange correlation value.
+func requestID() string {
+	var id [16]byte
+	rand.Read(id[:])
+	return hex.EncodeToString(id[:])
+}

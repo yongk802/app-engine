@@ -1,0 +1,211 @@
+package main
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	contextHeader         = "X-App-Engine-Lab-Context"
+	altSvcHeader          = "Alt-Svc"
+	maxExchanges          = 128
+	maxBackendSockets     = 128
+	maxIdleBackendSockets = 32
+)
+
+type bridgeContext struct {
+	Version    string `json:"version"`
+	Generation string `json:"generation"`
+	RequestID  string `json:"request_id"`
+	Scheme     string `json:"scheme"`
+	Authority  string `json:"authority"`
+	ClientIP   string `json:"client_ip"`
+}
+
+func newBridge(target *url.URL, generation string, advertise bool, port int, transport http.RoundTripper) http.Handler {
+	var altSvc string
+	if advertise {
+		altSvc = fmt.Sprintf("h3=\":%d\"; ma=60", port)
+	}
+	proxy := &httputil.ReverseProxy{
+		Transport:     transport,
+		FlushInterval: -1,
+		ErrorLog:      log.New(io.Discard, "", 0),
+		Rewrite: func(req *httputil.ProxyRequest) {
+			req.SetURL(target)
+			req.Out.Host = req.In.Host
+			// Preserve the exact query for the existing application router.
+			req.Out.URL.RawQuery = req.In.URL.RawQuery
+			for name := range req.Out.Header {
+				key := strings.ToLower(name)
+				switch {
+				case strings.HasPrefix(key, "x-forwarded-"),
+					key == "forwarded", key == "x-real-ip",
+					key == "x-app-engine-mtls-proxy", key == "early-data",
+					key == strings.ToLower(contextHeader):
+					delete(req.Out.Header, name)
+				}
+			}
+			clientIP, _, _ := net.SplitHostPort(req.In.RemoteAddr)
+			req.Out.Header.Set(contextHeader, encodeBridgeContext(generation, req.In.Host, clientIP))
+		},
+		ModifyResponse: func(resp *http.Response) error {
+			resp.Header.Del(altSvcHeader)
+			resp.Trailer.Del(altSvcHeader)
+			resp.Body = &altSvcFilteredBody{ReadCloser: resp.Body, response: resp}
+			if altSvc != "" {
+				resp.Header.Set(altSvcHeader, altSvc)
+			}
+			return nil
+		},
+		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, _ error) {
+			http.Error(w, "upstream unavailable", http.StatusBadGateway)
+		},
+	}
+
+	slots := make(chan struct{}, maxExchanges)
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Method == http.MethodConnect || req.Header.Get("Upgrade") != "" {
+			http.Error(w, "protocol upgrade unavailable", http.StatusNotImplemented)
+			return
+		}
+		ip, _, err := net.SplitHostPort(req.RemoteAddr)
+		if err != nil || !net.ParseIP(ip).IsLoopback() || req.Host == "" || len(req.Host) > 255 {
+			http.Error(w, "invalid request metadata", http.StatusBadRequest)
+			return
+		}
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		default:
+			http.Error(w, "edge busy", http.StatusServiceUnavailable)
+			return
+		}
+		proxy.ServeHTTP(edgeResponse{ResponseWriter: w}, req)
+	})
+}
+
+func encodeBridgeContext(generation, authority, clientIP string) string {
+	context := bridgeContext{
+		Version: "1.0", Generation: generation, RequestID: requestID(),
+		Scheme: "https", Authority: authority, ClientIP: clientIP,
+	}
+	// Every field is a JSON string, so encoding cannot fail.
+	envelope, _ := json.Marshal(context)
+	return base64.RawURLEncoding.EncodeToString(envelope)
+}
+
+type edgeResponse struct {
+	http.ResponseWriter
+}
+
+func (w edgeResponse) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w edgeResponse) WriteHeader(status int) {
+	// The reverse proxy also copies headers on interim responses.
+	if status < 200 {
+		w.Header().Del(altSvcHeader)
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+type altSvcFilteredBody struct {
+	io.ReadCloser
+	response *http.Response
+}
+
+func (b *altSvcFilteredBody) Close() error {
+	err := b.ReadCloser.Close()
+	// The transport can populate response trailers while reading the body.
+	b.response.Trailer.Del(altSvcHeader)
+	return err
+}
+
+type backendTransports struct {
+	pooled *http.Transport
+	fresh  *http.Transport
+}
+
+func (t backendTransports) RoundTrip(r *http.Request) (*http.Response, error) {
+	// Go can retry a reused socket on eligible requests. Reuse only the
+	// read-only engine metadata call so unknown application effects never
+	// enter that retry path, even with an Idempotency-Key supplied by a caller.
+	if (r.Method == http.MethodGet || r.Method == http.MethodHead) &&
+		r.URL.EscapedPath() == "/api/engine" && r.URL.RawQuery == "" &&
+		!r.URL.ForceQuery && (r.Body == nil || r.Body == http.NoBody) {
+		return t.pooled.RoundTrip(r)
+	}
+	return t.fresh.RoundTrip(r)
+}
+
+type countedConn struct {
+	net.Conn
+	release func()
+	once    sync.Once
+}
+
+func (c *countedConn) Close() error {
+	err := c.Conn.Close()
+	c.once.Do(c.release)
+	return err
+}
+
+func newBackendTransports(cfg config, target *url.URL) (backendTransports, error) {
+	trust, err := upstreamTLS(cfg)
+	if err != nil {
+		return backendTransports{}, err
+	}
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	sockets := make(chan struct{}, maxBackendSockets)
+	dialer := &net.Dialer{Timeout: 3 * time.Second}
+	pooled := &http.Transport{
+		Protocols:              protocols,
+		TLSClientConfig:        trust,
+		TLSHandshakeTimeout:    3 * time.Second,
+		ExpectContinueTimeout:  2 * time.Second,
+		IdleConnTimeout:        30 * time.Second,
+		MaxIdleConns:           maxIdleBackendSockets,
+		MaxIdleConnsPerHost:    maxIdleBackendSockets,
+		MaxConnsPerHost:        maxBackendSockets,
+		MaxResponseHeaderBytes: 64 * 1024,
+		DisableCompression:     true,
+		DialContext: func(ctx context.Context, _, address string) (net.Conn, error) {
+			if address != target.Host {
+				return nil, errors.New("unexpected upstream address")
+			}
+			select {
+			case sockets <- struct{}{}:
+			default:
+				return nil, errors.New("upstream connection capacity reached")
+			}
+			release := func() { <-sockets }
+			conn, err := dialer.DialContext(ctx, "tcp4", target.Host)
+			if err != nil {
+				release()
+				return nil, err
+			}
+			return &countedConn{Conn: conn, release: release}, nil
+		},
+	}
+	fresh := pooled.Clone()
+	fresh.DisableKeepAlives = true
+	return backendTransports{pooled: pooled, fresh: fresh}, nil
+}
+
+func (t backendTransports) close() {
+	t.pooled.CloseIdleConnections()
+	t.fresh.CloseIdleConnections()
+}

@@ -1748,6 +1748,12 @@ if __name__ == "__main__":
     asgi_mode = os.environ.get("APP_ENGINE_ASGI_ADAPTER", "0")
     if asgi_mode not in {"0", "1"}:
         raise SystemExit("app-engine: APP_ENGINE_ASGI_ADAPTER must be 0 or 1")
+    from app_engine.http3_lab_settings import resolve_http3_lab
+
+    lab = resolve_http3_lab(
+        os.environ, listen_host=bind_host, asgi_mode=asgi_mode,
+        configured_ingress=bool(_PUBLIC or _MCP_PROXY_SECRET or _TRUST_PROXY),
+    )
     serving_app = app
     if asgi_mode == "1":
         from app_engine.transport import wrap_asgi
@@ -1757,15 +1763,20 @@ if __name__ == "__main__":
     print(f"app-engine -> apps from {APPS_DIR}")
     print(f"            state in {STATE_DIR}")
     print(f"            Local AI at {_config.load().ollama_endpoint} ({_config.load().selected_profile})")
-    uvicorn.run(
-        serving_app,
-        host=bind_host,
-        port=int(os.environ.get("APP_ENGINE_PORT", "8770")),
-        # A loopback reverse proxy may report the real scheme and client; nobody else.
-        proxy_headers=_TRUST_PROXY,
-        forwarded_allow_ips="127.0.0.1,::1" if _TRUST_PROXY else None,
-        # An open stream (events, a proxied app response) must not hold the
-        # lifespan shutdown back until the service manager kills the engine:
-        # that shutdown is what stops the app servers.
-        timeout_graceful_shutdown=3,
-    )
+    if lab is not None:
+        from app_engine.http3_lab import run_lab
+
+        run_lab(serving_app, **lab)
+    else:
+        uvicorn.run(
+            serving_app,
+            host=bind_host,
+            port=int(os.environ.get("APP_ENGINE_PORT", "8770")),
+            # A loopback reverse proxy may report the real scheme and client; nobody else.
+            proxy_headers=_TRUST_PROXY,
+            forwarded_allow_ips="127.0.0.1,::1" if _TRUST_PROXY else None,
+            # An open stream (events, a proxied app response) must not hold the
+            # lifespan shutdown back until the service manager kills the engine:
+            # that shutdown is what stops the app servers.
+            timeout_graceful_shutdown=3,
+        )

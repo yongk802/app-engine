@@ -1,0 +1,123 @@
+"""ASGI ingress for the enrolled lab bridge's private, mutual-TLS listener.
+
+The supervisor configures TLS 1.3, requires the matching edge certificate,
+and disables Uvicorn proxy-header parsing on this listener. ASGI cannot
+attest the TLS peer itself. Only install this adapter on that listener.
+"""
+
+from __future__ import annotations
+
+import base64
+import ipaddress
+import json
+import re
+from collections.abc import Mapping
+
+from .transport import EXTENSION, VERSION, ASGIApp, Receive, Scope, Send
+
+_HEADER = b"x-app-engine-lab-context"
+_STRIP = frozenset({_HEADER, b"forwarded", b"x-real-ip", b"x-app-engine-mtls-proxy", b"early-data"})
+_FIELDS = frozenset({"version", "generation", "request_id", "scheme", "authority", "client_ip"})
+_ID = re.compile(r"[0-9a-f]{32}")
+_ENVELOPE = re.compile(rb"[A-Za-z0-9_-]{1,1024}")
+_AUTHORITY = re.compile(r"(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(?::([0-9]{1,5}))?")
+_LABEL = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
+
+
+def _ip(value: object) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
+    if not isinstance(value, str) or "%" in value:
+        raise ValueError("invalid address")
+    return ipaddress.ip_address(value)
+
+
+def _loopback(endpoint: object) -> bool:
+    return isinstance(endpoint, (tuple, list)) and len(endpoint) == 2 and _ip(endpoint[0]).is_loopback
+
+
+def _authority(value: str) -> bool:
+    match = _AUTHORITY.fullmatch(value)
+    if match is None:
+        return False
+    host, port = match.groups()
+    if port is not None and not 1 <= int(port) <= 65535:
+        return False
+    if host.startswith("["):
+        return isinstance(_ip(host[1:-1]), ipaddress.IPv6Address)
+    domain = host.removesuffix(".")
+    return len(domain) <= 253 and all(_LABEL.fullmatch(label) for label in domain.split("."))
+
+
+def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate envelope field")
+    return fields
+
+
+def _decode(raw: bytes, generation: str) -> dict[str, str]:
+    if not _ENVELOPE.fullmatch(raw):
+        raise ValueError("invalid envelope encoding")
+    decoded = base64.b64decode(raw + b"=" * (-len(raw) % 4), altchars=b"-_", validate=True)
+    if base64.urlsafe_b64encode(decoded).rstrip(b"=") != raw:
+        raise ValueError("noncanonical envelope")
+    payload = json.loads(decoded.decode("ascii"), object_pairs_hook=_unique_fields)
+    if not isinstance(payload, dict) or payload.keys() != _FIELDS:
+        raise ValueError("invalid envelope fields")
+    if not all(isinstance(value, str) for value in payload.values()):
+        raise ValueError("invalid envelope values")
+    if payload["version"] != VERSION or payload["generation"] != generation or payload["scheme"] != "https":
+        raise ValueError("unexpected bridge identity")
+    if not _ID.fullmatch(payload["request_id"]) or not _authority(payload["authority"]):
+        raise ValueError("invalid request identity")
+    return payload
+
+
+def _verified_scope(scope: Scope, generation: str) -> Scope:
+    if scope.get("scheme") != "https" or not _loopback(scope.get("server")) or not _loopback(scope.get("client")):
+        raise ValueError("bridge endpoint must be TLS on loopback")
+    extensions = scope.get("extensions", {})
+    if not isinstance(extensions, Mapping) or EXTENSION in extensions:
+        raise ValueError("bridge requires a single context producer")
+
+    headers = [(key.lower(), value) for key, value in scope["headers"]]
+    envelope = [value for key, value in headers if key == _HEADER]
+    hosts = [value for key, value in headers if key == b"host"]
+    if len(envelope) != 1 or len(hosts) != 1:
+        raise ValueError("expected exactly one authority and envelope")
+    context = _decode(envelope[0], generation)
+    if hosts[0] != context["authority"].encode("ascii"):
+        raise ValueError("authority does not match the edge request")
+    return {
+        **scope,
+        "scheme": context["scheme"],
+        # The envelope carries the client IP, not its source port.
+        "client": (str(_ip(context["client_ip"])), 0),
+        "headers": [
+            (key, value) for key, value in headers if key not in _STRIP and not key.startswith(b"x-forwarded-")
+        ],
+        # mTLS authenticates the local edge. It says nothing about the browser's principal.
+        "extensions": {**extensions, EXTENSION: {"version": VERSION, "request_id": context["request_id"]}},
+    }
+
+
+def authenticated_lab_app(app: ASGIApp, generation: str) -> ASGIApp:
+    """Forward only well-formed requests from the configured, authenticated edge."""
+    if not _ID.fullmatch(generation):
+        raise ValueError("invalid lab generation")
+
+    async def wrapped(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        if scope["type"] != "http":
+            await app(scope, receive, send)
+            return
+        try:
+            adapted = _verified_scope(scope, generation)
+        except ValueError:
+            await send({"type": "http.response.start", "status": 400, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
+            return
+        await app(adapted, receive, send)
+
+    return wrapped

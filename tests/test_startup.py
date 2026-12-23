@@ -78,3 +78,56 @@ def test_unrecognized_asgi_adapter_setting_refuses_to_listen(monkeypatch, tmp_pa
     with pytest.raises(SystemExit, match="APP_ENGINE_ASGI_ADAPTER"):
         runpy.run_path("engine.py", run_name="__main__")
     assert called == {}
+
+
+@pytest.mark.parametrize(
+    "settings, message",
+    [
+        ({"APP_ENGINE_TRANSPORT_PROFILE": "unknown"}, "APP_ENGINE_TRANSPORT_PROFILE"),
+        ({"APP_ENGINE_NATIVE_HTTP3": "1"}, "go-lab"),
+        ({"APP_ENGINE_NATIVE_HTTP3": "yes"}, "APP_ENGINE_NATIVE_HTTP3"),
+        ({"APP_ENGINE_TRANSPORT_PROFILE": "go-lab", "APP_ENGINE_HTTP3_ADVERTISE": "1"}, "requires"),
+        ({"APP_ENGINE_TRANSPORT_PROFILE": "go-lab", "APP_ENGINE_ASGI_ADAPTER": "1"}, "ASGI"),
+        ({"APP_ENGINE_TRANSPORT_PROFILE": "go-lab", "APP_ENGINE_TRUST_PROXY": "1"}, "proxy"),
+    ],
+)
+def test_http3_lab_profile_rejects_invalid_combinations(monkeypatch, tmp_path, settings, message):
+    monkeypatch.setenv("APP_ENGINE_STATE_DIR", str(tmp_path))
+    monkeypatch.delenv("APP_ENGINE_PUBLIC_ORIGIN", raising=False)
+    for name, value in settings.items():
+        monkeypatch.setenv(name, value)
+    called = _capture(monkeypatch)
+    with pytest.raises(SystemExit, match=message):
+        runpy.run_path("engine.py", run_name="__main__")
+    assert called == {}
+
+
+@pytest.mark.parametrize(("udp", "advertise"), [("0", "0"), ("1", "0"), ("1", "1")])
+def test_http3_lab_profile_passes_independent_controls(monkeypatch, tmp_path, udp, advertise):
+    import sys
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("APP_ENGINE_STATE_DIR", str(tmp_path))
+    monkeypatch.delenv("APP_ENGINE_PUBLIC_ORIGIN", raising=False)
+    for name, value in {
+        "APP_ENGINE_TRANSPORT_PROFILE": "go-lab",
+        "APP_ENGINE_NATIVE_HTTP3": udp,
+        "APP_ENGINE_HTTP3_ADVERTISE": advertise,
+        "APP_ENGINE_HTTP3_EDGE_BINARY": str(tmp_path / "edge"),
+        "APP_ENGINE_HTTP3_CERT_FILE": str(tmp_path / "cert.pem"),
+        "APP_ENGINE_HTTP3_KEY_FILE": str(tmp_path / "key.pem"),
+        "APP_ENGINE_PORT": "0",
+    }.items():
+        monkeypatch.setenv(name, value)
+    seen = {}
+    monkeypatch.setitem(
+        sys.modules, "app_engine.http3_lab",
+        SimpleNamespace(run_lab=lambda app, **settings: seen.update(app=app, **settings)),
+    )
+    called = _capture(monkeypatch)
+    namespace = runpy.run_path("engine.py", run_name="__main__")
+    assert not called
+    assert seen["app"] is namespace["app"]
+    assert seen["udp"] == (udp == "1") and seen["advertise"] == (advertise == "1")
+    assert seen["listen_host"] == "127.0.0.1" and seen["port"] == 0
+    assert seen["edge_binary"] == tmp_path / "edge"

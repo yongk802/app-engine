@@ -11,6 +11,7 @@ from test_public_origin import PUBLIC, load_engine
 
 from app_engine.public_origin import SESSION_COOKIE
 from app_engine.request_limits import RequestLimits
+from app_engine.transport import wrap_asgi
 
 
 async def streamed_call(app, path, *, headers=None, chunks=None, method='POST', base=PUBLIC):
@@ -34,11 +35,13 @@ async def streamed_call(app, path, *, headers=None, chunks=None, method='POST', 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('path', ['/api/app-engine/apps/notes/open', '/api/players/notes/command',
                                   '/api/players/state/notes', '/api/mcp'])
-async def test_unauthenticated_protected_requests_never_consume_the_body(tmp_path, monkeypatch, path):
+@pytest.mark.parametrize('adapted', [False, True])
+async def test_unauthenticated_protected_requests_never_consume_the_body(tmp_path, monkeypatch, path, adapted):
     module = load_engine(tmp_path, monkeypatch, APP_ENGINE_PUBLIC_ORIGIN=PUBLIC,
                          APP_ENGINE_ADMIN_SECRET='test-owner-secret')
     method = 'PUT' if '/state/' in path else 'POST'
-    response, consumed = await streamed_call(module.app, path, method=method,
+    app = wrap_asgi(module.app) if adapted else module.app
+    response, consumed = await streamed_call(app, path, method=method,
         headers={'content-type': 'application/json', 'content-length': str(2**30)})
     assert response.status_code == 401, response.text
     assert consumed == []

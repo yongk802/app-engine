@@ -55,7 +55,7 @@ class EngineProcess:
             'schema_version': 1, 'ollama_endpoint': f'http://127.0.0.1:{ai_port}',
         }))
         self.env = {key: os.environ[key] for key in (
-            'PATH', 'SYSTEMROOT', 'WINDIR', 'LANG', 'LC_ALL', 'PATHEXT',
+            'PATH', 'SYSTEMROOT', 'WINDIR', 'LANG', 'LC_ALL', 'PATHEXT', 'APP_ENGINE_ASGI_ADAPTER',
         ) if key in os.environ}
         self.env.update({
             'HOME': str(root / 'home'), 'USERPROFILE': str(root / 'home'),

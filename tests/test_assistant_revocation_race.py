@@ -9,11 +9,13 @@ from fastapi import FastAPI, HTTPException
 from app_engine.assistant import create_assistant_router
 from app_engine.contracts import HostSubject
 from app_engine.runtime import DefaultAppEngineRuntime, LocalHostAdapter
+from app_engine.transport import wrap_asgi
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('change', ['revoke', 'rotate', 'keep'])
-async def test_key_change_during_streamed_body_prevents_late_state_write(tmp_path, change):
+@pytest.mark.parametrize('adapted', [False, True])
+async def test_key_change_during_streamed_body_prevents_late_state_write(tmp_path, change, adapted):
     apps = tmp_path / 'apps'
     root = apps / 'notes'
     root.mkdir(parents=True)
@@ -36,7 +38,8 @@ async def test_key_change_during_streamed_body_prevents_late_state_write(tmp_pat
     ))
     await runtime.start()
     try:
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://localhost') as client:
+        serving_app = wrap_asgi(app) if adapted else app
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=serving_app), base_url='http://localhost') as client:
             admin = {'x-test-owner': 'yes'}
             issued = await client.post('/api/assistant/key', headers=admin)
             assert issued.status_code == 200

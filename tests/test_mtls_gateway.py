@@ -3,13 +3,13 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import socket
 import ssl
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import httpx
 import pytest
@@ -21,7 +21,8 @@ def _free_port():
         return sock.getsockname()[1]
 
 
-def test_mcp_gateway_requires_client_certificate_and_bearer(tmp_path):  # noqa: C901
+@pytest.mark.parametrize("asgi_adapter", ["0", "1"])
+def test_mcp_gateway_requires_client_certificate_and_bearer(tmp_path, asgi_adapter):  # noqa: C901
     if not shutil.which("nginx") or not shutil.which("openssl"):
         pytest.skip("nginx and OpenSSL are required for the live mTLS gateway probe")
     root = Path(__file__).resolve().parents[1]
@@ -41,16 +42,17 @@ def test_mcp_gateway_requires_client_certificate_and_bearer(tmp_path):  # noqa: 
         "chat_url": "", "key_hash": hashlib.sha256(key.encode()).hexdigest()}))
     env = {**os.environ, "APP_ENGINE_STATE_DIR": str(state),
            "APP_ENGINE_APPS_DIR": str(tmp_path / "apps"),
+           "APP_ENGINE_HOST": "127.0.0.1", "APP_ENGINE_PORT": str(engine_port),
+           "APP_ENGINE_ASGI_ADAPTER": asgi_adapter, "APP_ENGINE_TRUST_PROXY": "0",
            "APP_ENGINE_PUBLIC_ORIGIN": "https://play.localhost",
            "APP_ENGINE_ADMIN_SECRET": "gateway-integration-admin-secret",
            "APP_ENGINE_MCP_PROXY_SECRET": secret,
            "APP_ENGINE_MCP_URL": f"https://mcp.localhost:{proxy_port}/api/mcp"}
-    engine = subprocess.Popen([sys.executable, "-m", "uvicorn", "engine:app", "--host",
-                               "127.0.0.1", "--port", str(engine_port), "--no-access-log"],
-                              cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    engine = subprocess.Popen([sys.executable, "engine.py"], cwd=root, env=env,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     snippet = (bundle / "mcp-gateway" / "nginx-app-engine-mcp.conf").read_text()
     assert "listen [::]:443 ssl;" in snippet
-    snippet = snippet.replace("listen 443 ssl;", f"listen {proxy_port} ssl;")
+    snippet = snippet.replace("listen 443 ssl;", f"listen 127.0.0.1:{proxy_port} ssl;")
     snippet = snippet.replace("listen [::]:443 ssl;", "")
     snippet = snippet.replace("proxy_pass http://127.0.0.1:8770;",
                               f"proxy_pass http://127.0.0.1:{engine_port};")

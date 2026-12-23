@@ -1745,11 +1745,20 @@ if __name__ == "__main__":
     refusal = bind_is_allowed(bind_host, _PUBLIC, _accounts)
     if refusal:
         raise SystemExit(f"app-engine: {refusal}")
+    asgi_mode = os.environ.get("APP_ENGINE_ASGI_ADAPTER", "0")
+    if asgi_mode not in {"0", "1"}:
+        raise SystemExit("app-engine: APP_ENGINE_ASGI_ADAPTER must be 0 or 1")
+    serving_app = app
+    if asgi_mode == "1":
+        from app_engine.transport import wrap_asgi
+
+        serving_app = wrap_asgi(app)
+        print("app-engine -> ASGI adapter enabled", flush=True)
     print(f"app-engine -> apps from {APPS_DIR}")
     print(f"            state in {STATE_DIR}")
     print(f"            Local AI at {_config.load().ollama_endpoint} ({_config.load().selected_profile})")
     uvicorn.run(
-        app,
+        serving_app,
         host=bind_host,
         port=int(os.environ.get("APP_ENGINE_PORT", "8770")),
         # A loopback reverse proxy may report the real scheme and client; nobody else.

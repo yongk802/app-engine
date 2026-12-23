@@ -53,3 +53,28 @@ def test_public_origin_mode_binds_behind_a_trusted_proxy(monkeypatch, tmp_path, 
     runpy.run_path("engine.py", run_name="__main__")
     assert called["host"] == "127.0.0.1" and called["proxy_headers"] is True and called["forwarded_allow_ips"] == "127.0.0.1,::1"
     assert (tmp_path / "players.json").is_file(), "the minted admin secret is stored as a hash before the engine listens"
+
+
+@pytest.mark.parametrize(("setting", "adapted"), [(None, False), ("0", False), ("1", True)])
+def test_entrypoint_selects_the_asgi_adapter_explicitly(monkeypatch, tmp_path, capsys, setting, adapted):
+    monkeypatch.setenv("APP_ENGINE_STATE_DIR", str(tmp_path))
+    monkeypatch.delenv("APP_ENGINE_PUBLIC_ORIGIN", raising=False)
+    monkeypatch.delenv("APP_ENGINE_ASGI_ADAPTER", raising=False)
+    if setting is not None:
+        monkeypatch.setenv("APP_ENGINE_ASGI_ADAPTER", setting)
+    apps = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, **options: apps.append(app))
+    namespace = runpy.run_path("engine.py", run_name="__main__")
+    assert len(apps) == 1
+    assert (apps[0] is not namespace["app"]) == adapted
+    assert ("app-engine -> ASGI adapter enabled" in capsys.readouterr().out) == adapted
+
+
+def test_unrecognized_asgi_adapter_setting_refuses_to_listen(monkeypatch, tmp_path):
+    monkeypatch.setenv("APP_ENGINE_STATE_DIR", str(tmp_path))
+    monkeypatch.delenv("APP_ENGINE_PUBLIC_ORIGIN", raising=False)
+    monkeypatch.setenv("APP_ENGINE_ASGI_ADAPTER", "unknown")
+    called = _capture(monkeypatch)
+    with pytest.raises(SystemExit, match="APP_ENGINE_ASGI_ADAPTER"):
+        runpy.run_path("engine.py", run_name="__main__")
+    assert called == {}

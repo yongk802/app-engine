@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "bead": "atrium-yzhv0r.8",
+  "evidence_head": "9c1ffb146d495fd98c97258716779e502993b87f",
+  "weights_percent": {
+    "security_and_cryptography": 25,
+    "reliability": 20,
+    "performance": 15,
+    "compatibility": 10,
+    "maintainability": 10,
+    "future_atrium_portability": 10,
+    "deployment_complexity": 5,
+    "implementation_cost": 5
+  },
+  "scale": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "aggregation": "sum(weight_percent * rating) / 100",
+  "options": [
+    {
+      "id": "A",
+      "name": "Caddy conventional proxy",
+      "ratings": {
+        "security_and_cryptography": 4,
+        "reliability": 4,
+        "performance": 3,
+        "compatibility": 5,
+        "maintainability": 5,
+        "future_atrium_portability": 2,
+        "deployment_complexity": 4,
+        "implementation_cost": 5
+      },
+      "weighted_score_hundredths": 390,
+      "disposition": "conventional_reference"
+    },
+    {
+      "id": "B",
+      "name": "Python in-process Hypercorn and aioquic",
+      "ratings": {
+        "security_and_cryptography": 3,
+        "reliability": 2,
+        "performance": 1,
+        "compatibility": 2,
+        "maintainability": 3,
+        "future_atrium_portability": 3,
+        "deployment_complexity": 3,
+        "implementation_cost": 2
+      },
+      "weighted_score_hundredths": 235,
+      "disposition": "deferred"
+    },
+    {
+      "id": "C",
+      "name": "Rust supervised QUIC sidecar",
+      "ratings": {
+        "security_and_cryptography": 3,
+        "reliability": 2,
+        "performance": 4,
+        "compatibility": 2,
+        "maintainability": 2,
+        "future_atrium_portability": 3,
+        "deployment_complexity": 2,
+        "implementation_cost": 2
+      },
+      "weighted_score_hundredths": 265,
+      "disposition": "deferred"
+    },
+    {
+      "id": "D",
+      "name": "Go supervised QUIC sidecar",
+      "ratings": {
+        "security_and_cryptography": 3,
+        "reliability": 3,
+        "performance": 3,
+        "compatibility": 4,
+        "maintainability": 4,
+        "future_atrium_portability": 4,
+        "deployment_complexity": 3,
+        "implementation_cost": 3
+      },
+      "weighted_score_hundredths": 330,
+      "disposition": "selected_for_lab_prototype"
+    }
+  ],
+  "matched_profile": {
+    "rtt_ms": 50,
+    "loss_percent_per_direction": 0.5,
+    "nghttp3_for_h3": "1.15.0",
+    "blocks": [
+      {
+        "seed": 20261222,
+        "arms": {
+          "caddy_h3": {
+            "receipt": "benchmarks/results/2026-12-23-http3-mixed-upload-retry/matched-retry/primary-caddy_h3-20261222-incremental.json.gz",
+            "sha256": "1fabde2fac27373e642e5569f5d58b429008d030e86494dddacffd0fa946db2e",
+            "successful_shorts": 512,
+            "p95_ms": 84.57845800000001,
+            "server_cpu_seconds": 4.58,
+            "lab_status": "PASS"
+          },
+          "go_h3": {
+            "receipt": "benchmarks/results/2026-12-23-http3-mixed-upload-retry/matched-retry/primary-go_h3-20261222-incremental.json.gz",
+            "sha256": "a32e67ae25db2c2a53e7e4d14a2f695af9a56479ada754d4d499b16656bb707a",
+            "successful_shorts": 512,
+            "p95_ms": 94.66820899999993,
+            "server_cpu_seconds": 3.95,
+            "lab_status": "PASS"
+          },
+          "rust_h3": {
+            "receipt": "benchmarks/results/2026-12-23-http3-mixed-upload-retry/matched-retry/primary-rust_h3-20261222-incremental.json.gz",
+            "sha256": "62f5934becc8b73598aa7cbbae94da61793205cbb684dd2d2bc6133a4defd176",
+            "successful_shorts": 512,
+            "p95_ms": 93.59741700000001,
+            "server_cpu_seconds": 3.77,
+            "lab_status": "PASS"
+          },
+          "nginx_h1": {
+            "receipt": "benchmarks/results/2026-12-23-http3-mixed-upload-retry/matched-retry/primary-nginx_h1-20261222.json.gz",
+            "sha256": "abb42ce0cef74fd44cb327569fe87928f96835fe4dcfe7b7f6e06367190d474b",
+            "successful_shorts": 512,
+            "p95_ms": 227.43958400000002,
+            "server_cpu_seconds": 2.79,
+            "lab_status": "PASS"
+          }
+        }
+      },
+      {
+        "seed": 20261223,
+        "arms": {
+          "caddy_h3": {
+            "receipt": "benchmarks/results/2026-12-23-http3-mixed-upload-retry/matched-retry/primary-caddy_h3-20261223-incremental.json.gz",
+            "sha256": "0cb27d09977131deeed61cd902e27f838efd84957de3bc73184761e5e7de233e",
+            "successful_shorts": 512,
+            "p95_ms": 119.2500419999999,
+            "server_cpu_seconds": 4.57,
+            "lab_status": "PASS"
+          },
+          "go_h3": {
+            "receipt": "benchmarks/results/2026-12-23-http3-mixed-upload-retry/matched-retry/primary-go_h3-20261223-incremental.json.gz",
+            "sha256": "fb6336c20707b624cb4fefd72131a76a4b02e7da2ea961f4aba8b3bbd81712f9",
+            "successful_shorts": 512,
+            "p95_ms": 104.32016699999997,
+            "server_cpu_seconds": 5.16,
+            "lab_status": "PASS"
+          },
+          "rust_h3": {
+            "receipt": "benchmarks/results/2026-12-23-http3-mixed-upload-retry/matched-retry/primary-rust_h3-20261223-incremental.json.gz",
+            "sha256": "06566d2a99765c0d7cb91e7efb2f6edcc118ccd4f13f2295610b115a53e6c11a",
+            "successful_shorts": 512,
+            "p95_ms": 75.22341699999998,
+            "server_cpu_seconds": 3.61,
+            "lab_status": "PASS"
+          },
+          "nginx_h1": {
+            "receipt": "benchmarks/results/2026-12-23-http3-mixed-upload-retry/matched-retry/primary-nginx_h1-20261223.json.gz",
+            "sha256": "231187c3f843fc28bd5c3d91021150150f87e2f5d3d11f121cf74fd9bfd44caf",
+            "successful_shorts": 512,
+            "p95_ms": 340.975542,
+            "server_cpu_seconds": 3.67,
+            "lab_status": "PASS"
+          }
+        }
+      }
+    ]
+  },
+  "decision": {
+    "native_prototype": "D",
+    "conventional_h3_reference": "A",
+    "operating_path": "incumbent_uvicorn_and_configured_tcp_ingress",
+    "native_default_enabled": false,
+    "advertisement_default_enabled": false,
+    "p02_status": "BLOCKED",
+    "launch_profile_default": "conventional",
+    "native_prototype_profile": "go-lab"
+  }
+}

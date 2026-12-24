@@ -1,0 +1,754 @@
+{
+  "provenance": {
+    "runtime_source_commit": "0dae9861efeb7cba19fd78eabb0444c97a305ddf",
+    "verifier_sha256": "65e216e86eadfb26db8e0ec39a0a9052afb75d7f22d98188d4e9495f8bff125a",
+    "observer_image": "sha256:fbc9dbb2e4e4344087def26b9b7dda88cb6c5f22aa4b073cc2f25dbd86082614",
+    "edge_image": "sha256:61bb320f487fec6775e63e1177b35c814e2452d0603b48f0238110aad7a779aa",
+    "edge_binary_sha256": "922649ab865cf9424798e983754c9e648aac1016152bdcd004d960de3f2c6b34",
+    "go": "1.27.2",
+    "quic_go": "0.67.0",
+    "uvicorn": "0.54.0",
+    "nginx": "1.28.3",
+    "runtime_isolation": "Docker network-none, read-only, no published ports"
+  },
+  "actual_go_to_uvicorn_backhaul": {
+    "cipher_suite_id": 4866,
+    "named_group": "X25519MLKEM768",
+    "named_group_id": 4588,
+    "supported_version_id": 772,
+    "verified_h3_http_200": true
+  },
+  "architecture": "aarch64",
+  "backhaul_without_client_certificate": {
+    "exit": 1,
+    "received_http": false,
+    "server_certificate_received": true
+  },
+  "classical_only_client_accepted": {
+    "h2": true,
+    "h3": true,
+    "http/1.1": true
+  },
+  "conventional_default_loopback_http": true,
+  "conventional_nginx_tls13_control": {
+    "classical_only": {
+      "client_alpn_offer": "http/1.1",
+      "client_group_offer": "X25519",
+      "exit_code": 0,
+      "negotiated_group": "X25519",
+      "parameters": {
+        "Ciphersuite": "TLS_AES_256_GCM_SHA384",
+        "Hash used": "SHA256",
+        "Peer Temp Key": "X25519, 253 bits",
+        "Protocol version": "TLSv1.3",
+        "Signature type": "ecdsa_secp256r1_sha256",
+        "Verification": "OK"
+      },
+      "protocol_option": "-tls1_3",
+      "server_hello_named_group_id": null,
+      "verified": true
+    },
+    "default": {
+      "client_alpn_offer": "http/1.1",
+      "client_group_offer": "provider_default",
+      "exit_code": 0,
+      "negotiated_group": "X25519MLKEM768",
+      "parameters": {
+        "Ciphersuite": "TLS_AES_256_GCM_SHA384",
+        "Hash used": "SHA256",
+        "Negotiated TLS1.3 group": "X25519MLKEM768",
+        "Protocol version": "TLSv1.3",
+        "Signature type": "ecdsa_secp256r1_sha256",
+        "Verification": "OK"
+      },
+      "protocol_option": "-tls1_3",
+      "server_hello_named_group_id": null,
+      "verified": true
+    },
+    "hybrid_only": {
+      "client_alpn_offer": "http/1.1",
+      "client_group_offer": "X25519MLKEM768",
+      "exit_code": 0,
+      "negotiated_group": "X25519MLKEM768",
+      "parameters": {
+        "Ciphersuite": "TLS_AES_256_GCM_SHA384",
+        "Hash used": "SHA256",
+        "Negotiated TLS1.3 group": "X25519MLKEM768",
+        "Protocol version": "TLSv1.3",
+        "Signature type": "ecdsa_secp256r1_sha256",
+        "Verification": "OK"
+      },
+      "protocol_option": "-tls1_3",
+      "server_hello_named_group_id": null,
+      "verified": true
+    },
+    "tls12": {
+      "client_alpn_offer": "http/1.1",
+      "client_group_offer": "provider_default",
+      "exit_code": 1,
+      "negotiated_group": null,
+      "parameters": {},
+      "protocol_option": "-tls1_2",
+      "server_hello_named_group_id": null,
+      "verified": false
+    }
+  },
+  "curl": "curl 8.23.0 (aarch64-unknown-linux-musl) libcurl/8.23.0 GnuTLS/3.8.14 zlib/1.4 nghttp2/1.69.0 ngtcp2/1.22.1 nghttp3/1.13.1",
+  "front_http": {
+    "h1": {
+      "alt_svc": "",
+      "exit": 0,
+      "status": 200,
+      "tls_verify_result": 0,
+      "version": "1.1"
+    },
+    "h2": {
+      "alt_svc": "",
+      "exit": 0,
+      "status": 200,
+      "tls_verify_result": 0,
+      "version": "2"
+    },
+    "h3": {
+      "alt_svc": "",
+      "exit": 0,
+      "status": 200,
+      "tls_verify_result": 0,
+      "version": "3"
+    }
+  },
+  "go_frontend": {
+    "h2": {
+      "classical_only": {
+        "client_alpn_offer": "h2",
+        "client_group_offer": "X25519",
+        "exit_code": 0,
+        "negotiated_group": "X25519",
+        "parameters": {
+          "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+          "Hash used": "SHA256",
+          "Peer Temp Key": "X25519, 253 bits",
+          "Protocol version": "TLSv1.3",
+          "Signature type": "ecdsa_secp256r1_sha256",
+          "Verification": "OK"
+        },
+        "protocol_option": "-tls1_3",
+        "server_hello_named_group_id": null,
+        "verified": true
+      },
+      "default": {
+        "client_alpn_offer": "h2",
+        "client_group_offer": "provider_default",
+        "exit_code": 0,
+        "negotiated_group": "X25519MLKEM768",
+        "parameters": {
+          "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+          "Hash used": "SHA256",
+          "Negotiated TLS1.3 group": "X25519MLKEM768",
+          "Protocol version": "TLSv1.3",
+          "Signature type": "ecdsa_secp256r1_sha256",
+          "Verification": "OK"
+        },
+        "protocol_option": "-tls1_3",
+        "server_hello_named_group_id": null,
+        "verified": true
+      },
+      "hybrid_only": {
+        "client_alpn_offer": "h2",
+        "client_group_offer": "X25519MLKEM768",
+        "exit_code": 0,
+        "negotiated_group": "X25519MLKEM768",
+        "parameters": {
+          "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+          "Hash used": "SHA256",
+          "Negotiated TLS1.3 group": "X25519MLKEM768",
+          "Protocol version": "TLSv1.3",
+          "Signature type": "ecdsa_secp256r1_sha256",
+          "Verification": "OK"
+        },
+        "protocol_option": "-tls1_3",
+        "server_hello_named_group_id": null,
+        "verified": true
+      },
+      "unrelated_trust_anchor": {
+        "client_alpn_offer": "h2",
+        "client_group_offer": "provider_default",
+        "exit_code": 1,
+        "negotiated_group": null,
+        "parameters": {},
+        "protocol_option": "-tls1_3",
+        "server_hello_named_group_id": null,
+        "verified": false
+      }
+    },
+    "h3": {
+      "classical_only": {
+        "client_alpn_offer": "h3",
+        "client_group_offer": "X25519",
+        "exit_code": 0,
+        "negotiated_group": "X25519",
+        "parameters": {
+          "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+          "Hash used": "SHA256",
+          "Peer Temp Key": "X25519, 253 bits",
+          "Protocol version": "QUICv1",
+          "Signature type": "ecdsa_secp256r1_sha256",
+          "Verification": "OK"
+        },
+        "protocol_option": "-quic",
+        "server_hello_named_group_id": 29,
+        "verified": true
+      },
+      "default": {
+        "client_alpn_offer": "h3",
+        "client_group_offer": "provider_default",
+        "exit_code": 0,
+        "negotiated_group": "X25519MLKEM768",
+        "parameters": {
+          "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+          "Hash used": "SHA256",
+          "Protocol version": "QUICv1",
+          "Signature type": "ecdsa_secp256r1_sha256",
+          "Verification": "OK"
+        },
+        "protocol_option": "-quic",
+        "server_hello_named_group_id": 4588,
+        "verified": true
+      },
+      "hybrid_only": {
+        "client_alpn_offer": "h3",
+        "client_group_offer": "X25519MLKEM768",
+        "exit_code": 0,
+        "negotiated_group": "X25519MLKEM768",
+        "parameters": {
+          "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+          "Hash used": "SHA256",
+          "Protocol version": "QUICv1",
+          "Signature type": "ecdsa_secp256r1_sha256",
+          "Verification": "OK"
+        },
+        "protocol_option": "-quic",
+        "server_hello_named_group_id": 4588,
+        "verified": true
+      },
+      "unrelated_trust_anchor": {
+        "client_alpn_offer": "h3",
+        "client_group_offer": "provider_default",
+        "exit_code": 1,
+        "negotiated_group": null,
+        "parameters": {},
+        "protocol_option": "-quic",
+        "server_hello_named_group_id": null,
+        "verified": false
+      }
+    },
+    "http/1.1": {
+      "classical_only": {
+        "client_alpn_offer": "http/1.1",
+        "client_group_offer": "X25519",
+        "exit_code": 0,
+        "negotiated_group": "X25519",
+        "parameters": {
+          "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+          "Hash used": "SHA256",
+          "Peer Temp Key": "X25519, 253 bits",
+          "Protocol version": "TLSv1.3",
+          "Signature type": "ecdsa_secp256r1_sha256",
+          "Verification": "OK"
+        },
+        "protocol_option": "-tls1_3",
+        "server_hello_named_group_id": null,
+        "verified": true
+      },
+      "default": {
+        "client_alpn_offer": "http/1.1",
+        "client_group_offer": "provider_default",
+        "exit_code": 0,
+        "negotiated_group": "X25519MLKEM768",
+        "parameters": {
+          "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+          "Hash used": "SHA256",
+          "Negotiated TLS1.3 group": "X25519MLKEM768",
+          "Protocol version": "TLSv1.3",
+          "Signature type": "ecdsa_secp256r1_sha256",
+          "Verification": "OK"
+        },
+        "protocol_option": "-tls1_3",
+        "server_hello_named_group_id": null,
+        "verified": true
+      },
+      "hybrid_only": {
+        "client_alpn_offer": "http/1.1",
+        "client_group_offer": "X25519MLKEM768",
+        "exit_code": 0,
+        "negotiated_group": "X25519MLKEM768",
+        "parameters": {
+          "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+          "Hash used": "SHA256",
+          "Negotiated TLS1.3 group": "X25519MLKEM768",
+          "Protocol version": "TLSv1.3",
+          "Signature type": "ecdsa_secp256r1_sha256",
+          "Verification": "OK"
+        },
+        "protocol_option": "-tls1_3",
+        "server_hello_named_group_id": null,
+        "verified": true
+      },
+      "unrelated_trust_anchor": {
+        "client_alpn_offer": "http/1.1",
+        "client_group_offer": "provider_default",
+        "exit_code": 1,
+        "negotiated_group": null,
+        "parameters": {},
+        "protocol_option": "-tls1_3",
+        "server_hello_named_group_id": null,
+        "verified": false
+      }
+    }
+  },
+  "go_frontend_tls12": {
+    "client_alpn_offer": "http/1.1",
+    "client_group_offer": "provider_default",
+    "exit_code": 1,
+    "negotiated_group": null,
+    "parameters": {},
+    "protocol_option": "-tls1_2",
+    "server_hello_named_group_id": null,
+    "verified": false
+  },
+  "handshake_cost": {
+    "h2": {
+      "X25519": {
+        "edge_cpu_ticks_per_second": 100,
+        "max_sampled_edge_rss_kib": 18116,
+        "median_client_cpu_ms": 3.4425,
+        "median_client_elapsed_ms": 3.838,
+        "samples": [
+          {
+            "client_cpu_ms": 3.405,
+            "client_elapsed_ms": 3.775,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17856
+          },
+          {
+            "client_cpu_ms": 3.683,
+            "client_elapsed_ms": 4.081,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17856
+          },
+          {
+            "client_cpu_ms": 3.47,
+            "client_elapsed_ms": 3.913,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17900
+          },
+          {
+            "client_cpu_ms": 3.637,
+            "client_elapsed_ms": 4.052,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17912
+          },
+          {
+            "client_cpu_ms": 3.627,
+            "client_elapsed_ms": 4.016,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17980
+          },
+          {
+            "client_cpu_ms": 3.595,
+            "client_elapsed_ms": 4.013,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17984
+          },
+          {
+            "client_cpu_ms": 3.252,
+            "client_elapsed_ms": 3.604,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17992
+          },
+          {
+            "client_cpu_ms": 3.591,
+            "client_elapsed_ms": 3.954,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17992
+          },
+          {
+            "client_cpu_ms": 3.177,
+            "client_elapsed_ms": 3.483,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18000
+          },
+          {
+            "client_cpu_ms": 3.199,
+            "client_elapsed_ms": 3.501,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18000
+          },
+          {
+            "client_cpu_ms": 3.527,
+            "client_elapsed_ms": 3.885,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18012
+          },
+          {
+            "client_cpu_ms": 3.236,
+            "client_elapsed_ms": 3.589,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18012
+          },
+          {
+            "client_cpu_ms": 3.183,
+            "client_elapsed_ms": 3.515,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18036
+          },
+          {
+            "client_cpu_ms": 3.276,
+            "client_elapsed_ms": 3.614,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18052
+          },
+          {
+            "client_cpu_ms": 3.671,
+            "client_elapsed_ms": 4.076,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18116
+          },
+          {
+            "client_cpu_ms": 3.415,
+            "client_elapsed_ms": 3.791,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18116
+          }
+        ],
+        "total_edge_cpu_ms": 0.0
+      },
+      "X25519MLKEM768": {
+        "edge_cpu_ticks_per_second": 100,
+        "max_sampled_edge_rss_kib": 18136,
+        "median_client_cpu_ms": 3.694,
+        "median_client_elapsed_ms": 4.148,
+        "samples": [
+          {
+            "client_cpu_ms": 6.294,
+            "client_elapsed_ms": 6.922,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17856
+          },
+          {
+            "client_cpu_ms": 3.631,
+            "client_elapsed_ms": 4.077,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17880
+          },
+          {
+            "client_cpu_ms": 4.03,
+            "client_elapsed_ms": 4.461,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17880
+          },
+          {
+            "client_cpu_ms": 3.723,
+            "client_elapsed_ms": 4.189,
+            "edge_cpu_ticks": 1,
+            "max_observed_edge_rss_kib": 17980
+          },
+          {
+            "client_cpu_ms": 3.982,
+            "client_elapsed_ms": 4.45,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17980
+          },
+          {
+            "client_cpu_ms": 3.686,
+            "client_elapsed_ms": 4.161,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17988
+          },
+          {
+            "client_cpu_ms": 3.822,
+            "client_elapsed_ms": 4.229,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17992
+          },
+          {
+            "client_cpu_ms": 3.395,
+            "client_elapsed_ms": 3.797,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17996
+          },
+          {
+            "client_cpu_ms": 3.435,
+            "client_elapsed_ms": 3.808,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18000
+          },
+          {
+            "client_cpu_ms": 3.378,
+            "client_elapsed_ms": 3.743,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18000
+          },
+          {
+            "client_cpu_ms": 3.702,
+            "client_elapsed_ms": 4.173,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18004
+          },
+          {
+            "client_cpu_ms": 3.463,
+            "client_elapsed_ms": 3.886,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18016
+          },
+          {
+            "client_cpu_ms": 3.547,
+            "client_elapsed_ms": 3.936,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18032
+          },
+          {
+            "client_cpu_ms": 3.674,
+            "client_elapsed_ms": 4.087,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18076
+          },
+          {
+            "client_cpu_ms": 3.765,
+            "client_elapsed_ms": 4.193,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18116
+          },
+          {
+            "client_cpu_ms": 3.721,
+            "client_elapsed_ms": 4.135,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 18136
+          }
+        ],
+        "total_edge_cpu_ms": 10.0
+      }
+    },
+    "h3": {
+      "X25519": {
+        "edge_cpu_ticks_per_second": 100,
+        "max_sampled_edge_rss_kib": 17856,
+        "median_client_cpu_ms": 10.374500000000001,
+        "median_client_elapsed_ms": 92.596,
+        "samples": [
+          {
+            "client_cpu_ms": 6.895,
+            "client_elapsed_ms": 87.809,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 16960
+          },
+          {
+            "client_cpu_ms": 11.376,
+            "client_elapsed_ms": 92.948,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 16968
+          },
+          {
+            "client_cpu_ms": 10.945,
+            "client_elapsed_ms": 92.536,
+            "edge_cpu_ticks": 1,
+            "max_observed_edge_rss_kib": 17056
+          },
+          {
+            "client_cpu_ms": 7.917,
+            "client_elapsed_ms": 89.42,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17056
+          },
+          {
+            "client_cpu_ms": 9.834,
+            "client_elapsed_ms": 92.03,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17136
+          },
+          {
+            "client_cpu_ms": 10.684,
+            "client_elapsed_ms": 92.244,
+            "edge_cpu_ticks": 1,
+            "max_observed_edge_rss_kib": 17152
+          },
+          {
+            "client_cpu_ms": 9.612,
+            "client_elapsed_ms": 93.561,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17460
+          },
+          {
+            "client_cpu_ms": 9.508,
+            "client_elapsed_ms": 95.366,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17528
+          },
+          {
+            "client_cpu_ms": 8.951,
+            "client_elapsed_ms": 92.656,
+            "edge_cpu_ticks": 1,
+            "max_observed_edge_rss_kib": 17564
+          },
+          {
+            "client_cpu_ms": 10.817,
+            "client_elapsed_ms": 94.96,
+            "edge_cpu_ticks": 1,
+            "max_observed_edge_rss_kib": 17568
+          },
+          {
+            "client_cpu_ms": 8.113,
+            "client_elapsed_ms": 91.478,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17588
+          },
+          {
+            "client_cpu_ms": 10.811,
+            "client_elapsed_ms": 91.854,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17608
+          },
+          {
+            "client_cpu_ms": 10.879,
+            "client_elapsed_ms": 92.862,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17840
+          },
+          {
+            "client_cpu_ms": 10.172,
+            "client_elapsed_ms": 94.378,
+            "edge_cpu_ticks": 1,
+            "max_observed_edge_rss_kib": 17840
+          },
+          {
+            "client_cpu_ms": 10.577,
+            "client_elapsed_ms": 91.286,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17856
+          },
+          {
+            "client_cpu_ms": 11.768,
+            "client_elapsed_ms": 93.888,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17856
+          }
+        ],
+        "total_edge_cpu_ms": 50.0
+      },
+      "X25519MLKEM768": {
+        "edge_cpu_ticks_per_second": 100,
+        "max_sampled_edge_rss_kib": 17856,
+        "median_client_cpu_ms": 9.7085,
+        "median_client_elapsed_ms": 92.2305,
+        "samples": [
+          {
+            "client_cpu_ms": 5.407,
+            "client_elapsed_ms": 87.972,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 16952
+          },
+          {
+            "client_cpu_ms": 10.133,
+            "client_elapsed_ms": 99.923,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 16996
+          },
+          {
+            "client_cpu_ms": 9.524,
+            "client_elapsed_ms": 90.849,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17036
+          },
+          {
+            "client_cpu_ms": 9.662,
+            "client_elapsed_ms": 93.965,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17068
+          },
+          {
+            "client_cpu_ms": 8.589,
+            "client_elapsed_ms": 90.61,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17100
+          },
+          {
+            "client_cpu_ms": 9.856,
+            "client_elapsed_ms": 97.678,
+            "edge_cpu_ticks": 1,
+            "max_observed_edge_rss_kib": 17400
+          },
+          {
+            "client_cpu_ms": 9.038,
+            "client_elapsed_ms": 91.547,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17440
+          },
+          {
+            "client_cpu_ms": 11.522,
+            "client_elapsed_ms": 92.733,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17556
+          },
+          {
+            "client_cpu_ms": 10.504,
+            "client_elapsed_ms": 92.484,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17560
+          },
+          {
+            "client_cpu_ms": 9.386,
+            "client_elapsed_ms": 92.248,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17580
+          },
+          {
+            "client_cpu_ms": 9.566,
+            "client_elapsed_ms": 92.213,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17584
+          },
+          {
+            "client_cpu_ms": 8.963,
+            "client_elapsed_ms": 90.743,
+            "edge_cpu_ticks": 1,
+            "max_observed_edge_rss_kib": 17616
+          },
+          {
+            "client_cpu_ms": 13.251,
+            "client_elapsed_ms": 95.701,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17812
+          },
+          {
+            "client_cpu_ms": 9.755,
+            "client_elapsed_ms": 95.691,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17844
+          },
+          {
+            "client_cpu_ms": 9.847,
+            "client_elapsed_ms": 91.602,
+            "edge_cpu_ticks": 1,
+            "max_observed_edge_rss_kib": 17844
+          },
+          {
+            "client_cpu_ms": 10.649,
+            "client_elapsed_ms": 90.947,
+            "edge_cpu_ticks": 0,
+            "max_observed_edge_rss_kib": 17856
+          }
+        ],
+        "total_edge_cpu_ms": 30.0
+      }
+    }
+  },
+  "hybrid_required_policy_parity": "blocked",
+  "lab_rejected_conflicting_ingress": true,
+  "linux_kernel": "6.18.60-0-virt",
+  "openssl_cli": "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
+  "python": "3.12.16",
+  "python_ssl": "OpenSSL 3.5.10 1 Dec 2026",
+  "recorded_at": "2026-12-24T14:00:52.835964+00:00",
+  "schema_version": 1,
+  "tshark": "TShark (Wireshark) 4.6.5 (Git commit b40c46f83867)."
+}

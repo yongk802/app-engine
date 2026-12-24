@@ -14,6 +14,7 @@ hop whose release performance and security parity remain to be qualified.
 | `APP_ENGINE_PORT` | TCP/UDP share this port. `0` lets the system allocate it. |
 | `APP_ENGINE_NATIVE_HTTP3` | `1` enables UDP HTTP/3. Default is `0`. |
 | `APP_ENGINE_HTTP3_ADVERTISE` | `1` emits an H3 Alt-Svc entry for up to 60 seconds. Requires UDP. Default is `0`. |
+| `APP_ENGINE_HTTP3_TLS_PROFILE` | `compatibility` uses provider defaults. `hybrid-required` allows only `X25519MLKEM768` on the HTTPS edge and the private mTLS backhaul. |
 | `APP_ENGINE_HTTP3_EDGE_BINARY` | Path to the separately built `app-engine-http3-edge` executable. |
 | `APP_ENGINE_HTTP3_CERT_FILE`, `APP_ENGINE_HTTP3_KEY_FILE` | HTTPS certificate and key for the lab origin. Configure the client to trust the issuer. |
 
@@ -24,6 +25,11 @@ authenticate both peers over TLS 1.3 on an ephemeral loopback port. The Go child
 receives credentials through its control pipe and reports ready only after a
 normal authenticated application request succeeds. The launcher refuses
 public/proxy ingress settings and a second ASGI adapter when using this profile.
+The hybrid-required setting needs Python 3.15 with the per-context
+`SSLContext.set_groups()` API and an OpenSSL provider supporting
+`X25519MLKEM768`. The launcher stops before binding if that capability is
+missing. Compatibility mode supports the existing Python versions.
+[Hybrid verification](http3-tls-parity.md#hybrid-required-lab-profile)
 
 The lab serves HTTPS over HTTP/1.1, HTTP/2, and optionally HTTP/3. HTTP/1.1
 has a 30-second read limit. The lab refuses protocol upgrades, including WebSockets,

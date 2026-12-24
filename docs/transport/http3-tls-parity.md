@@ -1,6 +1,9 @@
 # Go HTTP/3 TLS and post-quantum verification
 
-**December 24, 2026 · `atrium-yzhv0r.12` · Required-hybrid parity blocked**
+**December 24, 2026 · `atrium-yzhv0r.12` · Initial compatibility audit**
+
+The [hybrid-required follow-up](#hybrid-required-lab-profile) covers the
+enforced lab profile. The audit below records the earlier compatibility run.
 
 The Go lab remains opt-in. In the pinned Linux ARM64 lab, HTTP/1.1, HTTP/2,
 HTTP/3, and the actual Go-to-Uvicorn connection all negotiated
@@ -95,3 +98,54 @@ The [measurement receipt](../../benchmarks/results/2026-12-24-http3-tls-parity.j
 records source, binary, verifier and image identities. Enablement remains gated
 on a supported per-hop policy, deployment and client evidence, and the
 [frozen qualification criteria](acceptance-gates.md).
+
+
+## Hybrid-required lab profile
+
+Select `APP_ENGINE_TRANSPORT_PROFILE=go-lab` and
+`APP_ENGINE_HTTP3_TLS_PROFILE=hybrid-required` to require `X25519MLKEM768` on
+the Go TCP and QUIC listeners and both peers on the private mTLS connection.
+Enable UDP separately with `APP_ENGINE_NATIVE_HTTP3=1`. Conventional startup
+still uses Uvicorn. The lab compatibility setting retains the providers'
+default groups and leaves TLS 1.3, trust roots, certificate roles and early
+data controls in place. The hybrid group sets the key establishment policy.
+Certificate authentication in these tests remains ECDSA P-256.
+
+The required profile is scoped to the private server's Python TLS context.
+It needs CPython 3.15's `SSLContext.set_groups()` and a provider offering
+`X25519MLKEM768`. Python 3.15.2 with OpenSSL 3.5.10 passed the Linux ARM64
+run. Startup refuses the profile when the API or group is unavailable.
+The Go child confirms the policy over the supervisor's readiness pipe after
+its verified request to Uvicorn. An older child without support cannot make
+the strict profile ready. [Python SSL API](https://docs.python.org/3.15/library/ssl.html#ssl.SSLContext.set_groups) ·
+[Go TLS API](https://pkg.go.dev/crypto/tls@go1.27.2#Config)
+
+The live verifier exercised independent certificate-verified HTTP/1.1,
+HTTP/2 and HTTP/3, and captured the actual private TLS ServerHello group
+while a request reached Uvicorn. The focused tests independently checked two
+backhaul refusals. An enrolled X25519-only TLS client could not connect to
+the strict Python context, and a classical-only TLS backend could not make
+the strict Go edge ready. The compatibility run accepted X25519 and the
+conventional public MCP tests exercised their existing certificate and
+bearer requirements.
+
+The original curl build used GnuTLS and did not complete the strict H3
+request in this fixture. Use the verifier image with curl linked against
+OpenSSL and ngtcp2 for the strict run. Both builds are test-only and use
+versioned dependencies. [curl HTTP/3 build guide](https://github.com/curl/curl/blob/curl-8_23_0/docs/HTTP3.md)
+
+Build the observer base and stage the edge binary as in the preceding
+instructions and the [Go lab runbook](http3-go-lab.md). From the standalone
+repository, run the strict verifier using the same scratch directory and
+the same loopback-only container settings.
+
+```sh
+docker build -t app-engine-http3-hybrid-openssl:local   -f scripts/http3-edge/hybrid-verifier.Dockerfile .
+
+docker run --rm --network none --read-only --tmpfs /tmp:rw,exec,nosuid,nodev,size=256m   --cap-drop ALL --cap-add NET_RAW --cap-add NET_ADMIN --cap-add CHOWN --cap-add DAC_OVERRIDE   --cap-add SETUID --cap-add SETGID --cap-add KILL   --mount "type=bind,src=$PWD,dst=/source,readonly"   --mount "type=bind,src=$scratch/edge,dst=/edge,readonly"   app-engine-http3-hybrid-openssl:local /opt/hybrid-venv/bin/python     /source/scripts/verify_http3_tls_parity.py --source /source --edge /edge     --tls-profile hybrid-required > "$scratch/tls-hybrid-required.json"
+```
+
+The [follow-up receipt](../../benchmarks/results/2026-12-24-http3-hybrid-required.json)
+includes the strict and compatibility observations and the focused test
+outcomes. The lab remains default-off. Deployed-provider and public-role
+parity remain release gates.

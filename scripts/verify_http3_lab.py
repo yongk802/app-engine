@@ -25,7 +25,6 @@ from urllib.parse import parse_qs, urlsplit
 import benchmark_managed_transport as managed
 import httpx
 from benchmark_transport import engine_environment, stop_engine, wait_for_engine
-from http3_proxy_client import CurlTransport
 from transport_benchmark_tls import (
     NGINX_ENV,
     _make_certificate,
@@ -186,6 +185,8 @@ def impair_udp(port: int):
 
 
 async def verify_stream_reset(ca: Path, port: int, session: dict, pid: int) -> dict:
+    from http3_proxy_client import CurlTransport
+
     transport = CurlTransport("h3", ca, 1)
     async with httpx.AsyncClient(base_url=f"https://{LOOPBACK}:{port}", transport=transport, timeout=10,
                                  trust_env=False) as client:
@@ -210,6 +211,8 @@ async def app_state_headers(suite: managed.ManagedBenchmark) -> dict:
 async def check_managed(
     ca: Path, port: int, process: subprocess.Popen, report: dict,
 ) -> tuple[dict, float, int]:
+    from http3_proxy_client import CurlTransport
+
     async with httpx.AsyncClient(base_url=f"https://{LOOPBACK}:{port}", transport=CurlTransport("h3", ca, 4),
                                  timeout=10, trust_env=False) as client:
         suite = managed.ManagedBenchmark(client, port, WORKLOAD, version="HTTP/3")

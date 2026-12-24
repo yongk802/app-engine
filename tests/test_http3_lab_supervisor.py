@@ -83,6 +83,52 @@ def test_backhaul_authenticates_only_the_current_generation(tmp_path):
         _exchange(current.server_context, _client_context(tmp_path, retired, current))
 
 
+@pytest.mark.skipif(not hasattr(ssl.SSLContext, "set_groups"), reason="requires the CPython group API")
+def test_backhaul_requires_hybrid_for_enrolled_clients(tmp_path):
+    try:
+        ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).set_groups("X25519MLKEM768")
+    except (ValueError, ssl.SSLError, NotImplementedError):
+        pytest.skip("the provider lacks X25519MLKEM768")
+
+    strict = _backhaul_credentials(tmp_path, "a" * 32, tls_profile="hybrid-required")
+    hybrid = _client_context(tmp_path, strict, strict)
+    hybrid.set_groups("X25519MLKEM768")
+    assert _exchange(strict.server_context, hybrid) == "TLSv1.3"
+
+    classical = _client_context(tmp_path, strict, strict)
+    classical.set_groups("X25519")
+    with pytest.raises(ssl.SSLError, match="NO_SUITABLE_KEY_SHARE|NO_SHARED_GROUP"):
+        _exchange(strict.server_context, classical)
+
+    compatible = _backhaul_credentials(tmp_path, "b" * 32)
+    client = _client_context(tmp_path, compatible, compatible)
+    client.set_groups("X25519")
+    assert _exchange(compatible.server_context, client) == "TLSv1.3"
+
+
+@pytest.mark.parametrize("has_group_api", [False, True])
+def test_required_hybrid_without_provider_support_fails_closed(tmp_path, monkeypatch, has_group_api):
+    def unsupported(_context, _groups):
+        raise ValueError("unsupported group")
+
+    monkeypatch.setattr(ssl.SSLContext, "set_groups", unsupported if has_group_api else None, raising=False)
+    with pytest.raises(SystemExit, match="Python/OpenSSL"):
+        _backhaul_credentials(tmp_path, "a" * 32, tls_profile="hybrid-required")
+    assert not list(tmp_path.iterdir())
+
+
+def test_strict_readiness_requires_matching_profile():
+    generation = "a" * 32
+    ready = {"version": 1, "generation": generation, "state": "ready", "port": 2345, "udp": True}
+    for value in ({}, {"tls_profile": "compatibility"}, {"tls_profile": "unknown"}):
+        with pytest.raises(RuntimeError, match="readiness"):
+            _read_ready((json.dumps({**ready, **value}) + "\n").encode(), generation, 0, True,
+                        tls_profile="hybrid-required")
+    ready["tls_profile"] = "hybrid-required"
+    assert _read_ready((json.dumps(ready) + "\n").encode(), generation, 0, True,
+                       tls_profile="hybrid-required") == 2345
+
+
 def test_readiness_is_bound_to_generation_port_and_udp():
     generation = "a" * 32
     ready = {"version": 1, "generation": generation, "state": "ready", "port": 2345, "udp": True}

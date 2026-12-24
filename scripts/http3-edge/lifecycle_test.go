@@ -9,6 +9,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -24,7 +25,7 @@ import (
 	"github.com/quic-go/quic-go/http3"
 )
 
-func tlsFixture(t *testing.T, clientAuth tls.ClientAuthType, backendStatus int) (config, *url.URL, *tls.Config) {
+func tlsFixture(t *testing.T, clientAuth tls.ClientAuthType, backendStatus int, groups ...tls.CurveID) (config, *url.URL, *tls.Config) {
 	t.Helper()
 	pub, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -59,7 +60,7 @@ func tlsFixture(t *testing.T, clientAuth tls.ClientAuthType, backendStatus int) 
 	backend.Config.ErrorLog = log.New(io.Discard, "", 0)
 	backend.TLS = &tls.Config{
 		MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13,
-		ClientAuth: clientAuth, ClientCAs: pool, SessionTicketsDisabled: true,
+		ClientAuth: clientAuth, ClientCAs: pool, SessionTicketsDisabled: true, CurvePreferences: groups,
 	}
 	backend.StartTLS()
 	t.Cleanup(backend.Close)
@@ -85,7 +86,22 @@ func tlsFixture(t *testing.T, clientAuth tls.ClientAuthType, backendStatus int) 
 }
 
 func TestEdgeVerifiedProtocolsAndBoundedDrain(t *testing.T) {
+	for _, profile := range []string{"", "hybrid-required"} {
+		t.Run("tls-"+profile, func(t *testing.T) {
+			verifyProtocolsAndDrain(t, profile)
+		})
+	}
+}
+
+func verifyProtocolsAndDrain(t *testing.T, profile string) {
 	cfg, target, trust := tlsFixture(t, tls.RequireAndVerifyClientCert, http.StatusOK)
+	cfg.TLSProfile = profile
+	group := tls.X25519
+	if profile == "hybrid-required" {
+		group = tls.X25519MLKEM768
+	}
+	trust.CurvePreferences = []tls.CurveID{group}
+
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	in, out := io.Pipe()
@@ -100,22 +116,23 @@ func TestEdgeVerifiedProtocolsAndBoundedDrain(t *testing.T) {
 	if err := json.NewDecoder(in).Decode(&ready); err != nil {
 		t.Fatal(err)
 	}
-	if ready.State != "ready" || ready.Generation != cfg.Generation || !ready.UDP || ready.Port == 0 {
+	if ready.State != "ready" || ready.Generation != cfg.Generation || !ready.UDP || ready.Port == 0 || ready.TLSProfile != profile {
 		t.Fatalf("unexpected readiness: %+v", ready)
 	}
 
 	address := net.JoinHostPort(loopback, fmt.Sprint(ready.Port))
-	tcp := func(h2 bool) *http.Transport {
+	tcp := func(h2 bool, group tls.CurveID) *http.Transport {
 		protocols := new(http.Protocols)
 		protocols.SetHTTP1(!h2)
 		protocols.SetHTTP2(h2)
 		settings := trust.Clone()
+		settings.CurvePreferences = []tls.CurveID{group}
 		if !h2 {
 			settings.NextProtos = []string{"http/1.1"}
 		}
 		return &http.Transport{Protocols: protocols, TLSClientConfig: settings}
 	}
-	h1, h2 := tcp(false), tcp(true)
+	h1, h2 := tcp(false, group), tcp(true, group)
 	defer h1.CloseIdleConnections()
 	defer h2.CloseIdleConnections()
 	h3 := &http3.Transport{TLSClientConfig: trust.Clone()}
@@ -137,10 +154,31 @@ func TestEdgeVerifiedProtocolsAndBoundedDrain(t *testing.T) {
 			data, err := io.ReadAll(resp.Body)
 			if err != nil || resp.StatusCode != http.StatusOK || string(data) != "verified bridge" ||
 				resp.Proto != trial.name || resp.TLS.NegotiatedProtocol != trial.alpn ||
-				resp.TLS.Version != tls.VersionTLS13 || !strings.Contains(resp.Header.Get("Alt-Svc"), "ma=60") {
+				resp.TLS.Version != tls.VersionTLS13 || resp.TLS.CurveID != group || !strings.Contains(resp.Header.Get("Alt-Svc"), "ma=60") {
 				t.Fatalf("unexpected protocol response: %s %v %s (%v)", resp.Proto, resp.TLS, data, err)
 			}
 		})
+	}
+
+	if profile == "hybrid-required" {
+		legacyH1, legacyH2 := tcp(false, tls.X25519), tcp(true, tls.X25519)
+		defer legacyH1.CloseIdleConnections()
+		defer legacyH2.CloseIdleConnections()
+		legacyTLS := trust.Clone()
+		legacyTLS.CurvePreferences = []tls.CurveID{tls.X25519}
+		legacyH3 := &http3.Transport{TLSClientConfig: legacyTLS}
+		defer legacyH3.Close()
+		for _, transport := range []http.RoundTripper{legacyH1, legacyH2, legacyH3} {
+			client := http.Client{Transport: transport, Timeout: 3 * time.Second}
+			resp, err := client.Get("https://" + address + "/api/engine")
+			if err == nil {
+				resp.Body.Close()
+				t.Fatalf("%T accepted an X25519-only client under the hybrid-required profile", transport)
+			}
+			if errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("%T timed out instead of refusing an X25519-only client", transport)
+			}
+		}
 	}
 
 	cancel()
@@ -190,5 +228,17 @@ func TestEdgeReadinessRequiresApplicationAcceptance(t *testing.T) {
 	err := run(t.Context(), cfg, target, &output)
 	if err == nil || output.Len() > 0 {
 		t.Fatal("edge sent readiness although the application rejected the probe")
+	}
+}
+
+func TestEdgeReadinessRejectsClassicalOnlyBackhaul(t *testing.T) {
+	cfg, target, _ := tlsFixture(t, tls.RequireAndVerifyClientCert, http.StatusOK, tls.X25519)
+	cfg.TLSProfile = "hybrid-required"
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	var output strings.Builder
+	err := run(ctx, cfg, target, &output)
+	if err == nil || output.Len() != 0 {
+		t.Fatal("hybrid-required edge became ready with an X25519-only backhaul")
 	}
 }

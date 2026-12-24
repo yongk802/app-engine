@@ -25,6 +25,8 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from starlette.types import ASGIApp
 
+from .http3_lab_settings import COMPATIBILITY, HYBRID_REQUIRED
+
 _LOOPBACK = "127.0.0.1"
 _CONTROL_MAX = 65_536
 _READY_MAX = 1_024
@@ -100,15 +102,29 @@ def _write_private(path: Path, value: str) -> None:
         target.write(value)
 
 
-def _backhaul_credentials(directory: Path, generation: str) -> _Backhaul:
+def _backhaul_credentials(
+    directory: Path, generation: str, *, tls_profile: str = COMPATIBILITY,
+) -> _Backhaul:
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_3
+    context.maximum_version = ssl.TLSVersion.TLSv1_3
+    if tls_profile == HYBRID_REQUIRED:
+        set_groups = getattr(context, "set_groups", None)
+        message = "app-engine: hybrid-required needs Python/OpenSSL with SSLContext.set_groups and X25519MLKEM768"
+        if not callable(set_groups):
+            raise SystemExit(message)
+        try:
+            set_groups("X25519MLKEM768")
+        except (ValueError, ssl.SSLError, NotImplementedError):
+            raise SystemExit(message) from None
+    elif tls_profile != COMPATIBILITY:
+        raise ValueError("invalid Go lab TLS profile")
+
     server_ca, server_cert, server_key = _issue_role(generation, "backend", ExtendedKeyUsageOID.SERVER_AUTH)
     client_ca, client_cert, client_key = _issue_role(generation, "edge", ExtendedKeyUsageOID.CLIENT_AUTH)
     server_chain_path, server_key_path = directory / "backend.pem", directory / "backend.key"
     _write_private(server_chain_path, server_cert)
     _write_private(server_key_path, server_key)
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.minimum_version = ssl.TLSVersion.TLSv1_3
-    context.maximum_version = ssl.TLSVersion.TLSv1_3
     context.verify_mode = ssl.CERT_REQUIRED
     context.options |= ssl.OP_NO_TICKET
     context.num_tickets = 0
@@ -120,7 +136,9 @@ def _backhaul_credentials(directory: Path, generation: str) -> _Backhaul:
     return _Backhaul(context, server_ca, client_cert, client_key)
 
 
-def _read_ready(raw: bytes, generation: str, port: int, udp: bool) -> int:
+def _read_ready(
+    raw: bytes, generation: str, port: int, udp: bool, *, tls_profile: str = COMPATIBILITY,
+) -> int:
     error = "Go lab edge readiness record was refused"
     if not raw.endswith(b"\n") or len(raw) > _READY_MAX:
         raise RuntimeError(error)
@@ -128,8 +146,13 @@ def _read_ready(raw: bytes, generation: str, port: int, udp: bool) -> int:
         record = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
         raise RuntimeError(error) from None
-    if not isinstance(record, dict) or set(record) != {"version", "generation", "state", "port", "udp"}:
+    fields = {"version", "generation", "state", "port", "udp"}
+    if tls_profile == HYBRID_REQUIRED:
+        fields.add("tls_profile")
+    if not isinstance(record, dict) or set(record) != fields:
         raise RuntimeError(error)
+    if tls_profile == HYBRID_REQUIRED and record["tls_profile"] != HYBRID_REQUIRED:
+        raise RuntimeError("Go lab edge readiness did not confirm the hybrid-required TLS profile")
     bound = record["port"]
     if (
         type(record["version"]) is not int or record["version"] != 1
@@ -193,7 +216,8 @@ async def _bootstrap_edge(edge: asyncio.subprocess.Process, payload: dict, port:
         reply = await edge.stdout.readline()
     except (OSError, ValueError):
         raise RuntimeError("Go lab edge readiness channel failed") from None
-    return _read_ready(reply, payload["generation"], port, payload["udp"])
+    return _read_ready(reply, payload["generation"], port, payload["udp"],
+                       tls_profile=payload.get("tls_profile", COMPATIBILITY))
 
 
 async def _stop_edge(edge: asyncio.subprocess.Process, graceful_seconds: int) -> None:
@@ -298,6 +322,7 @@ def run_lab(
     edge_binary: Path,
     edge_cert: Path,
     edge_key: Path,
+    tls_profile: str = COMPATIBILITY,
     timeout_graceful_shutdown: int = 3,
 ) -> None:
     """Run the explicitly selected loopback lab from the standalone launcher."""
@@ -312,7 +337,7 @@ def run_lab(
     edge_binary = edge_binary.resolve()
     generation = secrets.token_hex(16)
     with tempfile.TemporaryDirectory(prefix="app-engine-http3-lab-") as directory:
-        credentials = _backhaul_credentials(Path(directory), generation)
+        credentials = _backhaul_credentials(Path(directory), generation, tls_profile=tls_profile)
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         listener.bind((_LOOPBACK, 0))
         backend_port = listener.getsockname()[1]
@@ -338,6 +363,9 @@ def run_lab(
             "edge_cert_pem": edge_cert.read_text(encoding="ascii"),
             "edge_key_pem": edge_key.read_text(encoding="ascii"),
         }
+
+        if tls_profile == HYBRID_REQUIRED:
+            bootstrap["tls_profile"] = tls_profile
 
         async def serve() -> None:
             stopped = asyncio.Event()

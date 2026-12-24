@@ -23,12 +23,19 @@ func TestBootstrapRequiresIsolatedProfile(t *testing.T) {
 	if err != nil || !cfg.UDP || target.Host != "127.0.0.1:42181" {
 		t.Fatalf("loopback profile did not parse: %v", err)
 	}
+	strict := strings.Replace(base, `"version":1`, `"version":1,"tls_profile":"hybrid-required"`, 1)
+	cfg, _, err = readConfig(bufio.NewReaderSize(strings.NewReader(strict+"\n"), maxBootstrapBytes))
+	if err != nil || cfg.TLSProfile != "hybrid-required" {
+		t.Fatalf("hybrid-required profile did not parse: %v", err)
+	}
+
 	for _, input := range []string{
 		strings.Replace(base, "127.0.0.1:0", "0.0.0.0:0", 1),
 		strings.Replace(base, "\"udp\":true", "\"udp\":false", 1),
 		strings.Replace(base, "42181", "0", 1),
 		strings.Replace(base, "42181", "42181/path", 1),
 		strings.Replace(base, "\"version\":1", "\"unknown\":1,\"version\":1", 1),
+		strings.Replace(strict, "hybrid-required", "unknown", 1),
 		strings.Repeat("x", maxBootstrapBytes),
 	} {
 		if _, _, err := readConfig(bufio.NewReaderSize(strings.NewReader(input+"\n"), maxBootstrapBytes)); err == nil {

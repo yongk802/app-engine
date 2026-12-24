@@ -33,6 +33,7 @@ type readyMessage struct {
 	State      string `json:"state"`
 	Port       int    `json:"port"`
 	UDP        bool   `json:"udp"`
+	TLSProfile string `json:"tls_profile,omitempty"`
 }
 
 func main() {
@@ -92,7 +93,7 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 	protocols.SetHTTP2(true)
 	tcp := &http.Server{
 		Handler:           handler,
-		TLSConfig:         tlsConfig(edgeCert),
+		TLSConfig:         cfg.tlsConfig(edgeCert),
 		Protocols:         protocols,
 		ReadHeaderTimeout: headerTimeout,
 		ReadTimeout:       30 * time.Second,
@@ -125,7 +126,7 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 			},
 		}
 		defer transport.Close()
-		h3Listener, err := transport.Listen(http3.ConfigureTLSConfig(tlsConfig(edgeCert)), &quic.Config{
+		h3Listener, err := transport.Listen(http3.ConfigureTLSConfig(cfg.tlsConfig(edgeCert)), &quic.Config{
 			Allow0RTT:          false,
 			MaxIdleTimeout:     idleTimeout,
 			MaxIncomingStreams: maxExchanges,
@@ -146,7 +147,7 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 	}()
 
 	if err := json.NewEncoder(ready).Encode(readyMessage{
-		Version: 1, Generation: cfg.Generation, State: "ready", Port: port, UDP: cfg.UDP,
+		Version: 1, Generation: cfg.Generation, State: "ready", Port: port, UDP: cfg.UDP, TLSProfile: cfg.TLSProfile,
 	}); err != nil {
 		shutdown(tcp, h3)
 		return errors.New("readiness could not be delivered")

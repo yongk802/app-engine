@@ -123,7 +123,8 @@ def measure_backhaul(ca: Path, edge: int, backend: int) -> dict:
             if observer.poll() is None:
                 observer.terminate()
                 observer.wait(timeout=3)
-    require(verified(response, "3"), "the actual backhaul request did not return a verified H3 response")
+    require(verified(response, "3"),
+            f"the backhaul request did not return verified H3 (curl {response['exit']}, HTTP {response['status']})")
     require(observer.returncode == 0, "the loopback TLS metadata observer failed")
     rows = {tuple(int(value, 0) for value in line.split("\t")) for line in output.splitlines() if line.strip()}
     require(len(rows) == 1, "the real backhaul did not yield one unambiguous ServerHello")
@@ -142,11 +143,11 @@ def process_sample(pid: int) -> tuple[int, int]:
     return int(stat[11]) + int(stat[12]), int(rss_line.split()[1])
 
 
-def handshake_cost(ca: Path, port: int, pid: int, alpn: str) -> dict:
+def handshake_cost(ca: Path, port: int, pid: int, alpn: str, groups: tuple[str, ...]) -> dict:
     ticks_per_second = os.sysconf("SC_CLK_TCK")
-    samples = {group: [] for group in (HYBRID, CLASSICAL)}
+    samples = {group: [] for group in groups}
     for repeat in range(SAMPLES):
-        order = (HYBRID, CLASSICAL) if repeat % 2 == 0 else (CLASSICAL, HYBRID)
+        order = groups if repeat % 2 == 0 else groups[::-1]
         for group in order:
             server_start, rss_before = process_sample(pid)
             usage = resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -189,7 +190,7 @@ def certificate_fixture(root: Path) -> tuple[ssl.SSLContext, Path, Path]:
     return context, ca, other_ca
 
 
-def inspect_tls(root: Path, source: Path, edge: Path, report: dict) -> None:
+def inspect_tls(root: Path, source: Path, edge: Path, report: dict, tls_profile: str) -> None:
     seed_fixture(root, shell=("/bin/busybox", "sh"))
     context, ca, other_ca = certificate_fixture(root)
     for path in (root, *root.rglob("*")):
@@ -215,10 +216,14 @@ def inspect_tls(root: Path, source: Path, edge: Path, report: dict) -> None:
 
     profile = {"APP_ENGINE_TRANSPORT_PROFILE": "go-lab", "APP_ENGINE_HTTP3_EDGE_BINARY": str(edge),
                "APP_ENGINE_HTTP3_CERT_FILE": str(root / "server.pem"),
-               "APP_ENGINE_HTTP3_KEY_FILE": str(root / "server.key"), "APP_ENGINE_NATIVE_HTTP3": "1"}
+               "APP_ENGINE_HTTP3_KEY_FILE": str(root / "server.key"), "APP_ENGINE_NATIVE_HTTP3": "1",
+               "APP_ENGINE_HTTP3_TLS_PROFILE": tls_profile}
+    strict = tls_profile == "hybrid-required"
     with engine(root, source, "native", **profile) as (process, log):
         front, backend = wait_for_lab(process, log)
-        report["actual_go_to_uvicorn_backhaul"] = measure_backhaul(ca, front, backend)
+        backhaul = report["actual_go_to_uvicorn_backhaul"] = measure_backhaul(ca, front, backend)
+        if strict:
+            require(backhaul["named_group"] == HYBRID, "real Go backhaul did not select the required hybrid group")
         missing = report["backhaul_without_client_certificate"] = backhaul_requires_client(backend)
         require(missing["exit"] != 0 and missing["server_certificate_received"] and not missing["received_http"],
                 "backhaul did not reject an unenrolled client")
@@ -233,13 +238,21 @@ def inspect_tls(root: Path, source: Path, edge: Path, report: dict) -> None:
             }
             require(mode["default"]["verified"], "default Go client failed")
             checked_group(mode["hybrid_only"], HYBRID)
+            if strict:
+                checked_group(mode["default"], HYBRID)
+                refused = mode["classical_only"]
+                require(refused["exit_code"] != 0 and not refused["verified"] and refused["negotiated_group"] is None,
+                        f"{alpn} did not refuse the X25519-only offer")
+            else:
+                checked_group(mode["classical_only"], CLASSICAL)
             mode["unrelated_trust_anchor"] = probe_tls(front, other_ca, alpn)
             require(not mode["unrelated_trust_anchor"]["verified"], "client accepted the wrong trust anchor")
         report["go_frontend_tls12"] = probe_tls(front, ca, "http/1.1", version="-tls1_2")
         require(not report["go_frontend_tls12"]["verified"], "TLS 1.2 reached the Go lab")
         children = Path(f"/proc/{process.pid}/task/{process.pid}/children").read_text().split()
         require(len(children) == 1, "expected only the supervised Go child")
-        report["handshake_cost"] = {alpn: handshake_cost(ca, front, int(children[0]), alpn)
+        groups = (HYBRID,) if strict else (HYBRID, CLASSICAL)
+        report["handshake_cost"] = {alpn: handshake_cost(ca, front, int(children[0]), alpn, groups)
                                     for alpn in ("h3", "h2")}
         require(stop_engine(process, log), "Go launcher did not shut down")
 
@@ -250,7 +263,7 @@ def inspect_tls(root: Path, source: Path, edge: Path, report: dict) -> None:
         require(process.returncode != 0 and "without public or proxy ingress" in log.read_text(),
                 "the lab accepted a conflicting ingress configuration")
     report["lab_rejected_conflicting_ingress"] = True
-    report["hybrid_required_policy_parity"] = "blocked"
+    report["strict_frontend_offer_policy"] = "verified" if strict else "not_selected"
     report["classical_only_client_accepted"] = {
         alpn: result["classical_only"]["verified"] for alpn, result in report["go_frontend"].items()
     }
@@ -260,17 +273,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--edge", required=True, type=Path)
+    parser.add_argument("--tls-profile", choices=("compatibility", "hybrid-required"), default="compatibility")
     args = parser.parse_args()
     guard()
     report = {
-        "schema_version": 1, "recorded_at": datetime.now(timezone.utc).isoformat(),
+        "schema_version": 1, "tls_profile": args.tls_profile, "recorded_at": datetime.now(timezone.utc).isoformat(),
         "architecture": platform.machine(), "linux_kernel": platform.release(), "python": platform.python_version(),
         "openssl_cli": command("openssl", "version").strip(), "python_ssl": ssl.OPENSSL_VERSION,
         "curl": command("curl", "--version").splitlines()[0], "tshark": command("tshark", "-v").splitlines()[0],
     }
     try:
         with tempfile.TemporaryDirectory(prefix="app-engine-tls-parity-") as tmp:
-            inspect_tls(Path(tmp), args.source, args.edge, report)
+            inspect_tls(Path(tmp), args.source, args.edge, report, args.tls_profile)
     finally:
         print(json.dumps(report, indent=2, sort_keys=True), flush=True)
     return 0

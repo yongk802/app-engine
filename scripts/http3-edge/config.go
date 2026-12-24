@@ -20,6 +20,7 @@ import (
 const (
 	loopback          = "127.0.0.1"
 	maxBootstrapBytes = 64 * 1024
+	hybridRequired    = "hybrid-required"
 )
 
 type config struct {
@@ -28,6 +29,7 @@ type config struct {
 	Listen     string `json:"listen"`
 	UDP        bool   `json:"udp"`
 	Advertise  bool   `json:"advertise"`
+	TLSProfile string `json:"tls_profile,omitempty"`
 	Upstream   string `json:"upstream"`
 	ServerCA   string `json:"server_ca_pem"`
 	ClientCert string `json:"client_cert_pem"`
@@ -69,7 +71,7 @@ func readConfig(source *bufio.Reader) (config, *url.URL, error) {
 		return cfg, nil, errors.New("invalid bootstrap configuration")
 	}
 	if cfg.Version != 1 || !isHex128(cfg.Generation) || !loopbackAddress(cfg.Listen, true) ||
-		(cfg.Advertise && !cfg.UDP) {
+		(cfg.Advertise && !cfg.UDP) || (cfg.TLSProfile != "" && cfg.TLSProfile != hybridRequired) {
 		return cfg, nil, errors.New("invalid lab profile")
 	}
 	target, err := url.Parse(cfg.Upstream)
@@ -80,13 +82,23 @@ func readConfig(source *bufio.Reader) (config, *url.URL, error) {
 	return cfg, target, nil
 }
 
-func tlsConfig(cert tls.Certificate) *tls.Config {
-	return &tls.Config{
+func (cfg config) tlsConfig(cert tls.Certificate) *tls.Config {
+	policy := &tls.Config{
 		MinVersion:             tls.VersionTLS13,
 		MaxVersion:             tls.VersionTLS13,
 		SessionTicketsDisabled: true,
 		Certificates:           []tls.Certificate{cert},
 	}
+	if cfg.TLSProfile == hybridRequired {
+		policy.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768}
+		policy.VerifyConnection = func(state tls.ConnectionState) error {
+			if state.CurveID != tls.X25519MLKEM768 {
+				return errors.New("TLS connection did not negotiate X25519MLKEM768")
+			}
+			return nil
+		}
+	}
+	return policy
 }
 
 func upstreamTLS(cfg config) (*tls.Config, error) {
@@ -98,7 +110,7 @@ func upstreamTLS(cfg config) (*tls.Config, error) {
 	if !roots.AppendCertsFromPEM([]byte(cfg.ServerCA)) {
 		return nil, errors.New("invalid upstream trust anchor")
 	}
-	client := tlsConfig(cert)
+	client := cfg.tlsConfig(cert)
 	client.RootCAs = roots
 	client.ServerName = loopback
 	return client, nil

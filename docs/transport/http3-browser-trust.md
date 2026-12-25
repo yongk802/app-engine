@@ -30,8 +30,8 @@ through BiDi.
 [Chromium proof verifier](https://github.com/chromium/chromium/blob/156.0.8078.159/net/quic/crypto/proof_verifier_chromium.cc#L422-L432) ·
 [Mozilla private-CA HTTP/3 behavior](https://bugzilla.mozilla.org/show_bug.cgi?id=1985341)
 
-The Go lab remains default-off. Ordinary browser HTTP/3 with the intended
-publicly trusted deployment chain still needs a separate qualification run.
+The Go lab remains default-off. The [5090 public-chain result](#5090-public-chain-result)
+covers the default-browser run.
 [Machine-readable receipt](../../benchmarks/results/2026-12-25-http3-browser-trust.json)
 
 ## Reproduce
@@ -82,4 +82,25 @@ and reports `PASS` only after both default browser profiles observe HTTP 200
 over H3 in each Go lane. An H2-only outcome remains `BLOCKED` in the JSON and
 exits with a failure status. The Go lab stays opt-in. The
 [preflight receipt](../../benchmarks/results/2026-12-25-http3-public-browser-trust.json)
-records the missing input and the controls that ran.
+records the earlier missing input and the controls that ran.
+
+### 5090 public-chain result
+
+The network-isolated Debian ARM64 lab used a dedicated Let's Encrypt
+certificate for `yong-pc.tail8899d2.ts.net`. The existing 5090 Tailscale
+DNS-01 route validated a locally generated signing request. The verifier
+checked the supplied chain, matching key and hostname before startup. It
+mounted the two identity files read-only and resolved the hostname to the
+lab's loopback listener.
+
+| Lab path | Default Chromium 156.0.8078.159 | Default Firefox ESR 153.9.0 |
+|---|---|---|
+| Conventional nginx | HTTP 200 over H2 | HTTP 200 over H2 |
+| Go compatibility | HTTP 200 over H2, then HTTP 200 over H3 | HTTP 200 over H2, then HTTP 200 over H3 |
+| Go hybrid-required | HTTP 200 over H2, then HTTP 200 over H3 | HTTP 200 over H2, then HTTP 200 over H3 |
+
+Both browsers used their default certificate trust and QUIC settings.
+This qualifies the selected 5090 identity and desktop clients in the lab.
+The Go lab stays default-off.
+[Public-chain receipt](../../benchmarks/results/2026-12-25-http3-public-browser-5090.json) ·
+[Tailscale HTTPS certificate provisioning](https://tailscale.com/docs/how-to/set-up-https-certificates)

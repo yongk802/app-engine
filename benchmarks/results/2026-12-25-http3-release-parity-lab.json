@@ -1,0 +1,374 @@
+{
+  "focused_evidence": {
+    "application_admission": {
+      "extra_status": 503,
+      "held": 128,
+      "recovery_status": 204
+    },
+    "linux_arm64_go_pass_counts": {
+      "TestBridgeRefusesAtAdmissionLimitAndRecovers": 5,
+      "TestHybridEdgeKeepsAuthorizedRequestAfterLoopbackPathChange": 5
+    },
+    "linux_arm64_python": {
+      "combined_public_mcp_and_go_lab_startup_refused": "PASS",
+      "conventional_public_mcp_direct_and_asgi": "PASS",
+      "passed": 30,
+      "private_backhaul_enrolled_classical_client_refused": "PASS"
+    },
+    "macos_arm64_go_race_pass_counts": {
+      "TestBridgeRefusesAtAdmissionLimitAndRecovers": 5,
+      "TestHybridEdgeKeepsAuthorizedRequestAfterLoopbackPathChange": 5
+    },
+    "macos_arm64_python": {
+      "combined_public_mcp_and_go_lab_startup_refused": "PASS",
+      "conventional_public_mcp_direct_and_asgi": "PASS",
+      "passed": 30,
+      "private_backhaul_enrolled_classical_client_refused": "PASS"
+    },
+    "migration_scope": "one verified H3 connection, validated second IPv4 loopback UDP port"
+  },
+  "native_macos_arm64_tls": {
+    "compatibility": {
+      "application": {
+        "h2": {
+          "alt_svc": "",
+          "exit": 0,
+          "status": 200,
+          "tls_verify_result": 0,
+          "version": "2"
+        },
+        "h3": {
+          "alt_svc": "",
+          "exit": 0,
+          "status": 200,
+          "tls_verify_result": 0,
+          "version": "3"
+        },
+        "http/1.1": {
+          "alt_svc": "",
+          "exit": 0,
+          "status": 200,
+          "tls_verify_result": 0,
+          "version": "1.1"
+        }
+      },
+      "backhaul_missing_certificate": {
+        "exit": 1,
+        "received_http": false,
+        "server_certificate_received": true
+      },
+      "handshakes": {
+        "h2": {
+          "classical": {
+            "client_alpn_offer": "h2",
+            "client_group_offer": "X25519",
+            "exit_code": 0,
+            "negotiated_group": "X25519",
+            "parameters": {
+              "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+              "Hash used": "SHA256",
+              "Peer Temp Key": "X25519, 253 bits",
+              "Protocol version": "TLSv1.3",
+              "Signature type": "ecdsa_secp256r1_sha256",
+              "Verification": "OK"
+            },
+            "protocol_option": "-tls1_3",
+            "server_hello_named_group_id": null,
+            "verified": true
+          },
+          "hybrid": {
+            "client_alpn_offer": "h2",
+            "client_group_offer": "X25519MLKEM768",
+            "exit_code": 0,
+            "negotiated_group": "X25519MLKEM768",
+            "parameters": {
+              "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+              "Hash used": "SHA256",
+              "Negotiated TLS1.3 group": "X25519MLKEM768",
+              "Protocol version": "TLSv1.3",
+              "Signature type": "ecdsa_secp256r1_sha256",
+              "Verification": "OK"
+            },
+            "protocol_option": "-tls1_3",
+            "server_hello_named_group_id": null,
+            "verified": true
+          },
+          "wrong_issuer": {
+            "client_alpn_offer": "h2",
+            "client_group_offer": "provider_default",
+            "exit_code": 1,
+            "negotiated_group": null,
+            "parameters": {},
+            "protocol_option": "-tls1_3",
+            "server_hello_named_group_id": null,
+            "verified": false
+          }
+        },
+        "h3": {
+          "classical": {
+            "client_alpn_offer": "h3",
+            "client_group_offer": "X25519",
+            "exit_code": 0,
+            "negotiated_group": "X25519",
+            "parameters": {
+              "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+              "Hash used": "SHA256",
+              "Peer Temp Key": "X25519, 253 bits",
+              "Protocol version": "QUICv1",
+              "Signature type": "ecdsa_secp256r1_sha256",
+              "Verification": "OK"
+            },
+            "protocol_option": "-quic",
+            "server_hello_named_group_id": 29,
+            "verified": true
+          },
+          "hybrid": {
+            "client_alpn_offer": "h3",
+            "client_group_offer": "X25519MLKEM768",
+            "exit_code": 0,
+            "negotiated_group": "X25519MLKEM768",
+            "parameters": {
+              "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+              "Hash used": "SHA256",
+              "Protocol version": "QUICv1",
+              "Signature type": "ecdsa_secp256r1_sha256",
+              "Verification": "OK"
+            },
+            "protocol_option": "-quic",
+            "server_hello_named_group_id": 4588,
+            "verified": true
+          },
+          "wrong_issuer": {
+            "client_alpn_offer": "h3",
+            "client_group_offer": "provider_default",
+            "exit_code": 1,
+            "negotiated_group": null,
+            "parameters": {},
+            "protocol_option": "-quic",
+            "server_hello_named_group_id": null,
+            "verified": false
+          }
+        },
+        "http/1.1": {
+          "classical": {
+            "client_alpn_offer": "http/1.1",
+            "client_group_offer": "X25519",
+            "exit_code": 0,
+            "negotiated_group": "X25519",
+            "parameters": {
+              "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+              "Hash used": "SHA256",
+              "Peer Temp Key": "X25519, 253 bits",
+              "Protocol version": "TLSv1.3",
+              "Signature type": "ecdsa_secp256r1_sha256",
+              "Verification": "OK"
+            },
+            "protocol_option": "-tls1_3",
+            "server_hello_named_group_id": null,
+            "verified": true
+          },
+          "hybrid": {
+            "client_alpn_offer": "http/1.1",
+            "client_group_offer": "X25519MLKEM768",
+            "exit_code": 0,
+            "negotiated_group": "X25519MLKEM768",
+            "parameters": {
+              "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+              "Hash used": "SHA256",
+              "Negotiated TLS1.3 group": "X25519MLKEM768",
+              "Protocol version": "TLSv1.3",
+              "Signature type": "ecdsa_secp256r1_sha256",
+              "Verification": "OK"
+            },
+            "protocol_option": "-tls1_3",
+            "server_hello_named_group_id": null,
+            "verified": true
+          },
+          "wrong_issuer": {
+            "client_alpn_offer": "http/1.1",
+            "client_group_offer": "provider_default",
+            "exit_code": 1,
+            "negotiated_group": null,
+            "parameters": {},
+            "protocol_option": "-tls1_3",
+            "server_hello_named_group_id": null,
+            "verified": false
+          }
+        }
+      }
+    },
+    "curl": "curl 8.23.0 (aarch64-apple-darwin25.6.0) libcurl/8.23.0 OpenSSL/4.1.0 zlib/1.2.12 brotli/1.2.1 zstd/1.5.7 AppleIDN libpsl/0.23.3 libssh2/1.11.1 nghttp2/1.70.0 ngtcp2/1.26.0 nghttp3/1.18.0 mit-krb5/1.7-prerelease OpenLDAP/2.4.28/Apple",
+    "default": {
+      "conventional_http_1_ready": true
+    },
+    "hybrid-required": {
+      "application": {
+        "h2": {
+          "alt_svc": "",
+          "exit": 0,
+          "status": 200,
+          "tls_verify_result": 0,
+          "version": "2"
+        },
+        "h3": {
+          "alt_svc": "",
+          "exit": 0,
+          "status": 200,
+          "tls_verify_result": 0,
+          "version": "3"
+        },
+        "http/1.1": {
+          "alt_svc": "",
+          "exit": 0,
+          "status": 200,
+          "tls_verify_result": 0,
+          "version": "1.1"
+        }
+      },
+      "backhaul_missing_certificate": {
+        "exit": 1,
+        "received_http": false,
+        "server_certificate_received": true
+      },
+      "handshakes": {
+        "h2": {
+          "classical": {
+            "client_alpn_offer": "h2",
+            "client_group_offer": "X25519",
+            "exit_code": 1,
+            "negotiated_group": null,
+            "parameters": {},
+            "protocol_option": "-tls1_3",
+            "server_hello_named_group_id": null,
+            "verified": false
+          },
+          "hybrid": {
+            "client_alpn_offer": "h2",
+            "client_group_offer": "X25519MLKEM768",
+            "exit_code": 0,
+            "negotiated_group": "X25519MLKEM768",
+            "parameters": {
+              "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+              "Hash used": "SHA256",
+              "Negotiated TLS1.3 group": "X25519MLKEM768",
+              "Protocol version": "TLSv1.3",
+              "Signature type": "ecdsa_secp256r1_sha256",
+              "Verification": "OK"
+            },
+            "protocol_option": "-tls1_3",
+            "server_hello_named_group_id": null,
+            "verified": true
+          },
+          "wrong_issuer": {
+            "client_alpn_offer": "h2",
+            "client_group_offer": "provider_default",
+            "exit_code": 1,
+            "negotiated_group": null,
+            "parameters": {},
+            "protocol_option": "-tls1_3",
+            "server_hello_named_group_id": null,
+            "verified": false
+          }
+        },
+        "h3": {
+          "classical": {
+            "client_alpn_offer": "h3",
+            "client_group_offer": "X25519",
+            "exit_code": 1,
+            "negotiated_group": null,
+            "parameters": {},
+            "protocol_option": "-quic",
+            "server_hello_named_group_id": null,
+            "verified": false
+          },
+          "hybrid": {
+            "client_alpn_offer": "h3",
+            "client_group_offer": "X25519MLKEM768",
+            "exit_code": 0,
+            "negotiated_group": "X25519MLKEM768",
+            "parameters": {
+              "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+              "Hash used": "SHA256",
+              "Protocol version": "QUICv1",
+              "Signature type": "ecdsa_secp256r1_sha256",
+              "Verification": "OK"
+            },
+            "protocol_option": "-quic",
+            "server_hello_named_group_id": 4588,
+            "verified": true
+          },
+          "wrong_issuer": {
+            "client_alpn_offer": "h3",
+            "client_group_offer": "provider_default",
+            "exit_code": 1,
+            "negotiated_group": null,
+            "parameters": {},
+            "protocol_option": "-quic",
+            "server_hello_named_group_id": null,
+            "verified": false
+          }
+        },
+        "http/1.1": {
+          "classical": {
+            "client_alpn_offer": "http/1.1",
+            "client_group_offer": "X25519",
+            "exit_code": 1,
+            "negotiated_group": null,
+            "parameters": {},
+            "protocol_option": "-tls1_3",
+            "server_hello_named_group_id": null,
+            "verified": false
+          },
+          "hybrid": {
+            "client_alpn_offer": "http/1.1",
+            "client_group_offer": "X25519MLKEM768",
+            "exit_code": 0,
+            "negotiated_group": "X25519MLKEM768",
+            "parameters": {
+              "Ciphersuite": "TLS_AES_128_GCM_SHA256",
+              "Hash used": "SHA256",
+              "Negotiated TLS1.3 group": "X25519MLKEM768",
+              "Protocol version": "TLSv1.3",
+              "Signature type": "ecdsa_secp256r1_sha256",
+              "Verification": "OK"
+            },
+            "protocol_option": "-tls1_3",
+            "server_hello_named_group_id": null,
+            "verified": true
+          },
+          "wrong_issuer": {
+            "client_alpn_offer": "http/1.1",
+            "client_group_offer": "provider_default",
+            "exit_code": 1,
+            "negotiated_group": null,
+            "parameters": {},
+            "protocol_option": "-tls1_3",
+            "server_hello_named_group_id": null,
+            "verified": false
+          }
+        }
+      }
+    },
+    "openssl_cli": "OpenSSL 3.5.9 29 Sep 2026 (Library: OpenSSL 3.5.9 29 Sep 2026)",
+    "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "python": "3.15.2",
+    "python_ssl": "OpenSSL 4.1.0 23 Oct 2026"
+  },
+  "provenance": {
+    "linux_go_image": "sha256:70a9a9d1429b04747ba42c11bd9927904f51443a4d3c4bfd0b0e87166c755f54",
+    "linux_python_image": "sha256:8c0ec383696f98e8467fe3e8641eeca8e2a7191d29021618de1c69c9e3f91485",
+    "mac_edge_binary_sha256": "92da619ba95939cd0c70d700266427e146a6c2191074606cb030455260f2ebbc",
+    "qualification_test_sha256": {
+      "scripts/http3-edge/lifecycle_test.go": "f1c72041887ebaa957166056aa2faa2e5ac7cafade8ffd3abf6709022cd54984",
+      "scripts/http3-edge/policy_evidence_test.go": "2dd2b81142f2078e38f2965c13760b92ee4b95737f4458275cb0a51e41900b4d",
+      "tests/test_startup.py": "fa085b4489e2c058fff94d1c443c889e07846dbb3f0a48956a097b7793307d3a"
+    },
+    "runtime_branch_revision": "f2fe7aace37e8555457be4b38b76843dd0f86614"
+  },
+  "release_gates": {
+    "live_deployed_provider_parity": "NOT TESTED",
+    "public_role_with_native_ingress": "BLOCKED",
+    "sustained_and_per_identity_resource_budgets": "NOT TESTED"
+  },
+  "schema_version": 1
+}

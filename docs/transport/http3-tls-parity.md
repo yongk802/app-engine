@@ -149,3 +149,41 @@ The [follow-up receipt](../../benchmarks/results/2026-12-24-http3-hybrid-require
 includes the strict and compatibility observations and the focused test
 outcomes. The lab remains default-off. Deployed-provider and public-role
 parity remain release gates.
+
+## Release-parity follow-up on December 25
+
+The hybrid-required profile passed live H1, H2 and H3 on native macOS ARM64
+with CPython 3.15.2 and OpenSSL 4.1.0. Verified requests reached the actual
+App Engine through the strict backhaul. Each frontend selected
+`X25519MLKEM768`, refused an X25519-only offer in strict mode, and accepted
+it in compatibility mode. The Mac backhaul also refused an unenrolled
+certificate client. The earlier Linux capture records the backhaul group
+directly. [Lab receipt](../../benchmarks/results/2026-12-25-http3-release-parity-lab.json)
+
+The conventional public MCP gateway passed its certificate-role and bearer
+checks on macOS ARM64 and in the pinned Linux ARM64 verifier, in both the
+direct and conventional ASGI configurations. The strict Go launcher refused
+a synthetic configuration with both the public origin and dedicated MCP
+gateway set. That refusal keeps the documented trust boundary in place.
+[Gateway fixture](../../tests/test_mtls_gateway.py) ·
+[Startup guard test](../../tests/test_startup.py)
+
+Two additional checks passed five times on each platform. The strict edge
+kept serving an authorized synthetic request on the same H3 connection
+after the client validated and switched to a second loopback UDP port.
+The bridge admitted 128 held in-process fixture requests, refused the next
+with HTTP 503 before it reached the backend, and resumed admission after
+release. These observations cover the loopback migration path and the shared
+request-admission limit. Production network changes, per-identity budgets,
+and sustained resource use still need evidence.
+[Focused Go tests](../../scripts/http3-edge/policy_evidence_test.go) ·
+[quic-go path validation](https://quic-go.net/docs/quic/connection-migration/)
+
+| Release scope | Status | Evidence or boundary |
+|---|---|---|
+| Strict provider interoperability on native macOS ARM64 | PASS | Verified frontend handshakes and real application requests in the strict and compatibility lab profiles. |
+| Existing conventional public MCP role | PASS | The isolated gateway required both the expected client identity and bearer on macOS ARM64 and Linux ARM64. |
+| Native edge in the public-role deployment | BLOCKED | The launcher refuses combined public or proxy ingress. The release needs a supported combined topology that keeps the dedicated MCP gateway authoritative and uses one engine state owner. |
+| Intended deployment provider, sustained budgets and production path continuity | NOT TESTED | The lab evidence covers the stated platforms, loopback path change and admission fixture. |
+
+The Go lab remains default-off while the release gates are open.

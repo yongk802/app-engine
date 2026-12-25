@@ -91,6 +91,15 @@ def test_unrecognized_asgi_adapter_setting_refuses_to_listen(monkeypatch, tmp_pa
         ({"APP_ENGINE_TRANSPORT_PROFILE": "go-lab", "APP_ENGINE_HTTP3_ADVERTISE": "1"}, "requires"),
         ({"APP_ENGINE_TRANSPORT_PROFILE": "go-lab", "APP_ENGINE_ASGI_ADAPTER": "1"}, "ASGI"),
         ({"APP_ENGINE_TRANSPORT_PROFILE": "go-lab", "APP_ENGINE_TRUST_PROXY": "1"}, "proxy"),
+        ({
+            "APP_ENGINE_TRANSPORT_PROFILE": "go-lab",
+            "APP_ENGINE_NATIVE_HTTP3": "1",
+            "APP_ENGINE_HTTP3_TLS_PROFILE": "hybrid-required",
+            "APP_ENGINE_PUBLIC_ORIGIN": "https://play.localhost",
+            "APP_ENGINE_ADMIN_SECRET": "isolated-gateway-fixture-owner-secret",
+            "APP_ENGINE_MCP_PROXY_SECRET": "synthetic-mcp-gateway-fixture-secret",
+            "APP_ENGINE_MCP_URL": "https://mcp.localhost/api/mcp",
+        }, "without public or proxy ingress"),
     ],
 )
 def test_http3_lab_profile_rejects_invalid_combinations(monkeypatch, tmp_path, settings, message):

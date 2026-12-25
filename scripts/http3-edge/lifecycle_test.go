@@ -54,8 +54,16 @@ func tlsFixture(t *testing.T, clientAuth tls.ClientAuthType, backendStatus int, 
 			http.Error(w, "unexpected backhaul", http.StatusBadRequest)
 			return
 		}
+		response := "verified bridge"
+		if r.URL.Path == "/migration-fixture" {
+			if r.Header.Get("Authorization") != "Bearer migration-fixture" {
+				http.Error(w, "fixture bearer required", http.StatusUnauthorized)
+				return
+			}
+			response = "authorized migration fixture"
+		}
 		w.WriteHeader(backendStatus)
-		fmt.Fprint(w, "verified bridge")
+		fmt.Fprint(w, response)
 	}))
 	backend.Config.ErrorLog = log.New(io.Discard, "", 0)
 	backend.TLS = &tls.Config{

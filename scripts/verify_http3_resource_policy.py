@@ -1,0 +1,480 @@
+#!/usr/bin/env python3
+"""Run the sustained resource workload and bounded identity checks in a networkless lab."""
+
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+import platform
+import secrets
+import socket
+import ssl
+import sys
+import time
+from contextlib import AsyncExitStack
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
+
+import benchmark_managed_transport as managed
+import httpx
+import verify_http3_deployment_tls as deployment
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n")
+
+
+def digest(file):
+    with Path(file).open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+async def wait_ready(host, engine, nginx):
+    deadline = time.monotonic() + 90
+    async with httpx.AsyncClient(
+        verify=deployment.tls_context(deployment.DEBIAN_CA_BUNDLE),
+        trust_env=False,
+        timeout=1,
+    ) as client:
+        while (
+            time.monotonic() < deadline
+            and engine.poll() is None
+            and nginx.poll() is None
+        ):
+            try:
+                reply = await client.get(f"https://{host}/api/engine")
+                if reply.status_code == 200 and reply.json()["name"] == "app-engine":
+                    return
+            except httpx.TransportError:
+                pass
+            await asyncio.sleep(0.2)
+    raise RuntimeError("strict App Engine and Nginx did not both reach readiness")
+
+
+def isolated(host):
+    if {path.name for path in Path("/sys/class/net").iterdir()} != {"lo"}:
+        raise ValueError("run in a network namespace whose only interface is lo")
+    answers = {entry[4][0] for entry in socket.getaddrinfo(host, 443)}
+    if answers != {"127.0.0.1"}:
+        raise ValueError("the lab hostname must resolve only to IPv4 loopback")
+
+
+def children(pid):
+    return [
+        int(item)
+        for item in Path(f"/proc/{pid}/task/{pid}/children").read_text().split()
+    ]
+
+
+def children_running_binary(pid, executable):
+    return [
+        child
+        for child in children(pid)
+        if Path(f"/proc/{child}/exe").resolve() == executable
+    ]
+
+
+def processes_remaining(pids):
+    return sum(Path(f"/proc/{pid}").exists() for pid in pids)
+
+
+def process_sample(pid):
+    base = Path(f"/proc/{pid}")
+    stat = (base / "stat").read_text().rsplit(")", 1)[1].split()
+    descriptors = list((base / "fd").iterdir())
+    sockets = 0
+    for descriptor in descriptors:
+        try:
+            sockets += os.readlink(descriptor).startswith("socket:[")
+        except FileNotFoundError:
+            pass  # The process closed this descriptor while it was sampled.
+        except PermissionError:
+            sockets = None  # The unprivileged Nginx worker's symlinks are protected.
+            break
+    return {
+        "cpu_ticks": int(stat[11]) + int(stat[12]),
+        "threads": int(stat[17]),
+        "rss_bytes": int(stat[21]) * os.sysconf("SC_PAGE_SIZE"),
+        "fds": len(descriptors),
+        "socket_fds": sockets,
+    }
+
+
+def host_environment():
+    cpuinfo = Path("/proc/cpuinfo").read_text().splitlines()
+    return {
+        "platform": platform.platform(),
+        "cpu_model": next(
+            (
+                line.partition(":")[2].strip()
+                for line in cpuinfo
+                if line.startswith(("model name", "CPU part"))
+            ),
+            None,
+        ),
+        "logical_cpus_in_affinity": len(os.sched_getaffinity(0)),
+        "python": platform.python_version(),
+        "openssl": ssl.OPENSSL_VERSION,
+        "nginx": deployment.command("sh", "-c", "nginx -v 2>&1"),
+        "clock_ticks_per_second": os.sysconf("SC_CLK_TCK"),
+        "kernel_socket_bounds": {
+            name: Path("/proc/sys/net", name).read_text().strip()
+            for name in (
+                "core/rmem_default",
+                "core/rmem_max",
+                "core/wmem_default",
+                "core/wmem_max",
+                "ipv4/tcp_rmem",
+                "ipv4/tcp_wmem",
+            )
+        },
+        "declared_vm": {
+            name: os.environ[name]
+            for name in (
+                "LAB_REVISION",
+                "LAB_IMAGE",
+                "LAB_GO_VERSION",
+                "LAB_HOST_HARDWARE",
+            )
+        },
+        "cgroup": {
+            name: Path("/sys/fs/cgroup", name).read_text().strip()
+            for name in ("cpu.max", "memory.max")
+        },
+    }
+
+
+async def authorize(stack, origin, env):
+    async def client():
+        return await stack.enter_async_context(
+            httpx.AsyncClient(
+                base_url=origin,
+                verify=deployment.tls_context(deployment.DEBIAN_CA_BUNDLE),
+                trust_env=False,
+                timeout=10,
+                headers={"Origin": origin},
+            )
+        )
+
+    owner, player = await client(), await client()
+    signed_in = await owner.post(
+        "/admin/sign-in", data={"secret": env["APP_ENGINE_ADMIN_SECRET"]}
+    )
+    managed.checked(signed_in, 303, "sign in disposable owner")
+    harness = managed.ManagedBenchmark(owner, 443, argparse.Namespace())
+    harness.app_headers = {"Accept-Encoding": "identity"}
+    approval = await harness.setup_approval()
+    created = await owner.post(
+        "/admin/players",
+        json={"username": "sustained-player", "apps": [managed.APP]},
+        headers=harness.admin_headers,
+    )
+    invite = urlsplit(
+        managed.checked(created, 201, "create disposable player").json()["invite"]
+    )
+    expected = urlsplit(origin)
+    managed.require(
+        (invite.scheme, invite.netloc) == (expected.scheme, expected.netloc)
+        and invite.path.startswith("/join/"),
+        "invalid local invitation",
+    )
+    password = secrets.token_urlsafe(24)
+    joined = await player.post(
+        invite.path, data={"password": password, "confirm": password}
+    )
+    managed.checked(joined, 303, "activate disposable player")
+    first, _ = await harness.open_session()
+    second_response = await player.post(managed.OPEN, json={})
+    second = managed.checked(second_response, 200, "open player session").json()
+    first_pid = await harness.child_pid(first)
+    player_harness = managed.ManagedBenchmark(player, 443, argparse.Namespace())
+    player_harness.app_headers = harness.app_headers
+    second_pid = await player_harness.child_pid(second)
+    managed.require(
+        first["launch_id"] == second["launch_id"] and first_pid == second_pid,
+        "identities did not share the same application execution",
+    )
+    lanes = []
+    for name, proto, account, session in (
+        ("h3", 3, owner, first),
+        ("h2", 2, player, second),
+    ):
+        token = account.cookies.get("app_engine_session")
+        managed.require(bool(token), "missing signed session cookie")
+        lanes.append(
+            {
+                "name": name,
+                "protocol": proto,
+                "cookie": token,
+                "path": managed.session_path(session, ""),
+            }
+        )
+    unauthorized = await player.get(managed.session_path(first, "short"))
+    return {
+        "harness": harness,
+        "clients": (owner, player),
+        "sessions": (first, second),
+        "pid": first_pid,
+        "config": {"origin": origin, "lanes": lanes},
+        "evidence": {
+            "approval": approval,
+            "shared_execution": True,
+            "authorized_leases": 2,
+            "player_using_owner_lease_status": unauthorized.status_code,
+        },
+    }
+
+
+async def load(args, auth, pids, *, mode):
+    duration = args.warmup + args.measure if mode == "sustained" else 28
+    started = time.monotonic()
+    with (
+        (args.out / f"{mode}.jsonl").open("w") as events,
+        (args.out / f"{mode}-resources.jsonl").open("w", buffering=1) as samples,
+    ):
+        process = await asyncio.create_subprocess_exec(
+            args.client,
+            "-mode",
+            mode,
+            "-duration",
+            f"{duration}s",
+            stdin=asyncio.subprocess.PIPE,
+            stdout=events,
+        )
+        try:
+            process.stdin.write(json.dumps(auth["config"]).encode())
+            await process.stdin.drain()
+            process.stdin.close()
+            next_progress = 60
+            waiter = asyncio.create_task(process.wait())
+            while True:
+                elapsed = time.monotonic() - started
+                sample = {
+                    role: [process_sample(pid) for pid in ids]
+                    for role, ids in pids.items()
+                }
+                samples.write(
+                    json.dumps({"elapsed_s": elapsed, "roles": sample}) + "\n"
+                )
+                if process.returncode is not None:
+                    break
+                if elapsed > duration + 30:
+                    raise RuntimeError(
+                        f"{mode} did not complete within its lab deadline"
+                    )
+                if elapsed >= next_progress:
+                    print(
+                        f"{mode}: {int(elapsed)} seconds elapsed",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    next_progress += 60
+                await asyncio.wait(
+                    {waiter}, timeout=args.sample if mode == "sustained" else 0.25
+                )
+            if process.returncode:
+                raise RuntimeError(
+                    f"{mode} client exited with status {process.returncode}"
+                )
+        finally:
+            if process.returncode is None:
+                process.kill()
+                await process.wait()
+    return time.monotonic() - started
+
+
+async def release(auth):
+    start = time.monotonic()
+    owner, player = auth["clients"]
+    first, second = auth["sessions"]
+    first_path = f"{managed.API}/sessions/{first['session_id']}"
+    second_path = f"{managed.API}/sessions/{second['session_id']}"
+    first_status = (await owner.delete(first_path)).status_code
+    second_status = (await player.delete(second_path)).status_code
+    first_unavailable = (
+        await owner.get(managed.session_path(first, "health"))
+    ).status_code
+    second_unavailable = (
+        await player.get(managed.session_path(second, "health"))
+    ).status_code
+    active, child_running = None, True
+    while time.monotonic() - start < 8:
+        active = await auth["harness"].active_launches()
+        child_running = bool(
+            await asyncio.to_thread(processes_remaining, [auth["pid"]])
+        )
+        if active == 0 and not child_running:
+            break
+        await asyncio.sleep(0.05)
+    return {
+        "release_status": [first_status, second_status],
+        "lease_after_release_status": [first_unavailable, second_unavailable],
+        "active_launches": active,
+        "child_exited": not child_running,
+        "elapsed_ms": (time.monotonic() - start) * 1000,
+    }
+
+
+async def evaluate(args, report, root):
+    state = root / "state"
+    public_chain, certificate = deployment.public_browser_identity(
+        args.hostname, args.certs
+    )
+    certificate["trust"] = (
+        "Debian public CA bundle for launcher setup, Go platform trust for load"
+    )
+    report["certificate"] = certificate
+    browser_cert, bundle, bearer = deployment.provision(
+        root, state, browser_cert=public_chain
+    )
+    managed.seed_fixture(root)
+    ports = [443, *deployment.free_ports(3)]
+    env = deployment.engine_env(
+        root,
+        state,
+        ports,
+        browser_cert,
+        bundle,
+        args.edge,
+        browser_host=args.hostname,
+        combined=True,
+        strict=True,
+    )
+    env.update(
+        {
+            "APP_ENGINE_PUBLIC_APPS": managed.APP,
+            "APP_ENGINE_APP_ORIGINS": "same",
+            "APP_ENGINE_TRUST_SAME_ORIGIN_APPS": "1",
+            "APP_ENGINE_PROCESS_ISOLATION": "legacy",
+            "SSL_CERT_FILE": str(deployment.DEBIAN_CA_BUNDLE),
+            "PYTHONUNBUFFERED": "1",
+        }
+    )
+    nginx_config, _ = deployment.write_nginx(
+        root,
+        ports,
+        browser_cert,
+        bundle,
+        browser_host=args.hostname,
+        combined=True,
+        strict=True,
+    )
+    nginx_command = [
+        "nginx",
+        "-p",
+        str(root),
+        "-c",
+        str(nginx_config),
+        "-g",
+        "daemon off;",
+    ]
+    engine_command = [sys.executable, str(deployment.ROOT / "engine.py")]
+    owned = []
+    async with AsyncExitStack() as stack:
+        engine = stack.enter_context(
+            deployment.service(engine_command, root / "engine.log", env=env)
+        )
+        nginx = stack.enter_context(
+            deployment.service(nginx_command, root / "nginx.log")
+        )
+        await wait_ready(args.hostname, engine, nginx)
+        report["mcp_gateway_preflight"] = deployment.check_gateway(
+            ports[1], bundle, bearer
+        )
+        auth = await authorize(stack, f"https://{args.hostname}", env)
+        report["authentication"] = auth["evidence"]
+        managed.require(
+            report["authentication"]["player_using_owner_lease_status"] == 404,
+            "a player could address the owner's managed lease",
+        )
+        edge = await asyncio.to_thread(children_running_binary, engine.pid, args.edge)
+        managed.require(
+            len(edge) == 1, "could not identify the single Go transport process"
+        )
+        pids = {
+            "engine": [engine.pid],
+            "app": [auth["pid"]],
+            "edge": edge,
+            "nginx": [nginx.pid, *children(nginx.pid)],
+        }
+        owned = [pid for group in pids.values() for pid in group]
+        report["process_counts"] = {role: len(ids) for role, ids in pids.items()}
+        write_json(args.out / "run.json", report)
+        print(
+            "Public-chain TLS, MCP gateway and two signed identities ready",
+            file=sys.stderr,
+            flush=True,
+        )
+        report["elapsed"] = {}
+        try:
+            for mode in ("sustained", "capacity-h3", "capacity-h2"):
+                report["elapsed"][mode] = await load(args, auth, pids, mode=mode)
+                write_json(args.out / "run.json", report)
+        finally:
+            report["release"] = await release(auth)
+    report["processes_remaining_after_stop"] = await asyncio.to_thread(
+        processes_remaining, owned
+    )
+    report["service_exit_codes"] = {
+        "engine": engine.returncode,
+        "nginx": nginx.returncode,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--hostname", required=True)
+    parser.add_argument("--certs", type=Path, required=True)
+    parser.add_argument("--edge", type=Path, required=True)
+    parser.add_argument("--client", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--warmup", type=int, default=300)
+    parser.add_argument("--measure", type=int, default=1800)
+    parser.add_argument("--sample", type=float, default=5)
+    args = parser.parse_args()
+    isolated(args.hostname)
+    if not (
+        0 <= args.warmup <= 300
+        and 0 < args.measure <= 1800
+        and 0.1 <= args.sample <= 10
+    ):
+        parser.error("warm-up, measurement, or sampling interval outside lab bounds")
+    if not args.out.is_dir() or any(args.out.iterdir()):
+        parser.error("use an existing empty output directory")
+    args.edge = args.edge.resolve(strict=True)
+    report = {
+        "environment": host_environment(),
+        "status": "in_progress",
+        "edge_sha256": digest(args.edge),
+        "client_sha256": digest(args.client),
+        "fixture_sha256": digest(managed.FIXTURE),
+        "workload": {
+            "warmup_s": args.warmup,
+            "measure_s": args.measure,
+            "sample_s": args.sample,
+            "sse_per_lane": 8,
+            "sse_events": 24,
+            "sse_interval_ms": 40,
+            "sse_event_bytes": 8192,
+            "shorts_per_lane_per_second": 10,
+            "upload_interval_s": 5,
+            "upload_bytes": 1048576,
+            "lanes": {"h3": "owner", "h2": "player"},
+            "injected_packet_loss": 0,
+        },
+    }
+    try:
+        with TemporaryDirectory(prefix="http3-resource-") as directory:
+            asyncio.run(evaluate(args, report, Path(directory)))
+        report["status"] = "collected"
+    except Exception:
+        report["status"] = "incomplete"
+        raise
+    finally:
+        write_json(args.out / "run.json", report)
+
+
+if __name__ == "__main__":
+    main()

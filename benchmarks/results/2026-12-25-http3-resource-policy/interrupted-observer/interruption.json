@@ -1,0 +1,70 @@
+{
+  "last_sample_at_s": 624.891337381996,
+  "phase_outcomes": {
+    "measurement/h2": {
+      "client_queue_full": 3,
+      "ok": 3341,
+      "schedule_miss": 1481,
+      "stream_incomplete": 11,
+      "timeout": 18
+    },
+    "measurement/h3": {
+      "client_queue_full": 3,
+      "ok": 3344,
+      "schedule_miss": 1479,
+      "stream_incomplete": 7,
+      "stream_integrity": 2,
+      "timeout": 21
+    },
+    "warmup/h2": {
+      "ok": 5589,
+      "status": 2
+    },
+    "warmup/h3": {
+      "ok": 5582,
+      "status": 5
+    }
+  },
+  "raw_file_sha256": {
+    "sustained-resources.jsonl.gz": "01ddf3bbfbb1a17b2d78907eca548eb03dde01a234a04ff257a20e6a00d2676d",
+    "sustained.jsonl.gz": "bf8426d744884d06ca1230a7ec5e31493359343c3e847a15c0b687c095e4b99e"
+  },
+  "reason": "The observer and both client lanes ceased recording on schedule. Output was written to a host bind mount. The cause of the pause was not established.",
+  "recovery": "Restart with all per-request recordings and resource samples on in-container tmpfs. Add an independent tmpfs heartbeat. Copy evidence out on exit.",
+  "sample_gaps_over_10_s": [
+    {
+      "cpu_growth_ticks": {
+        "app": 59,
+        "edge": 226,
+        "engine": 71,
+        "nginx": 0
+      },
+      "from_s": 450.5473446730175,
+      "gap_s": 15.457309215998976,
+      "to_s": 466.0046538890165
+    },
+    {
+      "cpu_growth_ticks": {
+        "app": 16,
+        "edge": 37,
+        "engine": 72,
+        "nginx": 0
+      },
+      "from_s": 466.0046538890165,
+      "gap_s": 30.574857014988083,
+      "to_s": 496.57951090400456
+    },
+    {
+      "cpu_growth_ticks": {
+        "app": 122,
+        "edge": 581,
+        "engine": 175,
+        "nginx": 0
+      },
+      "from_s": 506.6093717420008,
+      "gap_s": 108.25708955101436,
+      "to_s": 614.8664612930152
+    }
+  ],
+  "status": "interrupted_for_measurement_discontinuity"
+}

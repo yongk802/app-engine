@@ -1,0 +1,49 @@
+{
+  "boundary_counts_for_http_502": {
+    "managed_application_proxy": 1
+  },
+  "classifier": {
+    "go_edge_proxy": "plain-text body == upstream unavailable followed by newline",
+    "managed_application_proxy": "JSON detail.code == upstream_unavailable",
+    "unclassified": "neither known response marker"
+  },
+  "cleanup": {
+    "active_launches": 0,
+    "child_exited": true,
+    "elapsed_ms": 550.4214999964461,
+    "lease_after_release_status": [
+      404,
+      404
+    ],
+    "release_status": [
+      204,
+      204
+    ]
+  },
+  "completed_ok": 4440,
+  "diagnostic_client_sha256": "504ccb3963718ddfa3fb60db39071840a2391735d005e08871dd1d6009c11c09",
+  "duration_s": 120.9096031410154,
+  "edge_sha256": "50cf1c8c93593dc70c108ba0178e14756fb13b2b7e34070007a59967f7d66a5e",
+  "matching_failure_observations": [
+    {
+      "alpn": "h3",
+      "connection_local_port": 48761,
+      "connection_reused": true,
+      "end_s": 45.056441813,
+      "failure_boundary": "managed_application_proxy",
+      "group": "X25519MLKEM768",
+      "lane": "h3",
+      "op": "short",
+      "outcome": "status",
+      "protocol": 3,
+      "start_s": 45.001085771,
+      "status": 502
+    }
+  ],
+  "method": "Separate 120-second diagnostic with the same fixture and two lanes, no warm-up. Only a bounded classification marker from a 502 response was retained. This does not establish the cause of all errors in the sustained run.",
+  "offered_requests": 4441,
+  "outcomes": {
+    "ok": 4440,
+    "status": 1
+  }
+}

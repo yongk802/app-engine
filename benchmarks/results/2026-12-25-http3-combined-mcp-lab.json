@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-25",
+  "bead": "atrium-yzhv0r.12",
+  "base_revision": "cea64820f2796e4b3807575949abb764727f3cd7",
+  "verified_source_tree_before_receipt": "d0a932dc1a49b0dc95d373e87c98ec68374f5c78",
+  "scope": "Standalone App Engine, loopback listeners, disposable state and credentials",
+  "default_transport": "conventional",
+  "go": "1.27.2",
+  "quic_go": "0.67.0",
+  "uvicorn": "0.54.0",
+  "platforms": [
+    {
+      "platform": "Linux ARM64",
+      "isolation": "Docker network none, source mounted read-only",
+      "verifier_image": "sha256:8c0ec383696f98e8467fe3e8641eeca8e2a7191d29021618de1c69c9e3f91485",
+      "edge_sha256": "b90e07d120c6226e72991530871b7990d3988cb5c429d71550bd3dfc8a1cc4e0",
+      "python": "3.15.2",
+      "openssl": "3.5.10",
+      "nginx": "1.28.3",
+      "curl": "8.23.0",
+      "suite": {"passed": 141, "skipped": 1, "skip_reason": "Node.js absent for a multiplayer test covered on macOS"},
+      "combined_profiles": {"hybrid-required": "pass", "compatibility": "pass"}
+    },
+    {
+      "platform": "macOS ARM64",
+      "isolation": "Native processes bound to loopback",
+      "edge_sha256": "85362439ee5f13c868dd6b46a589612d41fcc71b77ccba0d2bc0b2f1fc048d72",
+      "python": "3.15.2",
+      "openssl": "4.1.0",
+      "nginx": "1.31.7",
+      "curl": "8.23.0",
+      "suite": {"passed": 4, "skipped": 0, "scope": "Combined gateway, two conventional gateway controls, and multiplayer test"},
+      "combined_profiles": {"hybrid-required": "pass"}
+    }
+  ],
+  "combined_checks": {
+    "browser_protocols_observed": ["HTTP/1.1", "HTTP/2", "HTTP/3"],
+    "external_mcp_expected_client_role_and_bearer": "accepted",
+    "external_mcp_missing_or_wrong_client_role_or_bearer": "refused",
+    "browser_owner_with_valid_bearer_on_mcp": "refused",
+    "private_mcp_enrollment": "Accepted the pinned CA-issued nginx leaf. Refused no identity, a sibling leaf signed by the same CA, and the external MCP client leaf.",
+    "private_mcp_strict_tls": {"protocol": "TLSv1.3", "group": "X25519MLKEM768", "enrolled_x25519_only_client": "refused"},
+    "private_mcp_non_mcp_route": 404,
+    "engine_start_events": 1,
+    "mcp_connection_timestamp_visible_through_h3": true,
+    "bearer_rotation_through_h3_visible_at_gateway": true,
+    "browser_tcp_and_mcp_backhaul_tcp_closed_after_shutdown": true
+  },
+  "remaining_release_gates": [
+    "Intended deployment providers and clients",
+    "Sustained and per-identity resource behavior",
+    "Production path continuity"
+  ]
+}

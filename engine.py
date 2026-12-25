@@ -1755,7 +1755,7 @@ if __name__ == "__main__":
 
     lab = resolve_http3_lab(
         os.environ, listen_host=bind_host, asgi_mode=asgi_mode,
-        configured_ingress=bool(_PUBLIC or _MCP_PROXY_SECRET or _TRUST_PROXY),
+        public_origin=bool(_PUBLIC), mcp_proxy=bool(_MCP_PROXY_SECRET), trust_proxy=_TRUST_PROXY,
     )
     serving_app = app
     if asgi_mode == "1":

@@ -1,0 +1,13 @@
+# Lab only. Include inside the existing mTLS gateway's exact /api/mcp location
+# in place of its conventional proxy_pass. Keep the gateway role and bearer
+# header directives. Configure the outer listener for loopback in the lab.
+proxy_pass https://127.0.0.1:18771;
+proxy_ssl_protocols TLSv1.3;
+proxy_ssl_name mcp-backhaul.localhost;
+proxy_ssl_server_name on;
+proxy_ssl_verify on;
+proxy_ssl_trusted_certificate /absolute/lab/mcp-backend-trust.pem;
+proxy_ssl_certificate /absolute/lab/gateway-backhaul.crt;
+proxy_ssl_certificate_key /absolute/lab/gateway-backhaul.key;
+# For hybrid-required and an OpenSSL provider that supports the group:
+# proxy_ssl_conf_command Groups X25519MLKEM768;

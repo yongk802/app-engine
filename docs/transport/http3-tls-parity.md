@@ -152,6 +152,8 @@ parity remain release gates.
 
 ## Release-parity follow-up on December 25
 
+This section records the lab before the combined setup below.
+
 The hybrid-required profile passed live H1, H2 and H3 on native macOS ARM64
 with CPython 3.15.2 and OpenSSL 4.1.0. Verified requests reached the actual
 App Engine through the strict backhaul. Each frontend selected
@@ -187,3 +189,31 @@ and sustained resource use still need evidence.
 | Intended deployment provider, sustained budgets and production path continuity | NOT TESTED | The lab evidence covers the stated platforms, loopback path change and admission fixture. |
 
 The Go lab remains default-off while the release gates are open.
+
+## Combined browser and MCP lab on December 25
+
+The combined profile resolves the topology blocker in the isolated lab. The
+Go browser edge and the dedicated nginx MCP gateway now reach separate
+mutually authenticated loopback listeners on one App Engine process. The
+existing MCP client certificate role and bearer checks passed together. The
+browser path could not use the MCP role even with an owner session and a valid
+MCP bearer. The private MCP listener admitted only the pinned nginx identity
+and returned 404 for a browser endpoint.
+
+A certificate-verified curl client used H1, H2, and H3 for browser requests.
+An MCP request through nginx updated the in-memory connection timestamp seen
+through H3. A key rotated through H3 immediately revoked the old bearer and
+enabled the new one through nginx. The audit recorded one engine startup.
+The browser TCP listener and private MCP listener closed on supervised shutdown.
+
+The strict MCP backhaul negotiated TLS 1.3 with `X25519MLKEM768` and
+refused the same enrolled client with an X25519-only offer. The existing
+Go-to-Python hybrid policy remains in force. The external MCP gateway's
+client authentication retains its independent TLS policy. Lab coverage
+includes strict mode on Linux and native macOS ARM64 and compatibility on
+Linux ARM64.
+
+The lab stays default-off. Deployed providers and clients, sustained and
+per-identity budgets, and production path continuity remain separate open
+release checks. [Runbook](http3-go-lab.md#combined-lab-with-a-dedicated-mcp-gateway) ·
+[Lab receipt](../../benchmarks/results/2026-12-25-http3-combined-mcp-lab.json)

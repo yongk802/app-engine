@@ -9,13 +9,17 @@ from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import pytest
+from cryptography.x509.oid import ExtendedKeyUsageOID
 
 from app_engine.http3_lab import (
     _backhaul_credentials,
+    _issue_role,
+    _mcp_backhaul_context,
     _read_ready,
     _supervise,
     _write_private,
 )
+from app_engine.http3_lab_settings import MCPBackhaul
 
 
 def _exchange(server_context, client_context):
@@ -115,6 +119,27 @@ def test_required_hybrid_without_provider_support_fails_closed(tmp_path, monkeyp
     with pytest.raises(SystemExit, match="Python/OpenSSL"):
         _backhaul_credentials(tmp_path, "a" * 32, tls_profile="hybrid-required")
     assert not list(tmp_path.iterdir())
+
+
+def test_mcp_backhaul_pins_one_client_leaf(tmp_path):
+    generation = "a" * 32
+    server_ca, server_cert, server_key = _issue_role(generation, "server", ExtendedKeyUsageOID.SERVER_AUTH)
+    client_ca, client_cert, client_key = _issue_role(generation, "gateway", ExtendedKeyUsageOID.CLIENT_AUTH)
+    settings = MCPBackhaul(
+        host="mcp.localhost", port=18771, cert=tmp_path / "server.crt", key=tmp_path / "server.key",
+        client_cert=tmp_path / "gateway.crt",
+    )
+    _write_private(settings.cert, server_cert)
+    _write_private(settings.key, server_key)
+    for unusable_pin in (client_ca, client_cert + client_ca, server_cert):
+        settings.client_cert.write_text(unusable_pin)
+        with pytest.raises(SystemExit, match="invalid MCP backhaul TLS"):
+            _mcp_backhaul_context(settings, "compatibility")
+    settings.client_cert.write_text(client_cert)
+    context = _mcp_backhaul_context(settings, "compatibility")
+    identity = SimpleNamespace(client_cert_pem=client_cert, client_key_pem=client_key)
+    trust = SimpleNamespace(server_ca_pem=server_ca)
+    assert _exchange(context, _client_context(tmp_path, trust, identity)) == "TLSv1.3"
 
 
 def test_strict_readiness_requires_matching_profile():

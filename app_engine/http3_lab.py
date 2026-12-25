@@ -12,8 +12,8 @@ import signal
 import socket
 import ssl
 import tempfile
-from collections.abc import Generator
-from contextlib import contextmanager, suppress
+from collections.abc import AsyncIterator, Generator
+from contextlib import ExitStack, asynccontextmanager, contextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -25,7 +25,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from starlette.types import ASGIApp
 
-from .http3_lab_settings import COMPATIBILITY, HYBRID_REQUIRED
+from .http3_lab_settings import COMPATIBILITY, HYBRID_REQUIRED, MCPBackhaul
 
 _LOOPBACK = "127.0.0.1"
 _CONTROL_MAX = 65_536
@@ -102,9 +102,7 @@ def _write_private(path: Path, value: str) -> None:
         target.write(value)
 
 
-def _backhaul_credentials(
-    directory: Path, generation: str, *, tls_profile: str = COMPATIBILITY,
-) -> _Backhaul:
+def _backhaul_context(tls_profile: str) -> ssl.SSLContext:
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version = ssl.TLSVersion.TLSv1_3
     context.maximum_version = ssl.TLSVersion.TLSv1_3
@@ -119,21 +117,46 @@ def _backhaul_credentials(
             raise SystemExit(message) from None
     elif tls_profile != COMPATIBILITY:
         raise ValueError("invalid Go lab TLS profile")
+    context.verify_mode = ssl.CERT_REQUIRED
+    context.options |= ssl.OP_NO_TICKET
+    context.num_tickets = 0
+    context.set_alpn_protocols(["http/1.1"])
+    return context
 
+
+def _backhaul_credentials(
+    directory: Path, generation: str, *, tls_profile: str = COMPATIBILITY,
+) -> _Backhaul:
+    context = _backhaul_context(tls_profile)
     server_ca, server_cert, server_key = _issue_role(generation, "backend", ExtendedKeyUsageOID.SERVER_AUTH)
     client_ca, client_cert, client_key = _issue_role(generation, "edge", ExtendedKeyUsageOID.CLIENT_AUTH)
     server_chain_path, server_key_path = directory / "backend.pem", directory / "backend.key"
     _write_private(server_chain_path, server_cert)
     _write_private(server_key_path, server_key)
-    context.verify_mode = ssl.CERT_REQUIRED
-    context.options |= ssl.OP_NO_TICKET
-    context.num_tickets = 0
-    context.set_alpn_protocols(["http/1.1"])
     context.load_verify_locations(cadata=client_ca)
     context.load_cert_chain(server_chain_path, server_key_path)
     server_chain_path.unlink()
     server_key_path.unlink()
     return _Backhaul(context, server_ca, client_cert, client_key)
+
+
+def _mcp_backhaul_context(settings: MCPBackhaul, tls_profile: str) -> ssl.SSLContext:
+    context = _backhaul_context(tls_profile)
+    try:
+        pem = settings.client_cert.read_text(encoding="ascii")
+        (leaf,) = x509.load_pem_x509_certificates(pem.encode("ascii"))
+        constraints = leaf.extensions.get_extension_for_class(x509.BasicConstraints).value
+        usages = leaf.extensions.get_extension_for_class(x509.ExtendedKeyUsage).value
+        if constraints.ca or list(usages) != [ExtendedKeyUsageOID.CLIENT_AUTH]:
+            raise ValueError("the pinned certificate must be a dedicated client leaf")
+        # Trust this one leaf as the chain endpoint, including when it was
+        # issued by a CA. The issuer itself is never loaded on this listener.
+        context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+        context.load_verify_locations(cadata=leaf.public_bytes(serialization.Encoding.PEM).decode("ascii"))
+        context.load_cert_chain(settings.cert, settings.key, password="")
+    except (OSError, ValueError, x509.ExtensionNotFound):
+        raise SystemExit("app-engine: invalid MCP backhaul TLS files or gateway client leaf") from None
+    return context
 
 
 def _read_ready(
@@ -169,6 +192,17 @@ class _LabServer(uvicorn.Server):
     def capture_signals(self) -> Generator[None, None, None]:
         # The supervisor handles signals so the child can drain while ASGI is alive.
         yield
+
+
+class _MCPServer(_LabServer):
+    def __init__(self, config: uvicorn.Config, owner: _LabServer):
+        super().__init__(config)
+        self.owner = owner
+
+    async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+        # Both protocols copy state yielded by the owner's single lifespan.
+        self.lifespan.state = self.owner.lifespan.state
+        await super().startup(sockets=sockets)
 
 
 @contextmanager
@@ -236,23 +270,43 @@ async def _stop_edge(edge: asyncio.subprocess.Process, graceful_seconds: int) ->
             await edge.wait()
 
 
-async def _supervise(
-    server: uvicorn.Server,
-    listener: socket.socket,
+@asynccontextmanager
+async def _serving_backend(
+    server: uvicorn.Server, listener: socket.socket, stopped: asyncio.Event,
+) -> AsyncIterator[asyncio.Task | None]:
+    backend = asyncio.create_task(server.serve(sockets=[listener]))
+    try:
+        yield backend if await _wait_for_backend(server, backend, stopped) else None
+    finally:
+        server.should_exit = True
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + _STARTUP_SECONDS
+        while not server.started and not backend.done():
+            if loop.time() >= deadline:
+                backend.cancel()
+                await asyncio.gather(backend, return_exceptions=True)
+                raise RuntimeError("Go lab stopped while backend startup was stalled")
+            await asyncio.sleep(0.01)
+        # The startup deadline ends when Uvicorn starts. Its request drain
+        # and separate application lifespan cleanup then run normally.
+        await backend
+
+
+async def _serve_edge(
+    backends: set[asyncio.Task],
     edge_binary: Path,
     bootstrap: dict,
     port: int,
     stopped: asyncio.Event,
     graceful_seconds: int,
+    backend_port: int,
+    mcp_port: int | None,
 ) -> None:
-    backend = asyncio.create_task(server.serve(sockets=[listener]))
     done_signal = asyncio.create_task(stopped.wait())
     edge = None
     ready = None
     exited = None
     try:
-        if not await _wait_for_backend(server, backend, stopped):
-            return
         # Route and TLS material are supplied over stdin, without inheriting
         # launcher credentials, proxy configuration, or other application env.
         env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
@@ -262,12 +316,12 @@ async def _supervise(
         )
         ready = asyncio.create_task(_bootstrap_edge(edge, bootstrap, port))
         done, _ = await asyncio.wait(
-            (ready, backend, done_signal), timeout=_STARTUP_SECONDS, return_when=asyncio.FIRST_COMPLETED,
+            (ready, done_signal, *backends), timeout=_STARTUP_SECONDS, return_when=asyncio.FIRST_COMPLETED,
         )
         if stopped.is_set():
             return
-        if backend in done:
-            await backend
+        if ended := backends.intersection(done):
+            await asyncio.gather(*ended)
             raise RuntimeError("Go lab backhaul exited before edge readiness")
         if ready not in done:
             raise RuntimeError("Go lab edge readiness timed out")
@@ -275,17 +329,16 @@ async def _supervise(
         exited = asyncio.create_task(edge.wait())
         if edge.returncode is not None:
             raise RuntimeError("Go lab edge exited during startup")
-        print(
-            f"App Engine Go lab ready at https://{_LOOPBACK}:{edge_port}"
-            f" (backhaul https://{_LOOPBACK}:{listener.getsockname()[1]})",
-            flush=True,
-        )
+        private_endpoints = f"backhaul https://{_LOOPBACK}:{backend_port}"
+        if mcp_port is not None:
+            private_endpoints += f", MCP backhaul https://{_LOOPBACK}:{mcp_port}"
+        print(f"App Engine Go lab ready at https://{_LOOPBACK}:{edge_port} ({private_endpoints})", flush=True)
         done, _ = await asyncio.wait(
-            (exited, backend, done_signal), return_when=asyncio.FIRST_COMPLETED,
+            (exited, done_signal, *backends), return_when=asyncio.FIRST_COMPLETED,
         )
         if not stopped.is_set():
-            if backend in done:
-                await backend
+            if ended := backends.intersection(done):
+                await asyncio.gather(*ended)
                 raise RuntimeError("Go lab backhaul exited before shutdown")
             raise RuntimeError(f"Go lab edge exited before shutdown (status {exited.result()})")
     finally:
@@ -298,18 +351,49 @@ async def _supervise(
                 if not task.done():
                     task.cancel()
             await asyncio.gather(*auxiliaries, return_exceptions=True)
-            server.should_exit = True
-            loop = asyncio.get_running_loop()
-            deadline = loop.time() + _STARTUP_SECONDS
-            while not server.started and not backend.done():
-                if loop.time() >= deadline:
-                    backend.cancel()
-                    await asyncio.gather(backend, return_exceptions=True)
-                    raise RuntimeError("Go lab stopped while backend startup was stalled")
-                await asyncio.sleep(0.01)
-            # The startup deadline ends when Uvicorn starts. Its request drain
-            # and separate application lifespan cleanup then run normally.
-            await backend
+
+
+async def _supervise(
+    server: uvicorn.Server,
+    listener: socket.socket,
+    edge_binary: Path,
+    bootstrap: dict,
+    port: int,
+    stopped: asyncio.Event,
+    graceful_seconds: int,
+    mcp: tuple[uvicorn.Server, socket.socket] | None = None,
+) -> None:
+    async with _serving_backend(server, listener, stopped) as backend:
+        if backend is None:
+            return
+        backend_port = listener.getsockname()[1]
+        args = (edge_binary, bootstrap, port, stopped, graceful_seconds, backend_port)
+        if mcp is None:
+            await _serve_edge({backend}, *args, mcp_port=None)
+            return
+        mcp_server, mcp_listener = mcp
+        async with _serving_backend(mcp_server, mcp_listener, stopped) as mcp_backend:
+            if mcp_backend is not None:
+                await _serve_edge({backend, mcp_backend}, *args, mcp_port=mcp_listener.getsockname()[1])
+
+
+def _bind(stack: ExitStack, port: int) -> socket.socket:
+    listener = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
+    listener.bind((_LOOPBACK, port))
+    return listener
+
+
+def _uvicorn_config(
+    app: ASGIApp, port: int, context: ssl.SSLContext, graceful_seconds: int, *, lifespan: str,
+) -> uvicorn.Config:
+    def tls_context(_config, _default):
+        return context
+
+    return uvicorn.Config(
+        app, host=_LOOPBACK, port=port, ssl_context_factory=tls_context,
+        proxy_headers=False, access_log=False, lifespan=lifespan,
+        timeout_graceful_shutdown=graceful_seconds,
+    )
 
 
 def run_lab(
@@ -324,9 +408,10 @@ def run_lab(
     edge_key: Path,
     tls_profile: str = COMPATIBILITY,
     timeout_graceful_shutdown: int = 3,
+    mcp_backhaul: MCPBackhaul | None = None,
 ) -> None:
     """Run the explicitly selected loopback lab from the standalone launcher."""
-    from .http3_lab_asgi import authenticated_lab_app
+    from .http3_lab_asgi import authenticated_lab_app, authenticated_mcp_app
 
     if listen_host != _LOOPBACK or not 0 <= port <= 65535:
         raise ValueError("Go lab requires an IPv4 loopback listener and a valid port")
@@ -334,22 +419,29 @@ def run_lab(
         raise ValueError("Go lab advertisement requires HTTP/3")
     if "ssl_context_factory" not in inspect.signature(uvicorn.Config).parameters:
         raise SystemExit("app-engine: go-lab requires Uvicorn with ssl_context_factory (tested with 0.54.0)")
+    if mcp_backhaul and (not 0 < mcp_backhaul.port <= 65535 or mcp_backhaul.port == port):
+        raise ValueError("MCP backhaul requires a distinct, fixed loopback port")
     edge_binary = edge_binary.resolve()
     generation = secrets.token_hex(16)
     with tempfile.TemporaryDirectory(prefix="app-engine-http3-lab-") as directory:
         credentials = _backhaul_credentials(Path(directory), generation, tls_profile=tls_profile)
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
-        listener.bind((_LOOPBACK, 0))
+    mcp_context = _mcp_backhaul_context(mcp_backhaul, tls_profile) if mcp_backhaul else None
+    with ExitStack() as listeners:
+        mcp_listener = _bind(listeners, mcp_backhaul.port) if mcp_backhaul else None
+        listener = _bind(listeners, 0)
         backend_port = listener.getsockname()[1]
+        server = _LabServer(_uvicorn_config(
+            authenticated_lab_app(app, generation), backend_port, credentials.server_context,
+            timeout_graceful_shutdown, lifespan="auto",
+        ))
+        mcp = None
+        if mcp_backhaul and mcp_context and mcp_listener:
+            mcp_config = _uvicorn_config(
+                authenticated_mcp_app(app, mcp_backhaul.host), mcp_backhaul.port, mcp_context,
+                timeout_graceful_shutdown, lifespan="off",
+            )
+            mcp = (_MCPServer(mcp_config, server), mcp_listener)
 
-        def tls_context(_config, _default):
-            return credentials.server_context
-
-        config = uvicorn.Config(
-            authenticated_lab_app(app, generation), host=_LOOPBACK, port=backend_port,
-            ssl_context_factory=tls_context, proxy_headers=False, access_log=False,
-            timeout_graceful_shutdown=timeout_graceful_shutdown,
-        )
         bootstrap = {
             "version": 1,
             "generation": generation,
@@ -371,8 +463,8 @@ def run_lab(
             stopped = asyncio.Event()
             with _shutdown_signals(stopped):
                 await _supervise(
-                    _LabServer(config), listener, edge_binary, bootstrap, port,
-                    stopped, timeout_graceful_shutdown,
+                    server, listener, edge_binary, bootstrap, port,
+                    stopped, timeout_graceful_shutdown, mcp,
                 )
 
         asyncio.run(serve())

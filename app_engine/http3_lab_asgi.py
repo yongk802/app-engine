@@ -121,3 +121,35 @@ def authenticated_lab_app(app: ASGIApp, generation: str) -> ASGIApp:
         await app(adapted, receive, send)
 
     return wrapped
+
+
+def authenticated_mcp_app(app: ASGIApp, host: str) -> ASGIApp:
+    """Limit the pinned nginx listener to MCP on its configured authority."""
+    authority = host.encode("ascii")
+    strip = (_STRIP - {b"x-app-engine-mtls-proxy"}) | {b"cookie"}
+
+    async def wrapped(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        if scope["type"] != "http":
+            return
+        headers = [(name.lower(), value) for name, value in scope["headers"]]
+        accepted = (
+            scope.get("scheme") == "https"
+            and scope.get("path") == "/api/mcp"
+            and scope.get("raw_path", b"/api/mcp") == b"/api/mcp"
+            and [value.lower() for key, value in headers if key == b"host"] == [authority]
+        )
+        if not accepted:
+            await send({"type": "http.response.start", "status": 404, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
+            return
+        await app({
+            **scope,
+            "headers": [
+                (key, value) for key, value in headers if key not in strip and not key.startswith(b"x-forwarded-")
+            ],
+        }, receive, send)
+
+    return wrapped

@@ -7,7 +7,9 @@ import hashlib
 import json
 import os
 import platform
+import re
 import socket
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -22,6 +24,7 @@ from verify_http3_tls_parity import GROUP_NAMES, server_hello_group
 HOST = "play.deployment.test"
 MCP_HOST = "mcp.deployment.test"
 WRONG_HOST = "wrong-name.deployment.test"
+DEBIAN_CA_BUNDLE = Path("/etc/ssl/certs/ca-certificates.crt")
 ROOT = Path(__file__).resolve().parents[1]
 GROUP = "X25519MLKEM768"
 MCP_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
@@ -98,8 +101,33 @@ def sign_lab_certificate(root, name, common_name, issuer, issuer_key, extensions
     return cert, key
 
 
-def provision(root, state, *, browser_intermediate=False):
-    ca, cert, key = issue_browser_certificate(root, intermediate=browser_intermediate)
+def public_browser_identity(host, directory):
+    chain, key = directory / "fullchain.pem", directory / "privkey.pem"
+    try:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(chain, key, password="")
+    except (OSError, ValueError):
+        raise ValueError("the lab needs a readable certificate chain and its matching PEM private key") from None
+    try:
+        command("openssl", "verify", "-purpose", "sslserver", "-verify_hostname", host,
+                "-CAfile", DEBIAN_CA_BUNDLE, "-no-CApath", "-no-CAstore", "-untrusted", chain, chain)
+    except subprocess.CalledProcessError:
+        raise ValueError("the certificate chain failed public trust or hostname validation") from None
+    except (OSError, subprocess.TimeoutExpired):
+        raise ValueError("OpenSSL certificate verification was unavailable") from None
+    try:
+        metadata = command("openssl", "x509", "-in", chain, "-noout", "-issuer", "-enddate", "-sha256", "-fingerprint")
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError("OpenSSL could not read the public certificate metadata") from None
+    return (DEBIAN_CA_BUNDLE, chain, key), {
+        "hostname": host,
+        "leaf": metadata.splitlines(),
+        "trust": "Debian public CA bundle and each browser's default trust store",
+    }
+
+
+def provision(root, state, *, browser_intermediate=False, browser_cert=None):
+    browser_cert = browser_cert or issue_browser_certificate(root, intermediate=browser_intermediate)
     bundle = root / "service-certs"
     command("bash", ROOT / "scripts/setup-mtls.sh", bundle, MCP_HOST, "store.localhost", timeout=90)
     for name, usage in (("mcp-backhaul.localhost", "serverAuth"), ("gateway-client", "clientAuth")):
@@ -113,10 +141,10 @@ def provision(root, state, *, browser_intermediate=False):
     settings.joinpath("settings.json").write_text(json.dumps({
         "chat_url": "", "key_hash": hashlib.sha256(bearer.encode()).hexdigest(),
     }))
-    return (ca, cert, key), bundle, bearer
+    return browser_cert, bundle, bearer
 
 
-def write_nginx(root, ports, browser_cert, bundle, *, combined, strict):
+def write_nginx(root, ports, browser_cert, bundle, *, browser_host, combined, strict):
     browser, mcp, engine, private = ports
     certbot = Path("/usr/lib/python3/dist-packages/certbot_nginx/_internal/tls_configs/options-ssl-nginx.conf")
     dhparams = Path("/usr/lib/python3/dist-packages/certbot/ssl-dhparams.pem")
@@ -142,9 +170,9 @@ def write_nginx(root, ports, browser_cert, bundle, *, combined, strict):
     server {{
         listen 127.0.0.1:{browser} ssl;
         http2 on;
-        server_name {HOST};
-        ssl_certificate {cert};
-        ssl_certificate_key {key};
+        server_name {browser_host};
+        ssl_certificate {json.dumps(str(cert))};
+        ssl_certificate_key {json.dumps(str(key))};
         include {certbot};
         ssl_dhparam {dhparams};
         client_max_body_size 2m;
@@ -175,12 +203,12 @@ http {{
     return config, next(line for line in policy.splitlines() if line.lstrip().startswith("ssl_protocols ")).strip()
 
 
-def engine_env(root, state, ports, browser_cert, bundle, edge, *, combined, strict):
+def engine_env(root, state, ports, browser_cert, bundle, edge, *, browser_host, combined, strict):
     browser, mcp, engine, private = ports
     env = {
         "PATH": os.environ["PATH"], "HOME": str(root), "PYTHONDONTWRITEBYTECODE": "1",
         "APP_ENGINE_HOST": "127.0.0.1", "APP_ENGINE_PORT": str(browser if combined else engine),
-        "APP_ENGINE_PUBLIC_ORIGIN": f"https://{HOST}",
+        "APP_ENGINE_PUBLIC_ORIGIN": f"https://{browser_host}",
         "APP_ENGINE_TRUST_PROXY": "0" if combined else "1",
         "APP_ENGINE_PUBLIC_APPS": "tls-fixture",
         "APP_ENGINE_APPS_DIR": str(root / "apps"), "APP_ENGINE_STATE_DIR": str(state),
@@ -203,8 +231,8 @@ def engine_env(root, state, ports, browser_cert, bundle, edge, *, combined, stri
     return env
 
 
-def ready(port, ca, process):
-    endpoint = f"https://{HOST}/api/engine"
+def ready(host, ca, process):
+    endpoint = f"https://{host}/api/engine"
     last = "no response"
     with httpx.Client(verify=tls_context(ca), trust_env=False, timeout=0.5) as client:
         deadline = time.monotonic() + 12
@@ -221,8 +249,6 @@ def ready(port, ca, process):
 
 
 def tls_context(ca, identity=None):
-    import ssl
-
     context = ssl.create_default_context(cafile=str(ca))
     if identity is not None:
         context.load_cert_chain(*identity)
@@ -320,30 +346,35 @@ def stock_strict_refusal(argv, env, ports):
     return {"refused_before_binding": True, "reason": "CPython 3.13 lacks SSLContext.set_groups"}
 
 
-def observe(args, mode, root):
+def observe(args, mode, root, public_certificate):
     combined, strict = mode != "conventional", mode == "hybrid-required"
     python = args.hybrid_python if strict else sys.executable
     ports = [443, *free_ports(3)]
     state = root / "state"
-    browser_cert, bundle, bearer = provision(root, state, browser_intermediate=args.private_ca_browser_quic)
+    browser_host = args.public_browser_host or HOST
+    browser_cert, bundle, bearer = provision(
+        root, state, browser_intermediate=args.private_ca_browser_quic, browser_cert=public_certificate,
+    )
     ca = browser_cert[0]
-    env = engine_env(root, state, ports, browser_cert, bundle, args.edge, combined=combined, strict=strict)
+    env = engine_env(root, state, ports, browser_cert, bundle, args.edge,
+                     browser_host=browser_host, combined=combined, strict=strict)
     start = [python, str(ROOT / "engine.py")]
     result = {}
     if strict:
         result["stock_strict"] = stock_strict_refusal([sys.executable, start[1]], env, ports)
     result["engine_provider"] = command(python, "-c", "import platform,ssl; print(platform.python_version(),ssl.OPENSSL_VERSION)")
-    config, protocol_policy = write_nginx(root, ports, browser_cert, bundle, combined=combined, strict=strict)
+    config, protocol_policy = write_nginx(root, ports, browser_cert, bundle,
+                                         browser_host=browser_host, combined=combined, strict=strict)
     result["certbot_protocols"] = protocol_policy if not combined else None
     nginx = ["nginx", "-p", str(root), "-c", str(config), "-g", "daemon off;"]
     subprocess.run(("nginx", "-t", "-p", root, "-c", config), check=True, timeout=10)
     browser_port = ports[0]
     with service(start, root / "engine.log", env=env) as engine, service(nginx, root / "nginx.log"):
-        url = ready(browser_port, ca, engine)
+        url = ready(browser_host, ca, engine)
         result["mcp"] = check_gateway(ports[1], bundle, bearer)
         if combined:
             result["private_mcp"] = check_private_mcp(root, ports[3], strict=strict)
-        result["openssl"] = probes(browser_port, ca, combined=combined, strict=strict)
+        result["openssl"] = probes(browser_host, browser_port, ca, combined=combined, strict=strict)
         result["debian_curl"] = [command(
             "curl", "-fsS", "--noproxy", "*", "--max-time", "5", "--cacert", ca,
             option, "--output", "/dev/null", "--write-out", "%{http_code} %{http_version}", url,
@@ -352,9 +383,10 @@ def observe(args, mode, root):
         if args.providers_only:
             result["browsers"] = {"status": "NOT TESTED"}
         else:
-            from deployment_tls_browsers import browser_probe, probe_private_ca_quic
+            from deployment_tls_browsers import browser_probe, probe_private_ca_quic, public_browser_probe
 
-            result["browsers"] = browser_probe(root, url, ca, h3=combined)
+            result["browsers"] = (public_browser_probe(root, url, h3=combined) if public_certificate
+                                  else browser_probe(root, url, ca, h3=combined))
             if args.private_ca_browser_quic and combined:
                 result["private_ca_browser_quic"] = probe_private_ca_quic(root / "private-ca-quic", url, ca, WRONG_HOST)
         observations = [line.split(" ", 1) for line in (root / "tls.log").read_text().splitlines()]
@@ -365,14 +397,14 @@ def observe(args, mode, root):
     return result
 
 
-def probes(port, ca, *, combined, strict):
+def probes(host, port, ca, *, combined, strict):
     values = {}
     for name, args in {
         "default": ("-tls1_3",), "hybrid_only": ("-tls1_3", "-groups", GROUP),
         "x25519_only": ("-tls1_3", "-groups", "X25519"), "tls12_only": ("-tls1_2",),
         "wrong_name": ("-tls1_3", "-verify_hostname", "wrong.localhost"),
     }.items():
-        values[name] = openssl_probe(HOST, port, ca, *args)
+        values[name] = openssl_probe(host, port, ca, *args)
     assert values["default"]["verified"]
     assert values["hybrid_only"]["verified"] and values["hybrid_only"]["group"] == GROUP
     if strict:
@@ -385,9 +417,60 @@ def probes(port, ca, *, combined, strict):
         assert values["tls12_only"]["verified"] and values["tls12_only"]["tls"] == "TLSv1.2"
     assert values["wrong_name"]["failure"] == "hostname_mismatch"
     if combined:
-        values["quic"] = openssl_probe(HOST, port, ca, "-quic", "-alpn", "h3")
+        values["quic"] = openssl_probe(host, port, ca, "-quic", "-alpn", "h3")
         assert values["quic"]["verified"] and values["quic"]["group"] == GROUP
     return values
+
+
+def browser_options(parser, args):
+    host, directory = args.public_browser_host, args.public_browser_cert_dir
+    if (host is None) != (directory is None):
+        parser.error("set both --public-browser-host and --public-browser-cert-dir")
+    if args.providers_only and args.private_ca_browser_quic:
+        parser.error("--private-ca-browser-quic requires desktop browsers")
+    if host is not None:
+        if args.providers_only or args.private_ca_browser_quic:
+            parser.error("the public-chain run requires default browser profiles")
+        host = host.lower().removesuffix(".")
+        label = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+        if "." not in host or len(host) > 253 or not all(label.fullmatch(part) for part in host.split(".")):
+            parser.error("--public-browser-host must be a fully qualified DNS hostname")
+        args.public_browser_host = host
+    hosts = [host or HOST, MCP_HOST]
+    if args.private_ca_browser_quic:
+        hosts.append(WRONG_HOST)
+    for name in hosts:
+        try:
+            addresses = {result[4][0] for result in socket.getaddrinfo(name, 443, type=socket.SOCK_STREAM)}
+        except socket.gaierror:
+            addresses = set()
+        if addresses != {"127.0.0.1"}:
+            message = f"{name} must resolve only to lab loopback"
+            if host is not None:
+                raise ValueError(message)
+            parser.error(message)
+    if host is not None:
+        return public_browser_identity(host, directory)
+    return None, {
+        "served_certificates": 2 if args.private_ca_browser_quic else 1,
+        "trust": "fresh lab root installed only in disposable browser profiles",
+    }
+
+
+def run_metadata(edge_path, certificate_metadata):
+    packages = ("nginx", "openssl", "python3", "python3-certbot-nginx", "chromium", "firefox-esr")
+    with edge_path.open("rb") as edge:
+        edge_digest = hashlib.file_digest(edge, "sha256").hexdigest()
+    return {
+        "architecture": platform.machine(), "os": platform.freedesktop_os_release()["PRETTY_NAME"],
+        "browser_certificate": certificate_metadata,
+        "package_versions": dict(line.split(maxsplit=1) for line in command(
+            "dpkg-query", "-W", "-f=${Package} ${Version}\\n", *packages,
+        ).splitlines()),
+        "nginx_build": subprocess.run(("nginx", "-V"), check=True, capture_output=True, text=True).stderr.splitlines()[:3],
+        "edge_sha256": edge_digest,
+        "lanes": {},
+    }
 
 
 def main():
@@ -397,35 +480,52 @@ def main():
     parser.add_argument("--providers-only", action="store_true", help="Omit desktop browsers on an unsupported host")
     parser.add_argument("--private-ca-browser-quic", action="store_true",
                         help="Test HTTP/3 with a trusted private chain in disposable browser profiles")
+    parser.add_argument("--public-browser-host", help="Certificate hostname mapped to lab loopback")
+    parser.add_argument("--public-browser-cert-dir", type=Path,
+                        help="Read-only directory with publicly trusted fullchain.pem and privkey.pem")
     args = parser.parse_args()
-    if args.providers_only and args.private_ca_browser_quic:
-        parser.error("--private-ca-browser-quic requires desktop browsers")
-    hosts = (HOST, MCP_HOST, WRONG_HOST) if args.private_ca_browser_quic else (HOST, MCP_HOST)
-    for host in hosts:
-        addresses = {result[4][0] for result in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}
-        if addresses != {"127.0.0.1"}:
-            parser.error(f"{host} must resolve only to lab loopback")
-    packages = ("nginx", "openssl", "python3", "python3-certbot-nginx", "chromium", "firefox-esr")
-    with args.edge.open("rb") as edge:
-        edge_digest = hashlib.file_digest(edge, "sha256").hexdigest()
-    result = {
-        "architecture": platform.machine(), "os": platform.freedesktop_os_release()["PRETTY_NAME"],
-        "browser_certificate": {
-            "served_certificates": 2 if args.private_ca_browser_quic else 1,
-            "trust": "fresh lab root installed only in disposable browser profiles",
-        },
-        "package_versions": dict(line.split(maxsplit=1) for line in command(
-            "dpkg-query", "-W", "-f=${Package} ${Version}\\n", *packages,
-        ).splitlines()),
-        "nginx_build": subprocess.run(("nginx", "-V"), check=True, capture_output=True, text=True).stderr.splitlines()[:3],
-        "edge_sha256": edge_digest,
-        "lanes": {},
-    }
+    try:
+        public_certificate, certificate_metadata = browser_options(parser, args)
+    except ValueError as error:
+        print(json.dumps({
+            "public_chain_default_browser_http3": "BLOCKED",
+            "stage": "public certificate preflight",
+            "reason": str(error),
+        }, indent=2))
+        return 1
+    try:
+        result = run_metadata(args.edge, certificate_metadata)
+    except (OSError, subprocess.SubprocessError) as error:
+        if public_certificate is None:
+            raise
+        print(json.dumps({
+            "public_chain_default_browser_http3": "BLOCKED",
+            "stage": "verifier metadata",
+            "error_type": type(error).__name__,
+        }, indent=2))
+        return 1
     for mode in ("conventional", "compatibility", "hybrid-required"):
-        with tempfile.TemporaryDirectory(prefix=f"deployment-{mode}-") as directory:
-            result["lanes"][mode] = observe(args, mode, Path(directory))
+        try:
+            with tempfile.TemporaryDirectory(prefix=f"deployment-{mode}-") as directory:
+                result["lanes"][mode] = observe(args, mode, Path(directory), public_certificate)
+        except Exception as error:
+            if public_certificate is None:
+                raise
+            result["lanes"][mode] = {
+                "status": "BLOCKED",
+                "stage": "deployment lane setup or verification",
+                "error_type": type(error).__name__,
+            }
+    if public_certificate:
+        passed = all(
+            result["lanes"][mode].get("browsers", {}).get(browser, {}).get("http3_status") == "PASS"
+            for mode in ("compatibility", "hybrid-required")
+            for browser in ("chromium", "firefox_esr")
+        )
+        result["public_chain_default_browser_http3"] = "PASS" if passed else "BLOCKED"
     print(json.dumps(result, indent=2, sort_keys=True))
+    return int(result.get("public_chain_default_browser_http3") == "BLOCKED")
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

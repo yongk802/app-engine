@@ -50,3 +50,36 @@ The verifier emits actual protocol and HTTP status observations from each
 browser. It treats an unexpected H2 response in a private-CA QUIC profile as
 a failure. Browser profiles, private keys and full diagnostic logs stay in
 the disposable container.
+
+## Public-chain verification with default profiles
+
+Use an authorized lab certificate and matching private key for the intended
+browser hostname. The deployment runbook names Let's Encrypt and uses a
+placeholder hostname. Mount the lab certificate directory read-only. The
+verifier checks the chain against Debian's public CA bundle and verifies the
+hostname and matching key before it opens listeners. Each browser uses a new
+profile with its default trust store and QUIC settings.
+
+Use the [Debian deployment verifier command](http3-deployment-tls.md#reproduce)
+with these additions. Set `lab_host` to the certificate hostname and
+`lab_cert_dir` to the host directory containing `fullchain.pem` and
+`privkey.pem`. Both files must be regular files or symlinks with targets
+inside the mount. A standard Certbot `live` directory alone references files
+outside that directory. The hostname resolves to the Go edge's loopback
+listener only inside the isolated container.
+
+```text
+Docker options
+--add-host "$lab_host:127.0.0.1"
+--mount "type=bind,src=$lab_cert_dir,dst=/lab-cert,readonly"
+
+Verifier options
+--public-browser-host "$lab_host" --public-browser-cert-dir /lab-cert
+```
+
+The verifier records the publicly visible leaf fingerprint, issuer and expiry
+and reports `PASS` only after both default browser profiles observe HTTP 200
+over H3 in each Go lane. An H2-only outcome remains `BLOCKED` in the JSON and
+exits with a failure status. The Go lab stays opt-in. The
+[preflight receipt](../../benchmarks/results/2026-12-25-http3-public-browser-trust.json)
+records the missing input and the controls that ran.

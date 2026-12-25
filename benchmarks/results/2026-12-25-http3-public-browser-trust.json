@@ -1,0 +1,76 @@
+{
+  "bead": "atrium-yzhv0r.12",
+  "date": "2026-12-25",
+  "default_transport": "conventional",
+  "public_chain_default_browser_http3": "BLOCKED",
+  "public_chain_lane_observations": {
+    "compatibility": {
+      "chromium": "NOT TESTED",
+      "firefox_esr": "NOT TESTED"
+    },
+    "hybrid-required": {
+      "chromium": "NOT TESTED",
+      "firefox_esr": "NOT TESTED"
+    }
+  },
+  "reason": "The deployment runbook identifies Let's Encrypt and a placeholder hostname. An authorized lab hostname and matching certificate and key were unavailable.",
+  "runtime_base_commit": "55f5ede369743ec732563ab8730ab551a7676f7b",
+  "verification_controls": {
+    "browser_versions": {
+      "chromium": "156.0.8078.159",
+      "firefox_esr": "153.9.0"
+    },
+    "certificate_preflight_fixture": {
+      "incorrect_hostname": "rejected",
+      "mismatched_private_key": "rejected",
+      "missing_pair": "rejected",
+      "preflight_plumbing_with_temporary_test_root": "passed",
+      "private_chain_with_public_roots": "rejected",
+      "public_browser_h3": "not exercised by this preflight"
+    },
+    "default_browser_rejection_of_synthetic_chain": {
+      "chromium": {
+        "error_type": "Error",
+        "http3_status": "BLOCKED",
+        "navigation_errors": [
+          "ERR_CERT_AUTHORITY_INVALID"
+        ],
+        "stage": "browser launch, navigation or protocol verification"
+      },
+      "firefox_esr": {
+        "error_type": "BidiError",
+        "http3_status": "BLOCKED",
+        "navigation_errors": [
+          "NS_ERROR_GENERATE_FAILURE",
+          "NS_ERROR_MODULE_SECURITY",
+          "SEC_ERROR_UNKNOWN_ISSUER"
+        ],
+        "stage": "browser launch, navigation or protocol verification"
+      }
+    },
+    "edge_sha256": "b90e07d120c6226e72991530871b7990d3988cb5c429d71550bd3dfc8a1cc4e0",
+    "environment": "Debian ARM64, Docker network none, read-only checkout, synthetic lab identities",
+    "focused_pytest_passed": 39,
+    "missing_pair_cli": {
+      "exit_code": 1,
+      "public_chain_default_browser_http3": "BLOCKED",
+      "reason": "the lab needs a readable certificate chain and its matching PEM private key",
+      "stage": "public certificate preflight"
+    },
+    "private_ca_http3_regression": {
+      "compatibility": {
+        "chromium": "PASS",
+        "firefox_esr": "PASS"
+      },
+      "hybrid-required": {
+        "chromium": "PASS",
+        "firefox_esr": "PASS"
+      }
+    },
+    "receipt_error_handling": {
+      "lane_failure": "blocked_receipt_preserves_completed",
+      "metadata_failure": "blocked_receipt"
+    },
+    "verifier_image": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff"
+  }
+}

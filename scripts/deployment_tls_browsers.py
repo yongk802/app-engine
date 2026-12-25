@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import socket
@@ -205,6 +206,25 @@ def browser_probe(root, url, ca, *, h3, private_ca_quic=False):
         "chromium": chromium(root, url, ca, h3=h3, private_ca_quic=private_ca_quic),
         "firefox_esr": firefox(root, url, ca, h3=h3, private_ca_quic=private_ca_quic),
     }
+
+
+def public_browser_probe(root, url, *, h3):
+    observations = {}
+    for name, probe in (("chromium", chromium), ("firefox_esr", firefox)):
+        try:
+            observations[name] = probe(root, url, None, h3=h3)
+        except Exception as error:
+            # Preserve the other browser's evidence and record only diagnostic codes.
+            codes = re.findall(r"\b(?:ERR|SEC_ERROR|SSL_ERROR|MOZILLA_PKIX_ERROR|NS_ERROR)_[A-Z0-9_]+\b",
+                               str(error))
+            logging.warning("Public-chain %s probe blocked (%s)", name, type(error).__name__)
+            observations[name] = {
+                "http3_status": "BLOCKED",
+                "stage": "browser launch, navigation or protocol verification",
+                "error_type": type(error).__name__,
+                "navigation_errors": sorted(set(codes)),
+            }
+    return observations
 
 
 def chromium_reject(root, url, ca, *, mismatch):

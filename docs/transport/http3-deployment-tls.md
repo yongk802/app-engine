@@ -15,7 +15,7 @@ were outside this run. The conventional listener remains the default.
 | Go compatibility with Debian's stock CPython 3.13 | Verified H1 and H2 with TLS 1.3. The Go edge and a direct probe of the enrolled MCP backhaul accepted both hybrid and X25519. OpenSSL verified a QUIC handshake with the hybrid group. The browser edge sent Alt-Svc and refused TLS 1.2. |
 | Go hybrid-required on stock CPython 3.13 | Startup stopped with an explicit provider error. No listener remained. Stock Python lacks the API required to enforce the hybrid group. |
 | Go hybrid-required with CPython 3.15.2 and Debian OpenSSL 3.5.10 | Verified H1 and H2 with TLS 1.3. The Go TCP listener and the enrolled private MCP listener negotiated `X25519MLKEM768` and refused X25519-only attempts. A certificate-verified OpenSSL QUIC handshake selected the hybrid group on the Go edge. |
-| Debian Chromium and Firefox ESR | The default browser configurations made verified H2 requests in all three working lanes. Both stayed on H2 after receiving Alt-Svc in the synthetic lab. Chromium recorded a QUIC protocol error. Browser H3 remains blocked. |
+| Debian Chromium and Firefox ESR | The default browser configurations made verified H2 requests in all three working lanes. Both stayed on H2 after receiving Alt-Svc in the synthetic lab. Chromium recorded a QUIC protocol error. |
 | Independent H3 application client | OpenSSL-based curl on macOS made a certificate-verified H3 request to the strict combined lab. This was an HTTP response check in addition to the Debian QUIC handshake. |
 | Dedicated nginx MCP listener | Verified mTLS role and bearer enforcement. The stock Debian Python HTTPS client initialized and listed tools with each of the three supported MCP versions. The actual Atrium `HttpTransport` also passed against the native macOS gateway fixture in both conventional modes and the strict combined mode. |
 
@@ -76,3 +76,7 @@ Go executable and H3-capable curl, then run
 `python -m pytest -q -s tests/test_mtls_gateway.py` using the App Engine
 virtual environment. The probe imports Atrium's client in a subprocess with
 a fresh home and uses the fixture's certificates and synthetic bearer.
+
+The [browser trust follow-up](http3-browser-trust.md) explains the default
+HTTP/2 behavior and records successful browser HTTP/3 with a verified private
+chain in the isolated lab.

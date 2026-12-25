@@ -21,6 +21,7 @@ from verify_http3_tls_parity import GROUP_NAMES, server_hello_group
 
 HOST = "play.deployment.test"
 MCP_HOST = "mcp.deployment.test"
+WRONG_HOST = "wrong-name.deployment.test"
 ROOT = Path(__file__).resolve().parents[1]
 GROUP = "X25519MLKEM768"
 MCP_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
@@ -61,23 +62,44 @@ def service(argv, path, **kwargs):
                     process.wait(timeout=3)
 
 
-def issue_browser_certificate(root):
-    ca, leaf, key = root / "browser-ca.crt", root / "browser.crt", root / "browser.key"
+def issue_browser_certificate(root, *, intermediate=False):
+    ca, ca_key = root / "browser-ca.crt", root / "browser-ca.key"
     command("openssl", "req", "-x509", "-newkey", "rsa:2048", "-noenc", "-days", "1",
             "-subj", "/CN=App Engine browser lab CA", "-addext", "basicConstraints=critical,CA:TRUE",
-            "-addext", "keyUsage=critical,keyCertSign,cRLSign", "-keyout", root / "browser-ca.key", "-out", ca)
-    csr = root / "browser.csr"
-    command("openssl", "req", "-new", "-newkey", "rsa:2048", "-noenc", "-subj", f"/CN={HOST}",
-            "-keyout", key, "-out", csr)
-    ext = root / "browser.ext"
-    ext.write_text(f"basicConstraints=critical,CA:FALSE\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:{HOST}\n")
-    command("openssl", "x509", "-req", "-in", csr, "-CA", ca, "-CAkey", root / "browser-ca.key",
-            "-CAcreateserial", "-days", "1", "-extfile", ext, "-out", leaf)
+            "-addext", "keyUsage=critical,keyCertSign,cRLSign", "-keyout", ca_key, "-out", ca)
+    issuer, issuer_key = ca, ca_key
+    if intermediate:
+        issuer, issuer_key = sign_lab_certificate(
+            root, "browser-issuer", "App Engine browser lab intermediate", ca, ca_key,
+            "basicConstraints=critical,CA:TRUE,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign\n",
+        )
+    leaf, key = sign_lab_certificate(
+        root, "browser", HOST, issuer, issuer_key,
+        f"basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n"
+        f"extendedKeyUsage=serverAuth\nsubjectAltName=DNS:{HOST}\n",
+    )
+    command("openssl", "verify", "-x509_strict", "-verify_hostname", HOST, "-CAfile", ca,
+            *(("-untrusted", issuer) if intermediate else ()), leaf)
+    if intermediate:
+        chain = root / "browser-chain.pem"
+        chain.write_bytes(leaf.read_bytes() + issuer.read_bytes())
+        return ca, chain, key
     return ca, leaf, key
 
 
-def provision(root, state):
-    ca, cert, key = issue_browser_certificate(root)
+def sign_lab_certificate(root, name, common_name, issuer, issuer_key, extensions):
+    csr, cert, key = (root / f"{name}.{suffix}" for suffix in ("csr", "crt", "key"))
+    command("openssl", "req", "-new", "-newkey", "rsa:2048", "-noenc", "-subj", f"/CN={common_name}",
+            "-keyout", key, "-out", csr)
+    ext = root / f"{name}.ext"
+    ext.write_text(extensions)
+    command("openssl", "x509", "-req", "-in", csr, "-CA", issuer, "-CAkey", issuer_key,
+            "-CAcreateserial", "-days", "1", "-extfile", ext, "-out", cert)
+    return cert, key
+
+
+def provision(root, state, *, browser_intermediate=False):
+    ca, cert, key = issue_browser_certificate(root, intermediate=browser_intermediate)
     bundle = root / "service-certs"
     command("bash", ROOT / "scripts/setup-mtls.sh", bundle, MCP_HOST, "store.localhost", timeout=90)
     for name, usage in (("mcp-backhaul.localhost", "serverAuth"), ("gateway-client", "clientAuth")):
@@ -303,7 +325,7 @@ def observe(args, mode, root):
     python = args.hybrid_python if strict else sys.executable
     ports = [443, *free_ports(3)]
     state = root / "state"
-    browser_cert, bundle, bearer = provision(root, state)
+    browser_cert, bundle, bearer = provision(root, state, browser_intermediate=args.private_ca_browser_quic)
     ca = browser_cert[0]
     env = engine_env(root, state, ports, browser_cert, bundle, args.edge, combined=combined, strict=strict)
     start = [python, str(ROOT / "engine.py")]
@@ -330,9 +352,11 @@ def observe(args, mode, root):
         if args.providers_only:
             result["browsers"] = {"status": "NOT TESTED"}
         else:
-            from deployment_tls_browsers import browser_probe
+            from deployment_tls_browsers import browser_probe, probe_private_ca_quic
 
             result["browsers"] = browser_probe(root, url, ca, h3=combined)
+            if args.private_ca_browser_quic and combined:
+                result["private_ca_browser_quic"] = probe_private_ca_quic(root / "private-ca-quic", url, ca, WRONG_HOST)
         observations = [line.split(" ", 1) for line in (root / "tls.log").read_text().splitlines()]
         result["nginx_tls"] = {
             role: sorted({record for listener, record in observations if listener == str(port)})
@@ -371,8 +395,13 @@ def main():
     parser.add_argument("--edge", type=Path, required=True)
     parser.add_argument("--hybrid-python", default="/opt/hybrid-python/bin/python")
     parser.add_argument("--providers-only", action="store_true", help="Omit desktop browsers on an unsupported host")
+    parser.add_argument("--private-ca-browser-quic", action="store_true",
+                        help="Test HTTP/3 with a trusted private chain in disposable browser profiles")
     args = parser.parse_args()
-    for host in (HOST, MCP_HOST):
+    if args.providers_only and args.private_ca_browser_quic:
+        parser.error("--private-ca-browser-quic requires desktop browsers")
+    hosts = (HOST, MCP_HOST, WRONG_HOST) if args.private_ca_browser_quic else (HOST, MCP_HOST)
+    for host in hosts:
         addresses = {result[4][0] for result in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}
         if addresses != {"127.0.0.1"}:
             parser.error(f"{host} must resolve only to lab loopback")
@@ -381,6 +410,10 @@ def main():
         edge_digest = hashlib.file_digest(edge, "sha256").hexdigest()
     result = {
         "architecture": platform.machine(), "os": platform.freedesktop_os_release()["PRETTY_NAME"],
+        "browser_certificate": {
+            "served_certificates": 2 if args.private_ca_browser_quic else 1,
+            "trust": "fresh lab root installed only in disposable browser profiles",
+        },
         "package_versions": dict(line.split(maxsplit=1) for line in command(
             "dpkg-query", "-W", "-f=${Package} ${Version}\\n", *packages,
         ).splitlines()),

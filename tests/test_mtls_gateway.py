@@ -176,6 +176,31 @@ def _verify_shared_state(bundle, port, gateway, url, body, key, admin_secret):
         assert client.get(url.replace("/api/mcp", "/api/engine")).status_code == 404
 
 
+def _verify_atrium_transport(root, bundle, url, bearer, lane):
+    python = os.environ.get("APP_ENGINE_TEST_ATRIUM_PYTHON")
+    checkout = os.environ.get("APP_ENGINE_TEST_ATRIUM_CHECKOUT")
+    if not (python or checkout):
+        return
+    assert python and checkout, "set both Atrium checkout and Python to run the actual client"
+    home = bundle / "atrium-client-home"
+    home.mkdir(mode=0o700)
+    config = home / "probe.json"
+    config.write_text(json.dumps({
+        "url": url, "transport": "http", "headers": {"Authorization": f"Bearer {bearer}"},
+        "tls_ca_file": str(bundle / "atrium" / "ca.crt"),
+        "tls_cert_file": str(bundle / "atrium" / "atrium-client.crt"),
+        "tls_key_file": str(bundle / "atrium" / "atrium-client.key"),
+    }))
+    config.chmod(0o600)
+    result = subprocess.run(
+        [python, str(root / "scripts/http3-edge/probe_atrium_mcp.py"), str(config)],
+        cwd=home, env={"PATH": os.environ["PATH"], "HOME": str(home), "PYTHONPATH": checkout,
+                       "PYTHONDONTWRITEBYTECODE": "1"},
+        check=True, text=True, capture_output=True, timeout=25,
+    )
+    print(json.dumps({"fixture": lane, **json.loads(result.stdout.strip().splitlines()[-1])}))
+
+
 @pytest.mark.parametrize("asgi_adapter", ["0", "1", "combined"])
 def test_mcp_gateway_requires_client_certificate_and_bearer(tmp_path, asgi_adapter):  # noqa: C901
     if not shutil.which("nginx") or not shutil.which("openssl"):
@@ -240,7 +265,9 @@ def test_mcp_gateway_requires_client_certificate_and_bearer(tmp_path, asgi_adapt
                                       "--http1.1")
                     if status == "200 1.1":
                         break
-                elif httpx.get(f"http://127.0.0.1:{engine_port}/api/engine", timeout=0.2).status_code == 200:
+                elif httpx.get(
+                    f"http://127.0.0.1:{engine_port}/api/engine", timeout=0.2, trust_env=False,
+                ).status_code == 200:
                     break
             except (httpx.HTTPError, subprocess.CalledProcessError):
                 time.sleep(0.05)
@@ -303,6 +330,7 @@ def test_mcp_gateway_requires_client_certificate_and_bearer(tmp_path, asgi_adapt
                           trust_env=False, timeout=2) as client:
             with pytest.raises(httpx.TransportError):
                 client.post(url, json=body)
+        _verify_atrium_transport(root, bundle, url, key, asgi_adapter)
         if combined:
             _verify_private_mcp_listener(bundle, lab_env)
             _verify_shared_state(bundle, engine_port, context, url, body, key, admin_secret)

@@ -217,3 +217,10 @@ The lab stays default-off. Deployed providers and clients, sustained and
 per-identity budgets, and production path continuity remain separate open
 release checks. [Runbook](http3-go-lab.md#combined-lab-with-a-dedicated-mcp-gateway) ·
 [Lab receipt](../../benchmarks/results/2026-12-25-http3-combined-mcp-lab.json)
+
+## Deployment-stack lab verification
+
+The [Debian deployment-stack report](http3-deployment-tls.md) records the
+distribution nginx/Certbot control, the stock CPython compatibility lane,
+and the opt-in hybrid-required lane. It also records the desktop browser
+results and the actual Atrium Streamable HTTP client check.

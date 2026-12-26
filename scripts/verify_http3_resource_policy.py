@@ -172,6 +172,28 @@ def host_environment():
     }
 
 
+async def invite_player(owner, player, origin, harness, username):
+    created = await owner.post(
+        "/admin/players",
+        json={"username": username, "apps": [managed.APP]},
+        headers=harness.admin_headers,
+    )
+    invite = urlsplit(
+        managed.checked(created, 201, "create disposable player").json()["invite"]
+    )
+    expected = urlsplit(origin)
+    managed.require(
+        (invite.scheme, invite.netloc) == (expected.scheme, expected.netloc)
+        and invite.path.startswith("/join/"),
+        "invalid local invitation",
+    )
+    password = secrets.token_urlsafe(24)
+    joined = await player.post(
+        invite.path, data={"password": password, "confirm": password}
+    )
+    managed.checked(joined, 303, "activate disposable player")
+
+
 async def authorize(stack, origin, env, lanes_by_identity):
     async def client():
         return await stack.enter_async_context(
@@ -192,25 +214,7 @@ async def authorize(stack, origin, env, lanes_by_identity):
     harness = managed.ManagedBenchmark(owner, 443, argparse.Namespace())
     harness.app_headers = {"Accept-Encoding": "identity"}
     approval = await harness.setup_approval()
-    created = await owner.post(
-        "/admin/players",
-        json={"username": "sustained-player", "apps": [managed.APP]},
-        headers=harness.admin_headers,
-    )
-    invite = urlsplit(
-        managed.checked(created, 201, "create disposable player").json()["invite"]
-    )
-    expected = urlsplit(origin)
-    managed.require(
-        (invite.scheme, invite.netloc) == (expected.scheme, expected.netloc)
-        and invite.path.startswith("/join/"),
-        "invalid local invitation",
-    )
-    password = secrets.token_urlsafe(24)
-    joined = await player.post(
-        invite.path, data={"password": password, "confirm": password}
-    )
-    managed.checked(joined, 303, "activate disposable player")
+    await invite_player(owner, player, origin, harness, "sustained-player")
     first, _ = await harness.open_session()
     second_response = await player.post(managed.OPEN, json={})
     second = managed.checked(second_response, 200, "open player session").json()
@@ -253,6 +257,37 @@ async def authorize(stack, origin, env, lanes_by_identity):
     }
 
 
+async def saturate_credits(args, auth, pids, report, hops):
+    # Extra identities are created after the matched workload, in disposable
+    # state. Credentials only pass over the same private stdin as the two lanes.
+    extra = []
+    origin = auth["config"]["origin"]
+    async with AsyncExitStack() as stack:
+        try:
+            for i in range(2):
+                player = await stack.enter_async_context(httpx.AsyncClient(
+                    base_url=origin, headers={"Origin": origin}, trust_env=False, timeout=10,
+                    verify=deployment.tls_context(deployment.DEBIAN_CA_BUNDLE),
+                ))
+                await invite_player(auth["clients"][0], player, origin, auth["harness"], f"capacity-{i}")
+                session = managed.checked(await player.post(managed.OPEN, json={}), 200, "open capacity lease").json()
+                auth["extra_leases"].append((player, session))
+                managed.require(session["launch_id"] == auth["sessions"][0]["launch_id"],
+                                "capacity probe changed app process")
+                extra.append({"path": managed.session_path(session, ""),
+                              "cookie": player.cookies.get("app_engine_session")})
+            enriched = {"config": {**auth["config"], "extra": extra}}
+            mode = "pressure-saturation"
+            report["elapsed"][mode] = await load(args, enriched, pids, mode=mode, hops=hops)
+        finally:
+            releases = []
+            while auth["extra_leases"]:
+                player, session = auth["extra_leases"].pop()
+                releases.append(await close_lease(player, session))
+            report["credit_lease_release"] = releases
+            managed.require(all(pair == (204, 404) for pair in releases), "capacity lease cleanup failed")
+
+
 async def pressure_and_sustained(args, auth, pids, report, hops):
     modes = ["pressure-h2"]
     if not args.incumbent:
@@ -264,6 +299,8 @@ async def pressure_and_sustained(args, auth, pids, report, hops):
     modes.append("sustained")
     for mode in modes:
         report["elapsed"][mode] = await load(args, auth, pids, mode=mode, hops=hops)
+    if args.saturate_credits:
+        await saturate_credits(args, auth, pids, report, hops)
 
 
 def save_provider_rows(lines, destination):
@@ -281,7 +318,7 @@ def save_provider_rows(lines, destination):
 
 async def load(args, auth, pids, *, mode, hops=None):
     flags = ("-incumbent",) if args.incumbent else ()
-    if args.loss_every and mode in ("sustained", "pressure-h3", "pressure-aggregate", "pressure-duplex"):
+    if args.loss_every and mode in ("sustained", "pressure-h3", "pressure-aggregate", "pressure-duplex", "pressure-saturation"):
         flags += ("-loss-every", str(args.loss_every))
     duration = args.warmup + args.measure if mode == "sustained" else 28
     started = time.monotonic()
@@ -604,7 +641,7 @@ async def evaluate(args, report, root):
     }
 
 
-def main():
+def lab_options():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hostname", required=True)
     parser.add_argument("--certs", type=Path, required=True)
@@ -618,6 +655,8 @@ def main():
         "--socket-memory", action="store_true",
         help="sample Linux socket memory by hop in a separate diagnostic run",
     )
+    parser.add_argument("--saturate-credits", action="store_true",
+                        help="after sustained load, hold 64 exchanges across four approved identities")
     parser.add_argument("--backpressure", action="store_true",
                         help="enroll the cooperative producer and bounded private lab transports")
     parser.add_argument("--live-buffers", action="store_true", help="use the pinned provider-observer Go binaries")
@@ -629,6 +668,8 @@ def main():
     path.add_argument("--execution-capacity-only", action="store_true")
     args = parser.parse_args()
     isolated(args.hostname)
+    if args.saturate_credits and not args.backpressure:
+        parser.error("--saturate-credits requires --backpressure")
     if args.backpressure and not (args.live_buffers and args.tcp_unsent):
         parser.error("--backpressure requires --live-buffers and --tcp-unsent")
     if args.live_buffers:
@@ -657,6 +698,11 @@ def main():
             parser.error("the Go lab requires --edge")
         args.edge = args.edge.resolve(strict=True)
         args.lanes = (("h3", 3), ("h2", 2))
+    return args
+
+
+def main():
+    args = lab_options()
     report = {
         "profile": "nginx-h2-incumbent" if args.incumbent else "go-h3-h2-lab",
         "environment": host_environment(),

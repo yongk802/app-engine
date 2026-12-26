@@ -36,6 +36,7 @@ type lane struct {
 type config struct {
 	Origin string
 	Lanes  []lane
+	Extra  []lane
 }
 
 type event struct {
@@ -355,7 +356,7 @@ func newClient(protocol int, slow bool, loss *labDatagrams) (*http.Client, func(
 func execute(mode string, duration time.Duration, incumbent bool, lossEvery uint64) error {
 	var loss *labDatagrams
 	if lossEvery != 0 {
-		if lossEvery < 200 || incumbent || (mode != "sustained" && mode != "pressure-h3" && mode != "pressure-aggregate" && mode != "pressure-duplex") {
+		if lossEvery < 200 || incumbent || (mode != "sustained" && mode != "pressure-h3" && mode != "pressure-aggregate" && mode != "pressure-duplex" && mode != "pressure-saturation") {
 			return errors.New("invalid isolated QUIC impairment")
 		}
 		loss = &labDatagrams{every: lossEvery}
@@ -420,6 +421,8 @@ func execute(mode string, duration time.Duration, incumbent bool, lossEvery uint
 		r.capacity(cfg.Lanes[1], cfg.Lanes[0], false)
 	case "capacity-mixed":
 		r.capacity(cfg.Lanes[0], cfg.Lanes[1], true)
+	case "pressure-saturation":
+		return r.saturate(append(cfg.Lanes, cfg.Extra...), loss)
 	case "pressure-duplex":
 		return r.duplexPressure(cfg.Lanes)
 	case "pressure-aggregate":

@@ -84,8 +84,8 @@ def crypto_edits(text):
 
 def crypto_manager_edits(text):
     return edit_function(text, "func (m *cryptoStreamManager) Drop(", [
-        ("m.initialStream = nil", "m.initialStream.baseCryptoStream.labQUICCryptoClear()\n\t\tm.initialStream = nil"),
-        ("m.handshakeStream = nil", "m.handshakeStream.baseCryptoStream.labQUICCryptoClear()\n\t\tm.handshakeStream = nil"),
+        ("m.initialStream = nil", "if m.initialStream != nil {\n\t\t\tm.initialStream.baseCryptoStream.labQUICCryptoClear()\n\t\t}\n\t\tm.initialStream = nil"),
+        ("m.handshakeStream = nil", "if m.handshakeStream != nil {\n\t\t\tm.handshakeStream.baseCryptoStream.labQUICCryptoClear()\n\t\t}\n\t\tm.handshakeStream = nil"),
     ])
 
 

@@ -8,6 +8,7 @@ from pathlib import Path
 
 # ss reports TCP queue lengths and socket memory as distinct fields.
 _SOCKET_MEMORY = re.compile(r"\bskmem:\(([^)]*)\)")
+_TCP_NOT_SENT = re.compile(r"\bnotsent:(\d+)\b")
 _MEMORY_FIELDS = {
     "r": "receive_allocated_bytes",
     "rb": "receive_limit_bytes",
@@ -88,9 +89,10 @@ def _memory(line):
     return result
 
 
-def snapshot(hops, *, incumbent):
+def snapshot(hops, *, incumbent, tcp_unsent=False):
     groups = {}
-    for line in _rows("-t", "state", "established"):
+    options = ("-i",) if tcp_unsent else ()
+    for line in _rows("-t", *options, "state", "established"):
         receive, transmit, local, peer, _ = line.split(maxsplit=4)
         local_port, peer_port = _port(local), _port(peer)
         if local_port in hops:
@@ -101,13 +103,16 @@ def snapshot(hops, *, incumbent):
             key = f"{hop}:{component}"
         else:
             continue
-        groups.setdefault(key, []).append(
-            {
-                "receive_queue_bytes": int(receive),
-                "transmit_queue_bytes": int(transmit),
-                **_memory(line),
-            }
-        )
+        fields = {
+            "receive_queue_bytes": int(receive),
+            "transmit_queue_bytes": int(transmit),
+            **_memory(line),
+        }
+        if tcp_unsent:
+            # Pinned Linux/iproute2 omits tcpi_notsent_bytes when it is zero.
+            unsent = _TCP_NOT_SENT.search(line)
+            fields["transmit_unsent_bytes"] = int(unsent[1]) if unsent else 0
+        groups.setdefault(key, []).append(fields)
     if not incumbent:
         browser, = (port for port, hop in hops.items() if hop[0] == "public_tcp")
         for line in _rows("-u", "-a"):

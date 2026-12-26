@@ -317,7 +317,10 @@ async def load(args, auth, pids, *, mode, hops=None):
                 if hops is not None:
                     row["sample_time_ns"] = time.time_ns()
                     row["socket_memory"] = await asyncio.to_thread(
-                        http3_socket_memory.snapshot, hops, incumbent=args.incumbent
+                        http3_socket_memory.snapshot,
+                        hops,
+                        incumbent=args.incumbent,
+                        tcp_unsent=args.tcp_unsent,
                     )
                 samples.write(json.dumps(row) + "\n")
                 if process.returncode is not None:
@@ -536,13 +539,15 @@ async def evaluate(args, report, root):
                     ports, pids, incumbent=args.incumbent
                 )
                 report["socket_memory_observer"] = deployment.command("ss", "-V")
+                if args.tcp_unsent:
+                    report["socket_memory_tcp_unsent"] = True
             if args.execution_capacity_only:
                 proof = report["execution_capacity"] = {}
                 await execution_capacity.verify(auth["harness"], proof)
                 report["capacity_verdicts"] = {}
-            elif args.incumbent:
-                await pressure_and_sustained(args, auth, pids, report, hops)
-            elif await verify_capacity(args, auth, pids, report) and not args.capacity_only:
+            elif args.incumbent or (
+                await verify_capacity(args, auth, pids, report) and not args.capacity_only
+            ):
                 await pressure_and_sustained(args, auth, pids, report, hops)
         finally:
             report["release"] = await release(auth)
@@ -580,6 +585,7 @@ def main():
         help="sample Linux socket memory by hop in a separate diagnostic run",
     )
     parser.add_argument("--live-buffers", action="store_true", help="use the pinned provider-observer Go binaries")
+    parser.add_argument("--tcp-unsent", action="store_true", help="record not-yet-sent TCP bytes")
     parser.add_argument("--loss-every", type=int, default=0, help="drop every Nth QUIC datagram per direction")
     path = parser.add_mutually_exclusive_group()
     path.add_argument("--incumbent", action="store_true")
@@ -591,6 +597,8 @@ def main():
         if args.incumbent or args.capacity_only or args.execution_capacity_only:
             parser.error("--live-buffers requires the Go sustained path")
         args.socket_memory = True
+    if args.tcp_unsent and not args.socket_memory:
+        parser.error("--tcp-unsent requires the socket observer")
     if args.loss_every and (not args.live_buffers or args.loss_every < 200):
         parser.error("--loss-every requires the Go provider observer and N >= 200")
     args.phases = {}

@@ -116,6 +116,10 @@ All three authorization and admission preflights passed. Both leases were releas
 
 [Provider summary](../../benchmarks/results/2026-12-26-http3-live-buffers.json) · [Sustained workload summary](../../benchmarks/results/2026-12-26-http3-live-buffers/resource-summary.json) · [TCP unsent confirmation](../../benchmarks/results/2026-12-26-http3-live-buffers/unsent-summary.json) · [Raw observations](../../benchmarks/results/2026-12-26-http3-live-buffers)
 
+The [managed backpressure experiment](http3-backpressure.md) repeats the
+two counterexamples with receiver-controlled private windows, bounded
+TLS callbacks and a rollback run. Its scope is the cooperative lab.
+
 ## Reproduce
 
 Use the Debian image and loopback-only setup from the

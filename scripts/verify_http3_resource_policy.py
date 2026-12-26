@@ -170,7 +170,7 @@ def host_environment():
     }
 
 
-async def authorize(stack, origin, env):
+async def authorize(stack, origin, env, lanes_by_identity):
     async def client():
         return await stack.enter_async_context(
             httpx.AsyncClient(
@@ -221,9 +221,8 @@ async def authorize(stack, origin, env):
         "identities did not share the same application execution",
     )
     lanes = []
-    for name, proto, account, session in (
-        ("h3", 3, owner, first),
-        ("h2", 2, player, second),
+    for (name, proto), account, session in zip(
+        lanes_by_identity, (owner, player), (first, second), strict=True
     ):
         token = account.cookies.get("app_engine_session")
         managed.require(bool(token), "missing signed session cookie")
@@ -253,6 +252,7 @@ async def authorize(stack, origin, env):
 
 
 async def load(args, auth, pids, *, mode):
+    flags = ("-incumbent",) if args.incumbent else ()
     duration = args.warmup + args.measure if mode == "sustained" else 28
     started = time.monotonic()
     with (
@@ -265,6 +265,7 @@ async def load(args, auth, pids, *, mode):
             mode,
             "-duration",
             f"{duration}s",
+            *flags,
             stdin=asyncio.subprocess.PIPE,
             stdout=events,
         )
@@ -407,7 +408,7 @@ async def evaluate(args, report, root):
         bundle,
         args.edge,
         browser_host=args.hostname,
-        combined=True,
+        combined=not args.incumbent,
         strict=True,
     )
     env.update(
@@ -430,8 +431,9 @@ async def evaluate(args, report, root):
         browser_cert,
         bundle,
         browser_host=args.hostname,
-        combined=True,
+        combined=not args.incumbent,
         strict=True,
+        sustained_control=args.incumbent,
     )
     nginx_command = [
         "nginx",
@@ -455,22 +457,27 @@ async def evaluate(args, report, root):
         report["mcp_gateway_preflight"] = deployment.check_gateway(
             ports[1], bundle, bearer
         )
-        auth = await authorize(stack, f"https://{args.hostname}", env)
+        auth = await authorize(stack, f"https://{args.hostname}", env, args.lanes)
         report["authentication"] = auth["evidence"]
         managed.require(
             report["authentication"]["player_using_owner_lease_status"] == 404,
             "a player could address the owner's managed lease",
         )
-        edge = await asyncio.to_thread(children_running_binary, engine.pid, args.edge)
-        managed.require(
-            len(edge) == 1, "could not identify the single Go transport process"
-        )
         pids = {
             "engine": [engine.pid],
             "app": [auth["pid"]],
-            "edge": edge,
             "nginx": [nginx.pid, *children(nginx.pid)],
         }
+        if args.incumbent:
+            managed.require(
+                "APP_ENGINE_TRANSPORT_PROFILE" not in env
+                and "APP_ENGINE_NATIVE_HTTP3" not in env,
+                "expected default conventional transport",
+            )
+        else:
+            edge = await asyncio.to_thread(children_running_binary, engine.pid, args.edge)
+            managed.require(len(edge) == 1, "could not identify the Go transport process")
+            pids["edge"] = edge
         owned = [pid for group in pids.values() for pid in group]
         report["process_counts"] = {role: len(ids) for role, ids in pids.items()}
         write_json(args.out / "run.json", report)
@@ -485,9 +492,10 @@ async def evaluate(args, report, root):
                 proof = report["execution_capacity"] = {}
                 await execution_capacity.verify(auth["harness"], proof)
                 report["capacity_verdicts"] = {}
-            else:
-                passed = await verify_capacity(args, auth, pids, report)
-            if not args.execution_capacity_only and passed and not args.capacity_only:
+            elif args.incumbent:
+                for mode in ("pressure-h2", "sustained"):
+                    report["elapsed"][mode] = await load(args, auth, pids, mode=mode)
+            elif await verify_capacity(args, auth, pids, report) and not args.capacity_only:
                 for mode in ("pressure-h2", "pressure-h3"):
                     report["elapsed"][mode] = await load(args, auth, pids, mode=mode)
                 report["elapsed"]["sustained"] = await load(
@@ -518,13 +526,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hostname", required=True)
     parser.add_argument("--certs", type=Path, required=True)
-    parser.add_argument("--edge", type=Path, required=True)
+    parser.add_argument("--edge", type=Path)
     parser.add_argument("--client", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--warmup", type=int, default=300)
     parser.add_argument("--measure", type=int, default=1800)
     parser.add_argument("--sample", type=float, default=5)
     path = parser.add_mutually_exclusive_group()
+    path.add_argument("--incumbent", action="store_true")
     path.add_argument("--capacity-only", action="store_true")
     path.add_argument("--execution-capacity-only", action="store_true")
     args = parser.parse_args()
@@ -537,11 +546,20 @@ def main():
         parser.error("warm-up, measurement, or sampling interval outside lab bounds")
     if not args.out.is_dir() or any(args.out.iterdir()):
         parser.error("use an existing empty output directory")
-    args.edge = args.edge.resolve(strict=True)
+    if args.incumbent:
+        if args.edge is not None:
+            parser.error("the incumbent runs without a Go edge binary")
+        args.lanes = (("h2-owner", 2), ("h2-player", 2))
+    else:
+        if args.edge is None:
+            parser.error("the Go lab requires --edge")
+        args.edge = args.edge.resolve(strict=True)
+        args.lanes = (("h3", 3), ("h2", 2))
     report = {
+        "profile": "nginx-h2-incumbent" if args.incumbent else "go-h3-h2-lab",
         "environment": host_environment(),
         "status": "in_progress",
-        "edge_sha256": digest(args.edge),
+        "edge_sha256": digest(args.edge) if args.edge else None,
         "client_sha256": digest(args.client),
         "fixture_sha256": digest(managed.FIXTURE),
         "workload": {
@@ -555,14 +573,16 @@ def main():
             "shorts_per_lane_per_second": 10,
             "upload_interval_s": 5,
             "upload_bytes": 1048576,
-            "lanes": {"h3": "owner", "h2": "player"},
+            "lanes": dict(zip((name for name, _ in args.lanes), ("owner", "player"), strict=True)),
             "injected_packet_loss": 0,
         },
     }
     try:
         with TemporaryDirectory(prefix="http3-resource-") as directory:
             asyncio.run(evaluate(args, report, Path(directory)))
-        if all(verdict == "PASS" for verdict in report["capacity_verdicts"].values()):
+        if args.incumbent or all(
+            verdict == "PASS" for verdict in report["capacity_verdicts"].values()
+        ):
             report["status"] = "collected"
         else:
             report["status"] = "capacity_failed"

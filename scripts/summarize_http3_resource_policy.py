@@ -297,7 +297,7 @@ def summarize(path):
         else []
     )
     result["sustained"] = {}
-    for lane in ("h3", "h2"):
+    for lane in result["workload"]["lanes"]:
         records = [row for row in sustained if row["lane"] == lane]
         result["sustained"][lane] = {
             op: workload([row for row in records if row["op"] == op], start, end)
@@ -342,7 +342,7 @@ def summarize(path):
             records = read_jsonl(path / f"{mode}.jsonl")
             samples = read_jsonl(path / f"{mode}-resources.jsonl")
             peaks = {}
-            for role in ("edge", "engine", "app"):
+            for role in samples[0]["roles"]:
                 peaks[role] = {
                     key: max(
                         (

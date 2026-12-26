@@ -310,8 +310,9 @@ func (r *run) capacity(subject, other lane, mixed bool) {
 func main() {
 	mode := flag.String("mode", "sustained", "sustained, capacity-h3, capacity-h2 or capacity-mixed")
 	duration := flag.Duration("duration", 35*time.Minute, "total warm-up and measured duration")
+	incumbent := flag.Bool("incumbent", false, "use two independent HTTP/2 lanes")
 	flag.Parse()
-	if err := execute(*mode, *duration); err != nil {
+	if err := execute(*mode, *duration, *incumbent); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -347,7 +348,10 @@ func newClient(protocol int, slow bool) (*http.Client, func()) {
 	return client, transport.CloseIdleConnections
 }
 
-func execute(mode string, duration time.Duration) error {
+func execute(mode string, duration time.Duration, incumbent bool) error {
+	if incumbent && mode != "sustained" && mode != "pressure-h2" {
+		return errors.New("the incumbent only supports sustained and HTTP/2 pressure runs")
+	}
 	var cfg config
 	if json.NewDecoder(io.LimitReader(os.Stdin, 8192)).Decode(&cfg) != nil || len(cfg.Lanes) != 2 {
 		return errors.New("invalid lab input")
@@ -366,13 +370,13 @@ func execute(mode string, duration time.Duration) error {
 			return errors.New("lab origin is not isolated IPv4 loopback")
 		}
 	}
+	expectedNames, expectedProtocols := [2]string{"h3", "h2"}, [2]int{3, 2}
+	if incumbent {
+		expectedNames, expectedProtocols = [2]string{"h2-owner", "h2-player"}, [2]int{2, 2}
+	}
 	for i := range cfg.Lanes {
 		l := &cfg.Lanes[i]
-		expectedName, expectedProtocol := "h3", 3
-		if i == 1 {
-			expectedName, expectedProtocol = "h2", 2
-		}
-		if l.Name != expectedName || l.Protocol != expectedProtocol ||
+		if l.Name != expectedNames[i] || l.Protocol != expectedProtocols[i] ||
 			l.Cookie == "" || !sessionPath.MatchString(l.Path) {
 			return errors.New("invalid authenticated lane")
 		}

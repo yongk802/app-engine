@@ -144,7 +144,7 @@ def provision(root, state, *, browser_intermediate=False, browser_cert=None):
     return browser_cert, bundle, bearer
 
 
-def write_nginx(root, ports, browser_cert, bundle, *, browser_host, combined, strict):
+def write_nginx(root, ports, browser_cert, bundle, *, browser_host, combined, strict, sustained_control=False):
     browser, mcp, engine, private = ports
     certbot = Path("/usr/lib/python3/dist-packages/certbot_nginx/_internal/tls_configs/options-ssl-nginx.conf")
     dhparams = Path("/usr/lib/python3/dist-packages/certbot/ssl-dhparams.pem")
@@ -166,6 +166,27 @@ def write_nginx(root, ports, browser_cert, bundle, *, browser_host, combined, st
     gateway = template.replace("listen 443 ssl;", f"listen 127.0.0.1:{mcp} ssl;").replace("listen [::]:443 ssl;", "")
     gateway = gateway.replace("proxy_pass http://127.0.0.1:8770;", mcp_upstream)
     _, cert, key = browser_cert
+    browser_tls = f"include {certbot};\n        ssl_dhparam {dhparams};"
+    browser_tuning, browser_proxy, upstream = "", "", ""
+    upstream_target = f"127.0.0.1:{engine}"
+    body_limit = "2m"
+    if sustained_control:
+        browser_tls = """
+        ssl_protocols TLSv1.3;
+        ssl_conf_command Groups X25519MLKEM768;
+        ssl_early_data off;
+        """
+        browser_tuning = "http2_max_concurrent_streams 16; keepalive_requests 65536;"
+        browser_proxy = """
+            proxy_set_header Connection "";
+            proxy_request_buffering off;
+            proxy_buffering off;
+            proxy_ignore_headers X-Accel-Buffering;
+            proxy_next_upstream off;
+        """
+        upstream_target = "sustained_engine"
+        upstream = f"upstream {upstream_target} {{ server 127.0.0.1:{engine}; keepalive 32; }}"
+        body_limit = "8m"
     vhost = "" if combined else f"""
     server {{
         listen 127.0.0.1:{browser} ssl;
@@ -173,11 +194,12 @@ def write_nginx(root, ports, browser_cert, bundle, *, browser_host, combined, st
         server_name {browser_host};
         ssl_certificate {json.dumps(str(cert))};
         ssl_certificate_key {json.dumps(str(key))};
-        include {certbot};
-        ssl_dhparam {dhparams};
-        client_max_body_size 2m;
+        {browser_tls}
+        {browser_tuning}
+        client_max_body_size {body_limit};
         location / {{
-            proxy_pass http://127.0.0.1:{engine};
+            proxy_pass http://{upstream_target};
+            {browser_proxy}
             proxy_http_version 1.1;
             proxy_set_header Host $host;
             proxy_set_header X-Forwarded-Proto https;
@@ -196,6 +218,7 @@ http {{
     access_log {root}/tls.log negotiated;
     client_body_temp_path {root}/body;
     proxy_temp_path {root}/proxy;
+    {upstream}
     {vhost}
     {gateway}
 }}

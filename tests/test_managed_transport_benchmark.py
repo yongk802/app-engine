@@ -15,10 +15,13 @@ SCRIPT = ROOT / "scripts" / "benchmark_managed_transport.py"
 
 @pytest.mark.skipif(os.name != "posix", reason="benchmark shutdown uses POSIX signals")
 def test_managed_baseline_records_real_gateway_and_mcp_workloads():
+    # Use the normal 275 ms stream span. With only 45 ms the second
+    # session can still be connecting when the first one finishes.
+    event_count = 12
     with subprocess.Popen(
         [sys.executable, str(SCRIPT), "--repetitions", "2", "--sessions", "2",
-         "--upload-bytes", "65536", "--event-count", "4", "--event-interval-ms", "15",
-         "--slow-read-ms", "20"],
+         "--upload-bytes", "65536", "--event-count", str(event_count), "--event-interval-ms", "25",
+         "--slow-read-ms", "40"],
         cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
     ) as process:
         try:
@@ -53,9 +56,10 @@ def test_managed_baseline_records_real_gateway_and_mcp_workloads():
         assert len(trial["launch"]["warm_ms"]) == 1
         assert trial["upload"]["bytes"] == 65536
         assert trial["upload"]["digest_verified"]
-        assert trial["finite_stream"]["event_count"] == 4
+        assert trial["finite_stream"]["event_count"] == event_count
         assert trial["finite_stream"]["first_event_ms"] > 0
-        assert trial["slow_reader"]["event_count"] == 4
+        assert trial["slow_reader"]["event_count"] == event_count
+        assert [s["event_count"] for s in trial["concurrent_streams"]["streams"]] == [event_count] * 2
         assert trial["concurrent_streams"]["overlap_ms"] > 0
         assert trial["mixed"]["short_finished_before_long"]
         assert trial["cancellation"]["upstream_state"] == "cancelled"

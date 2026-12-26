@@ -1,0 +1,1882 @@
+{
+  "edge_reservation": {
+    "aggregate_bytes": 16777216,
+    "configured_reservation_within_limits": true,
+    "per_stream_bytes": 196608
+  },
+  "end_to_end_witness": {
+    "browser_backhaul_tls_per_http1_exchange_peak_bytes": 525584,
+    "observed_one_hop_unsent_limit_exceeded": true,
+    "observed_tls_per_stream_limit_exceeded": true,
+    "pressure_case": "pressure-aggregate",
+    "same_hop_peak": {
+      "transmit_queue_bytes": {
+        "bytes": 31779504,
+        "side": "managed_app:app"
+      },
+      "transmit_unsent_bytes": {
+        "bytes": 31779504,
+        "side": "managed_app:app"
+      }
+    }
+  },
+  "frozen_limits": {
+    "adapter_bytes": 16777216,
+    "stream_bytes": 262144
+  },
+  "last_server_live_bytes": {
+    "asyncio_ssl": {
+      "browser_bio_input": 0,
+      "browser_bio_output": 0,
+      "browser_plain_read_pending": 0,
+      "browser_plain_write_backlog": 0,
+      "browser_selector_write_buffer": 0,
+      "browser_tls_total": 0,
+      "mcp_bio_input": 0,
+      "mcp_bio_output": 0,
+      "mcp_plain_read_pending": 0,
+      "mcp_plain_write_backlog": 0,
+      "mcp_selector_write_buffer": 0,
+      "mcp_tls_total": 0
+    },
+    "quic": {
+      "crypto_retransmit": 0,
+      "crypto_write_pending": 0,
+      "stream_retransmit": 0,
+      "stream_sent_awaiting_ack_or_loss": 0
+    },
+    "tls": {
+      "client_batched_output": 0,
+      "client_handshake_input": 0,
+      "client_input_total": 0,
+      "client_plain_input": 0,
+      "client_raw_input": 0,
+      "client_record_write": 0,
+      "server_batched_output": 0,
+      "server_handshake_input": 0,
+      "server_input_total": 0,
+      "server_plain_input": 0,
+      "server_raw_input": 0,
+      "server_record_write": 0
+    }
+  },
+  "phases": {
+    "pressure-aggregate": {
+      "client_provider": {
+        "quic": {
+          "crypto_retransmit": {
+            "changes": 9,
+            "peak_all_owners_bytes": 1502,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1502,
+            "windows": 8
+          },
+          "crypto_write_pending": {
+            "changes": 4,
+            "peak_all_owners_bytes": 1502,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1502,
+            "windows": 8
+          },
+          "stream_retransmit": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 2
+          },
+          "stream_sent_awaiting_ack_or_loss": {
+            "changes": 34,
+            "peak_all_owners_bytes": 597,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 197,
+            "windows": 8
+          }
+        },
+        "tls": {
+          "client_batched_output": {
+            "changes": 3,
+            "peak_all_owners_bytes": 64,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 64,
+            "windows": 8
+          },
+          "client_handshake_input": {
+            "changes": 10,
+            "peak_all_owners_bytes": 3438,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 3438,
+            "windows": 8
+          },
+          "client_input_total": {
+            "changes": 188,
+            "peak_all_owners_bytes": 19775,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 19775,
+            "windows": 8
+          },
+          "client_plain_input": {
+            "changes": 128,
+            "peak_all_owners_bytes": 16384,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 16384,
+            "windows": 8
+          },
+          "client_raw_input": {
+            "changes": 115,
+            "peak_all_owners_bytes": 19775,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 19775,
+            "windows": 8
+          },
+          "client_record_write": {
+            "changes": 76,
+            "peak_all_owners_bytes": 1471,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1471,
+            "windows": 8
+          }
+        }
+      },
+      "last_client_live_bytes": {
+        "quic": {
+          "crypto_retransmit": 0,
+          "crypto_write_pending": 0,
+          "stream_retransmit": 0,
+          "stream_sent_awaiting_ack_or_loss": 0
+        },
+        "tls": {
+          "client_batched_output": 0,
+          "client_handshake_input": 0,
+          "client_input_total": 0,
+          "client_plain_input": 0,
+          "client_raw_input": 0,
+          "client_record_write": 0
+        }
+      },
+      "probe_outcomes": [
+        {
+          "cancel_observed_ms": 44.761,
+          "client_download_bytes_read": 4096,
+          "event_bytes": 65536,
+          "offered_events": 200,
+          "outcome": "ok",
+          "probe": "aggregate-h3-0",
+          "producer_after_cancel": {
+            "event_count": 125,
+            "state": "cancelled"
+          },
+          "producer_check_interval_ms": 1200,
+          "producer_first": {
+            "event_count": 124,
+            "state": "streaming"
+          },
+          "producer_last": {
+            "event_count": 124,
+            "state": "streaming"
+          },
+          "protocol": 3
+        },
+        {
+          "cancel_observed_ms": 46.804,
+          "client_download_bytes_read": 4096,
+          "event_bytes": 65536,
+          "offered_events": 200,
+          "outcome": "ok",
+          "probe": "aggregate-h3-1",
+          "producer_after_cancel": {
+            "event_count": 129,
+            "state": "cancelled"
+          },
+          "producer_check_interval_ms": 1200,
+          "producer_first": {
+            "event_count": 128,
+            "state": "streaming"
+          },
+          "producer_last": {
+            "event_count": 128,
+            "state": "streaming"
+          },
+          "protocol": 3
+        },
+        {
+          "cancel_observed_ms": 53.353,
+          "client_download_bytes_read": 4096,
+          "event_bytes": 65536,
+          "offered_events": 200,
+          "outcome": "ok",
+          "probe": "aggregate-h2-2",
+          "producer_after_cancel": {
+            "event_count": 129,
+            "state": "cancelled"
+          },
+          "producer_check_interval_ms": 1200,
+          "producer_first": {
+            "event_count": 128,
+            "state": "streaming"
+          },
+          "producer_last": {
+            "event_count": 128,
+            "state": "streaming"
+          },
+          "protocol": 2
+        },
+        {
+          "cancel_observed_ms": 54.556,
+          "client_download_bytes_read": 4096,
+          "event_bytes": 65536,
+          "offered_events": 200,
+          "outcome": "ok",
+          "probe": "aggregate-h2-1",
+          "producer_after_cancel": {
+            "event_count": 126,
+            "state": "cancelled"
+          },
+          "producer_check_interval_ms": 1200,
+          "producer_first": {
+            "event_count": 125,
+            "state": "streaming"
+          },
+          "producer_last": {
+            "event_count": 125,
+            "state": "streaming"
+          },
+          "protocol": 2
+        },
+        {
+          "cancel_observed_ms": 55.394,
+          "client_download_bytes_read": 4096,
+          "event_bytes": 65536,
+          "offered_events": 200,
+          "outcome": "ok",
+          "probe": "aggregate-h3-2",
+          "producer_after_cancel": {
+            "event_count": 125,
+            "state": "cancelled"
+          },
+          "producer_check_interval_ms": 1200,
+          "producer_first": {
+            "event_count": 124,
+            "state": "streaming"
+          },
+          "producer_last": {
+            "event_count": 124,
+            "state": "streaming"
+          },
+          "protocol": 3
+        },
+        {
+          "cancel_observed_ms": 57.4,
+          "client_download_bytes_read": 4096,
+          "event_bytes": 65536,
+          "offered_events": 200,
+          "outcome": "ok",
+          "probe": "aggregate-h2-3",
+          "producer_after_cancel": {
+            "event_count": 126,
+            "state": "cancelled"
+          },
+          "producer_check_interval_ms": 1200,
+          "producer_first": {
+            "event_count": 125,
+            "state": "streaming"
+          },
+          "producer_last": {
+            "event_count": 125,
+            "state": "streaming"
+          },
+          "protocol": 2
+        },
+        {
+          "cancel_observed_ms": 49.168,
+          "client_download_bytes_read": 4096,
+          "event_bytes": 65536,
+          "offered_events": 200,
+          "outcome": "ok",
+          "probe": "aggregate-h2-0",
+          "producer_after_cancel": {
+            "event_count": 129,
+            "state": "cancelled"
+          },
+          "producer_check_interval_ms": 1200,
+          "producer_first": {
+            "event_count": 128,
+            "state": "streaming"
+          },
+          "producer_last": {
+            "event_count": 128,
+            "state": "streaming"
+          },
+          "protocol": 2
+        },
+        {
+          "cancel_observed_ms": 52.049,
+          "client_download_bytes_read": 4096,
+          "event_bytes": 65536,
+          "offered_events": 200,
+          "outcome": "ok",
+          "probe": "aggregate-h3-3",
+          "producer_after_cancel": {
+            "event_count": 129,
+            "state": "cancelled"
+          },
+          "producer_check_interval_ms": 1200,
+          "producer_first": {
+            "event_count": 128,
+            "state": "streaming"
+          },
+          "producer_last": {
+            "event_count": 128,
+            "state": "streaming"
+          },
+          "protocol": 3
+        }
+      ],
+      "quic_impairment": {
+        "client_to_server": {
+          "datagrams": 47,
+          "injected_drops": 0,
+          "injected_loss_percent": 0.0
+        },
+        "server_to_client": {
+          "datagrams": 168,
+          "injected_drops": 0,
+          "injected_loss_percent": 0.0
+        }
+      },
+      "server_provider": {
+        "asyncio_ssl": {
+          "browser_bio_input": {
+            "changes": 45,
+            "peak_all_owners_bytes": 1419,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1419,
+            "windows": 2
+          },
+          "browser_bio_output": {
+            "changes": 1482,
+            "peak_all_owners_bytes": 4205983,
+            "peak_export_live_bytes": 4203952,
+            "peak_single_owner_bytes": 525584,
+            "windows": 2
+          },
+          "browser_plain_read_pending": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 2
+          },
+          "browser_plain_write_backlog": {
+            "changes": 1578,
+            "peak_all_owners_bytes": 65388,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 65388,
+            "windows": 2
+          },
+          "browser_selector_write_buffer": {
+            "changes": 24,
+            "peak_all_owners_bytes": 589642,
+            "peak_export_live_bytes": 589642,
+            "peak_single_owner_bytes": 80340,
+            "windows": 2
+          },
+          "browser_tls_total": {
+            "changes": 2308,
+            "peak_all_owners_bytes": 4205983,
+            "peak_export_live_bytes": 4203952,
+            "peak_single_owner_bytes": 525584,
+            "windows": 2
+          },
+          "mcp_bio_input": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 2
+          },
+          "mcp_bio_output": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 2
+          },
+          "mcp_plain_read_pending": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 2
+          },
+          "mcp_plain_write_backlog": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 2
+          },
+          "mcp_selector_write_buffer": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 2
+          },
+          "mcp_tls_total": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 2
+          }
+        },
+        "quic": {
+          "crypto_retransmit": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 6
+          },
+          "crypto_write_pending": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 6
+          },
+          "stream_retransmit": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 6
+          },
+          "stream_sent_awaiting_ack_or_loss": {
+            "changes": 22,
+            "peak_all_owners_bytes": 165,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 93,
+            "windows": 6
+          }
+        },
+        "tls": {
+          "client_batched_output": {
+            "changes": 70,
+            "peak_all_owners_bytes": 681,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 681,
+            "windows": 6
+          },
+          "client_handshake_input": {
+            "changes": 168,
+            "peak_all_owners_bytes": 1210,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1210,
+            "windows": 6
+          },
+          "client_input_total": {
+            "changes": 284,
+            "peak_all_owners_bytes": 51212,
+            "peak_export_live_bytes": 49420,
+            "peak_single_owner_bytes": 24704,
+            "windows": 6
+          },
+          "client_plain_input": {
+            "changes": 44,
+            "peak_all_owners_bytes": 247,
+            "peak_export_live_bytes": 16,
+            "peak_single_owner_bytes": 231,
+            "windows": 6
+          },
+          "client_raw_input": {
+            "changes": 178,
+            "peak_all_owners_bytes": 51196,
+            "peak_export_live_bytes": 49404,
+            "peak_single_owner_bytes": 24702,
+            "windows": 6
+          },
+          "client_record_write": {
+            "changes": 58,
+            "peak_all_owners_bytes": 2838,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1419,
+            "windows": 6
+          },
+          "server_batched_output": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 6
+          },
+          "server_handshake_input": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 6
+          },
+          "server_input_total": {
+            "changes": 32,
+            "peak_all_owners_bytes": 101,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 101,
+            "windows": 6
+          },
+          "server_plain_input": {
+            "changes": 24,
+            "peak_all_owners_bytes": 79,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 79,
+            "windows": 6
+          },
+          "server_raw_input": {
+            "changes": 16,
+            "peak_all_owners_bytes": 101,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 101,
+            "windows": 6
+          },
+          "server_record_write": {
+            "changes": 30,
+            "peak_all_owners_bytes": 100,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 100,
+            "windows": 6
+          }
+        }
+      },
+      "tcp_witness": {
+        "browser_backhaul:engine": {
+          "transmit_queue_bytes": {
+            "peak_one_hop_bytes": 20722010,
+            "peak_single_socket_bytes": 2611433,
+            "samples": 54,
+            "samples_over_aggregate_limit": 50,
+            "samples_over_per_stream_limit": 52
+          },
+          "transmit_unsent_bytes": {
+            "peak_one_hop_bytes": 20722010,
+            "peak_single_socket_bytes": 2611433,
+            "samples": 54,
+            "samples_over_aggregate_limit": 50,
+            "samples_over_per_stream_limit": 52
+          }
+        },
+        "managed_app:app": {
+          "transmit_queue_bytes": {
+            "peak_one_hop_bytes": 31779504,
+            "peak_single_socket_bytes": 4190912,
+            "samples": 56,
+            "samples_over_aggregate_limit": 52,
+            "samples_over_per_stream_limit": 53
+          },
+          "transmit_unsent_bytes": {
+            "peak_one_hop_bytes": 31779504,
+            "peak_single_socket_bytes": 4182668,
+            "samples": 56,
+            "samples_over_aggregate_limit": 52,
+            "samples_over_per_stream_limit": 53
+          }
+        }
+      }
+    },
+    "pressure-h2": {
+      "client_provider": {
+        "quic": {},
+        "tls": {
+          "client_batched_output": {
+            "changes": 3,
+            "peak_all_owners_bytes": 64,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 64,
+            "windows": 4
+          },
+          "client_handshake_input": {
+            "changes": 10,
+            "peak_all_owners_bytes": 3438,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 3438,
+            "windows": 4
+          },
+          "client_input_total": {
+            "changes": 529,
+            "peak_all_owners_bytes": 15031,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 15031,
+            "windows": 4
+          },
+          "client_plain_input": {
+            "changes": 400,
+            "peak_all_owners_bytes": 8302,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 8302,
+            "windows": 4
+          },
+          "client_raw_input": {
+            "changes": 323,
+            "peak_all_owners_bytes": 15031,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 15031,
+            "windows": 4
+          },
+          "client_record_write": {
+            "changes": 1560,
+            "peak_all_owners_bytes": 16406,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 16406,
+            "windows": 4
+          }
+        }
+      },
+      "last_client_live_bytes": {
+        "quic": {},
+        "tls": {
+          "client_batched_output": 0,
+          "client_handshake_input": 0,
+          "client_input_total": 0,
+          "client_plain_input": 0,
+          "client_raw_input": 0,
+          "client_record_write": 0
+        }
+      },
+      "probe_outcomes": [
+        {
+          "cancel_observed_ms": 46.115,
+          "client_download_bytes_read": 4096,
+          "event_bytes": 65536,
+          "offered_events": 200,
+          "outcome": "ok",
+          "probe": "resource-pressure-h2",
+          "producer_after_cancel": {
+            "event_count": 142,
+            "state": "cancelled"
+          },
+          "producer_check_interval_ms": 300,
+          "producer_first": {
+            "event_count": 141,
+            "state": "streaming"
+          },
+          "producer_last": {
+            "event_count": 141,
+            "state": "streaming"
+          },
+          "protocol": 2,
+          "verified_upload_bytes": 6291456
+        }
+      ],
+      "server_provider": {
+        "asyncio_ssl": {
+          "browser_bio_input": {
+            "changes": 6,
+            "peak_all_owners_bytes": 1419,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1419,
+            "windows": 1
+          },
+          "browser_bio_output": {
+            "changes": 8,
+            "peak_all_owners_bytes": 527255,
+            "peak_export_live_bytes": 525224,
+            "peak_single_owner_bytes": 525224,
+            "windows": 1
+          },
+          "browser_plain_read_pending": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 1
+          },
+          "browser_plain_write_backlog": {
+            "changes": 4,
+            "peak_all_owners_bytes": 231,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 231,
+            "windows": 1
+          },
+          "browser_selector_write_buffer": {
+            "changes": 0,
+            "peak_all_owners_bytes": 97075,
+            "peak_export_live_bytes": 97075,
+            "peak_single_owner_bytes": 97075,
+            "windows": 1
+          },
+          "browser_tls_total": {
+            "changes": 15,
+            "peak_all_owners_bytes": 527255,
+            "peak_export_live_bytes": 525224,
+            "peak_single_owner_bytes": 525224,
+            "windows": 1
+          },
+          "mcp_bio_input": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 1
+          },
+          "mcp_bio_output": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 1
+          },
+          "mcp_plain_read_pending": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 1
+          },
+          "mcp_plain_write_backlog": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 1
+          },
+          "mcp_selector_write_buffer": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 1
+          },
+          "mcp_tls_total": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 1
+          }
+        },
+        "quic": {
+          "crypto_retransmit": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 2
+          },
+          "crypto_write_pending": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 2
+          },
+          "stream_retransmit": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 2
+          },
+          "stream_sent_awaiting_ack_or_loss": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 2
+          }
+        },
+        "tls": {
+          "client_batched_output": {
+            "changes": 10,
+            "peak_all_owners_bytes": 680,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 680,
+            "windows": 2
+          },
+          "client_handshake_input": {
+            "changes": 24,
+            "peak_all_owners_bytes": 1210,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1210,
+            "windows": 2
+          },
+          "client_input_total": {
+            "changes": 40,
+            "peak_all_owners_bytes": 1816,
+            "peak_export_live_bytes": 24,
+            "peak_single_owner_bytes": 1792,
+            "windows": 2
+          },
+          "client_plain_input": {
+            "changes": 6,
+            "peak_all_owners_bytes": 232,
+            "peak_export_live_bytes": 1,
+            "peak_single_owner_bytes": 231,
+            "windows": 2
+          },
+          "client_raw_input": {
+            "changes": 25,
+            "peak_all_owners_bytes": 1815,
+            "peak_export_live_bytes": 23,
+            "peak_single_owner_bytes": 1792,
+            "windows": 2
+          },
+          "client_record_write": {
+            "changes": 8,
+            "peak_all_owners_bytes": 1419,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1419,
+            "windows": 2
+          },
+          "server_batched_output": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 2
+          },
+          "server_handshake_input": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 2
+          },
+          "server_input_total": {
+            "changes": 8,
+            "peak_all_owners_bytes": 105,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 105,
+            "windows": 2
+          },
+          "server_plain_input": {
+            "changes": 6,
+            "peak_all_owners_bytes": 83,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 83,
+            "windows": 2
+          },
+          "server_raw_input": {
+            "changes": 4,
+            "peak_all_owners_bytes": 105,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 105,
+            "windows": 2
+          },
+          "server_record_write": {
+            "changes": 8,
+            "peak_all_owners_bytes": 100,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 100,
+            "windows": 2
+          }
+        }
+      },
+      "tcp_witness": {
+        "browser_backhaul:engine": {
+          "transmit_queue_bytes": {
+            "peak_one_hop_bytes": 2602557,
+            "peak_single_socket_bytes": 2602557,
+            "samples": 27,
+            "samples_over_aggregate_limit": 0,
+            "samples_over_per_stream_limit": 23
+          },
+          "transmit_unsent_bytes": {
+            "peak_one_hop_bytes": 2536840,
+            "peak_single_socket_bytes": 2536840,
+            "samples": 27,
+            "samples_over_aggregate_limit": 0,
+            "samples_over_per_stream_limit": 23
+          }
+        },
+        "managed_app:app": {
+          "transmit_queue_bytes": {
+            "peak_one_hop_bytes": 4184626,
+            "peak_single_socket_bytes": 4184626,
+            "samples": 29,
+            "samples_over_aggregate_limit": 0,
+            "samples_over_per_stream_limit": 23
+          },
+          "transmit_unsent_bytes": {
+            "peak_one_hop_bytes": 3928980,
+            "peak_single_socket_bytes": 3928980,
+            "samples": 29,
+            "samples_over_aggregate_limit": 0,
+            "samples_over_per_stream_limit": 23
+          }
+        }
+      }
+    },
+    "pressure-h3": {
+      "client_provider": {
+        "quic": {
+          "crypto_retransmit": {
+            "changes": 9,
+            "peak_all_owners_bytes": 1506,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1506,
+            "windows": 4
+          },
+          "crypto_write_pending": {
+            "changes": 4,
+            "peak_all_owners_bytes": 1506,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1506,
+            "windows": 4
+          },
+          "stream_retransmit": {
+            "changes": 70,
+            "peak_all_owners_bytes": 1251,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1251,
+            "windows": 1
+          },
+          "stream_sent_awaiting_ack_or_loss": {
+            "changes": 12238,
+            "peak_all_owners_bytes": 94126,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 94126,
+            "windows": 4
+          }
+        },
+        "tls": {}
+      },
+      "last_client_live_bytes": {
+        "quic": {
+          "crypto_retransmit": 0,
+          "crypto_write_pending": 0,
+          "stream_retransmit": 0,
+          "stream_sent_awaiting_ack_or_loss": 0
+        },
+        "tls": {}
+      },
+      "probe_outcomes": [
+        {
+          "cancel_observed_ms": 45.049,
+          "client_download_bytes_read": 4096,
+          "event_bytes": 65536,
+          "offered_events": 200,
+          "outcome": "ok",
+          "probe": "resource-pressure-h3",
+          "producer_after_cancel": {
+            "event_count": 161,
+            "state": "cancelled"
+          },
+          "producer_check_interval_ms": 300,
+          "producer_first": {
+            "event_count": 160,
+            "state": "streaming"
+          },
+          "producer_last": {
+            "event_count": 160,
+            "state": "streaming"
+          },
+          "protocol": 3,
+          "verified_upload_bytes": 6291456
+        }
+      ],
+      "quic_impairment": {
+        "client_to_server": {
+          "datagrams": 6125,
+          "injected_drops": 30,
+          "injected_loss_percent": 0.4897959183673469
+        },
+        "server_to_client": {
+          "datagrams": 904,
+          "injected_drops": 4,
+          "injected_loss_percent": 0.4424778761061947
+        }
+      },
+      "server_provider": {
+        "asyncio_ssl": {
+          "browser_bio_input": {
+            "changes": 5,
+            "peak_all_owners_bytes": 1419,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1419,
+            "windows": 1
+          },
+          "browser_bio_output": {
+            "changes": 8,
+            "peak_all_owners_bytes": 527253,
+            "peak_export_live_bytes": 525224,
+            "peak_single_owner_bytes": 525224,
+            "windows": 1
+          },
+          "browser_plain_read_pending": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 1
+          },
+          "browser_plain_write_backlog": {
+            "changes": 4,
+            "peak_all_owners_bytes": 231,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 231,
+            "windows": 1
+          },
+          "browser_selector_write_buffer": {
+            "changes": 0,
+            "peak_all_owners_bytes": 81503,
+            "peak_export_live_bytes": 81503,
+            "peak_single_owner_bytes": 81503,
+            "windows": 1
+          },
+          "browser_tls_total": {
+            "changes": 14,
+            "peak_all_owners_bytes": 527253,
+            "peak_export_live_bytes": 525224,
+            "peak_single_owner_bytes": 525224,
+            "windows": 1
+          },
+          "mcp_bio_input": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 1
+          },
+          "mcp_bio_output": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 1
+          },
+          "mcp_plain_read_pending": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 1
+          },
+          "mcp_plain_write_backlog": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 1
+          },
+          "mcp_selector_write_buffer": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 1
+          },
+          "mcp_tls_total": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 1
+          }
+        },
+        "quic": {
+          "crypto_retransmit": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 3
+          },
+          "crypto_write_pending": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 3
+          },
+          "stream_retransmit": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 3
+          },
+          "stream_sent_awaiting_ack_or_loss": {
+            "changes": 12,
+            "peak_all_owners_bytes": 93,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 93,
+            "windows": 3
+          }
+        },
+        "tls": {
+          "client_batched_output": {
+            "changes": 20,
+            "peak_all_owners_bytes": 681,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 681,
+            "windows": 3
+          },
+          "client_handshake_input": {
+            "changes": 48,
+            "peak_all_owners_bytes": 1210,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1210,
+            "windows": 3
+          },
+          "client_input_total": {
+            "changes": 82,
+            "peak_all_owners_bytes": 26347,
+            "peak_export_live_bytes": 24555,
+            "peak_single_owner_bytes": 24555,
+            "windows": 3
+          },
+          "client_plain_input": {
+            "changes": 13,
+            "peak_all_owners_bytes": 232,
+            "peak_export_live_bytes": 1,
+            "peak_single_owner_bytes": 231,
+            "windows": 3
+          },
+          "client_raw_input": {
+            "changes": 52,
+            "peak_all_owners_bytes": 26346,
+            "peak_export_live_bytes": 24554,
+            "peak_single_owner_bytes": 24554,
+            "windows": 3
+          },
+          "client_record_write": {
+            "changes": 504,
+            "peak_all_owners_bytes": 8214,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 8214,
+            "windows": 3
+          },
+          "server_batched_output": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 3
+          },
+          "server_handshake_input": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 3
+          },
+          "server_input_total": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 3
+          },
+          "server_plain_input": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 3
+          },
+          "server_raw_input": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 3
+          },
+          "server_record_write": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 3
+          }
+        }
+      },
+      "tcp_witness": {
+        "browser_backhaul:engine": {
+          "transmit_queue_bytes": {
+            "peak_one_hop_bytes": 2586842,
+            "peak_single_socket_bytes": 2586474,
+            "samples": 26,
+            "samples_over_aggregate_limit": 0,
+            "samples_over_per_stream_limit": 23
+          },
+          "transmit_unsent_bytes": {
+            "peak_one_hop_bytes": 2586589,
+            "peak_single_socket_bytes": 2586474,
+            "samples": 26,
+            "samples_over_aggregate_limit": 0,
+            "samples_over_per_stream_limit": 23
+          }
+        },
+        "managed_app:app": {
+          "transmit_queue_bytes": {
+            "peak_one_hop_bytes": 4190912,
+            "peak_single_socket_bytes": 4190912,
+            "samples": 29,
+            "samples_over_aggregate_limit": 0,
+            "samples_over_per_stream_limit": 23
+          },
+          "transmit_unsent_bytes": {
+            "peak_one_hop_bytes": 3937984,
+            "peak_single_socket_bytes": 3937984,
+            "samples": 29,
+            "samples_over_aggregate_limit": 0,
+            "samples_over_per_stream_limit": 23
+          }
+        }
+      }
+    },
+    "sustained": {
+      "client_provider": {
+        "quic": {
+          "crypto_retransmit": {
+            "changes": 9,
+            "peak_all_owners_bytes": 1509,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1509,
+            "windows": 43
+          },
+          "crypto_write_pending": {
+            "changes": 4,
+            "peak_all_owners_bytes": 1509,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1509,
+            "windows": 43
+          },
+          "stream_retransmit": {
+            "changes": 26,
+            "peak_all_owners_bytes": 1250,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1250,
+            "windows": 39
+          },
+          "stream_sent_awaiting_ack_or_loss": {
+            "changes": 4418,
+            "peak_all_owners_bytes": 31530,
+            "peak_export_live_bytes": 150,
+            "peak_single_owner_bytes": 31530,
+            "windows": 43
+          }
+        },
+        "tls": {
+          "client_batched_output": {
+            "changes": 3,
+            "peak_all_owners_bytes": 64,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 64,
+            "windows": 43
+          },
+          "client_handshake_input": {
+            "changes": 10,
+            "peak_all_owners_bytes": 3438,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 3438,
+            "windows": 43
+          },
+          "client_input_total": {
+            "changes": 9715,
+            "peak_all_owners_bytes": 18432,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 18432,
+            "windows": 43
+          },
+          "client_plain_input": {
+            "changes": 7400,
+            "peak_all_owners_bytes": 8237,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 8237,
+            "windows": 43
+          },
+          "client_raw_input": {
+            "changes": 4956,
+            "peak_all_owners_bytes": 18432,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 18432,
+            "windows": 43
+          },
+          "client_record_write": {
+            "changes": 5342,
+            "peak_all_owners_bytes": 16406,
+            "peak_export_live_bytes": 48,
+            "peak_single_owner_bytes": 16406,
+            "windows": 43
+          }
+        }
+      },
+      "last_client_live_bytes": {
+        "quic": {
+          "crypto_retransmit": 0,
+          "crypto_write_pending": 0,
+          "stream_retransmit": 0,
+          "stream_sent_awaiting_ack_or_loss": 0
+        },
+        "tls": {
+          "client_batched_output": 0,
+          "client_handshake_input": 0,
+          "client_input_total": 0,
+          "client_plain_input": 0,
+          "client_raw_input": 0,
+          "client_record_write": 0
+        }
+      },
+      "post_warmup_provider": {
+        "client": {
+          "quic": {
+            "crypto_retransmit": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 31
+            },
+            "crypto_write_pending": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 31
+            },
+            "stream_retransmit": {
+              "changes": 11,
+              "peak_all_owners_bytes": 1250,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 1250,
+              "windows": 31
+            },
+            "stream_sent_awaiting_ack_or_loss": {
+              "changes": 2320,
+              "peak_all_owners_bytes": 31530,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 31530,
+              "windows": 31
+            }
+          },
+          "tls": {
+            "client_batched_output": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 31
+            },
+            "client_handshake_input": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 31
+            },
+            "client_input_total": {
+              "changes": 7147,
+              "peak_all_owners_bytes": 18432,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 18432,
+              "windows": 31
+            },
+            "client_plain_input": {
+              "changes": 5438,
+              "peak_all_owners_bytes": 8237,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 8237,
+              "windows": 31
+            },
+            "client_raw_input": {
+              "changes": 3652,
+              "peak_all_owners_bytes": 18432,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 18432,
+              "windows": 31
+            },
+            "client_record_write": {
+              "changes": 3830,
+              "peak_all_owners_bytes": 16406,
+              "peak_export_live_bytes": 48,
+              "peak_single_owner_bytes": 16406,
+              "windows": 31
+            }
+          }
+        },
+        "server": {
+          "asyncio_ssl": {
+            "browser_bio_input": {
+              "changes": 1472,
+              "peak_all_owners_bytes": 634174,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 360448,
+              "windows": 30
+            },
+            "browser_bio_output": {
+              "changes": 8412,
+              "peak_all_owners_bytes": 8258,
+              "peak_export_live_bytes": 8258,
+              "peak_single_owner_bytes": 8258,
+              "windows": 30
+            },
+            "browser_plain_read_pending": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 30
+            },
+            "browser_plain_write_backlog": {
+              "changes": 7276,
+              "peak_all_owners_bytes": 8236,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 8236,
+              "windows": 30
+            },
+            "browser_selector_write_buffer": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 30
+            },
+            "browser_tls_total": {
+              "changes": 13238,
+              "peak_all_owners_bytes": 634174,
+              "peak_export_live_bytes": 8258,
+              "peak_single_owner_bytes": 360448,
+              "windows": 30
+            },
+            "mcp_bio_input": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 30
+            },
+            "mcp_bio_output": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 30
+            },
+            "mcp_plain_read_pending": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 30
+            },
+            "mcp_plain_write_backlog": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 30
+            },
+            "mcp_selector_write_buffer": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 30
+            },
+            "mcp_tls_total": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 30
+            }
+          },
+          "quic": {
+            "crypto_retransmit": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 31
+            },
+            "crypto_write_pending": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 31
+            },
+            "stream_retransmit": {
+              "changes": 121,
+              "peak_all_owners_bytes": 1413,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 1413,
+              "windows": 31
+            },
+            "stream_sent_awaiting_ack_or_loss": {
+              "changes": 22480,
+              "peak_all_owners_bytes": 24687,
+              "peak_export_live_bytes": 8231,
+              "peak_single_owner_bytes": 16460,
+              "windows": 31
+            }
+          },
+          "tls": {
+            "client_batched_output": {
+              "changes": 1420,
+              "peak_all_owners_bytes": 1364,
+              "peak_export_live_bytes": 12,
+              "peak_single_owner_bytes": 681,
+              "windows": 31
+            },
+            "client_handshake_input": {
+              "changes": 3408,
+              "peak_all_owners_bytes": 2420,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 1210,
+              "windows": 31
+            },
+            "client_input_total": {
+              "changes": 21807,
+              "peak_all_owners_bytes": 41224,
+              "peak_export_live_bytes": 8257,
+              "peak_single_owner_bytes": 9472,
+              "windows": 31
+            },
+            "client_plain_input": {
+              "changes": 13567,
+              "peak_all_owners_bytes": 28848,
+              "peak_export_live_bytes": 2,
+              "peak_single_owner_bytes": 8236,
+              "windows": 31
+            },
+            "client_raw_input": {
+              "changes": 10213,
+              "peak_all_owners_bytes": 24774,
+              "peak_export_live_bytes": 8257,
+              "peak_single_owner_bytes": 9472,
+              "windows": 31
+            },
+            "client_record_write": {
+              "changes": 1656,
+              "peak_all_owners_bytes": 24620,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 16406,
+              "windows": 31
+            },
+            "server_batched_output": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 31
+            },
+            "server_handshake_input": {
+              "changes": 0,
+              "peak_all_owners_bytes": 0,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 0,
+              "windows": 31
+            },
+            "server_input_total": {
+              "changes": 10478,
+              "peak_all_owners_bytes": 40960,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 40960,
+              "windows": 31
+            },
+            "server_plain_input": {
+              "changes": 8898,
+              "peak_all_owners_bytes": 16384,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 16384,
+              "windows": 31
+            },
+            "server_raw_input": {
+              "changes": 3488,
+              "peak_all_owners_bytes": 40960,
+              "peak_export_live_bytes": 0,
+              "peak_single_owner_bytes": 40960,
+              "windows": 31
+            },
+            "server_record_write": {
+              "changes": 3869,
+              "peak_all_owners_bytes": 8259,
+              "peak_export_live_bytes": 8258,
+              "peak_single_owner_bytes": 8259,
+              "windows": 31
+            }
+          }
+        }
+      },
+      "quic_impairment": {
+        "client_to_server": {
+          "datagrams": 4401,
+          "injected_drops": 22,
+          "injected_loss_percent": 0.4998863894569416
+        },
+        "server_to_client": {
+          "datagrams": 15533,
+          "injected_drops": 77,
+          "injected_loss_percent": 0.4957187922487607
+        }
+      },
+      "server_provider": {
+        "asyncio_ssl": {
+          "browser_bio_input": {
+            "changes": 1899,
+            "peak_all_owners_bytes": 676424,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 469124,
+            "windows": 41
+          },
+          "browser_bio_output": {
+            "changes": 11254,
+            "peak_all_owners_bytes": 8258,
+            "peak_export_live_bytes": 8258,
+            "peak_single_owner_bytes": 8258,
+            "windows": 41
+          },
+          "browser_plain_read_pending": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 41
+          },
+          "browser_plain_write_backlog": {
+            "changes": 9796,
+            "peak_all_owners_bytes": 8236,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 8236,
+            "windows": 41
+          },
+          "browser_selector_write_buffer": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 41
+          },
+          "browser_tls_total": {
+            "changes": 17689,
+            "peak_all_owners_bytes": 684681,
+            "peak_export_live_bytes": 8258,
+            "peak_single_owner_bytes": 469124,
+            "windows": 41
+          },
+          "mcp_bio_input": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 41
+          },
+          "mcp_bio_output": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 41
+          },
+          "mcp_plain_read_pending": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 41
+          },
+          "mcp_plain_write_backlog": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 41
+          },
+          "mcp_selector_write_buffer": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 41
+          },
+          "mcp_tls_total": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 41
+          }
+        },
+        "quic": {
+          "crypto_retransmit": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 42
+          },
+          "crypto_write_pending": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 42
+          },
+          "stream_retransmit": {
+            "changes": 166,
+            "peak_all_owners_bytes": 1413,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1413,
+            "windows": 42
+          },
+          "stream_sent_awaiting_ack_or_loss": {
+            "changes": 30279,
+            "peak_all_owners_bytes": 48433,
+            "peak_export_live_bytes": 8231,
+            "peak_single_owner_bytes": 16460,
+            "windows": 42
+          }
+        },
+        "tls": {
+          "client_batched_output": {
+            "changes": 1810,
+            "peak_all_owners_bytes": 1364,
+            "peak_export_live_bytes": 12,
+            "peak_single_owner_bytes": 681,
+            "windows": 42
+          },
+          "client_handshake_input": {
+            "changes": 4344,
+            "peak_all_owners_bytes": 2420,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 1210,
+            "windows": 42
+          },
+          "client_input_total": {
+            "changes": 28881,
+            "peak_all_owners_bytes": 53668,
+            "peak_export_live_bytes": 8257,
+            "peak_single_owner_bytes": 9472,
+            "windows": 42
+          },
+          "client_plain_input": {
+            "changes": 18160,
+            "peak_all_owners_bytes": 41184,
+            "peak_export_live_bytes": 2,
+            "peak_single_owner_bytes": 8236,
+            "windows": 42
+          },
+          "client_raw_input": {
+            "changes": 13456,
+            "peak_all_owners_bytes": 33032,
+            "peak_export_live_bytes": 8257,
+            "peak_single_owner_bytes": 9472,
+            "windows": 42
+          },
+          "client_record_write": {
+            "changes": 2702,
+            "peak_all_owners_bytes": 24620,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 16406,
+            "windows": 42
+          },
+          "server_batched_output": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 42
+          },
+          "server_handshake_input": {
+            "changes": 0,
+            "peak_all_owners_bytes": 0,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 0,
+            "windows": 42
+          },
+          "server_input_total": {
+            "changes": 14209,
+            "peak_all_owners_bytes": 40960,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 40960,
+            "windows": 42
+          },
+          "server_plain_input": {
+            "changes": 12079,
+            "peak_all_owners_bytes": 16384,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 16384,
+            "windows": 42
+          },
+          "server_raw_input": {
+            "changes": 4755,
+            "peak_all_owners_bytes": 40960,
+            "peak_export_live_bytes": 0,
+            "peak_single_owner_bytes": 40960,
+            "windows": 42
+          },
+          "server_record_write": {
+            "changes": 5208,
+            "peak_all_owners_bytes": 8259,
+            "peak_export_live_bytes": 8258,
+            "peak_single_owner_bytes": 8259,
+            "windows": 42
+          }
+        }
+      },
+      "tcp_witness": {
+        "browser_backhaul:engine": {
+          "transmit_queue_bytes": {
+            "peak_one_hop_bytes": 120096,
+            "peak_single_socket_bytes": 8534,
+            "samples": 20,
+            "samples_over_aggregate_limit": 0,
+            "samples_over_per_stream_limit": 0
+          },
+          "transmit_unsent_bytes": {
+            "peak_one_hop_bytes": 115712,
+            "peak_single_socket_bytes": 8257,
+            "samples": 20,
+            "samples_over_aggregate_limit": 0,
+            "samples_over_per_stream_limit": 0
+          }
+        },
+        "managed_app:app": {
+          "transmit_queue_bytes": {
+            "peak_one_hop_bytes": 82350,
+            "peak_single_socket_bytes": 8236,
+            "samples": 22,
+            "samples_over_aggregate_limit": 0,
+            "samples_over_per_stream_limit": 0
+          },
+          "transmit_unsent_bytes": {
+            "peak_one_hop_bytes": 0,
+            "peak_single_socket_bytes": 0,
+            "samples": 22,
+            "samples_over_aggregate_limit": 0,
+            "samples_over_per_stream_limit": 0
+          }
+        }
+      }
+    }
+  },
+  "processes_remaining_after_stop": 0,
+  "raw_file_sha256": {
+    "capacity-h2-provider.jsonl.gz": "030f8e85967122f53f648d367fda77d5d246f6a77f5948a60b295f0f1891efde",
+    "capacity-h2-resources.jsonl.gz": "52b3558710a7b4014244a3a4ec5e8a3f2f0f5472f12fe463ac3ab1ab2d0f9a8e",
+    "capacity-h2.jsonl.gz": "add2c6e4116f6d6a91efdc9c009526f536eb2ade046ba59bd4949eb0b44f5931",
+    "capacity-h3-provider.jsonl.gz": "c2923fac303720ab396926aef6d3fc2449916a45d89c6e871f42a343fd0e0fe3",
+    "capacity-h3-resources.jsonl.gz": "eb0be70c806336c422fb747be3c9400741be1f79348f023384047fc3ecedf5a4",
+    "capacity-h3.jsonl.gz": "4eff1b7777ec3bf28e11fb7ecd7ca12133797b0be3edc73bd89ed91fa39fefb2",
+    "capacity-mixed-provider.jsonl.gz": "0c1b6df85a68fb8b1137dbe98572b28dd6a4b2aef69b18bdf3a97af8908b7bc6",
+    "capacity-mixed-resources.jsonl.gz": "21e9c0fc6ca426b0e60f7044008c55d9859f41989e244664527dba50527c37c3",
+    "capacity-mixed.jsonl.gz": "0c3a2ac95c1ba1ce8d57c0c87763a6b420c57858adb82c0d019ae5537e6004ad",
+    "engine-provider.jsonl.gz": "785dda858a2fbe05975afffae0697105a935e9a4a7f5b520b7a3c518da56082d",
+    "observer-heartbeat.jsonl.gz": "cb7bd144dfe68d8d05e2f754167927bf37fb24652e5daf21a4cab1f632c62a01",
+    "pressure-aggregate-provider.jsonl.gz": "2ff8aa3c8c8f76f5c75012fc1fea3b65f63896a9df1f8c2b3f8136fc1b590177",
+    "pressure-aggregate-resources.jsonl.gz": "26739f2f48412861bade87a5a9825c19494252f7622fee2df46e601c2badae83",
+    "pressure-aggregate.jsonl.gz": "0750d19b64d98558865e06edc9b09a701fe60fc37a18bcdb19b6234b32c121f8",
+    "pressure-h2-provider.jsonl.gz": "e526c39c40a7d1e3aef66d7e83c8f3f58c374a4745851d2140454d6bc0fa98d1",
+    "pressure-h2-resources.jsonl.gz": "af0ca75c2b2ff29390696f12522222baf91989c55b26d795ae9d3f15fa46e5e3",
+    "pressure-h2.jsonl.gz": "c61daa9fd23829996c8eca2d8d84ec15c0522fbbd471bfb9a65d245a6a4f02ca",
+    "pressure-h3-provider.jsonl.gz": "0c663f95cb9a4a7571469a9cc60df95fdd8a0f21908e864e4ad9b24de523ee07",
+    "pressure-h3-resources.jsonl.gz": "6952073cbe8c50c41799573213ed3464026abbe83d4328ed50f63412ede424f3",
+    "pressure-h3.jsonl.gz": "38ab9399f27883fefdcad6476ba8aff44a1ce21af06ede34ee5abb4fef65048b",
+    "run.json": "438fd95a65240a4005ea01c2c00a69841ba3285f6ba462f0f8ff2543e328c865",
+    "sustained-provider.jsonl.gz": "4a0aeadf0b47c49ae96e73da130d5cdf733fc8a1d4464ba7e8bb773581960bdd",
+    "sustained-resources.jsonl.gz": "d415cf0505cf7c6cbea0d71dfecf900aeaabfca78c76c7c04de3559563ba85c3",
+    "sustained.jsonl.gz": "768da8e8bac7161c1227f6ef77ab1798f56776f7c5e5385baf1fa2a9182e057e"
+  }
+}

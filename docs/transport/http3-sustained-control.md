@@ -188,7 +188,9 @@ TLS staging and outgoing QUIC retransmission occupancy under pressure.
 The observed kernel queues show why the edge's 16 MiB reservation and an
 end-to-end payload bound require separate evidence. Both arms also recorded
 unexpected HTTP 502s, so these runs do not establish a performance
-qualification pass.
+qualification pass. The [live-buffer follow-up](http3-live-buffers.md)
+reports the observed TLS staging, QUIC retransmission queues and TCP
+not-yet-sent backlog against the end-to-end byte limits.
 
 ## Reproduce
 

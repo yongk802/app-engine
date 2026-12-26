@@ -409,6 +409,7 @@ def run_lab(
     tls_profile: str = COMPATIBILITY,
     timeout_graceful_shutdown: int = 3,
     mcp_backhaul: MCPBackhaul | None = None,
+    credit_directory: Path | None = None,
 ) -> None:
     """Run the explicitly selected loopback lab from the standalone launcher."""
     from .http3_lab_asgi import authenticated_lab_app, authenticated_mcp_app
@@ -430,10 +431,18 @@ def run_lab(
         mcp_listener = _bind(listeners, mcp_backhaul.port) if mcp_backhaul else None
         listener = _bind(listeners, 0)
         backend_port = listener.getsockname()[1]
-        server = _LabServer(_uvicorn_config(
+        browser_config = _uvicorn_config(
             authenticated_lab_app(app, generation), backend_port, credentials.server_context,
             timeout_graceful_shutdown, lifespan="auto",
-        ))
+        )
+        if credit_directory is not None:
+            from .http3_backpressure import BoundedHTTP, configure_socket
+
+            if tls_profile != HYBRID_REQUIRED:
+                raise ValueError("the credit lab requires the strict TLS profile")
+            configure_socket(listener)
+            browser_config.http = BoundedHTTP
+        server = _LabServer(browser_config)
         mcp = None
         if mcp_backhaul and mcp_context and mcp_listener:
             mcp_config = _uvicorn_config(
@@ -456,6 +465,8 @@ def run_lab(
             "edge_key_pem": edge_key.read_text(encoding="ascii"),
         }
 
+        if credit_directory is not None:
+            bootstrap["credit_directory"] = str(credit_directory)
         if tls_profile == HYBRID_REQUIRED:
             bootstrap["tls_profile"] = tls_profile
 

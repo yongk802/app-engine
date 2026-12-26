@@ -166,6 +166,23 @@ def end_to_end_witness(summaries):
     }
 
 
+def reservation(resources):
+    cost = resources["upload_chunk_bytes"] + resources["response_copy_chunk_bytes"]
+    if "credits" in resources:
+        credits = resources["credits"]
+        cost += 2 * credits["private_window_bytes"] + credits["provider_headroom_bytes"]
+        if cost != credits["exchange_reservation_bytes"]:
+            raise ValueError("inconsistent exchange reservation")
+    per_stream = resources["receive_window_per_stream_bytes"] + cost
+    aggregate = (resources["connections"]["limit"] * resources["receive_window_per_connection_bytes"]
+                 + resources["exchanges"]["limit"] * cost)
+    return {
+        "per_stream_bytes": per_stream,
+        "aggregate_bytes": aggregate,
+        "configured_reservation_within_limits": per_stream <= STREAM_LIMIT and aggregate <= ADAPTER_LIMIT,
+    }
+
+
 def summarize(path):
     run = json.loads((path / "run.json").read_text())
     if run["status"] != "collected":
@@ -176,23 +193,12 @@ def summarize(path):
         if phase in run["provider_phase_windows"]
     )
     summaries = {phase: phase_summary(path, run, phase, providers) for phase in phases}
-    resources = run["edge_resources"]
-    copies = resources["upload_chunk_bytes"] + resources["response_copy_chunk_bytes"]
-    per_stream = resources["receive_window_per_stream_bytes"] + copies
-    aggregate = (
-        resources["connections"]["limit"] * resources["receive_window_per_connection_bytes"]
-        + resources["exchanges"]["limit"] * copies
-    )
     return {
         "frozen_limits": {
             "stream_bytes": STREAM_LIMIT,
             "adapter_bytes": ADAPTER_LIMIT,
         },
-        "edge_reservation": {
-            "per_stream_bytes": per_stream,
-            "aggregate_bytes": aggregate,
-            "configured_reservation_within_limits": per_stream <= STREAM_LIMIT and aggregate <= ADAPTER_LIMIT,
-        },
+        "edge_reservation": reservation(run["edge_resources"]),
         "phases": summaries,
         "end_to_end_witness": end_to_end_witness(summaries),
         "last_server_live_bytes": last_live_bytes(providers),

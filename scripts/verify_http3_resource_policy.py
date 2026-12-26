@@ -8,6 +8,7 @@ import json
 import os
 import platform
 import secrets
+import shlex
 import socket
 import ssl
 import sys
@@ -428,6 +429,29 @@ async def release(auth):
     }
 
 
+def prepare_backpressure(root):
+    """Enroll only the disposable fixture, including every approved startup input."""
+    credits = root / "credits"
+    credits.mkdir(mode=0o700)
+    folder = root / "apps" / managed.APP
+    helpers = (
+        Path(__file__).with_name("http3-buffer-lab") / "credited_app.py",
+        deployment.ROOT / "app_engine" / "http3_backpressure.py",
+    )
+    manifest = folder / "app.json"
+    data = json.loads(manifest.read_text())
+    inputs = data["targets"]["web"]["runtime"]["start"]["inputs"]
+    for helper in helpers:
+        (folder / helper.name).write_bytes(helper.read_bytes())
+        inputs.append(helper.name)
+    write_json(manifest, data)
+    # The managed process gets a clean environment. Do not write bytecode
+    # for imported helpers into the fingerprinted, owner-approved source.
+    command = shlex.join([sys.executable, "-B", "credited_app.py", str(credits)])
+    (folder / "start.sh").write_text(f"#!/bin/sh\nexec {command}\n")
+    return {helper.name: digest(helper) for helper in helpers}
+
+
 async def evaluate(args, report, root):
     state = root / "state"
     public_chain, certificate = deployment.public_browser_identity(
@@ -441,6 +465,8 @@ async def evaluate(args, report, root):
         root, state, browser_cert=public_chain
     )
     managed.seed_fixture(root)
+    if args.backpressure:
+        report["credit_fixture_sha256"] = prepare_backpressure(root)
     if args.execution_capacity_only:
         execution_capacity.provision(root)
     ports = [443, *deployment.free_ports(3)]
@@ -469,6 +495,8 @@ async def evaluate(args, report, root):
         env["APP_ENGINE_PUBLIC_APPS"] = ",".join(
             (managed.APP, *execution_capacity.APPS)
         )
+    if args.backpressure:
+        env["LAB_PRIVATE_CREDITS"] = str(root / "credits")
     nginx_config, _ = deployment.write_nginx(
         root,
         ports,
@@ -561,6 +589,10 @@ async def evaluate(args, report, root):
     if resource_rows:
         managed.require(len(resource_rows) == 1, "expected one edge resource snapshot")
         report["edge_resources"] = resource_rows[0]
+    if args.backpressure:
+        report["remaining_credit_sockets"] = len(list((root / "credits").iterdir()))
+        if not report.get("edge_resources", {}).get("credits"):
+            raise RuntimeError("missing cooperative edge receipt")
     report["processes_remaining_after_stop"] = await asyncio.to_thread(
         processes_remaining, owned
     )
@@ -584,6 +616,8 @@ def main():
         "--socket-memory", action="store_true",
         help="sample Linux socket memory by hop in a separate diagnostic run",
     )
+    parser.add_argument("--backpressure", action="store_true",
+                        help="enroll the cooperative producer and bounded private lab transports")
     parser.add_argument("--live-buffers", action="store_true", help="use the pinned provider-observer Go binaries")
     parser.add_argument("--tcp-unsent", action="store_true", help="record not-yet-sent TCP bytes")
     parser.add_argument("--loss-every", type=int, default=0, help="drop every Nth QUIC datagram per direction")
@@ -593,6 +627,8 @@ def main():
     path.add_argument("--execution-capacity-only", action="store_true")
     args = parser.parse_args()
     isolated(args.hostname)
+    if args.backpressure and not (args.live_buffers and args.tcp_unsent):
+        parser.error("--backpressure requires --live-buffers and --tcp-unsent")
     if args.live_buffers:
         if args.incumbent or args.capacity_only or args.execution_capacity_only:
             parser.error("--live-buffers requires the Go sustained path")

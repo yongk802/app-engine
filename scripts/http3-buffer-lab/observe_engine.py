@@ -112,9 +112,31 @@ def install():
     atexit.register(STAGING.report)
 
 
+def enable_credit_experiment(directory: Path):
+    # Only the networkless verifier composes these overrides. Neither the
+    # public launcher nor an application can opt into them through a header.
+    import httpx
+    from app_engine import http3_lab, runtime
+    from app_engine.http3_backpressure import socket_options
+
+    if (sys.platform != "linux" or {p.name for p in Path("/sys/class/net").iterdir()} != {"lo"}
+            or os.environ.get("APP_ENGINE_PUBLIC_APPS") != "transport-managed"
+            or os.environ.get("APP_ENGINE_TRANSPORT_PROFILE") != "go-lab"
+            or not directory.is_dir() or directory.resolve() != directory
+            or directory.stat().st_mode & 0o777 != 0o700):
+        raise SystemExit("the private credit experiment requires the isolated cooperative lab")
+    http3_lab.run_lab = functools.partial(http3_lab.run_lab, credit_directory=directory)
+    runtime.DefaultAppGateway = functools.partial(
+        runtime.DefaultAppGateway,
+        transport=httpx.AsyncHTTPTransport(trust_env=False, socket_options=socket_options()),
+    )
+
+
 if __name__ == "__main__":
     if sys.version_info[:3] != (3, 15, 2):
         raise SystemExit("the live TLS observer requires the pinned CPython 3.15.2 lab")
     sys.path.insert(0, str(ENG.parent))
     install()
+    if directory := os.environ.get("LAB_PRIVATE_CREDITS"):
+        enable_credit_experiment(Path(directory))
     runpy.run_path(str(ENG), run_name="__main__")

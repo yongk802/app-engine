@@ -211,3 +211,43 @@ async def test_streamed_frames_identical_to_reference_for_chunk_boundaries(flow)
             window.charge(len(part))
             result.append(part)
         assert "".join(result) == "data: " + json.dumps({"index": 2, "payload": "x" * size}) + "\n\n"
+
+
+def test_fixture_opt_in_owns_private_directory_and_approves_both_helpers(tmp_path, monkeypatch):
+    root = LAB.parent
+    monkeypatch.syspath_prepend(str(root))
+    verifier = importlib.import_module("verify_http3_resource_policy")
+    verifier.managed.seed_fixture(tmp_path)
+    folder = tmp_path / "apps" / verifier.managed.APP
+    assert not (folder / "credited_app.py").exists()
+    profile = verifier.prepare_backpressure(tmp_path)
+    assert (tmp_path / "credits").stat().st_mode & 0o777 == 0o700
+    assert len(profile) == 2 and all(len(v) == 64 for v in profile.values())
+    manifest = json.loads((folder / "app.json").read_text())
+    assert set(manifest["targets"]["web"]["runtime"]["start"]["inputs"]) == {
+        "start.sh", "server.py", "credited_app.py", "http3_backpressure.py"}
+    assert " -B credited_app.py" in (folder / "start.sh").read_text()
+    with pytest.raises(FileExistsError):
+        verifier.prepare_backpressure(tmp_path)
+
+
+def test_lab_budget_replaces_old_copies_and_requires_both_directions(monkeypatch):
+    monkeypatch.syspath_prepend(str(LAB.parent))
+    receipt = importlib.import_module("summarize_http3_live_buffers")
+    edge = {
+        "receive_window_per_stream_bytes": 64 << 10,
+        "receive_window_per_connection_bytes": 128 << 10,
+        "upload_chunk_bytes": CHUNK, "response_copy_chunk_bytes": CHUNK,
+        "connections": {"limit": 32}, "exchanges": {"limit": 64},
+        "credits": {"private_window_bytes": 2 * CHUNK, "provider_headroom_bytes": 96 << 10,
+                    "exchange_reservation_bytes": 192 << 10},
+    }
+    budget = receipt.reservation(edge)
+    assert budget["per_stream_bytes"] == 256 * 1024
+    assert budget["aggregate_bytes"] == 16 * 1024**2
+    assert budget["configured_reservation_within_limits"]
+    edge["credits"]["private_window_bytes"] += 1
+    with pytest.raises(ValueError):
+        receipt.reservation(edge)
+    edge["credits"]["exchange_reservation_bytes"] += 2
+    assert not receipt.reservation(edge)["configured_reservation_within_limits"]

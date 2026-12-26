@@ -300,8 +300,11 @@ def provider_coverage(path, run):
 
 
 def coverage_ok(values, duration):
+    # Do not accept a missing interior longer than a full five-second
+    # resource sampling interval, even if the endpoints survived.
     return set(values) == {"tls", "quic", "asyncio_ssl"} and all(
         0 <= item["first_s"] <= 1 and item["last_s"] >= duration - 1 and item["rows"] > 1
+        and 0 < item["max_gap_s"] <= 5
         for item in values.values()
     )
 
@@ -454,11 +457,23 @@ def selected_trial_ok(run, *, full):
     return required <= run["checks"].keys() and all(run["checks"].values())
 
 
-def same_code(runs):
-    return len({
-        (r["edge_sha256"], r["client_sha256"], r["environment"]["declared_vm"]["LAB_REVISION"])
+def same_code(runs, *, rollback=None):
+    if not runs:
+        return False
+    helpers = runs[0].get("credit_fixture_sha256") or {}
+    if set(helpers) != {"credited_app.py", "http3_backpressure.py"} or not all(helpers.values()):
+        return False
+    if any(r.get("credit_fixture_sha256") != helpers for r in runs):
+        return False
+    if rollback is not None:
+        if "credit_fixture_sha256" in rollback:
+            return False
+        runs = [*runs, rollback]
+    builds = {
+        (r["edge_sha256"], r["client_sha256"], r["fixture_sha256"], r["environment"]["declared_vm"]["LAB_REVISION"])
         for r in runs
-    }) == 1
+    }
+    return len(builds) == 1 and all(next(iter(builds)))
 
 
 def control_witness(run):
@@ -533,7 +548,7 @@ def compare(root):
         and chosen["environment"] == baseline["environment"] | {"declared_vm": chosen["environment"]["declared_vm"]}
         and all(chosen["environment"]["declared_vm"][key] == baseline["environment"]["declared_vm"][key]
                 for key in ("LAB_IMAGE", "LAB_GO_VERSION", "LAB_HOST_HARDWARE")),
-        "fixed_build": same_code([chosen, baseline, rollback, *pressure]),
+        "fixed_build": same_code([chosen, baseline, *pressure], rollback=rollback),
         "equal_expiry_observed": baseline["managed_transport_policy"] ==
         {"idle_expiry_s": 5.0, "connect_retries": 0} and all(
             baseline["checks"][key] for key in (

@@ -152,14 +152,21 @@ def test_no_silent_omission_of_control_failures_or_incomplete_drain(proof):
 
 
 def test_same_code_and_full_window_required_for_comparison(proof):
-    receipt = {"edge_sha256": "A", "client_sha256": "B",
+    receipt = {"edge_sha256": "A", "client_sha256": "B", "fixture_sha256": "D",
+               "credit_fixture_sha256": {"credited_app.py": "E", "http3_backpressure.py": "F"},
                "environment": {"declared_vm": {"LAB_REVISION": "C"}},
                "checks": {**dict.fromkeys(proof.BASE_CHECKS, True), "edge_credits": True, "producer_bytes": True, "managed_duplex": True,
                           "no_private_failures": True, "early_expiry": True, "no_refusals": True,
                           "sustained_rss_and_offered_work": True}}
     assert proof.same_code([receipt, receipt])
-    for key in ("client_sha256", "edge_sha256"):
+    for key in ("client_sha256", "edge_sha256", "fixture_sha256"):
         assert not proof.same_code([receipt, {**receipt, key: "different"}])
+    assert not proof.same_code([receipt, {**receipt, "credit_fixture_sha256": {"credited_app.py": "other"}}])
+    plain = {k: v for k, v in receipt.items() if k != "credit_fixture_sha256"}
+    assert not proof.same_code([receipt, plain])
+    assert proof.same_code([receipt, receipt], rollback=plain)
+    assert not proof.same_code([receipt, receipt], rollback={**plain, "fixture_sha256": "other"})
+    assert not proof.same_code([receipt, receipt], rollback=receipt)
     assert proof.selected_trial_ok(receipt, full=True)
     assert not proof.selected_trial_ok(receipt, full=False)
     for key in tuple(receipt["checks"]):
@@ -212,8 +219,12 @@ def test_lab_heartbeat_records_only_numeric_pressure_counters(tmp_path, monkeypa
 
 
 def test_provider_coverage_needs_both_ends_of_each_sustained_trace(proof):
-    values = {name: {"first_s": 0.1, "last_s": 2100.1, "rows": 8300} for name in ("quic", "tls", "asyncio_ssl")}
+    values = {name: {"first_s": 0.1, "last_s": 2100.1, "rows": 8300, "max_gap_s": 0.5}
+              for name in ("quic", "tls", "asyncio_ssl")}
     assert proof.coverage_ok(values, 2100)
+    values["tls"]["max_gap_s"] = 5.01
+    assert not proof.coverage_ok(values, 2100)
+    values["tls"]["max_gap_s"] = 0.5
     values["tls"]["last_s"] = 185.5
     assert not proof.coverage_ok(values, 2100)
     del values["tls"]

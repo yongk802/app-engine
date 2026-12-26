@@ -88,6 +88,29 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 
 	port := listener.Addr().(*net.TCPAddr).Port
 	handler := newBridge(target, cfg.Generation, cfg.Advertise, port, backend)
+	connections := &resourceGate{limit: maxFrontendConnections}
+	defer func() {
+		report := struct {
+			Connections      edgeGateSnapshot `json:"connections"`
+			Exchanges        edgeGateSnapshot `json:"exchanges"`
+			ResponseBuffers  int32            `json:"response_buffers_allocated"`
+			ResponseIdle     int              `json:"response_buffers_idle"`
+			ReceiveWindow    int              `json:"receive_window_per_connection_bytes"`
+			StreamWindow     int              `json:"receive_window_per_stream_bytes"`
+			MaximumStreams   int              `json:"max_request_streams_per_connection"`
+			UploadChunkBytes int              `json:"upload_chunk_bytes"`
+			CopyChunkBytes   int              `json:"response_copy_chunk_bytes"`
+		}{
+			Connections: connections.snapshot(), Exchanges: handler.exchanges.snapshot(),
+			ResponseBuffers: handler.buffers.allocated.Load(), ResponseIdle: len(handler.buffers.idle),
+			ReceiveWindow: connectionReceiveBytes, StreamWindow: streamReceiveBytes,
+			MaximumStreams: maxRequestStreams, UploadChunkBytes: proxyChunkBytes, CopyChunkBytes: proxyChunkBytes,
+		}
+		data, err := json.Marshal(report)
+		if err == nil {
+			fmt.Fprintf(os.Stderr, "app-engine edge resources %s\n", data)
+		}
+	}()
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
 	protocols.SetHTTP2(true)
@@ -100,7 +123,11 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 		IdleTimeout:       idleTimeout,
 		MaxHeaderBytes:    64 * 1024,
 		ErrorLog:          log.New(io.Discard, "", 0),
-		HTTP2:             &http.HTTP2Config{MaxConcurrentStreams: maxExchanges},
+		HTTP2: &http.HTTP2Config{
+			MaxConcurrentStreams: maxRequestStreams, MaxReadFrameSize: 16 << 10,
+			MaxReceiveBufferPerStream:     streamReceiveBytes,
+			MaxReceiveBufferPerConnection: connectionReceiveBytes,
+		},
 	}
 	serveErrors := make(chan error, 2)
 
@@ -111,25 +138,22 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 			return errors.New("UDP listener unavailable")
 		}
 		defer packet.Close()
-		connections := make(chan struct{}, maxExchanges)
 		transport := &quic.Transport{
 			Conn:                packet,
 			VerifySourceAddress: func(net.Addr) bool { return true },
 			ConnContext: func(connection context.Context, _ *quic.ClientInfo) (context.Context, error) {
-				select {
-				case connections <- struct{}{}:
-					context.AfterFunc(connection, func() { <-connections })
-					return connection, nil
-				default:
+				if !connections.acquire() {
 					return nil, errors.New("QUIC connection capacity reached")
 				}
+				context.AfterFunc(connection, connections.release)
+				return connection, nil
 			},
 		}
 		defer transport.Close()
 		h3Listener, err := transport.Listen(http3.ConfigureTLSConfig(cfg.tlsConfig(edgeCert)), &quic.Config{
-			Allow0RTT:          false,
-			MaxIdleTimeout:     idleTimeout,
-			MaxIncomingStreams: maxExchanges,
+			Allow0RTT: false, MaxIdleTimeout: idleTimeout, MaxIncomingStreams: maxRequestStreams,
+			InitialStreamReceiveWindow: streamReceiveBytes, MaxStreamReceiveWindow: streamReceiveBytes,
+			InitialConnectionReceiveWindow: connectionReceiveBytes, MaxConnectionReceiveWindow: connectionReceiveBytes,
 		})
 		if err != nil {
 			return errors.New("QUIC listener unavailable")
@@ -143,7 +167,7 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 		go func() { serveErrors <- h3.ServeListener(h3Listener) }()
 	}
 	go func() {
-		serveErrors <- tcp.ServeTLS(cappedListener{listener, make(chan struct{}, maxExchanges)}, "", "")
+		serveErrors <- tcp.ServeTLS(cappedListener{listener, connections}, "", "")
 	}()
 
 	if err := json.NewEncoder(ready).Encode(readyMessage{
@@ -165,7 +189,7 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 // cappedListener bounds accepted sockets before the TCP TLS handshake.
 type cappedListener struct {
 	net.Listener
-	slots chan struct{}
+	connections *resourceGate
 }
 
 func (l cappedListener) Accept() (net.Conn, error) {
@@ -174,12 +198,10 @@ func (l cappedListener) Accept() (net.Conn, error) {
 		if err != nil {
 			return nil, err
 		}
-		select {
-		case l.slots <- struct{}{}:
-			return &countedConn{Conn: conn, release: func() { <-l.slots }}, nil
-		default:
-			_ = conn.Close()
+		if l.connections.acquire() {
+			return &countedConn{Conn: conn, release: l.connections.release}, nil
 		}
+		_ = conn.Close()
 	}
 }
 

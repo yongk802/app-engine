@@ -18,6 +18,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 import benchmark_managed_transport as managed
+import http3_execution_capacity as execution_capacity
 import httpx
 import verify_http3_deployment_tls as deployment
 from summarize_http3_resource_policy import CAPACITY_MODES, capacity, read_jsonl
@@ -81,20 +82,42 @@ def processes_remaining(pids):
     return sum(Path(f"/proc/{pid}").exists() for pid in pids)
 
 
-def process_sample(pid):
+def tcp_queues():
+    queues = {}
+    for table in ("tcp", "tcp6"):
+        for line in Path("/proc/net", table).read_text().splitlines()[1:]:
+            fields = line.split()
+            if fields[9] != "0":
+                tx, rx = fields[4].split(":")
+                queues[fields[9]] = (int(tx, 16), int(rx, 16))
+    return queues
+
+
+def process_sample(pid, queues):
     base = Path(f"/proc/{pid}")
     stat = (base / "stat").read_text().rsplit(")", 1)[1].split()
     descriptors = list((base / "fd").iterdir())
     sockets = 0
+    socket_inodes = set()
     for descriptor in descriptors:
         try:
-            sockets += os.readlink(descriptor).startswith("socket:[")
+            target = os.readlink(descriptor)
+            if target.startswith("socket:["):
+                sockets += 1
+                socket_inodes.add(target[8:-1])
         except FileNotFoundError:
             pass  # The process closed this descriptor while it was sampled.
         except PermissionError:
             sockets = None  # The unprivileged Nginx worker's symlinks are protected.
             break
+    visible_queues = [queues[inode] for inode in socket_inodes if inode in queues]
     return {
+        "tcp_tx_queue_bytes": sum(tx for tx, _ in visible_queues)
+        if sockets is not None
+        else None,
+        "tcp_rx_queue_bytes": sum(rx for _, rx in visible_queues)
+        if sockets is not None
+        else None,
         "cpu_ticks": int(stat[11]) + int(stat[12]),
         "threads": int(stat[17]),
         "rss_bytes": int(stat[21]) * os.sysconf("SC_PAGE_SIZE"),
@@ -253,8 +276,9 @@ async def load(args, auth, pids, *, mode):
             waiter = asyncio.create_task(process.wait())
             while True:
                 elapsed = time.monotonic() - started
+                queues = tcp_queues()
                 sample = {
-                    role: [process_sample(pid) for pid in ids]
+                    role: [process_sample(pid, queues) for pid in ids]
                     for role, ids in pids.items()
                 }
                 samples.write(
@@ -372,6 +396,8 @@ async def evaluate(args, report, root):
         root, state, browser_cert=public_chain
     )
     managed.seed_fixture(root)
+    if args.execution_capacity_only:
+        execution_capacity.provision(root)
     ports = [443, *deployment.free_ports(3)]
     env = deployment.engine_env(
         root,
@@ -394,6 +420,10 @@ async def evaluate(args, report, root):
             "PYTHONUNBUFFERED": "1",
         }
     )
+    if args.execution_capacity_only:
+        env["APP_ENGINE_PUBLIC_APPS"] = ",".join(
+            (managed.APP, *execution_capacity.APPS)
+        )
     nginx_config, _ = deployment.write_nginx(
         root,
         ports,
@@ -451,13 +481,30 @@ async def evaluate(args, report, root):
         )
         report["elapsed"] = {}
         try:
-            passed = await verify_capacity(args, auth, pids, report)
-            if passed and not args.capacity_only:
+            if args.execution_capacity_only:
+                proof = report["execution_capacity"] = {}
+                await execution_capacity.verify(auth["harness"], proof)
+                report["capacity_verdicts"] = {}
+            else:
+                passed = await verify_capacity(args, auth, pids, report)
+            if not args.execution_capacity_only and passed and not args.capacity_only:
+                for mode in ("pressure-h2", "pressure-h3"):
+                    report["elapsed"][mode] = await load(args, auth, pids, mode=mode)
                 report["elapsed"]["sustained"] = await load(
                     args, auth, pids, mode="sustained"
                 )
         finally:
             report["release"] = await release(auth)
+    # The child writes only fixed numeric resource metrics, once on exit.
+    prefix = "app-engine edge resources "
+    resource_rows = [
+        json.loads(line.removeprefix(prefix))
+        for line in (root / "engine.log").read_text().splitlines()
+        if line.startswith(prefix)
+    ]
+    if resource_rows:
+        managed.require(len(resource_rows) == 1, "expected one edge resource snapshot")
+        report["edge_resources"] = resource_rows[0]
     report["processes_remaining_after_stop"] = await asyncio.to_thread(
         processes_remaining, owned
     )
@@ -477,7 +524,9 @@ def main():
     parser.add_argument("--warmup", type=int, default=300)
     parser.add_argument("--measure", type=int, default=1800)
     parser.add_argument("--sample", type=float, default=5)
-    parser.add_argument("--capacity-only", action="store_true")
+    path = parser.add_mutually_exclusive_group()
+    path.add_argument("--capacity-only", action="store_true")
+    path.add_argument("--execution-capacity-only", action="store_true")
     args = parser.parse_args()
     isolated(args.hostname)
     if not (

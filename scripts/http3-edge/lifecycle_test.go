@@ -27,6 +27,11 @@ import (
 
 func tlsFixture(t *testing.T, clientAuth tls.ClientAuthType, backendStatus int, groups ...tls.CurveID) (config, *url.URL, *tls.Config) {
 	t.Helper()
+	return tlsFixtureWithHandler(t, clientAuth, backendStatus, nil, groups...)
+}
+
+func tlsFixtureWithHandler(t *testing.T, clientAuth tls.ClientAuthType, backendStatus int, handler http.Handler, groups ...tls.CurveID) (config, *url.URL, *tls.Config) {
+	t.Helper()
 	pub, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -52,6 +57,10 @@ func tlsFixture(t *testing.T, clientAuth tls.ClientAuthType, backendStatus int, 
 	backend := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get(contextHeader) == "" || r.TLS.Version != tls.VersionTLS13 {
 			http.Error(w, "unexpected backhaul", http.StatusBadRequest)
+			return
+		}
+		if handler != nil && r.URL.Path != "/api/engine" {
+			handler.ServeHTTP(w, r)
 			return
 		}
 		response := "verified bridge"

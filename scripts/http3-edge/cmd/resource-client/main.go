@@ -23,13 +23,14 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/quic-go/quic-go"
 	"github.com/quic-go/quic-go/http3"
 )
 
 type lane struct {
 	Name, Cookie, Path, AlternatePath string
 	Protocol                          int
-	client                            *http.Client
+	client, alternateClient           *http.Client
 }
 
 type config struct {
@@ -261,7 +262,7 @@ func (r *run) schedule(l lane, duration, interval time.Duration, op string, maxP
 
 // Keep the signed identity and lease while selecting a client transport.
 func (l lane) via(transport lane) lane {
-	l.Protocol, l.client = transport.Protocol, transport.client
+	l.Protocol, l.client, l.alternateClient = transport.Protocol, transport.client, transport.alternateClient
 	return l
 }
 
@@ -290,12 +291,18 @@ func (r *run) capacity(subject, other lane, mixed bool) {
 	// Use a separate managed lease owned by the same signed identity.
 	extra := subject
 	extra.Path = subject.AlternatePath
+	// Use a new connection so a full stream window cannot queue the
+	// identity probe before it reaches the managed admission policy.
+	extra.client = subject.alternateClient
 	r.perform(context.Background(), extra, "capacity_extra", nil)
 	if mixed {
-		r.perform(context.Background(), extra.via(other), "capacity_extra", nil)
+		extraTCP := extra.via(other)
+		extraTCP.client = other.alternateClient
+		r.perform(context.Background(), extraTCP, "capacity_extra", nil)
 	}
-	// The other identity uses the very same client connection as the subject.
-	r.perform(context.Background(), other.via(subject), "capacity_other", nil)
+	allowed := other.via(subject)
+	allowed.client = subject.alternateClient
+	r.perform(context.Background(), allowed, "capacity_other", nil)
 	group.Wait()
 	r.perform(context.Background(), extra, "capacity_recovery", nil)
 }
@@ -308,6 +315,36 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+func newClient(protocol int, slow bool) (*http.Client, func()) {
+	tlsConfig := &tls.Config{
+		MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13,
+		CurvePreferences: []tls.CurveID{tls.X25519MLKEM768},
+	}
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
+	if protocol == 3 {
+		transport := &http3.Transport{TLSClientConfig: tlsConfig, DisableCompression: true}
+		if slow {
+			transport.QUICConfig = &quic.Config{
+				InitialStreamReceiveWindow: 32 << 10, MaxStreamReceiveWindow: 32 << 10,
+				InitialConnectionReceiveWindow: 256 << 10, MaxConnectionReceiveWindow: 256 << 10,
+			}
+		}
+		client.Transport = transport
+		return client, func() { _ = transport.Close() }
+	}
+	transport := &http.Transport{TLSClientConfig: tlsConfig, ForceAttemptHTTP2: true,
+		MaxConnsPerHost: 1, MaxIdleConnsPerHost: 1, DisableCompression: true,
+		HTTP2: &http.HTTP2Config{StrictMaxConcurrentRequests: true}}
+	if slow {
+		transport.HTTP2.MaxReceiveBufferPerStream = 32 << 10
+		transport.HTTP2.MaxReceiveBufferPerConnection = 256 << 10
+	}
+	client.Transport = transport
+	return client, transport.CloseIdleConnections
 }
 
 func execute(mode string, duration time.Duration) error {
@@ -339,23 +376,15 @@ func execute(mode string, duration time.Duration) error {
 			l.Cookie == "" || !sessionPath.MatchString(l.Path) {
 			return errors.New("invalid authenticated lane")
 		}
-		if mode != "sustained" && (!sessionPath.MatchString(l.AlternatePath) || l.AlternatePath == l.Path) {
+		if strings.HasPrefix(mode, "capacity-") && (!sessionPath.MatchString(l.AlternatePath) || l.AlternatePath == l.Path) {
 			return errors.New("capacity requires a distinct lease for each signed identity")
 		}
-		tlsConfig := &tls.Config{
-			MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13,
-			CurvePreferences: []tls.CurveID{tls.X25519MLKEM768},
-		}
-		l.client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-		if l.Protocol == 3 {
-			transport := &http3.Transport{TLSClientConfig: tlsConfig, DisableCompression: true}
-			defer transport.Close()
-			l.client.Transport = transport
-		} else {
-			transport := &http.Transport{TLSClientConfig: tlsConfig, ForceAttemptHTTP2: true,
-				MaxConnsPerHost: 1, MaxIdleConnsPerHost: 1, DisableCompression: true}
-			defer transport.CloseIdleConnections()
-			l.client.Transport = transport
+		var closeClient func()
+		l.client, closeClient = newClient(l.Protocol, strings.HasPrefix(mode, "pressure-"))
+		defer closeClient()
+		if strings.HasPrefix(mode, "capacity-") {
+			l.alternateClient, closeClient = newClient(l.Protocol, false)
+			defer closeClient()
 		}
 	}
 	r := run{origin: cfg.Origin, start: time.Now(), out: json.NewEncoder(os.Stdout)}
@@ -375,6 +404,10 @@ func execute(mode string, duration time.Duration) error {
 		r.capacity(cfg.Lanes[1], cfg.Lanes[0], false)
 	case "capacity-mixed":
 		r.capacity(cfg.Lanes[0], cfg.Lanes[1], true)
+	case "pressure-h3":
+		return r.pressure(cfg.Lanes[0])
+	case "pressure-h2":
+		return r.pressure(cfg.Lanes[1])
 	default:
 		return errors.New("invalid lab mode")
 	}

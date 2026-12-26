@@ -20,7 +20,6 @@ import (
 const (
 	contextHeader         = "X-App-Engine-Lab-Context"
 	altSvcHeader          = "Alt-Svc"
-	maxExchanges          = 128
 	maxBackendSockets     = 128
 	maxIdleBackendSockets = 32
 )
@@ -34,13 +33,22 @@ type bridgeContext struct {
 	ClientIP   string `json:"client_ip"`
 }
 
-func newBridge(target *url.URL, generation string, advertise bool, port int, transport http.RoundTripper) http.Handler {
+type bridgeHandler struct {
+	http.Handler
+	exchanges *resourceGate
+	buffers   *proxyBuffers
+}
+
+func newBridge(target *url.URL, generation string, advertise bool, port int, transport http.RoundTripper) *bridgeHandler {
 	var altSvc string
 	if advertise {
 		altSvc = fmt.Sprintf("h3=\":%d\"; ma=60", port)
 	}
+	exchanges := &resourceGate{limit: maxExchanges}
+	buffers := &proxyBuffers{idle: make(chan []byte, maxExchanges)}
 	proxy := &httputil.ReverseProxy{
 		Transport:     transport,
+		BufferPool:    buffers,
 		FlushInterval: -1,
 		ErrorLog:      log.New(io.Discard, "", 0),
 		Rewrite: func(req *httputil.ProxyRequest) {
@@ -75,8 +83,7 @@ func newBridge(target *url.URL, generation string, advertise bool, port int, tra
 		},
 	}
 
-	slots := make(chan struct{}, maxExchanges)
-	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+	handler := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.Method == http.MethodConnect || req.Header.Get("Upgrade") != "" {
 			http.Error(w, "protocol upgrade unavailable", http.StatusNotImplemented)
 			return
@@ -86,19 +93,21 @@ func newBridge(target *url.URL, generation string, advertise bool, port int, tra
 			http.Error(w, "invalid request metadata", http.StatusBadRequest)
 			return
 		}
-		select {
-		case slots <- struct{}{}:
-			defer func() { <-slots }()
-		default:
+		if !exchanges.acquire() {
 			http.Error(w, "edge busy", http.StatusServiceUnavailable)
 			return
 		}
+		defer exchanges.release()
 		if req.ProtoMajor == 1 && req.Body != nil && req.Body != http.NoBody {
 			// Send early application responses before discarding unread body bytes.
 			_ = http.NewResponseController(w).EnableFullDuplex()
 		}
+		if req.Body != nil && req.Body != http.NoBody {
+			req.Body = chunkedRequestBody{req.Body}
+		}
 		proxy.ServeHTTP(edgeResponse{ResponseWriter: w}, req)
 	})
+	return &bridgeHandler{Handler: handler, exchanges: exchanges, buffers: buffers}
 }
 
 func encodeBridgeContext(generation, authority, clientIP string) string {

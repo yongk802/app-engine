@@ -331,6 +331,34 @@ def summarize(path):
             result["environment"]["clock_ticks_per_second"],
         )
         modes = ["sustained", *modes]
+    pressure_modes = [
+        mode
+        for mode in ("pressure-h2", "pressure-h3")
+        if observation_path(path / f"{mode}.jsonl").exists()
+    ]
+    if pressure_modes:
+        result["pressure"] = {}
+        for mode in pressure_modes:
+            records = read_jsonl(path / f"{mode}.jsonl")
+            samples = read_jsonl(path / f"{mode}-resources.jsonl")
+            peaks = {}
+            for role in ("edge", "engine", "app"):
+                peaks[role] = {
+                    key: max(
+                        (
+                            row["roles"][role][0][key]
+                            for row in samples
+                            if row["roles"][role][0].get(key) is not None
+                        ),
+                        default=None,
+                    )
+                    for key in ("tcp_tx_queue_bytes", "tcp_rx_queue_bytes")
+                }
+            result["pressure"][mode] = {
+                "observations": records,
+                "tcp_queue_peak_by_role": peaks,
+            }
+        modes.extend(pressure_modes)
     observations = tuple(
         f"{mode}{suffix}.jsonl" for mode in modes for suffix in ("", "-resources")
     )

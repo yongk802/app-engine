@@ -1,0 +1,155 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"time"
+)
+
+type producerProbe struct {
+	State      string `json:"state"`
+	EventCount int    `json:"event_count"`
+}
+
+func (r *run) pressureRequest(ctx context.Context, l lane, method, suffix string, body io.Reader) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, method, r.origin+l.Path+suffix, body)
+	if err != nil {
+		return nil, errors.New("could not build pressure request")
+	}
+	req.AddCookie(&http.Cookie{Name: "app_engine_session", Value: l.Cookie})
+	req.Header.Set("Accept-Encoding", "identity")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/octet-stream")
+	}
+	response, err := l.client.Do(req)
+	if err != nil {
+		return nil, errors.New("pressure request transport failure")
+	}
+	if response.StatusCode != 200 || response.ProtoMajor != l.Protocol || response.TLS == nil ||
+		response.TLS.Version != tls.VersionTLS13 || response.TLS.CurveID != tls.X25519MLKEM768 ||
+		len(response.TLS.VerifiedChains) == 0 {
+		response.Body.Close()
+		return nil, fmt.Errorf("pressure request returned status %d over protocol %d",
+			response.StatusCode, response.ProtoMajor)
+	}
+	return response, nil
+}
+
+func (r *run) readProducerProbe(ctx context.Context, l lane, name string) (producerProbe, error) {
+	var probe producerProbe
+	response, err := r.pressureRequest(ctx, l, http.MethodGet, "probe/"+name, nil)
+	if err != nil {
+		return probe, err
+	}
+	defer response.Body.Close()
+	if json.NewDecoder(io.LimitReader(response.Body, 1024)).Decode(&probe) != nil {
+		return probe, errors.New("could not read producer probe")
+	}
+	return probe, nil
+}
+
+func (r *run) pressure(l lane) (result error) {
+	ctx, stop := context.WithTimeout(context.Background(), 15*time.Second)
+	defer stop()
+	streamCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	name := "resource-pressure-" + l.Name
+	response, err := r.pressureRequest(streamCtx, l, http.MethodGet,
+		"events?count=200&interval_ms=0&event_bytes=65536&probe="+name, nil)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	sample := make([]byte, 4096)
+	if _, err := io.ReadFull(response.Body, sample); err != nil ||
+		!bytes.HasPrefix(sample, []byte("data: ")) {
+		return errors.New("fast producer did not return a valid first event")
+	}
+
+	// The client consumes no more download bytes. Poll on a sibling
+	// stream to verify front-to-back flow control with an active peer.
+	time.Sleep(350 * time.Millisecond)
+	first, err := r.readProducerProbe(ctx, l, name)
+	if err != nil {
+		return err
+	}
+	time.Sleep(300 * time.Millisecond)
+	last, err := r.readProducerProbe(ctx, l, name)
+	if err != nil {
+		return err
+	}
+	stats := pressureObservation{
+		Protocol: l.Protocol, OfferedEvents: 200, EventBytes: 65536,
+		ReadBytes: len(sample), ProducerFirst: first, ProducerLast: last,
+		ObservedPauseMS: 300,
+	}
+	defer func() {
+		if err := r.out.Encode(stats); err != nil && result == nil {
+			result = errors.New("could not save pressure observation")
+		}
+	}()
+	if first.State != "streaming" || last.State != "streaming" ||
+		last.EventCount >= stats.OfferedEvents || last.EventCount-first.EventCount > 1 {
+		return errors.New("slow consumer did not bound producer progress")
+	}
+	cancellation := time.Now()
+	cancel()
+	_ = response.Body.Close()
+	pollCtx, stopPolling := context.WithTimeout(ctx, 2*time.Second)
+	defer stopPolling()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		probe, err := r.readProducerProbe(pollCtx, l, name)
+		if err == nil && probe.State == "cancelled" {
+			stats.CancelObservedMS = float64(time.Since(cancellation).Microseconds()) / 1000
+			stats.AfterCancel = probe
+			break
+		}
+		select {
+		case <-ticker.C:
+		case <-pollCtx.Done():
+			return errors.New("upstream did not observe cancellation within the pressure deadline")
+		}
+	}
+
+	upload := bytes.Repeat([]byte{0xa5}, 6<<20)
+	payloadHash := fmt.Sprintf("%x", sha256.Sum256(upload))
+	uploadResponse, err := r.pressureRequest(ctx, l, http.MethodPost, "upload", bytes.NewReader(upload))
+	if err != nil {
+		return err
+	}
+	defer uploadResponse.Body.Close()
+	var receipt struct {
+		Bytes  int
+		SHA256 string
+	}
+	if json.NewDecoder(io.LimitReader(uploadResponse.Body, 4096)).Decode(&receipt) != nil ||
+		receipt.Bytes != len(upload) || receipt.SHA256 != payloadHash {
+		return errors.New("large upload receipt failed integrity check")
+	}
+	stats.VerifiedUploadBytes = receipt.Bytes
+	stats.Outcome = "ok"
+	return nil
+}
+
+type pressureObservation struct {
+	Protocol            int           `json:"protocol"`
+	OfferedEvents       int           `json:"offered_events"`
+	EventBytes          int           `json:"event_bytes"`
+	ReadBytes           int           `json:"client_download_bytes_read"`
+	ProducerFirst       producerProbe `json:"producer_first"`
+	ProducerLast        producerProbe `json:"producer_last"`
+	ObservedPauseMS     int           `json:"producer_check_interval_ms"`
+	CancelObservedMS    float64       `json:"cancel_observed_ms,omitempty"`
+	AfterCancel         producerProbe `json:"producer_after_cancel"`
+	VerifiedUploadBytes int           `json:"verified_upload_bytes,omitempty"`
+	Outcome             string        `json:"outcome,omitempty"`
+}

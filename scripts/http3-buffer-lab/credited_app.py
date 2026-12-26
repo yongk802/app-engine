@@ -4,6 +4,7 @@ A private per-exchange socket carries only cumulative byte counts, in units
 of one complete slice. HTTP payload still traverses both original hops.
 """
 import asyncio
+import hashlib
 import os
 import re
 import struct
@@ -166,11 +167,39 @@ class CreditedApp:
 
         try:
             headers = [(k, v) for k, v in scope["headers"] if k.lower() != HEADER]
-            await self.app({**scope, "headers": headers, "lab.event_parts": parts},
-                           upload.receive, forward)
+            await self.app({**scope, "headers": headers, "lab.event_parts": parts,
+                            "lab.credit_reader": reader}, upload.receive, forward)
             await window.finish()
         finally:
             writer.close()
+
+
+class UploadHold:
+    """Pause the application consumer without reading ahead of cancellation."""
+
+    def __init__(self):
+        self.release = asyncio.Event()
+        self.state = "waiting"
+
+    async def wait(self, reader: asyncio.StreamReader) -> bool:
+        ready = asyncio.create_task(self.release.wait())
+        lost = asyncio.create_task(reader.read(1))
+        try:
+            done, _ = await asyncio.wait((ready, lost), timeout=6, return_when=asyncio.FIRST_COMPLETED)
+            if lost in done:
+                if lost.result():
+                    raise CreditError("premature response acknowledgement")
+                return False
+            if ready not in done:
+                raise CreditError("upload never resumed")
+            self.state = "resumed"
+            return True
+        finally:
+            if self.state != "resumed":
+                self.state = "cancelled"
+            for task in (ready, lost):
+                task.cancel()
+            await asyncio.gather(ready, lost, return_exceptions=True)
 
 
 def serve(directory: Path):
@@ -178,8 +207,36 @@ def serve(directory: Path):
 
     import server
     import uvicorn
-    from fastapi import HTTPException
+    from fastapi import HTTPException, Request, Response
     from http3_backpressure import BoundedHTTP, configure_socket
+
+    holds: dict[str, UploadHold] = {}
+
+    @server.app.post("/held-upload/{token}")
+    async def held_upload(token: str, request: Request):
+        if token in holds or len(holds) >= 8 or not re.fullmatch(r"[a-z0-9-]{1,32}", token):
+            raise HTTPException(409)
+        gate = holds[token] = UploadHold()
+        digest = hashlib.sha256()
+        size = 0
+        async for chunk in request.stream():
+            if not size and not await gate.wait(request.scope["lab.credit_reader"]):
+                return Response(status_code=499)
+            digest.update(chunk)
+            size += len(chunk)
+        gate.state = "completed"
+        return {"bytes": size, "sha256": digest.hexdigest()}
+
+    @server.app.get("/held-upload/{token}")
+    async def inspect_hold(token: str):
+        return {"state": holds[token].state if token in holds else "pending"}
+
+    @server.app.post("/resume-upload/{token}")
+    async def resume_upload(token: str):
+        if token not in holds or holds[token].state != "waiting":
+            raise HTTPException(409)
+        holds[token].release.set()
+        return {"ok": True}
 
     @server.app.get("/window/{token}")
     async def window(token: str):

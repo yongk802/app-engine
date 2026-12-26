@@ -189,7 +189,7 @@ def summarize(path):
         raise ValueError("the provider lab did not complete")
     providers = load_prefixed(path, "engine-provider")
     phases = tuple(
-        phase for phase in ("pressure-h2", "pressure-h3", "pressure-aggregate", "sustained")
+        phase for phase in ("pressure-h2", "pressure-h3", "pressure-aggregate", "pressure-duplex", "sustained")
         if phase in run["provider_phase_windows"]
     )
     summaries = {phase: phase_summary(path, run, phase, providers) for phase in phases}

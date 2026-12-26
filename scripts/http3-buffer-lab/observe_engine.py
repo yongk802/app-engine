@@ -116,6 +116,7 @@ def enable_credit_experiment(directory: Path):
     # Only the networkless verifier composes these overrides. Neither the
     # public launcher nor an application can opt into them through a header.
     import httpx
+
     from app_engine import http3_lab, runtime
     from app_engine.http3_backpressure import socket_options
 

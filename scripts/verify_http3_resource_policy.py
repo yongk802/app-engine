@@ -259,6 +259,8 @@ async def pressure_and_sustained(args, auth, pids, report, hops):
         modes.append("pressure-h3")
     if args.live_buffers:
         modes.append("pressure-aggregate")
+    if args.backpressure:
+        modes.append("pressure-duplex")
     modes.append("sustained")
     for mode in modes:
         report["elapsed"][mode] = await load(args, auth, pids, mode=mode, hops=hops)
@@ -279,7 +281,7 @@ def save_provider_rows(lines, destination):
 
 async def load(args, auth, pids, *, mode, hops=None):
     flags = ("-incumbent",) if args.incumbent else ()
-    if args.loss_every and mode in ("sustained", "pressure-h3", "pressure-aggregate"):
+    if args.loss_every and mode in ("sustained", "pressure-h3", "pressure-aggregate", "pressure-duplex"):
         flags += ("-loss-every", str(args.loss_every))
     duration = args.warmup + args.measure if mode == "sustained" else 28
     started = time.monotonic()

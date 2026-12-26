@@ -355,7 +355,7 @@ func newClient(protocol int, slow bool, loss *labDatagrams) (*http.Client, func(
 func execute(mode string, duration time.Duration, incumbent bool, lossEvery uint64) error {
 	var loss *labDatagrams
 	if lossEvery != 0 {
-		if lossEvery < 200 || incumbent || (mode != "sustained" && mode != "pressure-h3" && mode != "pressure-aggregate") {
+		if lossEvery < 200 || incumbent || (mode != "sustained" && mode != "pressure-h3" && mode != "pressure-aggregate" && mode != "pressure-duplex") {
 			return errors.New("invalid isolated QUIC impairment")
 		}
 		loss = &labDatagrams{every: lossEvery}
@@ -420,6 +420,8 @@ func execute(mode string, duration time.Duration, incumbent bool, lossEvery uint
 		r.capacity(cfg.Lanes[1], cfg.Lanes[0], false)
 	case "capacity-mixed":
 		r.capacity(cfg.Lanes[0], cfg.Lanes[1], true)
+	case "pressure-duplex":
+		return r.duplexPressure(cfg.Lanes)
 	case "pressure-aggregate":
 		return r.aggregatePressure(cfg.Lanes)
 	case "pressure-h3":

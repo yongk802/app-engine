@@ -251,3 +251,29 @@ def test_lab_budget_replaces_old_copies_and_requires_both_directions(monkeypatch
         receipt.reservation(edge)
     edge["credits"]["exchange_reservation_bytes"] += 2
     assert not receipt.reservation(edge)["configured_reservation_within_limits"]
+
+
+@pytest.mark.asyncio
+async def test_stalled_upload_receiver_can_be_released_or_cancelled(flow):
+    for cancel in (False, True):
+        reader = asyncio.StreamReader()
+        gate = flow.UploadHold()
+        waiter = asyncio.create_task(gate.wait(reader))
+        await asyncio.sleep(0)
+        assert not waiter.done()
+        if cancel:
+            reader.feed_eof()
+        else:
+            gate.release.set()
+        assert await asyncio.wait_for(waiter, 1) is (not cancel)
+        assert gate.state == ("cancelled" if cancel else "resumed")
+
+
+@pytest.mark.asyncio
+async def test_a_spurious_credit_does_not_release_a_stalled_upload(flow):
+    reader = asyncio.StreamReader()
+    gate = flow.UploadHold()
+    reader.feed_data(b"x")
+    with pytest.raises(flow.CreditError):
+        await gate.wait(reader)
+    assert gate.state == "cancelled"

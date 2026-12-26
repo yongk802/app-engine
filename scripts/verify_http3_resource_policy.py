@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 
 import benchmark_managed_transport as managed
 import http3_execution_capacity as execution_capacity
+import http3_socket_memory
 import httpx
 import verify_http3_deployment_tls as deployment
 from summarize_http3_resource_policy import CAPACITY_MODES, capacity, read_jsonl
@@ -251,7 +252,7 @@ async def authorize(stack, origin, env, lanes_by_identity):
     }
 
 
-async def load(args, auth, pids, *, mode):
+async def load(args, auth, pids, *, mode, hops=None):
     flags = ("-incumbent",) if args.incumbent else ()
     duration = args.warmup + args.measure if mode == "sustained" else 28
     started = time.monotonic()
@@ -282,9 +283,12 @@ async def load(args, auth, pids, *, mode):
                     role: [process_sample(pid, queues) for pid in ids]
                     for role, ids in pids.items()
                 }
-                samples.write(
-                    json.dumps({"elapsed_s": elapsed, "roles": sample}) + "\n"
-                )
+                row = {"elapsed_s": elapsed, "roles": sample}
+                if hops is not None:
+                    row["socket_memory"] = await asyncio.to_thread(
+                        http3_socket_memory.snapshot, hops, incumbent=args.incumbent
+                    )
+                samples.write(json.dumps(row) + "\n")
                 if process.returncode is not None:
                     break
                 if elapsed > duration + 30:
@@ -298,9 +302,11 @@ async def load(args, auth, pids, *, mode):
                         flush=True,
                     )
                     next_progress += 60
-                await asyncio.wait(
-                    {waiter}, timeout=args.sample if mode == "sustained" else 0.25
-                )
+                if mode == "sustained":
+                    interval = args.sample
+                else:
+                    interval = 0.025 if hops is not None else 0.25
+                await asyncio.wait({waiter}, timeout=interval)
             if process.returncode:
                 raise RuntimeError(
                     f"{mode} client exited with status {process.returncode}"
@@ -487,19 +493,29 @@ async def evaluate(args, report, root):
             flush=True,
         )
         report["elapsed"] = {}
+        hops = None
         try:
+            if args.socket_memory:
+                hops = http3_socket_memory.socket_hops(
+                    ports, pids, incumbent=args.incumbent
+                )
+                report["socket_memory_observer"] = deployment.command("ss", "-V")
             if args.execution_capacity_only:
                 proof = report["execution_capacity"] = {}
                 await execution_capacity.verify(auth["harness"], proof)
                 report["capacity_verdicts"] = {}
             elif args.incumbent:
                 for mode in ("pressure-h2", "sustained"):
-                    report["elapsed"][mode] = await load(args, auth, pids, mode=mode)
+                    report["elapsed"][mode] = await load(
+                        args, auth, pids, mode=mode, hops=hops
+                    )
             elif await verify_capacity(args, auth, pids, report) and not args.capacity_only:
                 for mode in ("pressure-h2", "pressure-h3"):
-                    report["elapsed"][mode] = await load(args, auth, pids, mode=mode)
+                    report["elapsed"][mode] = await load(
+                        args, auth, pids, mode=mode, hops=hops
+                    )
                 report["elapsed"]["sustained"] = await load(
-                    args, auth, pids, mode="sustained"
+                    args, auth, pids, mode="sustained", hops=hops
                 )
         finally:
             report["release"] = await release(auth)
@@ -532,6 +548,10 @@ def main():
     parser.add_argument("--warmup", type=int, default=300)
     parser.add_argument("--measure", type=int, default=1800)
     parser.add_argument("--sample", type=float, default=5)
+    parser.add_argument(
+        "--socket-memory", action="store_true",
+        help="sample Linux socket memory by hop in a separate diagnostic run",
+    )
     path = parser.add_mutually_exclusive_group()
     path.add_argument("--incumbent", action="store_true")
     path.add_argument("--capacity-only", action="store_true")

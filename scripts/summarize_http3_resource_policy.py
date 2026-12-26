@@ -11,6 +11,8 @@ from itertools import pairwise
 from pathlib import Path
 from statistics import median
 
+import http3_socket_memory
+
 CAPACITY_MODES = ("capacity-h3", "capacity-h2", "capacity-mixed")
 
 
@@ -324,12 +326,15 @@ def summarize(path):
         mode: capacity(read_jsonl(path / f"{mode}.jsonl"), mode) for mode in modes
     }
     if sustained:
+        samples = read_jsonl(path / "sustained-resources.jsonl")
         result["resources"] = resources(
-            read_jsonl(path / "sustained-resources.jsonl"),
-            start,
-            end,
-            result["environment"]["clock_ticks_per_second"],
+            samples, start, end, result["environment"]["clock_ticks_per_second"]
         )
+        socket_memory = http3_socket_memory.summarize(
+            sample for sample in samples if start <= sample["elapsed_s"] < end
+        )
+        if socket_memory:
+            result["sustained_socket_memory"] = socket_memory
         modes = ["sustained", *modes]
     pressure_modes = [
         mode
@@ -358,6 +363,9 @@ def summarize(path):
                 "observations": records,
                 "tcp_queue_peak_by_role": peaks,
             }
+            socket_memory = http3_socket_memory.summarize(samples)
+            if socket_memory:
+                result["pressure"][mode]["socket_memory"] = socket_memory
         modes.extend(pressure_modes)
     observations = tuple(
         f"{mode}{suffix}.jsonl" for mode in modes for suffix in ("", "-resources")

@@ -27,9 +27,9 @@ import (
 )
 
 type lane struct {
-	Name, Cookie, Path string
-	Protocol           int
-	client             *http.Client
+	Name, Cookie, Path, AlternatePath string
+	Protocol                          int
+	client                            *http.Client
 }
 
 type config struct {
@@ -50,6 +50,7 @@ type event struct {
 	Reused         *bool   `json:"connection_reused,omitempty"`
 	ClientEndpoint int     `json:"connection_local_port,omitempty"`
 	Outcome        string  `json:"outcome"`
+	RefusalCode    string  `json:"refusal_code,omitempty"`
 }
 
 type run struct {
@@ -145,6 +146,15 @@ func (r *run) perform(parent context.Context, l lane, op string, ready chan<- ev
 	}
 	if result.Status != http.StatusOK {
 		result.Outcome = "status"
+		if op == "capacity_extra" && result.Status == http.StatusTooManyRequests {
+			var receipt struct {
+				Detail struct{ Code string }
+			}
+			if json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&receipt) == nil &&
+				receipt.Detail.Code == "identity_concurrency_limit" {
+				result.Outcome, result.RefusalCode = "refused", receipt.Detail.Code
+			}
+		}
 		return
 	}
 	switch op {
@@ -249,11 +259,21 @@ func (r *run) schedule(l lane, duration, interval time.Duration, op string, maxP
 	}
 }
 
-func (r *run) capacity(l, other lane) {
+// Keep the signed identity and lease while selecting a client transport.
+func (l lane) via(transport lane) lane {
+	l.Protocol, l.client = transport.Protocol, transport.client
+	return l
+}
+
+func (r *run) capacity(subject, other lane, mixed bool) {
 	var group sync.WaitGroup
 	first := make(chan event, 16)
-	for range 16 {
-		group.Go(func() { r.perform(context.Background(), l, "capacity_hold", first) })
+	for index := range 16 {
+		hold := subject
+		if mixed && index >= 8 {
+			hold = hold.via(other)
+		}
+		group.Go(func() { r.perform(context.Background(), hold, "capacity_hold", first) })
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
@@ -261,21 +281,27 @@ func (r *run) capacity(l, other lane) {
 		select {
 		case <-first:
 		case <-ctx.Done():
-			r.emit(event{Lane: l.Name, Operation: "capacity_setup", Outcome: "holds_not_ready"})
+			r.emit(event{Lane: subject.Name, Operation: "capacity_setup", Outcome: "holds_not_ready"})
 			group.Wait()
 			return
 		}
 	}
-	var checks sync.WaitGroup
-	checks.Go(func() { r.perform(context.Background(), l, "capacity_extra", nil) })
-	checks.Go(func() { r.perform(context.Background(), other, "capacity_other", nil) })
-	checks.Wait()
+
+	// Use a separate managed lease owned by the same signed identity.
+	extra := subject
+	extra.Path = subject.AlternatePath
+	r.perform(context.Background(), extra, "capacity_extra", nil)
+	if mixed {
+		r.perform(context.Background(), extra.via(other), "capacity_extra", nil)
+	}
+	// The other identity uses the very same client connection as the subject.
+	r.perform(context.Background(), other.via(subject), "capacity_other", nil)
 	group.Wait()
-	r.perform(context.Background(), l, "capacity_recovery", nil)
+	r.perform(context.Background(), extra, "capacity_recovery", nil)
 }
 
 func main() {
-	mode := flag.String("mode", "sustained", "sustained, capacity-h3 or capacity-h2")
+	mode := flag.String("mode", "sustained", "sustained, capacity-h3, capacity-h2 or capacity-mixed")
 	duration := flag.Duration("duration", 35*time.Minute, "total warm-up and measured duration")
 	flag.Parse()
 	if err := execute(*mode, *duration); err != nil {
@@ -313,6 +339,9 @@ func execute(mode string, duration time.Duration) error {
 			l.Cookie == "" || !sessionPath.MatchString(l.Path) {
 			return errors.New("invalid authenticated lane")
 		}
+		if mode != "sustained" && (!sessionPath.MatchString(l.AlternatePath) || l.AlternatePath == l.Path) {
+			return errors.New("capacity requires a distinct lease for each signed identity")
+		}
 		tlsConfig := &tls.Config{
 			MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13,
 			CurvePreferences: []tls.CurveID{tls.X25519MLKEM768},
@@ -341,9 +370,11 @@ func execute(mode string, duration time.Duration) error {
 		}
 		lanes.Wait()
 	case "capacity-h3":
-		r.capacity(cfg.Lanes[0], cfg.Lanes[1])
+		r.capacity(cfg.Lanes[0], cfg.Lanes[1], false)
 	case "capacity-h2":
-		r.capacity(cfg.Lanes[1], cfg.Lanes[0])
+		r.capacity(cfg.Lanes[1], cfg.Lanes[0], false)
+	case "capacity-mixed":
+		r.capacity(cfg.Lanes[0], cfg.Lanes[1], true)
 	default:
 		return errors.New("invalid lab mode")
 	}

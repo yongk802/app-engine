@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 import benchmark_managed_transport as managed
 import httpx
 import verify_http3_deployment_tls as deployment
+from summarize_http3_resource_policy import CAPACITY_MODES, capacity, read_jsonl
 
 
 def write_json(path, value):
@@ -216,6 +217,7 @@ async def authorize(stack, origin, env):
         "harness": harness,
         "clients": (owner, player),
         "sessions": (first, second),
+        "extra_leases": [],
         "pid": first_pid,
         "config": {"origin": origin, "lanes": lanes},
         "evidence": {
@@ -285,20 +287,60 @@ async def load(args, auth, pids, *, mode):
     return time.monotonic() - started
 
 
+async def close_lease(client, session):
+    path = f"{managed.API}/sessions/{session['session_id']}"
+    released = (await client.delete(path)).status_code
+    unavailable = (
+        await client.get(managed.session_path(session, "health"))
+    ).status_code
+    return released, unavailable
+
+
+async def verify_capacity(args, auth, pids, report):
+    for client, lease, lane in zip(
+        auth["clients"], auth["sessions"], auth["config"]["lanes"], strict=True
+    ):
+        response = await client.post(managed.OPEN, json={})
+        extra = managed.checked(response, 200, "open alternate lease").json()
+        auth["extra_leases"].append((client, extra))
+        managed.require(
+            extra["session_id"] != lease["session_id"]
+            and extra["launch_id"] == lease["launch_id"],
+            "expected an independent lease on the same launch",
+        )
+        lane["alternatepath"] = managed.session_path(extra, "")
+    verdicts = {}
+    for mode in CAPACITY_MODES:
+        report["elapsed"][mode] = await load(args, auth, pids, mode=mode)
+        verdicts[mode] = capacity(read_jsonl(args.out / f"{mode}.jsonl"), mode)[
+            "verdict"
+        ]
+        write_json(args.out / "run.json", report)
+    report["capacity_verdicts"] = verdicts
+    release = [
+        await close_lease(client, extra) for client, extra in auth["extra_leases"]
+    ]
+    report["alternate_lease_release_status"] = release
+    managed.require(
+        release == [(204, 404), (204, 404)], "alternate lease cleanup failed"
+    )
+    auth["extra_leases"].clear()
+    for lane in auth["config"]["lanes"]:
+        del lane["alternatepath"]
+    return all(verdict == "PASS" for verdict in verdicts.values())
+
+
 async def release(auth):
     start = time.monotonic()
-    owner, player = auth["clients"]
-    first, second = auth["sessions"]
-    first_path = f"{managed.API}/sessions/{first['session_id']}"
-    second_path = f"{managed.API}/sessions/{second['session_id']}"
-    first_status = (await owner.delete(first_path)).status_code
-    second_status = (await player.delete(second_path)).status_code
-    first_unavailable = (
-        await owner.get(managed.session_path(first, "health"))
-    ).status_code
-    second_unavailable = (
-        await player.get(managed.session_path(second, "health"))
-    ).status_code
+    for client, extra in auth["extra_leases"]:
+        await close_lease(client, extra)
+    released, unavailable = zip(
+        *[
+            await close_lease(client, session)
+            for client, session in zip(auth["clients"], auth["sessions"], strict=True)
+        ],
+        strict=True,
+    )
     active, child_running = None, True
     while time.monotonic() - start < 8:
         active = await auth["harness"].active_launches()
@@ -309,8 +351,8 @@ async def release(auth):
             break
         await asyncio.sleep(0.05)
     return {
-        "release_status": [first_status, second_status],
-        "lease_after_release_status": [first_unavailable, second_unavailable],
+        "release_status": released,
+        "lease_after_release_status": unavailable,
         "active_launches": active,
         "child_exited": not child_running,
         "elapsed_ms": (time.monotonic() - start) * 1000,
@@ -409,9 +451,11 @@ async def evaluate(args, report, root):
         )
         report["elapsed"] = {}
         try:
-            for mode in ("sustained", "capacity-h3", "capacity-h2"):
-                report["elapsed"][mode] = await load(args, auth, pids, mode=mode)
-                write_json(args.out / "run.json", report)
+            passed = await verify_capacity(args, auth, pids, report)
+            if passed and not args.capacity_only:
+                report["elapsed"]["sustained"] = await load(
+                    args, auth, pids, mode="sustained"
+                )
         finally:
             report["release"] = await release(auth)
     report["processes_remaining_after_stop"] = await asyncio.to_thread(
@@ -433,6 +477,7 @@ def main():
     parser.add_argument("--warmup", type=int, default=300)
     parser.add_argument("--measure", type=int, default=1800)
     parser.add_argument("--sample", type=float, default=5)
+    parser.add_argument("--capacity-only", action="store_true")
     args = parser.parse_args()
     isolated(args.hostname)
     if not (
@@ -468,7 +513,15 @@ def main():
     try:
         with TemporaryDirectory(prefix="http3-resource-") as directory:
             asyncio.run(evaluate(args, report, Path(directory)))
-        report["status"] = "collected"
+        if all(verdict == "PASS" for verdict in report["capacity_verdicts"].values()):
+            report["status"] = "collected"
+        else:
+            report["status"] = "capacity_failed"
+            print(
+                "Identity capacity verification failed; see saved observations",
+                file=sys.stderr,
+            )
+            raise SystemExit(1)
     except Exception:
         report["status"] = "incomplete"
         raise

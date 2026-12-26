@@ -11,11 +11,7 @@ from itertools import pairwise
 from pathlib import Path
 from statistics import median
 
-OBSERVATIONS = tuple(
-    f"{mode}{kind}.jsonl"
-    for mode in ("sustained", "capacity-h3", "capacity-h2")
-    for kind in ("", "-resources")
-)
+CAPACITY_MODES = ("capacity-h3", "capacity-h2", "capacity-mixed")
 
 
 def observation_path(path):
@@ -204,51 +200,79 @@ def resources(samples, start, end, ticks):
     return result
 
 
-def capacity(records):
+def capacity(records, mode):
     holds = [
         row
         for row in records
         if row["op"] == "capacity_hold" and row["outcome"] == "ok"
     ]
 
-    def observation(operation):
-        row = next((row for row in records if row["op"] == operation), None)
-        if row is None:
-            return None
-        live = sum(
-            hold["first_event_s"] <= row["start_s"] < hold["end_s"] for hold in holds
-        )
-        during = sum(
-            hold["first_event_s"] <= row["end_s"] < hold["end_s"] for hold in holds
-        )
+    def observation(row):
+        start, end = row["start_s"], row["end_s"]
         return {
             "response_status": row.get("status"),
             "outcome": row["outcome"],
-            "confirmed_holds_at_start": live,
-            "confirmed_holds_at_end": during,
+            "refusal_code": row.get("refusal_code"),
+            "confirmed_holds_at_start": sum(
+                hold["first_event_s"] <= start < hold["end_s"] for hold in holds
+            ),
+            "confirmed_holds_at_end": sum(
+                hold["first_event_s"] <= end < hold["end_s"] for hold in holds
+            ),
             "protocol": row.get("protocol"),
             "observed_local_port": row.get("connection_local_port"),
-            "latency_ms": round((row["end_s"] - row["start_s"]) * 1000, 3),
+            "latency_ms": round((end - start) * 1000, 3),
         }
 
-    extra = observation("capacity_extra")
-    if (
-        len(holds) == 16
-        and extra is not None
-        and extra["confirmed_holds_at_start"] == 16
+    extras = [observation(row) for row in records if row["op"] == "capacity_extra"]
+    other = next(
+        (observation(row) for row in records if row["op"] == "capacity_other"), None
+    )
+    recovery = next(
+        (observation(row) for row in records if row["op"] == "capacity_recovery"), None
+    )
+    held_protocols = dict(Counter(hold["protocol"] for hold in holds))
+    expected = {
+        "capacity-h2": {2: 16},
+        "capacity-h3": {3: 16},
+        "capacity-mixed": {2: 8, 3: 8},
+    }[mode]
+    expected_other_protocol = 2 if mode == "capacity-h2" else 3
+
+    def during_holds(probe):
+        return (
+            probe["confirmed_holds_at_start"] == probe["confirmed_holds_at_end"] == 16
+        )
+
+    if any(probe["outcome"] == "ok" and during_holds(probe) for probe in extras):
+        verdict = "FAIL: a 17th request completed during all 16 holds"
+    elif (
+        held_protocols == expected
+        and len(extras) == len(expected)
+        and {probe["protocol"] for probe in extras} == expected.keys()
+        and all(
+            probe["response_status"] == 429
+            and probe["outcome"] == "refused"
+            and probe["refusal_code"] == "identity_concurrency_limit"
+            and during_holds(probe)
+            for probe in extras
+        )
+        and other is not None
+        and other["outcome"] == "ok"
+        and other["protocol"] == expected_other_protocol
+        and during_holds(other)
+        and recovery is not None
+        and recovery["outcome"] == "ok"
+        and recovery["confirmed_holds_at_start"] == 0
     ):
-        if extra["outcome"] == "ok" and extra["confirmed_holds_at_end"] == 16:
-            verdict = (
-                "FAIL: the 17th same-identity stream completed during all 16 holds"
-            )
-        else:
-            verdict = (
-                "REVIEW: probe did not complete while all 16 held streams remained live"
-            )
+        verdict = "PASS"
     else:
-        verdict = "INCOMPLETE: could not confirm the required overlap"
+        verdict = (
+            "INCOMPLETE: required hold, refusal, fairness or recovery evidence missing"
+        )
     return {
         "completions": len(holds),
+        "hold_protocols": held_protocols,
         "hold_local_ports": sorted(
             {
                 row["connection_local_port"]
@@ -256,9 +280,9 @@ def capacity(records):
                 if "connection_local_port" in row
             }
         ),
-        "same_identity": extra,
-        "other_identity": observation("capacity_other"),
-        "recovery": observation("capacity_recovery"),
+        "same_identity": extras,
+        "other_identity": other,
+        "recovery": recovery,
         "verdict": verdict,
     }
 
@@ -267,7 +291,11 @@ def summarize(path):
     result = json.loads((path / "run.json").read_text())
     start = result["workload"]["warmup_s"]
     end = start + result["workload"]["measure_s"]
-    sustained = read_jsonl(path / "sustained.jsonl")
+    sustained = (
+        read_jsonl(path / "sustained.jsonl")
+        if observation_path(path / "sustained.jsonl").exists()
+        else []
+    )
     result["sustained"] = {}
     for lane in ("h3", "h2"):
         records = [row for row in sustained if row["lane"] == lane]
@@ -287,17 +315,25 @@ def summarize(path):
         result["sustained"][lane]["observed_sse"] = concurrency(
             [row for row in records if row["op"] == "sse"], start, end
         )
-    result["resources"] = resources(
-        read_jsonl(path / "sustained-resources.jsonl"),
-        start,
-        end,
-        result["environment"]["clock_ticks_per_second"],
-    )
+    modes = [
+        mode
+        for mode in CAPACITY_MODES
+        if observation_path(path / f"{mode}.jsonl").exists()
+    ]
     result["capacity"] = {
-        lane: capacity(read_jsonl(path / f"capacity-{lane}.jsonl"))
-        for lane in ("h3", "h2")
+        mode: capacity(read_jsonl(path / f"{mode}.jsonl"), mode) for mode in modes
     }
-    observations = OBSERVATIONS
+    if sustained:
+        result["resources"] = resources(
+            read_jsonl(path / "sustained-resources.jsonl"),
+            start,
+            end,
+            result["environment"]["clock_ticks_per_second"],
+        )
+        modes = ["sustained", *modes]
+    observations = tuple(
+        f"{mode}{suffix}.jsonl" for mode in modes for suffix in ("", "-resources")
+    )
     heartbeat_name = "observer-heartbeat.jsonl"
     if observation_path(path / heartbeat_name).exists():
         observations = (*observations, heartbeat_name)

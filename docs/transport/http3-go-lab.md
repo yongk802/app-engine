@@ -37,6 +37,17 @@ and disables TLS early data. The conventional profile remains available for
 those existing clients. Provider, migration, overload, installed-platform,
 and browser qualification have their own release gates.
 
+## Managed request admission
+
+On the Go lab listener, each authenticated identity can have up to 16 active
+managed proxy requests across its leases and across HTTP protocols. A request
+at capacity receives HTTP 429 with `identity_concurrency_limit` before App
+Engine forwards it to the managed app. Remaining identities can use available
+capacity. Each request holds its slot for the life of the private ASGI
+exchange, including upload and response streaming. Completion, disconnect or
+failure releases the slot. The conventional profile and dedicated MCP listener
+use their existing admission policies.
+
 ## Combined lab with a dedicated MCP gateway
 
 The Go edge serves the browser origin. The existing dedicated nginx MCP origin

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 
 import pytest
 
 from app_engine.http3_lab_asgi import authenticated_lab_app
+from app_engine.request_limits import MANAGED_PROXY_ADMISSION
 from app_engine.transport import EXTENSION, read_context
 
 GENERATION = "a" * 32
@@ -114,3 +116,64 @@ async def test_lifespan_passes_through_and_websocket_has_explicit_refusal():
     calls, events = await call(scope_with([(HEADER, encoded())], type="websocket"))
     assert not calls
     assert events == [{"type": "websocket.close", "code": 1008}]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("end", ["complete", "cancel", "error"])
+async def test_admission_releases_after_streaming_dispatch_exits(end):
+    started = asyncio.Queue()
+    finish = [asyncio.Event() for _ in range(16)]
+
+    async def downstream(scope, receive, send):
+        accepted = scope[MANAGED_PROXY_ADMISSION]("verified-subject")
+        await send({"type": "http.response.start", "status": 200 if accepted else 429, "headers": []})
+        hold = scope.get("test_hold")
+        if accepted and hold is not None:
+            started.put_nowait(hold)
+            await finish[hold].wait()
+            if hold == 0 and end == "error":
+                raise OSError("test send failed")
+        await send({"type": "http.response.body", "body": b""})
+
+    async def unused_receive():
+        raise AssertionError("admission must not consume the body")
+
+    async def send(message):
+        pass
+
+    wrapped = authenticated_lab_app(downstream, GENERATION)
+
+    async def invoke(**fields):
+        await wrapped(scope_with([(HEADER, encoded())], **fields), unused_receive, send)
+
+    async def status():
+        messages = []
+
+        async def capture(message):
+            messages.append(message)
+
+        await wrapped(scope_with([(HEADER, encoded())]), unused_receive, capture)
+        return messages[0]["status"]
+
+    jobs = [asyncio.create_task(invoke(test_hold=index)) for index in range(16)]
+    try:
+        for _ in jobs:
+            await asyncio.wait_for(started.get(), timeout=3)
+        assert await status() == 429
+        if end == "cancel":
+            jobs[0].cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await jobs[0]
+        else:
+            finish[0].set()
+            if end == "error":
+                with pytest.raises(OSError, match="test send failed"):
+                    await jobs[0]
+            else:
+                await jobs[0]
+        assert await status() == 200
+        assert all(not job.done() for job in jobs[1:])
+    finally:
+        for job in jobs:
+            job.cancel()
+        await asyncio.gather(*jobs, return_exceptions=True)

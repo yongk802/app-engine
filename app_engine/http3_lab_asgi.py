@@ -13,8 +13,10 @@ import json
 import re
 from collections.abc import Mapping
 
+from .request_limits import MANAGED_PROXY_ADMISSION
 from .transport import EXTENSION, VERSION, ASGIApp, Receive, Scope, Send
 
+_MANAGED_REQUESTS_PER_IDENTITY = 16
 _HEADER = b"x-app-engine-lab-context"
 _STRIP = frozenset({_HEADER, b"forwarded", b"x-real-ip", b"x-app-engine-mtls-proxy", b"early-data"})
 _FIELDS = frozenset({"version", "generation", "request_id", "scheme", "authority", "client_ip"})
@@ -105,6 +107,10 @@ def authenticated_lab_app(app: ASGIApp, generation: str) -> ASGIApp:
     if not _ID.fullmatch(generation):
         raise ValueError("invalid lab generation")
 
+    # Both protocols share this wrapper on one Uvicorn event loop. There are
+    # no awaits between reading and updating a principal's active count.
+    active_by_principal: dict[str, int] = {}
+
     async def wrapped(scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
@@ -118,7 +124,29 @@ def authenticated_lab_app(app: ASGIApp, generation: str) -> ASGIApp:
             await send({"type": "http.response.start", "status": 400, "headers": []})
             await send({"type": "http.response.body", "body": b""})
             return
-        await app(adapted, receive, send)
+        admitted_principal: str | None = None
+
+        def admit(principal: str) -> bool:
+            nonlocal admitted_principal
+            if admitted_principal is not None:
+                return admitted_principal == principal
+            count = active_by_principal.get(principal, 0)
+            if count >= _MANAGED_REQUESTS_PER_IDENTITY:
+                return False
+            active_by_principal[principal] = count + 1
+            admitted_principal = principal
+            return True
+
+        adapted[MANAGED_PROXY_ADMISSION] = admit
+        try:
+            await app(adapted, receive, send)
+        finally:
+            if admitted_principal is not None:
+                remaining = active_by_principal[admitted_principal] - 1
+                if remaining:
+                    active_by_principal[admitted_principal] = remaining
+                else:
+                    del active_by_principal[admitted_principal]
 
     return wrapped
 

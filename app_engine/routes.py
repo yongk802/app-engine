@@ -32,6 +32,7 @@ from .contracts import (
     TargetId,
 )
 from .public_origin import http_origin
+from .request_limits import MANAGED_PROXY_ADMISSION
 from .response_headers import nonce_page, proxied_defaults
 from .runtime import DefaultAppEngineRuntime
 from .search import category_counts, search_apps
@@ -107,6 +108,14 @@ class _SessionAccess:
 
     def principal(self, request: Request, subject: HostSubject) -> str:
         return self.resolve_principal(request, subject) if self.resolve_principal else subject.subject_id
+
+    def admit_proxy(self, request: Request, subject: HostSubject) -> None:
+        admit = request.scope.get(MANAGED_PROXY_ADMISSION)
+        if admit is not None and not admit(self.principal(request, subject)):
+            raise HTTPException(429, detail={
+                "code": "identity_concurrency_limit",
+                "message": "Too many requests are active for this identity. Retry after one completes.",
+            })
 
     async def add(self, runtime, session: AppSession, request: Request, subject: HostSubject) -> None:
         origin = http_origin(self.resolve_origin(request, str(session.app_id))) if self.resolve_origin else None
@@ -420,6 +429,8 @@ def create_app_engine_router(
     )
     async def proxy(session_id: str, proxy_path: str, request: Request, subject: HostSubject = Depends(authenticate)):
         session = access.owned(AppSessionId(session_id), request, subject, content=True)
+
+        access.admit_proxy(request, subject)
 
         async def request_body():
             async for chunk in request.stream():

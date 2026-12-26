@@ -8,6 +8,9 @@ import re
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
+# Internal ASGI callback supplied by the opted-in ingress and called after authorization.
+MANAGED_PROXY_ADMISSION = "app_engine.managed_proxy_admission"
+
 
 class _BudgetExceeded(BaseException):
     """Control signal that broad JSON/parser error handlers must not swallow."""

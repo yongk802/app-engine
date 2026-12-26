@@ -1,0 +1,84 @@
+// Inserted into a pinned Go provider by the offline lab overlay builder.
+package PACKAGE_NAME
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"sync"
+	"time"
+)
+
+type labGauge struct {
+	owners map[any]int
+	Live int `json:"live_bytes"`
+	Peak int `json:"window_peak_bytes"`
+	OwnerPeak int `json:"window_owner_peak_bytes"`
+	Changes int `json:"changes"`
+}
+
+var labBuffers = struct {
+	sync.Mutex
+	gauges map[string]*labGauge
+}{gauges: make(map[string]*labGauge)}
+
+func labBufferSet(name string, owner any, bytes int) {
+	labBufferSetWhen(name, owner, bytes, nil)
+}
+
+func labBufferSetWhen(name string, owner any, bytes int, present func() bool) {
+	labBuffers.Lock()
+	defer labBuffers.Unlock()
+	if present != nil && !present() {
+		return
+	}
+	gauge := labBuffers.gauges[name]
+	if gauge == nil {
+		gauge = &labGauge{owners: make(map[any]int)}
+		labBuffers.gauges[name] = gauge
+	}
+	previous := gauge.owners[owner]
+	if previous == bytes {
+		return
+	}
+	if bytes == 0 {
+		delete(gauge.owners, owner)
+	} else {
+		gauge.owners[owner] = bytes
+	}
+	gauge.Live += bytes - previous
+	gauge.Peak = max(gauge.Peak, gauge.Live)
+	gauge.OwnerPeak = max(gauge.OwnerPeak, bytes)
+	gauge.Changes++
+}
+
+func AppEngineLabBufferReport() {
+	labBuffers.Lock()
+	defer labBuffers.Unlock()
+	data, err := json.Marshal(struct {
+		Provider string `json:"provider"`
+		Time int64 `json:"time_ns"`
+		Gauges map[string]*labGauge `json:"gauges"`
+	}{ "PACKAGE_NAME", time.Now().UnixNano(), labBuffers.gauges })
+	if err == nil {
+		fmt.Fprintf(os.Stderr, "app-engine buffers %s\n", data)
+	}
+	for _, gauge := range labBuffers.gauges {
+		gauge.Peak = gauge.Live
+		gauge.OwnerPeak = 0
+		for _, occupancy := range gauge.owners {
+			gauge.OwnerPeak = max(gauge.OwnerPeak, occupancy)
+		}
+		gauge.Changes = 0
+	}
+}
+
+func init() {
+	go func() {
+		ticker := time.NewTicker(250 * time.Millisecond)
+		defer ticker.Stop()
+		for range ticker.C {
+			AppEngineLabBufferReport()
+		}
+	}()
+}

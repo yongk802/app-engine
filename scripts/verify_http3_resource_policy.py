@@ -14,7 +14,7 @@ import sys
 import time
 from contextlib import AsyncExitStack
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, TemporaryFile
 from urllib.parse import urlsplit
 
 import benchmark_managed_transport as managed
@@ -252,13 +252,42 @@ async def authorize(stack, origin, env, lanes_by_identity):
     }
 
 
+async def pressure_and_sustained(args, auth, pids, report, hops):
+    modes = ["pressure-h2"]
+    if not args.incumbent:
+        modes.append("pressure-h3")
+    if args.live_buffers:
+        modes.append("pressure-aggregate")
+    modes.append("sustained")
+    for mode in modes:
+        report["elapsed"][mode] = await load(args, auth, pids, mode=mode, hops=hops)
+
+
+def save_provider_rows(lines, destination):
+    prefixes = {
+        "app-engine buffers ": "buffer",
+        "app-engine impairment ": "impairment",
+    }
+    with destination.open("w") as target:
+        for line in lines:
+            for prefix, kind in prefixes.items():
+                if line.startswith(prefix):
+                    value = json.loads(line[len(prefix):])
+                    target.write(json.dumps({"kind": kind, **value}) + "\n")
+
+
 async def load(args, auth, pids, *, mode, hops=None):
     flags = ("-incumbent",) if args.incumbent else ()
+    if args.loss_every and mode in ("sustained", "pressure-h3", "pressure-aggregate"):
+        flags += ("-loss-every", str(args.loss_every))
     duration = args.warmup + args.measure if mode == "sustained" else 28
     started = time.monotonic()
+    if args.live_buffers:
+        args.phases[mode] = {"start_ns": time.time_ns()}
     with (
         (args.out / f"{mode}.jsonl").open("w") as events,
         (args.out / f"{mode}-resources.jsonl").open("w", buffering=1) as samples,
+        TemporaryFile(mode="w+t") as diagnostics,
     ):
         process = await asyncio.create_subprocess_exec(
             args.client,
@@ -269,6 +298,7 @@ async def load(args, auth, pids, *, mode, hops=None):
             *flags,
             stdin=asyncio.subprocess.PIPE,
             stdout=events,
+            stderr=diagnostics if args.live_buffers else None,
         )
         try:
             process.stdin.write(json.dumps(auth["config"]).encode())
@@ -285,6 +315,7 @@ async def load(args, auth, pids, *, mode, hops=None):
                 }
                 row = {"elapsed_s": elapsed, "roles": sample}
                 if hops is not None:
+                    row["sample_time_ns"] = time.time_ns()
                     row["socket_memory"] = await asyncio.to_thread(
                         http3_socket_memory.snapshot, hops, incumbent=args.incumbent
                     )
@@ -315,6 +346,10 @@ async def load(args, auth, pids, *, mode, hops=None):
             if process.returncode is None:
                 process.kill()
                 await process.wait()
+            if args.live_buffers:
+                args.phases[mode]["end_ns"] = time.time_ns()
+                diagnostics.seek(0)
+                save_provider_rows(diagnostics, args.out / f"{mode}-provider.jsonl")
     return time.monotonic() - started
 
 
@@ -450,7 +485,8 @@ async def evaluate(args, report, root):
         "-g",
         "daemon off;",
     ]
-    engine_command = [sys.executable, str(deployment.ROOT / "engine.py")]
+    engine_script = "scripts/http3-buffer-lab/observe_engine.py" if args.live_buffers else "engine.py"
+    engine_command = [sys.executable, str(deployment.ROOT / engine_script)]
     owned = []
     async with AsyncExitStack() as stack:
         engine = stack.enter_context(
@@ -505,18 +541,9 @@ async def evaluate(args, report, root):
                 await execution_capacity.verify(auth["harness"], proof)
                 report["capacity_verdicts"] = {}
             elif args.incumbent:
-                for mode in ("pressure-h2", "sustained"):
-                    report["elapsed"][mode] = await load(
-                        args, auth, pids, mode=mode, hops=hops
-                    )
+                await pressure_and_sustained(args, auth, pids, report, hops)
             elif await verify_capacity(args, auth, pids, report) and not args.capacity_only:
-                for mode in ("pressure-h2", "pressure-h3"):
-                    report["elapsed"][mode] = await load(
-                        args, auth, pids, mode=mode, hops=hops
-                    )
-                report["elapsed"]["sustained"] = await load(
-                    args, auth, pids, mode="sustained", hops=hops
-                )
+                await pressure_and_sustained(args, auth, pids, report, hops)
         finally:
             report["release"] = await release(auth)
     # The child writes only fixed numeric resource metrics, once on exit.
@@ -552,12 +579,21 @@ def main():
         "--socket-memory", action="store_true",
         help="sample Linux socket memory by hop in a separate diagnostic run",
     )
+    parser.add_argument("--live-buffers", action="store_true", help="use the pinned provider-observer Go binaries")
+    parser.add_argument("--loss-every", type=int, default=0, help="drop every Nth QUIC datagram per direction")
     path = parser.add_mutually_exclusive_group()
     path.add_argument("--incumbent", action="store_true")
     path.add_argument("--capacity-only", action="store_true")
     path.add_argument("--execution-capacity-only", action="store_true")
     args = parser.parse_args()
     isolated(args.hostname)
+    if args.live_buffers:
+        if args.incumbent or args.capacity_only or args.execution_capacity_only:
+            parser.error("--live-buffers requires the Go sustained path")
+        args.socket_memory = True
+    if args.loss_every and (not args.live_buffers or args.loss_every < 200):
+        parser.error("--loss-every requires the Go provider observer and N >= 200")
+    args.phases = {}
     if not (
         0 <= args.warmup <= 300
         and 0 < args.measure <= 1800
@@ -594,12 +630,20 @@ def main():
             "upload_interval_s": 5,
             "upload_bytes": 1048576,
             "lanes": dict(zip((name for name, _ in args.lanes), ("owner", "player"), strict=True)),
-            "injected_packet_loss": 0,
+            "injected_packet_loss": 100 / args.loss_every if args.loss_every else 0,
         },
     }
     try:
         with TemporaryDirectory(prefix="http3-resource-") as directory:
-            asyncio.run(evaluate(args, report, Path(directory)))
+            root = Path(directory)
+            try:
+                asyncio.run(evaluate(args, report, root))
+            finally:
+                if args.live_buffers:
+                    report["provider_phase_windows"] = args.phases
+                    if (root / "engine.log").is_file():
+                        with (root / "engine.log").open() as log:
+                            save_provider_rows(log, args.out / "engine-provider.jsonl")
         if args.incumbent or all(
             verdict == "PASS" for verdict in report["capacity_verdicts"].values()
         ):

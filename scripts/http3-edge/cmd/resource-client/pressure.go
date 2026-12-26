@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sync"
 	"time"
 )
 
@@ -55,12 +56,34 @@ func (r *run) readProducerProbe(ctx context.Context, l lane, name string) (produ
 	return probe, nil
 }
 
-func (r *run) pressure(l lane) (result error) {
+func (r *run) pressure(l lane) error {
+	return r.pressureStream(l, "resource-pressure-"+l.Name, 300*time.Millisecond, true)
+}
+
+func (r *run) aggregatePressure(lanes []lane) error {
+	var group sync.WaitGroup
+	const perLane = 4
+	outcomes := make(chan error, perLane*len(lanes))
+	for _, l := range lanes {
+		for i := range perLane {
+			label := fmt.Sprintf("aggregate-%s-%d", l.Name, i)
+			group.Go(func() { outcomes <- r.pressureStream(l, label, 1200*time.Millisecond, false) })
+		}
+	}
+	group.Wait()
+	close(outcomes)
+	var errs []error
+	for err := range outcomes {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+func (r *run) pressureStream(l lane, name string, pause time.Duration, uploadCheck bool) (result error) {
 	ctx, stop := context.WithTimeout(context.Background(), 15*time.Second)
 	defer stop()
 	streamCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	name := "resource-pressure-" + l.Name
 	response, err := r.pressureRequest(streamCtx, l, http.MethodGet,
 		"events?count=200&interval_ms=0&event_bytes=65536&probe="+name, nil)
 	if err != nil {
@@ -80,7 +103,7 @@ func (r *run) pressure(l lane) (result error) {
 	if err != nil {
 		return err
 	}
-	time.Sleep(300 * time.Millisecond)
+	time.Sleep(pause)
 	last, err := r.readProducerProbe(ctx, l, name)
 	if err != nil {
 		return err
@@ -88,9 +111,12 @@ func (r *run) pressure(l lane) (result error) {
 	stats := pressureObservation{
 		Protocol: l.Protocol, OfferedEvents: 200, EventBytes: 65536,
 		ReadBytes: len(sample), ProducerFirst: first, ProducerLast: last,
-		ObservedPauseMS: 300,
+		ObservedPauseMS: int(pause.Milliseconds()),
+		Probe:           name,
 	}
 	defer func() {
+		r.lock.Lock()
+		defer r.lock.Unlock()
 		if err := r.out.Encode(stats); err != nil && result == nil {
 			result = errors.New("could not save pressure observation")
 		}
@@ -120,6 +146,11 @@ func (r *run) pressure(l lane) (result error) {
 		}
 	}
 
+	if !uploadCheck {
+		stats.Outcome = "ok"
+		return nil
+	}
+
 	upload := bytes.Repeat([]byte{0xa5}, 6<<20)
 	payloadHash := fmt.Sprintf("%x", sha256.Sum256(upload))
 	uploadResponse, err := r.pressureRequest(ctx, l, http.MethodPost, "upload", bytes.NewReader(upload))
@@ -141,6 +172,7 @@ func (r *run) pressure(l lane) (result error) {
 }
 
 type pressureObservation struct {
+	Probe               string        `json:"probe"`
 	Protocol            int           `json:"protocol"`
 	OfferedEvents       int           `json:"offered_events"`
 	EventBytes          int           `json:"event_bytes"`

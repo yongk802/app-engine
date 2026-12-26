@@ -1,0 +1,38 @@
+package tls
+
+func (c *Conn) labTLSRole() string {
+	if c.isClient {
+		return "client_"
+	}
+	return "server_"
+}
+
+// Called with the input half locked. rawInput and input share an allocation
+// but contain disjoint unread byte ranges after bytes.Buffer.Next.
+func (c *Conn) labTLSInput() {
+	if c.quic != nil || c.activeCall.Load()&1 != 0 {
+		return
+	}
+	role := c.labTLSRole()
+	labBufferSetWhen(role+"raw_input", c, c.rawInput.Len(), c.labTLSOpen)
+	labBufferSetWhen(role+"plain_input", c, c.input.Len(), c.labTLSOpen)
+	labBufferSetWhen(role+"handshake_input", c, c.hand.Len(), c.labTLSOpen)
+	labBufferSetWhen(role+"input_total", c, c.rawInput.Len()+c.input.Len()+c.hand.Len(), c.labTLSOpen)
+}
+
+func (c *Conn) labTLSOutput(kind string, bytes int) {
+	if c.quic == nil && c.activeCall.Load()&1 == 0 {
+		labBufferSetWhen(c.labTLSRole()+kind, c, bytes, c.labTLSOpen)
+	}
+}
+
+func (c *Conn) labTLSOpen() bool { return c.activeCall.Load()&1 == 0 }
+
+func (c *Conn) labTLSClosed() {
+	if c.quic == nil {
+		role := c.labTLSRole()
+		for _, kind := range []string{"raw_input", "plain_input", "handshake_input", "input_total", "batched_output", "record_write"} {
+			labBufferSet(role+kind, c, 0)
+		}
+	}
+}

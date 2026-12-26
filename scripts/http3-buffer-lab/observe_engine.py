@@ -1,0 +1,120 @@
+"""Observe the pinned asyncio SSL provider in the disposable App Engine lab."""
+
+import atexit
+import functools
+import json
+import os
+import runpy
+import sys
+import time
+from asyncio import sslproto
+from pathlib import Path
+
+MCP = int(os.environ["APP_ENGINE_HTTP3_MCP_BACKHAUL_PORT"])
+ENG = Path(__file__).resolve().parents[2] / "engine.py"
+REPORT_INTERVAL_NS = 250_000_000
+PREFIX = "app-engine buffers "
+
+
+class Staging:
+    def __init__(self):
+        self.live = {}
+        self.gauges = {}
+        self.next_report = time.monotonic_ns() + REPORT_INTERVAL_NS
+
+    def update(self, protocol, values):
+        before = self.live.get(protocol, {})
+        for name, size in values.items():
+            gauge = self.gauges.setdefault(
+                name,
+                {"live_bytes": 0, "window_peak_bytes": 0, "window_owner_peak_bytes": 0, "changes": 0},
+            )
+            change = size - before.get(name, 0)
+            if change:
+                gauge["live_bytes"] += change
+                gauge["changes"] += 1
+            gauge["window_peak_bytes"] = max(gauge["window_peak_bytes"], gauge["live_bytes"])
+            gauge["window_owner_peak_bytes"] = max(gauge["window_owner_peak_bytes"], size)
+        if any(values.values()):
+            self.live[protocol] = values
+        else:
+            self.live.pop(protocol, None)
+        if time.monotonic_ns() >= self.next_report:
+            self.report()
+
+    def clear(self, protocol):
+        self.update(protocol, dict.fromkeys(self.live.get(protocol, {}), 0))
+
+    def report(self):
+        row = {"provider": "asyncio_ssl", "time_ns": time.time_ns(), "gauges": self.gauges}
+        print(PREFIX + json.dumps(row, separators=(",", ":")), file=sys.stderr, flush=True)
+        for gauge in self.gauges.values():
+            gauge["window_peak_bytes"] = gauge["live_bytes"]
+            gauge["window_owner_peak_bytes"] = 0
+            gauge["changes"] = 0
+        for values in self.live.values():
+            for name, size in values.items():
+                field = self.gauges[name]
+                field["window_owner_peak_bytes"] = max(field["window_owner_peak_bytes"], size)
+        self.next_report = time.monotonic_ns() + REPORT_INTERVAL_NS
+
+
+STAGING = Staging()
+
+
+def sample(protocol):
+    transport = protocol._transport
+    if transport is None:
+        return
+    address = transport.get_extra_info("sockname")
+    if not address:
+        return
+    prefix = "mcp_" if address[1] == MCP else "browser_"
+    values = {
+        "bio_input": protocol._incoming.pending,
+        "bio_output": protocol._outgoing.pending,
+        "plain_write_backlog": protocol._write_buffer_size,
+        "plain_read_pending": protocol._sslobj.pending(),
+    }
+    # OpenSSL's application-ready plaintext excludes the still encrypted
+    # input BIO. Selector write buffering is reported as a separate layer.
+    values["tls_total"] = sum(values.values())
+    values["selector_write_buffer"] = transport.get_write_buffer_size()
+    STAGING.update(protocol, {prefix + field: value for field, value in values.items()})
+
+
+def observe(method):
+    @functools.wraps(method)
+    def wrapped(protocol, *args):
+        sample(protocol)
+        try:
+            return method(protocol, *args)
+        finally:
+            sample(protocol)
+
+    return wrapped
+
+
+def install():
+    provider = sslproto.SSLProtocol
+    for name in ("_do_handshake", "_process_outgoing", "_do_read", "_do_write", "_write_appdata"):
+        setattr(provider, name, observe(getattr(provider, name)))
+
+    original = provider.connection_lost
+
+    def lost(protocol, error):
+        try:
+            original(protocol, error)
+        finally:
+            STAGING.clear(protocol)
+
+    provider.connection_lost = lost
+    atexit.register(STAGING.report)
+
+
+if __name__ == "__main__":
+    if sys.version_info[:3] != (3, 15, 2):
+        raise SystemExit("the live TLS observer requires the pinned CPython 3.15.2 lab")
+    sys.path.insert(0, str(ENG.parent))
+    install()
+    runpy.run_path(str(ENG), run_name="__main__")

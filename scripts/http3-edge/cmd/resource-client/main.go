@@ -311,14 +311,15 @@ func main() {
 	mode := flag.String("mode", "sustained", "sustained, capacity-h3, capacity-h2 or capacity-mixed")
 	duration := flag.Duration("duration", 35*time.Minute, "total warm-up and measured duration")
 	incumbent := flag.Bool("incumbent", false, "use two independent HTTP/2 lanes")
+	lossEvery := flag.Uint64("loss-every", 0, "drop every Nth QUIC datagram in each direction, loopback only")
 	flag.Parse()
-	if err := execute(*mode, *duration, *incumbent); err != nil {
+	if err := execute(*mode, *duration, *incumbent, *lossEvery); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func newClient(protocol int, slow bool) (*http.Client, func()) {
+func newClient(protocol int, slow bool, loss *labDatagrams) (*http.Client, func()) {
 	tlsConfig := &tls.Config{
 		MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13,
 		CurvePreferences: []tls.CurveID{tls.X25519MLKEM768},
@@ -335,6 +336,9 @@ func newClient(protocol int, slow bool) (*http.Client, func()) {
 			}
 		}
 		client.Transport = transport
+		if loss != nil {
+			return client, loss.configure(transport)
+		}
 		return client, func() { _ = transport.Close() }
 	}
 	transport := &http.Transport{TLSClientConfig: tlsConfig, ForceAttemptHTTP2: true,
@@ -348,7 +352,15 @@ func newClient(protocol int, slow bool) (*http.Client, func()) {
 	return client, transport.CloseIdleConnections
 }
 
-func execute(mode string, duration time.Duration, incumbent bool) error {
+func execute(mode string, duration time.Duration, incumbent bool, lossEvery uint64) error {
+	var loss *labDatagrams
+	if lossEvery != 0 {
+		if lossEvery < 200 || incumbent || (mode != "sustained" && mode != "pressure-h3" && mode != "pressure-aggregate") {
+			return errors.New("invalid isolated QUIC impairment")
+		}
+		loss = &labDatagrams{every: lossEvery}
+		defer loss.report()
+	}
 	if incumbent && mode != "sustained" && mode != "pressure-h2" {
 		return errors.New("the incumbent only supports sustained and HTTP/2 pressure runs")
 	}
@@ -384,10 +396,10 @@ func execute(mode string, duration time.Duration, incumbent bool) error {
 			return errors.New("capacity requires a distinct lease for each signed identity")
 		}
 		var closeClient func()
-		l.client, closeClient = newClient(l.Protocol, strings.HasPrefix(mode, "pressure-"))
+		l.client, closeClient = newClient(l.Protocol, strings.HasPrefix(mode, "pressure-"), loss)
 		defer closeClient()
 		if strings.HasPrefix(mode, "capacity-") {
-			l.alternateClient, closeClient = newClient(l.Protocol, false)
+			l.alternateClient, closeClient = newClient(l.Protocol, false, nil)
 			defer closeClient()
 		}
 	}
@@ -408,6 +420,8 @@ func execute(mode string, duration time.Duration, incumbent bool) error {
 		r.capacity(cfg.Lanes[1], cfg.Lanes[0], false)
 	case "capacity-mixed":
 		r.capacity(cfg.Lanes[0], cfg.Lanes[1], true)
+	case "pressure-aggregate":
+		return r.aggregatePressure(cfg.Lanes)
 	case "pressure-h3":
 		return r.pressure(cfg.Lanes[0])
 	case "pressure-h2":

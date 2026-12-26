@@ -1,0 +1,38 @@
+package quic
+
+func (s *SendStream) labQUICPending() {
+	var bytes int
+	for _, frame := range s.retransmissionQueue {
+		bytes += len(frame.Data)
+	}
+	labBufferSet("stream_retransmit", s, bytes)
+}
+
+func (s *SendStream) labQUICFlight(delta int) {
+	s.labFlight += delta
+	labBufferSet("stream_sent_awaiting_ack_or_loss", s, s.labFlight)
+}
+
+func (s *baseCryptoStream) labQUICCrypto() {
+	var bytes int
+	for _, frame := range s.retransmissions {
+		bytes += len(frame.Data)
+	}
+	labBufferSet("crypto_retransmit", s, bytes)
+	labBufferSet("crypto_write_pending", s, len(s.writeBuf))
+}
+
+func (s *baseCryptoStream) labQUICCryptoClear() {
+	labBufferSet("crypto_retransmit", s, 0)
+	labBufferSet("crypto_write_pending", s, 0)
+}
+
+func (m *cryptoStreamManager) labQUICCryptoClear() {
+	if m.initialStream != nil {
+		m.initialStream.baseCryptoStream.labQUICCryptoClear()
+	}
+	if m.handshakeStream != nil {
+		m.handshakeStream.baseCryptoStream.labQUICCryptoClear()
+	}
+	m.oneRTTStream.baseCryptoStream.labQUICCryptoClear()
+}

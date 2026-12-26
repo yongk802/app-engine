@@ -98,8 +98,11 @@ def trace_hashes(path, phases):
         artifacts.append(heartbeat)
     hashes = {}
     for artifact in artifacts:
+        digest = hashlib.sha256()
         with artifact.open("rb") as stream:
-            hashes[artifact.name] = hashlib.file_digest(stream, "sha256").hexdigest()
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        hashes[artifact.name] = digest.hexdigest()
     return hashes
 
 

@@ -21,6 +21,13 @@ ACK = struct.Struct("!Q")
 CREDIT_TIMEOUT = 10
 
 
+async def with_deadline(operation, timeout=CREDIT_TIMEOUT):
+    if sys.version_info < (3, 11):
+        return await asyncio.wait_for(operation, timeout)
+    async with asyncio.timeout(timeout):
+        return await operation
+
+
 class CreditError(OSError):
     """The exchange lost its receiver or broke the byte contract."""
 
@@ -83,9 +90,8 @@ class ResponseWindow:
             meter.waiting += 1
             meter.peak_waiting = max(meter.waiting, meter.peak_waiting)
         try:
-            async with asyncio.timeout(CREDIT_TIMEOUT):
-                raw = await self.reader.readexactly(ACK.size)
-        except (asyncio.IncompleteReadError, OSError, TimeoutError) as exc:
+            raw = await with_deadline(self.reader.readexactly(ACK.size))
+        except (asyncio.IncompleteReadError, OSError, asyncio.TimeoutError) as exc:
             raise CreditError("response consumer disconnected") from exc
         finally:
             if meter:
@@ -154,8 +160,7 @@ class UploadReceiver:
         self.previous = 0
         if self.total // CHUNK > before // CHUNK:
             self.writer.write(ACK.pack(self.total // CHUNK * CHUNK))
-            async with asyncio.timeout(CREDIT_TIMEOUT):
-                await self.writer.drain()
+            await with_deadline(self.writer.drain())
 
     async def receive(self):
         await self.consumed()
@@ -195,11 +200,10 @@ class CreditedApp:
         try:
             if len(names) != 1 or not re.fullmatch(rb"[a-f0-9]{32}", names[0]):
                 raise CreditError("missing or invalid credit name")
-            async with asyncio.timeout(2):
-                reader, writer = await asyncio.open_unix_connection(
-                    self.directory / names[0].decode("ascii"), limit=64,
-                )
-        except (OSError, TimeoutError):
+            reader, writer = await with_deadline(
+                asyncio.open_unix_connection(self.directory / names[0].decode("ascii"), limit=64), 2,
+            )
+        except (OSError, asyncio.TimeoutError):
             await send({"type": "http.response.start", "status": 503, "headers": []})
             await send({"type": "http.response.body", "body": b""})
             return

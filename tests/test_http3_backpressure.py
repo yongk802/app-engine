@@ -141,6 +141,7 @@ def test_socket_limits_and_tls_callback_bound_are_per_instance():
 
 
 @pytest.mark.asyncio
+@pytest.mark.skipif(sys.platform == "win32", reason="requires POSIX asyncio Unix-domain sockets")
 async def test_credited_exchange_holds_a_slow_reader_and_filters_control_metadata(flow, tmp_path):
     # Short absolute paths also fit Darwin's sockaddr_un.
     import tempfile
@@ -213,6 +214,7 @@ async def test_streamed_frames_identical_to_reference_for_chunk_boundaries(flow)
         assert "".join(result) == "data: " + json.dumps({"index": 2, "payload": "x" * size}) + "\n\n"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="requires POSIX directory permissions")
 def test_fixture_opt_in_owns_private_directory_and_approves_both_helpers(tmp_path, monkeypatch):
     root = LAB.parent
     monkeypatch.syspath_prepend(str(root))

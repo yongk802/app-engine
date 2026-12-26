@@ -31,8 +31,11 @@ def write_json(path, value):
 
 
 def digest(file):
+    value = hashlib.sha256()
     with Path(file).open("rb") as source:
-        return hashlib.file_digest(source, "sha256").hexdigest()
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            value.update(chunk)
+    return value.hexdigest()
 
 
 async def wait_ready(host, engine, nginx):

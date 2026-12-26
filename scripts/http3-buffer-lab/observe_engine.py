@@ -8,6 +8,7 @@ import runpy
 import sys
 import time
 from asyncio import sslproto
+from contextlib import nullcontext
 from pathlib import Path
 
 MCP = int(os.environ["APP_ENGINE_HTTP3_MCP_BACKHAUL_PORT"])
@@ -17,7 +18,8 @@ PREFIX = "app-engine buffers "
 
 
 class Staging:
-    def __init__(self):
+    def __init__(self, output=None):
+        self.output = output
         self.live = {}
         self.gauges = {}
         self.next_report = time.monotonic_ns() + REPORT_INTERVAL_NS
@@ -47,7 +49,9 @@ class Staging:
 
     def report(self):
         row = {"provider": "asyncio_ssl", "time_ns": time.time_ns(), "gauges": self.gauges}
-        print(PREFIX + json.dumps(row, separators=(",", ":")), file=sys.stderr, flush=True)
+        output = self.output if self.output is not None else sys.stderr
+        output.write(PREFIX + json.dumps(row, separators=(",", ":")) + "\n")
+        output.flush()
         for gauge in self.gauges.values():
             gauge["window_peak_bytes"] = gauge["live_bytes"]
             gauge["window_owner_peak_bytes"] = 0
@@ -109,10 +113,9 @@ def install():
             STAGING.clear(protocol)
 
     provider.connection_lost = lost
-    atexit.register(STAGING.report)
 
 
-def observed_transport(*, register=atexit.register):
+def observed_transport(*, register=atexit.register, equal_expiry=False):
     import httpx
 
     from app_engine.http3_backpressure import managed_limits, socket_options
@@ -134,7 +137,7 @@ def observed_transport(*, register=atexit.register):
                 counts["returned_502"] += 1
             return response
 
-    limits = managed_limits()
+    limits = httpx.Limits() if equal_expiry else managed_limits()
 
     def report():
         policy = {"idle_expiry_s": limits.keepalive_expiry, "connect_retries": 0}
@@ -161,7 +164,7 @@ def enable_credit_experiment(directory: Path):
     http3_lab.run_lab = functools.partial(http3_lab.run_lab, credit_directory=directory)
     runtime.DefaultAppGateway = functools.partial(
         runtime.DefaultAppGateway,
-        transport=observed_transport(),
+        transport=observed_transport(equal_expiry=os.environ.get("LAB_EQUAL_EXPIRY") == "1"),
     )
 
 
@@ -169,7 +172,15 @@ if __name__ == "__main__":
     if sys.version_info[:3] != (3, 15, 2):
         raise SystemExit("the live TLS observer requires the pinned CPython 3.15.2 lab")
     sys.path.insert(0, str(ENG.parent))
-    install()
-    if directory := os.environ.get("LAB_PRIVATE_CREDITS"):
-        enable_credit_experiment(Path(directory))
-    runpy.run_path(str(ENG), run_name="__main__")
+    # Python and Go previously wrote framed JSON to a shared log. A
+    # newline split between two writes can corrupt both frames.
+    target = os.environ.get("LAB_ASYNCIO_TELEMETRY")
+    with (Path(target).open("x") if target else nullcontext(sys.stderr)) as output:
+        STAGING.output = output
+        install()
+        if directory := os.environ.get("LAB_PRIVATE_CREDITS"):
+            enable_credit_experiment(Path(directory))
+        try:
+            runpy.run_path(str(ENG), run_name="__main__")
+        finally:
+            STAGING.report()

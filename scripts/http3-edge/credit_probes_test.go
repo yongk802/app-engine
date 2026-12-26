@@ -38,3 +38,20 @@ func TestCreditObserverSeparatesEngineRefusalFromFailedPrivateHop(t *testing.T) 
 		}
 	}
 }
+
+func TestOnlyCancelledRequestContextAttributesAnInterruptedUpload(t *testing.T) {
+	stats := &creditCounters{}
+	ctx, cancel := context.WithCancel(t.Context())
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "https://localhost/upload", strings.NewReader("x"))
+	lost := errors.New("early EOF while reading credit")
+	stats.requestFailure(req, lost)
+	cancel()
+	stats.requestFailure(req, lost)
+	stats.requestFailure(req, context.Canceled)
+	req.Method = http.MethodGet
+	stats.requestFailure(req, lost)
+	row := stats.snapshot(budgetFor("private"))
+	if row["backhaul_other"] != uint64(2) || row["backhaul_cancelled_uploads"] != uint64(2) || row["backhaul_cancelled_uploads_wrapped"] != uint64(1) {
+		t.Errorf("incorrect interruption evidence: %+v", row)
+	}
+}

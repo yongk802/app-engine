@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -54,9 +55,24 @@ func managedProxy(path string) bool {
 type creditKey struct{}
 
 type creditCounters struct {
+	uploadCanceled, uploadCanceledWrapped                                           atomic.Uint64
 	engine502, eof, cancel, other, reset, timeout, noAddress                        atomic.Uint64
 	opened, closed, uploadWaits, uploadReturns, downloadReturns, invalid, cancelled atomic.Uint64
 	active, peak, peakUpload                                                        atomic.Int64
+}
+
+// A blocked upload read can surface a closed socket or transport error
+// after a frontend cancellation. Attribute that only with independent
+// evidence from the actual request context, and retain the wrapped count.
+func (c *creditCounters) requestFailure(req *http.Request, err error) {
+	if req.Method == http.MethodPost && errors.Is(req.Context().Err(), context.Canceled) {
+		c.uploadCanceled.Add(1)
+		if !errors.Is(err, context.Canceled) {
+			c.uploadCanceledWrapped.Add(1)
+		}
+		return
+	}
+	c.failure(err)
 }
 
 func (c *creditCounters) failure(err error) {
@@ -93,8 +109,10 @@ func (c *creditCounters) snapshot(b payloadBudget) map[string]any {
 		"peak": c.peak.Load(), "peak_upload_outstanding_bytes": c.peakUpload.Load(),
 		"upload_waits": c.uploadWaits.Load(), "upload_acknowledgements": c.uploadReturns.Load(),
 		"download_acknowledgements": c.downloadReturns.Load(), "invalid": c.invalid.Load(),
-		"cancel_callback_releases": c.cancelled.Load(),
-		"engine_502":               c.engine502.Load(), "backhaul_eof": c.eof.Load(),
+		"cancel_callback_releases":           c.cancelled.Load(),
+		"backhaul_cancelled_uploads":         c.uploadCanceled.Load(),
+		"backhaul_cancelled_uploads_wrapped": c.uploadCanceledWrapped.Load(),
+		"engine_502":                         c.engine502.Load(), "backhaul_eof": c.eof.Load(),
 		"backhaul_cancel": c.cancel.Load(), "backhaul_other": c.other.Load(),
 		"backhaul_reset": c.reset.Load(), "backhaul_timeout": c.timeout.Load(),
 		"backhaul_no_address": c.noAddress.Load(),

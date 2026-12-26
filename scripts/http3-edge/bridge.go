@@ -102,9 +102,9 @@ func buildBridge(target *url.URL, generation string, advertise bool, port int,
 			}
 			return nil
 		},
-		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			if stats != nil {
-				stats.failure(err)
+				stats.requestFailure(r, err)
 			}
 			http.Error(w, "upstream unavailable", http.StatusBadGateway)
 		},

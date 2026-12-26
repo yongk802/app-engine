@@ -384,3 +384,36 @@ async def test_cancelled_credit_wait_is_released_before_lifespan_receipt(flow, t
     assert saved["peak_active"] == saved["peak_waiting"] == 1
     assert saved["retired_bytes"] == 2 * CHUNK
     assert all(type(v) is int for v in saved.values())
+
+
+def test_mixed_writers_cannot_truncate_remaining_provider_evidence(monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(LAB.parent))
+    verifier = importlib.import_module("verify_http3_resource_policy")
+    first = 'app-engine buffers {"provider":"quic","time_ns":1,"gauges":{}}'
+    second = 'app-engine buffers {"provider":"tls","time_ns":2,"gauges":{}}'
+    output = tmp_path / "saved.jsonl"
+    with pytest.raises(ValueError):
+        verifier.save_provider_rows([first + second, "unrelated log", first, second], output)
+    assert [json.loads(line)["provider"] for line in output.read_text().splitlines()] == ["quic", "tls"]
+
+
+def test_private_observer_has_an_independent_output(monkeypatch, tmp_path):
+    import io
+
+    monkeypatch.setenv("APP_ENGINE_HTTP3_MCP_BACKHAUL_PORT", "11223")
+    monkeypatch.syspath_prepend(str(LAB))
+    observer = importlib.import_module("observe_engine")
+    output = io.StringIO()
+    observer.Staging(output).report()
+    assert output.getvalue().startswith(observer.PREFIX)
+    assert output.getvalue().count("\n") == 1
+
+
+@pytest.mark.asyncio
+async def test_control_reinstates_exact_httpx_expiry_for_only_the_timed_lab(monkeypatch):
+    monkeypatch.setenv("APP_ENGINE_HTTP3_MCP_BACKHAUL_PORT", "11223")
+    monkeypatch.syspath_prepend(str(LAB))
+    observer = importlib.import_module("observe_engine")
+    async with observer.observed_transport(register=lambda _: None, equal_expiry=True) as control:
+        assert control._pool._keepalive_expiry == 5.0
+        assert control._pool._retries == 0

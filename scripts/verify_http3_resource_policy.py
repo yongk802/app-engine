@@ -14,6 +14,7 @@ import ssl
 import sys
 import time
 from contextlib import AsyncExitStack
+from itertools import chain
 from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 from urllib.parse import urlsplit
@@ -311,12 +312,19 @@ def save_provider_rows(lines, destination):
         "app-engine buffers ": "buffer",
         "app-engine impairment ": "impairment",
     }
+    invalid = 0
     with destination.open("w") as target:
         for line in lines:
             for prefix, kind in prefixes.items():
                 if line.startswith(prefix):
-                    value = json.loads(line[len(prefix):])
+                    try:
+                        value = json.loads(line[len(prefix):])
+                    except json.JSONDecodeError:
+                        invalid += 1
+                        continue
                     target.write(json.dumps({"kind": kind, **value}) + "\n")
+    if invalid:
+        raise ValueError(f"{invalid} malformed provider records, remaining observations saved")
 
 
 async def load(args, auth, pids, *, mode, hops=None):
@@ -561,6 +569,10 @@ async def evaluate(args, report, root):
         env["APP_ENGINE_PUBLIC_APPS"] = ",".join(
             (managed.APP, *execution_capacity.APPS)
         )
+    if args.live_buffers:
+        env["LAB_ASYNCIO_TELEMETRY"] = str(root / "asyncio-provider.log")
+    if args.equal_expiry_control:
+        env["LAB_EQUAL_EXPIRY"] = "1"
     if args.backpressure:
         env["LAB_PRIVATE_CREDITS"] = str(root / "credits")
     nginx_config, _ = deployment.write_nginx(
@@ -682,6 +694,8 @@ def lab_options():
     )
     parser.add_argument("--saturate-credits", action="store_true",
                         help="after sustained load, hold 64 exchanges across four approved identities")
+    parser.add_argument("--equal-expiry-control", action="store_true",
+                        help="measure original HTTPX idle expiry with the identical credit profile")
     parser.add_argument("--backpressure", action="store_true",
                         help="enroll the cooperative producer and bounded private lab transports")
     parser.add_argument("--live-buffers", action="store_true", help="use the pinned provider-observer Go binaries")
@@ -693,6 +707,8 @@ def lab_options():
     path.add_argument("--execution-capacity-only", action="store_true")
     args = parser.parse_args()
     isolated(args.hostname)
+    if args.equal_expiry_control and not args.backpressure:
+        parser.error("--equal-expiry-control requires --backpressure")
     if args.saturate_credits and not args.backpressure:
         parser.error("--saturate-credits requires --backpressure")
     if args.backpressure and not (args.live_buffers and args.tcp_unsent):
@@ -759,8 +775,10 @@ def main():
                 if args.live_buffers:
                     report["provider_phase_windows"] = args.phases
                     if (root / "engine.log").is_file():
-                        with (root / "engine.log").open() as log:
-                            save_provider_rows(log, args.out / "engine-provider.jsonl")
+                        # Both groups are timestamped and independently ordered
+                        # by provider. Keep diagnostics away from the ASGI writer.
+                        with (root / "engine.log").open() as log, (root / "asyncio-provider.log").open() as tls:
+                            save_provider_rows(chain(log, tls), args.out / "engine-provider.jsonl")
         if args.incumbent or all(
             verdict == "PASS" for verdict in report["capacity_verdicts"].values()
         ):
@@ -772,7 +790,8 @@ def main():
                 file=sys.stderr,
             )
             raise SystemExit(1)
-    except Exception:
+    except Exception as exc:
+        report["failure_type"] = type(exc).__name__
         report["status"] = "incomplete"
         raise
     finally:

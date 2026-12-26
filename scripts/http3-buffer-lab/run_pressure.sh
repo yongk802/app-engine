@@ -6,10 +6,11 @@ umask 077
 
 test "$#" = 1 || { echo 'select one lab profile' >&2; exit 2; }
 case "${1-}" in
+  equal-expiry) set -- --backpressure --equal-expiry-control --warmup 300 --measure 1800 --sample 5 ;;
   candidate) set -- --backpressure --warmup 300 --measure 1800 --sample 5 ;;
   saturation) set -- --backpressure --saturate-credits --warmup 2 --measure 12 --sample 0.5 ;;
   rollback) set -- --warmup 2 --measure 8 --sample 0.5 ;;
-  *) echo 'select candidate, saturation or rollback' >&2; exit 2 ;;
+  *) echo 'select candidate, equal-expiry, saturation or rollback' >&2; exit 2 ;;
 esac
 : "${scratch:?set scratch}" "${lab_host:?set lab_host}" "${certs:?set certs}" "${name:?set name}"
 case "$name" in [!a-z]*|*[!a-z0-9-]*) echo 'invalid run name' >&2; exit 2 ;; esac

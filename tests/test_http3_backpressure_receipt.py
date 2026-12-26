@@ -167,3 +167,17 @@ def test_same_code_and_full_window_required_for_comparison(proof):
         assert not proof.selected_trial_ok(partial, full=True)
     receipt["checks"]["completed_with_verified_tls"] = False
     assert not proof.selected_trial_ok(receipt, full=True)
+
+
+@pytest.mark.parametrize("trial", ["", "api", "../escape", "auto"])
+def test_runner_refuses_unselected_profiles_before_any_external_work(monkeypatch, trial):
+    import shutil
+    import subprocess
+
+    shell = shutil.which("sh")
+    if shell is None:
+        pytest.skip("POSIX lab wrapper")
+    runner = Path(__file__).resolve().parents[1] / "scripts" / "http3-buffer-lab" / "run_pressure.sh"
+    monkeypatch.setenv("PATH", "")
+    result = subprocess.run([shell, str(runner), trial], capture_output=True, text=True, check=False)
+    assert result.returncode == 2 and "select" in result.stderr

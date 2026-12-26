@@ -104,14 +104,16 @@ func (c *creditCounters) snapshot(b payloadBudget) map[string]any {
 // Each fresh socket accepts at most one peer. A blocked read, write or
 // accept must wake on cancellation, even if the other end never connected.
 type exchangeCredit struct {
-	name     string
-	stats    *creditCounters
-	listener *net.UnixListener
-	accept   func() (net.Conn, error)
-	mu       sync.Mutex
-	peer     net.Conn
-	closed   bool
-	stop     func() bool
+	name        string
+	stats       *creditCounters
+	listener    *net.UnixListener
+	startAccept sync.Once
+	ready       chan struct{}
+	acceptErr   error
+	mu          sync.Mutex
+	peer        net.Conn
+	closed      bool
+	stop        func() bool
 }
 
 func openCredit(ctx context.Context, directory string, stats *creditCounters) (*exchangeCredit, error) {
@@ -123,26 +125,43 @@ func openCredit(ctx context.Context, directory string, stats *creditCounters) (*
 	x := &exchangeCredit{name: name, listener: listener, stats: stats}
 	stats.opened.Add(1)
 	maximum(&stats.peak, stats.active.Add(1))
-	x.accept = sync.OnceValues(func() (net.Conn, error) {
-		if err := listener.SetDeadline(time.Now().Add(creditTimeout)); err != nil {
-			return nil, err
-		}
-		conn, err := listener.AcceptUnix()
-		if err != nil {
-			return nil, err
-		}
-		listener.Close()
-		x.mu.Lock()
-		defer x.mu.Unlock()
-		if x.closed {
-			conn.Close()
-			return nil, net.ErrClosed
-		}
-		x.peer = conn
-		return conn, nil
-	})
+	x.ready = make(chan struct{})
 	x.stop = context.AfterFunc(ctx, func() { x.release(true) })
 	return x, nil
+}
+
+// At most one pending accept per exchange. Upload closure can stop its
+// wait without revoking a simultaneous or subsequent response grant.
+func (x *exchangeCredit) accept(stopped <-chan struct{}) (net.Conn, error) {
+	x.startAccept.Do(func() { go x.attach() })
+	select {
+	case <-stopped:
+		return nil, net.ErrClosed
+	case <-x.ready:
+		return x.peer, x.acceptErr
+	}
+}
+
+func (x *exchangeCredit) attach() {
+	defer close(x.ready)
+	if err := x.listener.SetDeadline(time.Now().Add(creditTimeout)); err != nil {
+		x.acceptErr = err
+		return
+	}
+	peer, err := x.listener.AcceptUnix()
+	if err != nil {
+		x.acceptErr = err
+		return
+	}
+	x.listener.Close()
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if x.closed {
+		peer.Close()
+		x.acceptErr = net.ErrClosed
+		return
+	}
+	x.peer = peer
 }
 
 func (x *exchangeCredit) release(cancelled bool) {
@@ -166,36 +185,79 @@ func (x *exchangeCredit) release(cancelled bool) {
 func (x *exchangeCredit) close() {
 	x.stop()
 	x.release(false)
+	// Prevent late accepts and join the sole worker before the exchange
+	// gate can recycle this reservation.
+	x.startAccept.Do(func() { x.acceptErr = net.ErrClosed; close(x.ready) })
+	<-x.ready
 }
 
 type creditUpload struct {
+	stopped   chan struct{}
+	closeOnce sync.Once
+	closeErr  error
 	io.ReadCloser
 	exchange       *exchangeCredit
 	sent, returned uint64
 }
 
 func (x *exchangeCredit) upload(body io.ReadCloser) io.ReadCloser {
-	return &creditUpload{ReadCloser: body, exchange: x}
+	return &creditUpload{ReadCloser: body, exchange: x, stopped: make(chan struct{})}
+}
+
+func (r *creditUpload) Close() error {
+	r.closeOnce.Do(func() {
+		x := r.exchange
+		x.mu.Lock()
+		close(r.stopped)
+		if x.peer != nil {
+			_ = x.peer.SetReadDeadline(time.Now())
+		}
+		x.mu.Unlock()
+		r.closeErr = r.ReadCloser.Close()
+	})
+	return r.closeErr
+}
+
+func (r *creditUpload) readCredit() (uint64, error) {
+	x := r.exchange
+	conn, err := x.accept(r.stopped)
+	if err != nil {
+		return 0, err
+	}
+	x.mu.Lock()
+	select {
+	case <-r.stopped:
+		err = net.ErrClosed
+	default:
+		err = conn.SetReadDeadline(time.Now().Add(creditTimeout))
+	}
+	x.mu.Unlock()
+	if err != nil {
+		return 0, err
+	}
+	var value uint64
+	if err := binary.Read(conn, binary.BigEndian, &value); err != nil {
+		// EOF on the control channel must never truncate a body successfully.
+		return 0, errors.New("upload acknowledgement unavailable")
+	}
+	return value, nil
 }
 
 func (r *creditUpload) Read(p []byte) (int, error) {
+	select {
+	case <-r.stopped:
+		return 0, net.ErrClosed
+	default:
+	}
 	if len(p) == 0 {
 		return 0, nil
 	}
 	x := r.exchange
 	if r.sent-r.returned == privateWindow {
 		x.stats.uploadWaits.Add(1)
-		conn, err := x.accept()
+		value, err := r.readCredit()
 		if err != nil {
 			return 0, err
-		}
-		if err := conn.SetReadDeadline(time.Now().Add(creditTimeout)); err != nil {
-			return 0, err
-		}
-		var value uint64
-		if err := binary.Read(conn, binary.BigEndian, &value); err != nil {
-			// EOF on the control channel must never truncate a body successfully.
-			return 0, errors.New("upload acknowledgement unavailable")
 		}
 		if value != r.returned+creditQuantum || value > r.sent {
 			x.stats.invalid.Add(1)
@@ -224,7 +286,7 @@ func (r *creditDownload) Read(p []byte) (int, error) {
 	previous := r.received
 	r.received += uint64(n)
 	if r.received/creditQuantum > previous/creditQuantum {
-		conn, openErr := r.exchange.accept()
+		conn, openErr := r.exchange.accept(nil)
 		if openErr != nil {
 			return n, openErr
 		}

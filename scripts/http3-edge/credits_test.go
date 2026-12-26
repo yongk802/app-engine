@@ -211,3 +211,91 @@ func TestCreditAdmissionAtAggregateCapacity(t *testing.T) {
 	}
 	bridge.exchanges.release()
 }
+
+// net/http can close an upload before the request context is cancelled.
+// A pending private acknowledgement must honor Body.Close independently.
+func TestCreditBodyCloseCancelsWaitAndPreservesResponseDirection(t *testing.T) {
+	for _, connected := range []bool{false, true} {
+		root := creditRoot(t)
+		x, err := openCredit(t.Context(), root, &creditCounters{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer x.close()
+		body := x.upload(io.NopCloser(strings.NewReader(strings.Repeat("u", 48<<10))))
+		if _, err := io.CopyN(io.Discard, body, 32<<10); err != nil {
+			t.Fatal(err)
+		}
+		dial := func() net.Conn {
+			peer, err := net.Dial("unix", filepath.Join(root, x.name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { peer.Close() })
+			return peer
+		}
+		var peer net.Conn
+		if connected {
+			peer = dial()
+		}
+		done := make(chan error, 1)
+		go func() { _, err := body.Read(make([]byte, 1)); done <- err }()
+		deadline := time.Now().Add(time.Second)
+		for x.stats.uploadWaits.Load() == 0 && time.Now().Before(deadline) {
+			time.Sleep(time.Millisecond)
+		}
+		if x.stats.uploadWaits.Load() != 1 {
+			t.Fatal("did not enter window wait")
+		}
+		if err := body.Close(); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case err := <-done:
+			if err == nil {
+				t.Fatal("closed body returned payload")
+			}
+		case <-time.After(400 * time.Millisecond):
+			t.Fatalf("body close left credit read blocked, connected=%t", connected)
+		}
+		if !connected {
+			peer = dial()
+		}
+		download := &creditDownload{ReadCloser: io.NopCloser(strings.NewReader(strings.Repeat("d", creditQuantum))), exchange: x}
+		if n, err := download.Read(make([]byte, creditQuantum)); n != creditQuantum || err != nil {
+			t.Fatalf("early close broke response, n=%d err=%v", n, err)
+		}
+		var count uint64
+		peer.SetReadDeadline(time.Now().Add(time.Second))
+		if err := binary.Read(peer, binary.BigEndian, &count); err != nil || count != creditQuantum {
+			t.Fatalf("missing response acknowledgement: %d, %v", count, err)
+		}
+		x.close()
+	}
+}
+
+func TestCreditReleaseFinishesAcceptBeforeRecyclingSlot(t *testing.T) {
+	for _, start := range []bool{false, true} {
+		root := creditRoot(t)
+		x, err := openCredit(t.Context(), root, &creditCounters{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if start {
+			stopped := make(chan struct{})
+			close(stopped)
+			if _, err := x.accept(stopped); err == nil {
+				t.Fatal("expected stopped upload")
+			}
+		}
+		x.close()
+		select {
+		case <-x.ready:
+			if x.peer != nil || x.acceptErr == nil {
+				t.Fatal("released channel still accepts grants")
+			}
+		default:
+			t.Fatal("pending accept can outlive its reservation")
+		}
+	}
+}

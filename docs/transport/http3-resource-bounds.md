@@ -124,8 +124,10 @@ The managed producer held its event count steady between polls
 300 ms apart on both lanes. Sampled TCP queues show additional
 backhaul buffering outside the edge reserve. Full P04 still needs
 the matched incumbent arm and complete accounting across the
-provider and app layers. Deployment and recovery qualification
-remain separate.
+provider and app layers. The [matched follow-up](http3-sustained-control.md)
+records the incumbent run and the provider and private-hop socket
+measurements, with the remaining accounting limits. Deployment and recovery
+qualification remain separate.
 
 [Machine-readable measurements](../../benchmarks/results/2026-12-26-http3-resource-bounds.json) ·
 [Raw observations](../../benchmarks/results/2026-12-26-http3-resource-bounds)

@@ -1,0 +1,1876 @@
+{
+  "alternate_lease_release_status": [
+    [
+      204,
+      404
+    ],
+    [
+      204,
+      404
+    ]
+  ],
+  "authentication": {
+    "approval": {
+      "approved_status": 204,
+      "unapproved_status": 409
+    },
+    "authorized_leases": 2,
+    "player_using_owner_lease_status": 404,
+    "shared_execution": true
+  },
+  "capacity": {
+    "capacity-h2": {
+      "completions": 16,
+      "hold_local_ports": [
+        40276
+      ],
+      "hold_protocols": {
+        "2": 16
+      },
+      "other_identity": {
+        "confirmed_holds_at_end": 16,
+        "confirmed_holds_at_start": 16,
+        "latency_ms": 43.801,
+        "observed_local_port": 40280,
+        "outcome": "ok",
+        "protocol": 2,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "recovery": {
+        "confirmed_holds_at_end": 0,
+        "confirmed_holds_at_start": 0,
+        "latency_ms": 45.89,
+        "observed_local_port": 40280,
+        "outcome": "ok",
+        "protocol": 2,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "same_identity": [
+        {
+          "confirmed_holds_at_end": 16,
+          "confirmed_holds_at_start": 16,
+          "latency_ms": 45.185,
+          "observed_local_port": 40280,
+          "outcome": "refused",
+          "protocol": 2,
+          "refusal_code": "identity_concurrency_limit",
+          "response_status": 429
+        }
+      ],
+      "verdict": "PASS"
+    },
+    "capacity-h3": {
+      "completions": 16,
+      "hold_local_ports": [
+        57038
+      ],
+      "hold_protocols": {
+        "3": 16
+      },
+      "other_identity": {
+        "confirmed_holds_at_end": 16,
+        "confirmed_holds_at_start": 16,
+        "latency_ms": 45.302,
+        "observed_local_port": 55940,
+        "outcome": "ok",
+        "protocol": 3,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "recovery": {
+        "confirmed_holds_at_end": 0,
+        "confirmed_holds_at_start": 0,
+        "latency_ms": 44.433,
+        "observed_local_port": 55940,
+        "outcome": "ok",
+        "protocol": 3,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "same_identity": [
+        {
+          "confirmed_holds_at_end": 16,
+          "confirmed_holds_at_start": 16,
+          "latency_ms": 48.416,
+          "observed_local_port": 55940,
+          "outcome": "refused",
+          "protocol": 3,
+          "refusal_code": "identity_concurrency_limit",
+          "response_status": 429
+        }
+      ],
+      "verdict": "PASS"
+    },
+    "capacity-mixed": {
+      "completions": 16,
+      "hold_local_ports": [
+        40296,
+        44884
+      ],
+      "hold_protocols": {
+        "2": 8,
+        "3": 8
+      },
+      "other_identity": {
+        "confirmed_holds_at_end": 16,
+        "confirmed_holds_at_start": 16,
+        "latency_ms": 45.629,
+        "observed_local_port": 51877,
+        "outcome": "ok",
+        "protocol": 3,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "recovery": {
+        "confirmed_holds_at_end": 0,
+        "confirmed_holds_at_start": 0,
+        "latency_ms": 44.143,
+        "observed_local_port": 51877,
+        "outcome": "ok",
+        "protocol": 3,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "same_identity": [
+        {
+          "confirmed_holds_at_end": 16,
+          "confirmed_holds_at_start": 16,
+          "latency_ms": 45.161,
+          "observed_local_port": 51877,
+          "outcome": "refused",
+          "protocol": 3,
+          "refusal_code": "identity_concurrency_limit",
+          "response_status": 429
+        },
+        {
+          "confirmed_holds_at_end": 16,
+          "confirmed_holds_at_start": 16,
+          "latency_ms": 45.995,
+          "observed_local_port": 40312,
+          "outcome": "refused",
+          "protocol": 2,
+          "refusal_code": "identity_concurrency_limit",
+          "response_status": 429
+        }
+      ],
+      "verdict": "PASS"
+    }
+  },
+  "capacity_verdicts": {
+    "capacity-h2": "PASS",
+    "capacity-h3": "PASS",
+    "capacity-mixed": "PASS"
+  },
+  "certificate": {
+    "hostname": "yong-pc.tail8899d2.ts.net",
+    "leaf": [
+      "issuer=C=US, O=Let's Encrypt, CN=YE1",
+      "notAfter=Mar 25 17:03:23 2027 GMT",
+      "sha256 Fingerprint=23:00:50:08:0C:BC:80:A6:55:CD:BF:1E:E8:5A:1F:26:8B:1A:FF:02:D5:7C:BB:CC:45:D9:1E:BD:1E:C1:F8:D1"
+    ],
+    "trust": "Debian public CA bundle for launcher setup, Go platform trust for load"
+  },
+  "client_sha256": "21279eeaef38a6b51ce67fef89d1e5b4643d0816e5b7120b51ea355d0352cd5b",
+  "edge_resources": {
+    "connections": {
+      "active": 0,
+      "limit": 32,
+      "peak": 6,
+      "refused": 0
+    },
+    "exchanges": {
+      "active": 0,
+      "limit": 64,
+      "peak": 20,
+      "refused": 0
+    },
+    "max_request_streams_per_connection": 16,
+    "receive_window_per_connection_bytes": 393216,
+    "receive_window_per_stream_bytes": 131072,
+    "response_buffers_allocated": 20,
+    "response_buffers_idle": 20,
+    "response_copy_chunk_bytes": 32768,
+    "upload_chunk_bytes": 32768
+  },
+  "edge_sha256": "5a05998c241dd6b3b3d5943c5d20cd62ee6c5ddf6065acd82354377f029fead0",
+  "elapsed": {
+    "capacity-h2": 6.007494211022276,
+    "capacity-h3": 6.0207492940244265,
+    "capacity-mixed": 5.999940836976748,
+    "pressure-h2": 0.87368483399041,
+    "pressure-h3": 0.8759911259985529,
+    "sustained": 10.819955881044734
+  },
+  "environment": {
+    "cgroup": {
+      "cpu.max": "max 100000",
+      "memory.max": "max"
+    },
+    "clock_ticks_per_second": 100,
+    "cpu_model": "0x000",
+    "declared_vm": {
+      "LAB_GO_VERSION": "go version go1.27.2 darwin/arm64",
+      "LAB_HOST_HARDWARE": "Apple M4 Max",
+      "LAB_IMAGE": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff",
+      "LAB_REVISION": "cc67e7b624abeaae5685e8c97e87efdb4ecab2dd"
+    },
+    "kernel_socket_bounds": {
+      "core/rmem_default": "212992",
+      "core/rmem_max": "4194304",
+      "core/wmem_default": "212992",
+      "core/wmem_max": "4194304",
+      "ipv4/tcp_rmem": "4096\t131072\t33554432",
+      "ipv4/tcp_wmem": "4096\t16384\t4194304"
+    },
+    "logical_cpus_in_affinity": 4,
+    "nginx": "nginx version: nginx/1.26.3",
+    "openssl": "OpenSSL 3.5.10 1 Dec 2026",
+    "platform": "Linux-6.18.60-0-virt-aarch64-with-glibc2.41",
+    "python": "3.15.2"
+  },
+  "fixture_sha256": "50e4dacaa73b778b4ce629825a643d562c4105ab7ed86f45b6e42599eba32fd7",
+  "mcp_gateway_preflight": {
+    "client_provider": "OpenSSL 3.5.10 1 Dec 2026",
+    "expected_role_and_bearer": true,
+    "protocol_versions": {
+      "2025-03-26": "HTTP/1.1",
+      "2025-06-18": "HTTP/1.1",
+      "2025-11-25": "HTTP/1.1"
+    }
+  },
+  "observer_heartbeat": {
+    "largest_gap_s": 2.0048042089911178,
+    "samples": 18,
+    "throttled_cpu_seconds": 0.0
+  },
+  "pressure": {
+    "pressure-h2": {
+      "observations": [
+        {
+          "cancel_observed_ms": 43.994,
+          "client_download_bytes_read": 4096,
+          "event_bytes": 65536,
+          "offered_events": 200,
+          "outcome": "ok",
+          "producer_after_cancel": {
+            "event_count": 142,
+            "state": "cancelled"
+          },
+          "producer_check_interval_ms": 300,
+          "producer_first": {
+            "event_count": 141,
+            "state": "streaming"
+          },
+          "producer_last": {
+            "event_count": 141,
+            "state": "streaming"
+          },
+          "protocol": 2,
+          "verified_upload_bytes": 6291456
+        }
+      ],
+      "socket_memory": {
+        "browser_backhaul:edge": {
+          "fields": {
+            "backlog_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "forward_allocated_bytes": {
+              "max_simultaneous_sum": 3108,
+              "max_single_socket": 3108,
+              "min_single_socket": 0
+            },
+            "option_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_allocated_bytes": {
+              "max_simultaneous_sum": 129408,
+              "max_single_socket": 129408,
+              "min_single_socket": 0
+            },
+            "receive_limit_bytes": {
+              "max_simultaneous_sum": 262144,
+              "max_single_socket": 131072,
+              "min_single_socket": 131072
+            },
+            "receive_queue_bytes": {
+              "max_simultaneous_sum": 38334,
+              "max_single_socket": 38334,
+              "min_single_socket": 0
+            },
+            "socket_drops": {
+              "max_simultaneous_sum": 2,
+              "max_single_socket": 2,
+              "min_single_socket": 0
+            },
+            "transmit_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_limit_bytes": {
+              "max_simultaneous_sum": 5253120,
+              "max_single_socket": 2626560,
+              "min_single_socket": 2626560
+            },
+            "transmit_queue_bytes": {
+              "max_simultaneous_sum": 164060,
+              "max_single_socket": 164060,
+              "min_single_socket": 0
+            },
+            "transmit_queued_allocated_bytes": {
+              "max_simultaneous_sum": 173020,
+              "max_single_socket": 173020,
+              "min_single_socket": 0
+            }
+          },
+          "max_observed_sockets": 2,
+          "samples_with_sockets": 27
+        },
+        "browser_backhaul:engine": {
+          "fields": {
+            "backlog_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "forward_allocated_bytes": {
+              "max_simultaneous_sum": 5414,
+              "max_single_socket": 4026,
+              "min_single_socket": 1912
+            },
+            "option_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_allocated_bytes": {
+              "max_simultaneous_sum": 155718,
+              "max_single_socket": 155718,
+              "min_single_socket": 0
+            },
+            "receive_limit_bytes": {
+              "max_simultaneous_sum": 5358241,
+              "max_single_socket": 5358241,
+              "min_single_socket": 131072
+            },
+            "receive_queue_bytes": {
+              "max_simultaneous_sum": 147654,
+              "max_single_socket": 147654,
+              "min_single_socket": 0
+            },
+            "socket_drops": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_limit_bytes": {
+              "max_simultaneous_sum": 5253120,
+              "max_single_socket": 2626560,
+              "min_single_socket": 2626560
+            },
+            "transmit_queue_bytes": {
+              "max_simultaneous_sum": 2586842,
+              "max_single_socket": 2586474,
+              "min_single_socket": 0
+            },
+            "transmit_queued_allocated_bytes": {
+              "max_simultaneous_sum": 2640602,
+              "max_single_socket": 2638442,
+              "min_single_socket": 0
+            }
+          },
+          "max_observed_sockets": 2,
+          "samples_with_sockets": 27
+        },
+        "managed_app:app": {
+          "fields": {
+            "backlog_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "forward_allocated_bytes": {
+              "max_simultaneous_sum": 3564,
+              "max_single_socket": 3564,
+              "min_single_socket": 0
+            },
+            "option_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_limit_bytes": {
+              "max_simultaneous_sum": 2553591,
+              "max_single_socket": 718583,
+              "min_single_socket": 131072
+            },
+            "receive_queue_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "socket_drops": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_limit_bytes": {
+              "max_simultaneous_sum": 43592704,
+              "max_single_socket": 4194304,
+              "min_single_socket": 2626560
+            },
+            "transmit_queue_bytes": {
+              "max_simultaneous_sum": 4185527,
+              "max_single_socket": 4185527,
+              "min_single_socket": 0
+            },
+            "transmit_queued_allocated_bytes": {
+              "max_simultaneous_sum": 4241079,
+              "max_single_socket": 4241079,
+              "min_single_socket": 0
+            }
+          },
+          "max_observed_sockets": 16,
+          "samples_with_sockets": 29
+        },
+        "managed_app:engine": {
+          "fields": {
+            "backlog_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "forward_allocated_bytes": {
+              "max_simultaneous_sum": 4322,
+              "max_single_socket": 4322,
+              "min_single_socket": 0
+            },
+            "option_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_allocated_bytes": {
+              "max_simultaneous_sum": 1715998,
+              "max_single_socket": 1715998,
+              "min_single_socket": 0
+            },
+            "receive_limit_bytes": {
+              "max_simultaneous_sum": 3684967,
+              "max_single_socket": 1718887,
+              "min_single_socket": 131072
+            },
+            "receive_queue_bytes": {
+              "max_simultaneous_sum": 1653149,
+              "max_single_socket": 1653149,
+              "min_single_socket": 0
+            },
+            "socket_drops": {
+              "max_simultaneous_sum": 2,
+              "max_single_socket": 2,
+              "min_single_socket": 0
+            },
+            "transmit_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_limit_bytes": {
+              "max_simultaneous_sum": 42024960,
+              "max_single_socket": 2626560,
+              "min_single_socket": 2626560
+            },
+            "transmit_queue_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_queued_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            }
+          },
+          "max_observed_sockets": 16,
+          "samples_with_sockets": 29
+        },
+        "public_tcp:client": {
+          "fields": {
+            "backlog_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "forward_allocated_bytes": {
+              "max_simultaneous_sum": 2234,
+              "max_single_socket": 2234,
+              "min_single_socket": 0
+            },
+            "option_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_allocated_bytes": {
+              "max_simultaneous_sum": 1862,
+              "max_single_socket": 1862,
+              "min_single_socket": 0
+            },
+            "receive_limit_bytes": {
+              "max_simultaneous_sum": 393216,
+              "max_single_socket": 131072,
+              "min_single_socket": 131072
+            },
+            "receive_queue_bytes": {
+              "max_simultaneous_sum": 70,
+              "max_single_socket": 70,
+              "min_single_socket": 0
+            },
+            "socket_drops": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_limit_bytes": {
+              "max_simultaneous_sum": 7879680,
+              "max_single_socket": 2626560,
+              "min_single_socket": 2626560
+            },
+            "transmit_queue_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_queued_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            }
+          },
+          "max_observed_sockets": 3,
+          "samples_with_sockets": 29
+        },
+        "public_tcp:edge": {
+          "fields": {
+            "backlog_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "forward_allocated_bytes": {
+              "max_simultaneous_sum": 3472,
+              "max_single_socket": 3472,
+              "min_single_socket": 0
+            },
+            "option_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_limit_bytes": {
+              "max_simultaneous_sum": 1254009,
+              "max_single_socket": 991865,
+              "min_single_socket": 131072
+            },
+            "receive_queue_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "socket_drops": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_limit_bytes": {
+              "max_simultaneous_sum": 7879680,
+              "max_single_socket": 2626560,
+              "min_single_socket": 2626560
+            },
+            "transmit_queue_bytes": {
+              "max_simultaneous_sum": 4127,
+              "max_single_socket": 4127,
+              "min_single_socket": 0
+            },
+            "transmit_queued_allocated_bytes": {
+              "max_simultaneous_sum": 5023,
+              "max_single_socket": 5023,
+              "min_single_socket": 0
+            }
+          },
+          "max_observed_sockets": 3,
+          "samples_with_sockets": 29
+        },
+        "public_udp:edge": {
+          "fields": {
+            "backlog_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "forward_allocated_bytes": {
+              "max_simultaneous_sum": 4096,
+              "max_single_socket": 4096,
+              "min_single_socket": 4096
+            },
+            "option_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_limit_bytes": {
+              "max_simultaneous_sum": 8388608,
+              "max_single_socket": 8388608,
+              "min_single_socket": 8388608
+            },
+            "socket_drops": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_limit_bytes": {
+              "max_simultaneous_sum": 8388608,
+              "max_single_socket": 8388608,
+              "min_single_socket": 8388608
+            },
+            "transmit_queued_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            }
+          },
+          "max_observed_sockets": 1,
+          "samples_with_sockets": 29
+        }
+      },
+      "tcp_queue_peak_by_role": {
+        "app": {
+          "tcp_rx_queue_bytes": 578524,
+          "tcp_tx_queue_bytes": 4185527
+        },
+        "edge": {
+          "tcp_rx_queue_bytes": 38334,
+          "tcp_tx_queue_bytes": 131318
+        },
+        "engine": {
+          "tcp_rx_queue_bytes": 1653149,
+          "tcp_tx_queue_bytes": 2586842
+        },
+        "nginx": {
+          "tcp_rx_queue_bytes": 0,
+          "tcp_tx_queue_bytes": 0
+        }
+      }
+    },
+    "pressure-h3": {
+      "observations": [
+        {
+          "cancel_observed_ms": 47.039,
+          "client_download_bytes_read": 4096,
+          "event_bytes": 65536,
+          "offered_events": 200,
+          "outcome": "ok",
+          "producer_after_cancel": {
+            "event_count": 138,
+            "state": "cancelled"
+          },
+          "producer_check_interval_ms": 300,
+          "producer_first": {
+            "event_count": 137,
+            "state": "streaming"
+          },
+          "producer_last": {
+            "event_count": 137,
+            "state": "streaming"
+          },
+          "protocol": 3,
+          "verified_upload_bytes": 6291456
+        }
+      ],
+      "socket_memory": {
+        "browser_backhaul:edge": {
+          "fields": {
+            "backlog_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "forward_allocated_bytes": {
+              "max_simultaneous_sum": 1664,
+              "max_single_socket": 1664,
+              "min_single_socket": 0
+            },
+            "option_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_allocated_bytes": {
+              "max_simultaneous_sum": 129408,
+              "max_single_socket": 129408,
+              "min_single_socket": 0
+            },
+            "receive_limit_bytes": {
+              "max_simultaneous_sum": 262144,
+              "max_single_socket": 131072,
+              "min_single_socket": 131072
+            },
+            "receive_queue_bytes": {
+              "max_simultaneous_sum": 38334,
+              "max_single_socket": 38334,
+              "min_single_socket": 0
+            },
+            "socket_drops": {
+              "max_simultaneous_sum": 2,
+              "max_single_socket": 2,
+              "min_single_socket": 0
+            },
+            "transmit_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_limit_bytes": {
+              "max_simultaneous_sum": 5253120,
+              "max_single_socket": 2626560,
+              "min_single_socket": 2626560
+            },
+            "transmit_queue_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_queued_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            }
+          },
+          "max_observed_sockets": 2,
+          "samples_with_sockets": 26
+        },
+        "browser_backhaul:engine": {
+          "fields": {
+            "backlog_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "forward_allocated_bytes": {
+              "max_simultaneous_sum": 5414,
+              "max_single_socket": 3478,
+              "min_single_socket": 1912
+            },
+            "option_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_limit_bytes": {
+              "max_simultaneous_sum": 4604791,
+              "max_single_socket": 4604791,
+              "min_single_socket": 131072
+            },
+            "receive_queue_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "socket_drops": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_limit_bytes": {
+              "max_simultaneous_sum": 5253120,
+              "max_single_socket": 2626560,
+              "min_single_socket": 2626560
+            },
+            "transmit_queue_bytes": {
+              "max_simultaneous_sum": 2586842,
+              "max_single_socket": 2586474,
+              "min_single_socket": 368
+            },
+            "transmit_queued_allocated_bytes": {
+              "max_simultaneous_sum": 2640602,
+              "max_single_socket": 2638442,
+              "min_single_socket": 2160
+            }
+          },
+          "max_observed_sockets": 2,
+          "samples_with_sockets": 26
+        },
+        "managed_app:app": {
+          "fields": {
+            "backlog_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "forward_allocated_bytes": {
+              "max_simultaneous_sum": 3683,
+              "max_single_socket": 3683,
+              "min_single_socket": 0
+            },
+            "option_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_limit_bytes": {
+              "max_simultaneous_sum": 3995297,
+              "max_single_socket": 2291361,
+              "min_single_socket": 131072
+            },
+            "receive_queue_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "socket_drops": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_limit_bytes": {
+              "max_simultaneous_sum": 40966144,
+              "max_single_socket": 4194304,
+              "min_single_socket": 2626560
+            },
+            "transmit_queue_bytes": {
+              "max_simultaneous_sum": 3851968,
+              "max_single_socket": 3851968,
+              "min_single_socket": 0
+            },
+            "transmit_queued_allocated_bytes": {
+              "max_simultaneous_sum": 3903040,
+              "max_single_socket": 3903040,
+              "min_single_socket": 0
+            }
+          },
+          "max_observed_sockets": 15,
+          "samples_with_sockets": 29
+        },
+        "managed_app:engine": {
+          "fields": {
+            "backlog_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "forward_allocated_bytes": {
+              "max_simultaneous_sum": 3170,
+              "max_single_socket": 3170,
+              "min_single_socket": 0
+            },
+            "option_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_allocated_bytes": {
+              "max_simultaneous_sum": 1721246,
+              "max_single_socket": 1721246,
+              "min_single_socket": 0
+            },
+            "receive_limit_bytes": {
+              "max_simultaneous_sum": 3559627,
+              "max_single_socket": 1724619,
+              "min_single_socket": 131072
+            },
+            "receive_queue_bytes": {
+              "max_simultaneous_sum": 1685705,
+              "max_single_socket": 1685705,
+              "min_single_socket": 0
+            },
+            "socket_drops": {
+              "max_simultaneous_sum": 2,
+              "max_single_socket": 2,
+              "min_single_socket": 0
+            },
+            "transmit_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_limit_bytes": {
+              "max_simultaneous_sum": 39398400,
+              "max_single_socket": 2626560,
+              "min_single_socket": 2626560
+            },
+            "transmit_queue_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_queued_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            }
+          },
+          "max_observed_sockets": 15,
+          "samples_with_sockets": 29
+        },
+        "public_tcp:client": {
+          "fields": {
+            "backlog_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "forward_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "option_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_limit_bytes": {
+              "max_simultaneous_sum": 262144,
+              "max_single_socket": 131072,
+              "min_single_socket": 131072
+            },
+            "receive_queue_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "socket_drops": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_limit_bytes": {
+              "max_simultaneous_sum": 5253120,
+              "max_single_socket": 2626560,
+              "min_single_socket": 2626560
+            },
+            "transmit_queue_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_queued_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            }
+          },
+          "max_observed_sockets": 2,
+          "samples_with_sockets": 29
+        },
+        "public_tcp:edge": {
+          "fields": {
+            "backlog_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "forward_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "option_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_limit_bytes": {
+              "max_simultaneous_sum": 262144,
+              "max_single_socket": 131072,
+              "min_single_socket": 131072
+            },
+            "receive_queue_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "socket_drops": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_limit_bytes": {
+              "max_simultaneous_sum": 5253120,
+              "max_single_socket": 2626560,
+              "min_single_socket": 2626560
+            },
+            "transmit_queue_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_queued_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            }
+          },
+          "max_observed_sockets": 2,
+          "samples_with_sockets": 29
+        },
+        "public_udp:edge": {
+          "fields": {
+            "backlog_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "forward_allocated_bytes": {
+              "max_simultaneous_sum": 4096,
+              "max_single_socket": 4096,
+              "min_single_socket": 4096
+            },
+            "option_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "receive_limit_bytes": {
+              "max_simultaneous_sum": 8388608,
+              "max_single_socket": 8388608,
+              "min_single_socket": 8388608
+            },
+            "socket_drops": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            },
+            "transmit_limit_bytes": {
+              "max_simultaneous_sum": 8388608,
+              "max_single_socket": 8388608,
+              "min_single_socket": 8388608
+            },
+            "transmit_queued_allocated_bytes": {
+              "max_simultaneous_sum": 0,
+              "max_single_socket": 0,
+              "min_single_socket": 0
+            }
+          },
+          "max_observed_sockets": 1,
+          "samples_with_sockets": 29
+        }
+      },
+      "tcp_queue_peak_by_role": {
+        "app": {
+          "tcp_rx_queue_bytes": 0,
+          "tcp_tx_queue_bytes": 3851968
+        },
+        "edge": {
+          "tcp_rx_queue_bytes": 38334,
+          "tcp_tx_queue_bytes": 0
+        },
+        "engine": {
+          "tcp_rx_queue_bytes": 1685705,
+          "tcp_tx_queue_bytes": 2586842
+        },
+        "nginx": {
+          "tcp_rx_queue_bytes": 0,
+          "tcp_tx_queue_bytes": 0
+        }
+      }
+    }
+  },
+  "process_counts": {
+    "app": 1,
+    "edge": 1,
+    "engine": 1,
+    "nginx": 2
+  },
+  "processes_remaining_after_stop": 0,
+  "profile": "go-h3-h2-lab",
+  "raw_file_sha256": {
+    "capacity-h2-resources.jsonl.gz": "fb871602d762f5309762a7659b773b5237b036351d84d7d69f7986ee23a5dc3e",
+    "capacity-h2.jsonl.gz": "d03ba8bd11ffe6f014a423fed255fa3d3e11fb4a4ee1b84caf201be0de852c0b",
+    "capacity-h3-resources.jsonl.gz": "c2a7cfbd1ddb6ba572b874fe3043fcd53ebfb636899d8c9e52ee904322f3abf0",
+    "capacity-h3.jsonl.gz": "07ed37cf95cabe8f9f6ea5c93f4bdc2697c19de5be5bf807e6ec78b125ba8bc8",
+    "capacity-mixed-resources.jsonl.gz": "cd9d54aec3fea5184ff3e74ddb14ace06d485b6e5f6544b9eb983c26ac90685e",
+    "capacity-mixed.jsonl.gz": "4edd0a9c9c8cf160e955bca1a1f500c2ee7f79b7faf122d1986f1820c333ec12",
+    "observer-heartbeat.jsonl.gz": "7f730e906b4b3031dc3e7f7ca7ff03efd06b705472ca266b804e9d3b643fd817",
+    "pressure-h2-resources.jsonl.gz": "6ab19a0d95e24db4d09b7c5d8d059855281536dd94bd3aa4076d791bc9189a0f",
+    "pressure-h2.jsonl.gz": "7060a28c1526b1674957327959316683f4e70f7cb331fb6540edab5e63cda3f6",
+    "pressure-h3-resources.jsonl.gz": "8572f178061112ed55b9c1ba9fd563d86deff65c0f4d17799f38b46f3bb40472",
+    "pressure-h3.jsonl.gz": "d4a63335d60b30e5df04b848a4385baeb7c79879c09fd9638c39d1caef0be2a0",
+    "sustained-resources.jsonl.gz": "eb9917692afaf9e4f35dd30ae59934ca21e0dbb9ce0030be504aaa09e4e2b71e",
+    "sustained.jsonl.gz": "d5c415e0978dae3f4be3f1902635a6654598c7f0387688b79d3f3eeb4c0f6470"
+  },
+  "release": {
+    "active_launches": 0,
+    "child_exited": true,
+    "elapsed_ms": 540.6589999911375,
+    "lease_after_release_status": [
+      404,
+      404
+    ],
+    "release_status": [
+      204,
+      204
+    ]
+  },
+  "resources": {
+    "sample_count": 31,
+    "status": "insufficient_duration"
+  },
+  "service_exit_codes": {
+    "engine": 0,
+    "nginx": 0
+  },
+  "socket_memory_observer": "ss utility, iproute2-6.15.0",
+  "status": "collected",
+  "sustained": {
+    "h2": {
+      "all_run_outcomes": {
+        "ok": 190
+      },
+      "measure_unexpected_outcomes": 0,
+      "observed_sse": {
+        "mean": 7.395,
+        "peak": 8,
+        "seconds_by_live_sse_count": {
+          "0": 0.473,
+          "1": 0.055,
+          "2": 0.029,
+          "3": 0.033,
+          "4": 0.046,
+          "5": 0.025,
+          "6": 0.026,
+          "7": 0.029,
+          "8": 7.286
+        }
+      },
+      "short": {
+        "completed_ok": 80,
+        "connection_trace_count": 80,
+        "latency_ms": {
+          "p50": 48.381,
+          "p95": null,
+          "p99": null,
+          "p99.9": null
+        },
+        "negotiated": [
+          [
+            2,
+            "h2",
+            "X25519MLKEM768"
+          ]
+        ],
+        "new_connection_traces": 0,
+        "observed_local_ports": 1,
+        "offered": 80,
+        "outcomes": {
+          "ok": 80
+        },
+        "status": {
+          "200": 80
+        }
+      },
+      "sse": {
+        "completed_ok": 64,
+        "connection_trace_count": 64,
+        "first_event_ms": {
+          "p50": 70.101,
+          "p95": null,
+          "p99": null,
+          "p99.9": null
+        },
+        "latency_ms": {
+          "p50": 980.465,
+          "p95": null,
+          "p99": null,
+          "p99.9": null
+        },
+        "negotiated": [
+          [
+            2,
+            "h2",
+            "X25519MLKEM768"
+          ]
+        ],
+        "new_connection_traces": 0,
+        "observed_local_ports": 1,
+        "offered": 64,
+        "outcomes": {
+          "ok": 64
+        },
+        "status": {
+          "200": 64
+        }
+      },
+      "upload": {
+        "completed_ok": 1,
+        "connection_trace_count": 1,
+        "latency_ms": {
+          "p50": 52.854,
+          "p95": null,
+          "p99": null,
+          "p99.9": null
+        },
+        "negotiated": [
+          [
+            2,
+            "h2",
+            "X25519MLKEM768"
+          ]
+        ],
+        "new_connection_traces": 0,
+        "observed_local_ports": 1,
+        "offered": 1,
+        "outcomes": {
+          "ok": 1
+        },
+        "status": {
+          "200": 1
+        }
+      },
+      "warmup_outcomes": {
+        "ok": 43
+      }
+    },
+    "h3": {
+      "all_run_outcomes": {
+        "ok": 190
+      },
+      "measure_unexpected_outcomes": 0,
+      "observed_sse": {
+        "mean": 7.388,
+        "peak": 8,
+        "seconds_by_live_sse_count": {
+          "0": 0.511,
+          "1": 0.035,
+          "2": 0.026,
+          "3": 0.014,
+          "4": 0.057,
+          "5": 0.014,
+          "6": 0.018,
+          "7": 0.025,
+          "8": 7.299
+        }
+      },
+      "short": {
+        "completed_ok": 80,
+        "connection_trace_count": 80,
+        "latency_ms": {
+          "p50": 48.671,
+          "p95": null,
+          "p99": null,
+          "p99.9": null
+        },
+        "negotiated": [
+          [
+            3,
+            "h3",
+            "X25519MLKEM768"
+          ]
+        ],
+        "new_connection_traces": 0,
+        "observed_local_ports": 1,
+        "offered": 80,
+        "outcomes": {
+          "ok": 80
+        },
+        "status": {
+          "200": 80
+        }
+      },
+      "sse": {
+        "completed_ok": 64,
+        "connection_trace_count": 64,
+        "first_event_ms": {
+          "p50": 70.809,
+          "p95": null,
+          "p99": null,
+          "p99.9": null
+        },
+        "latency_ms": {
+          "p50": 980.284,
+          "p95": null,
+          "p99": null,
+          "p99.9": null
+        },
+        "negotiated": [
+          [
+            3,
+            "h3",
+            "X25519MLKEM768"
+          ]
+        ],
+        "new_connection_traces": 0,
+        "observed_local_ports": 1,
+        "offered": 64,
+        "outcomes": {
+          "ok": 64
+        },
+        "status": {
+          "200": 64
+        }
+      },
+      "upload": {
+        "completed_ok": 1,
+        "connection_trace_count": 1,
+        "latency_ms": {
+          "p50": 49.894,
+          "p95": null,
+          "p99": null,
+          "p99.9": null
+        },
+        "negotiated": [
+          [
+            3,
+            "h3",
+            "X25519MLKEM768"
+          ]
+        ],
+        "new_connection_traces": 0,
+        "observed_local_ports": 1,
+        "offered": 1,
+        "outcomes": {
+          "ok": 1
+        },
+        "status": {
+          "200": 1
+        }
+      },
+      "warmup_outcomes": {
+        "ok": 43
+      }
+    }
+  },
+  "sustained_socket_memory": {
+    "browser_backhaul:edge": {
+      "fields": {
+        "backlog_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "forward_allocated_bytes": {
+          "max_simultaneous_sum": 3173,
+          "max_single_socket": 3173,
+          "min_single_socket": 0
+        },
+        "option_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "receive_allocated_bytes": {
+          "max_simultaneous_sum": 923,
+          "max_single_socket": 923,
+          "min_single_socket": 0
+        },
+        "receive_limit_bytes": {
+          "max_simultaneous_sum": 2359296,
+          "max_single_socket": 131072,
+          "min_single_socket": 131072
+        },
+        "receive_queue_bytes": {
+          "max_simultaneous_sum": 27,
+          "max_single_socket": 27,
+          "min_single_socket": 0
+        },
+        "socket_drops": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "transmit_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "transmit_limit_bytes": {
+          "max_simultaneous_sum": 47278080,
+          "max_single_socket": 2626560,
+          "min_single_socket": 2626560
+        },
+        "transmit_queue_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "transmit_queued_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        }
+      },
+      "max_observed_sockets": 18,
+      "samples_with_sockets": 31
+    },
+    "browser_backhaul:engine": {
+      "fields": {
+        "backlog_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "forward_allocated_bytes": {
+          "max_simultaneous_sum": 35380,
+          "max_single_socket": 2018,
+          "min_single_socket": 0
+        },
+        "option_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "receive_allocated_bytes": {
+          "max_simultaneous_sum": 9260,
+          "max_single_socket": 2315,
+          "min_single_socket": 0
+        },
+        "receive_limit_bytes": {
+          "max_simultaneous_sum": 2359296,
+          "max_single_socket": 131072,
+          "min_single_socket": 131072
+        },
+        "receive_queue_bytes": {
+          "max_simultaneous_sum": 5676,
+          "max_single_socket": 1419,
+          "min_single_socket": 0
+        },
+        "socket_drops": {
+          "max_simultaneous_sum": 6,
+          "max_single_socket": 1,
+          "min_single_socket": 0
+        },
+        "transmit_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "transmit_limit_bytes": {
+          "max_simultaneous_sum": 47278080,
+          "max_single_socket": 2626560,
+          "min_single_socket": 2626560
+        },
+        "transmit_queue_bytes": {
+          "max_simultaneous_sum": 137164,
+          "max_single_socket": 8534,
+          "min_single_socket": 0
+        },
+        "transmit_queued_allocated_bytes": {
+          "max_simultaneous_sum": 169420,
+          "max_single_socket": 10326,
+          "min_single_socket": 0
+        }
+      },
+      "max_observed_sockets": 18,
+      "samples_with_sockets": 31
+    },
+    "managed_app:app": {
+      "fields": {
+        "backlog_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "forward_allocated_bytes": {
+          "max_simultaneous_sum": 41041,
+          "max_single_socket": 11392,
+          "min_single_socket": 0
+        },
+        "option_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "receive_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "receive_limit_bytes": {
+          "max_simultaneous_sum": 9411899,
+          "max_single_socket": 2987154,
+          "min_single_socket": 131072
+        },
+        "receive_queue_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "socket_drops": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "transmit_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "transmit_limit_bytes": {
+          "max_simultaneous_sum": 52531200,
+          "max_single_socket": 2626560,
+          "min_single_socket": 2626560
+        },
+        "transmit_queue_bytes": {
+          "max_simultaneous_sum": 107055,
+          "max_single_socket": 8241,
+          "min_single_socket": 0
+        },
+        "transmit_queued_allocated_bytes": {
+          "max_simultaneous_sum": 118703,
+          "max_single_socket": 10033,
+          "min_single_socket": 0
+        }
+      },
+      "max_observed_sockets": 20,
+      "samples_with_sockets": 31
+    },
+    "managed_app:engine": {
+      "fields": {
+        "backlog_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "forward_allocated_bytes": {
+          "max_simultaneous_sum": 15785,
+          "max_single_socket": 3156,
+          "min_single_socket": 0
+        },
+        "option_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "receive_allocated_bytes": {
+          "max_simultaneous_sum": 70231,
+          "max_single_socket": 10033,
+          "min_single_socket": 0
+        },
+        "receive_limit_bytes": {
+          "max_simultaneous_sum": 2621440,
+          "max_single_socket": 131072,
+          "min_single_socket": 131072
+        },
+        "receive_queue_bytes": {
+          "max_simultaneous_sum": 57687,
+          "max_single_socket": 8241,
+          "min_single_socket": 0
+        },
+        "socket_drops": {
+          "max_simultaneous_sum": 17,
+          "max_single_socket": 4,
+          "min_single_socket": 0
+        },
+        "transmit_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "transmit_limit_bytes": {
+          "max_simultaneous_sum": 52531200,
+          "max_single_socket": 2626560,
+          "min_single_socket": 2626560
+        },
+        "transmit_queue_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "transmit_queued_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        }
+      },
+      "max_observed_sockets": 20,
+      "samples_with_sockets": 31
+    },
+    "public_tcp:client": {
+      "fields": {
+        "backlog_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "forward_allocated_bytes": {
+          "max_simultaneous_sum": 3162,
+          "max_single_socket": 3162,
+          "min_single_socket": 0
+        },
+        "option_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "receive_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "receive_limit_bytes": {
+          "max_simultaneous_sum": 503598,
+          "max_single_socket": 241454,
+          "min_single_socket": 131072
+        },
+        "receive_queue_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "socket_drops": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "transmit_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "transmit_limit_bytes": {
+          "max_simultaneous_sum": 7879680,
+          "max_single_socket": 2626560,
+          "min_single_socket": 2626560
+        },
+        "transmit_queue_bytes": {
+          "max_simultaneous_sum": 48,
+          "max_single_socket": 48,
+          "min_single_socket": 0
+        },
+        "transmit_queued_allocated_bytes": {
+          "max_simultaneous_sum": 944,
+          "max_single_socket": 944,
+          "min_single_socket": 0
+        }
+      },
+      "max_observed_sockets": 3,
+      "samples_with_sockets": 31
+    },
+    "public_tcp:edge": {
+      "fields": {
+        "backlog_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "forward_allocated_bytes": {
+          "max_simultaneous_sum": 3161,
+          "max_single_socket": 3161,
+          "min_single_socket": 0
+        },
+        "option_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "receive_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "receive_limit_bytes": {
+          "max_simultaneous_sum": 857347,
+          "max_single_socket": 595203,
+          "min_single_socket": 131072
+        },
+        "receive_queue_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "socket_drops": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "transmit_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "transmit_limit_bytes": {
+          "max_simultaneous_sum": 7879680,
+          "max_single_socket": 2626560,
+          "min_single_socket": 2626560
+        },
+        "transmit_queue_bytes": {
+          "max_simultaneous_sum": 8258,
+          "max_single_socket": 8258,
+          "min_single_socket": 0
+        },
+        "transmit_queued_allocated_bytes": {
+          "max_simultaneous_sum": 9154,
+          "max_single_socket": 9154,
+          "min_single_socket": 0
+        }
+      },
+      "max_observed_sockets": 3,
+      "samples_with_sockets": 31
+    },
+    "public_udp:edge": {
+      "fields": {
+        "backlog_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "forward_allocated_bytes": {
+          "max_simultaneous_sum": 4096,
+          "max_single_socket": 4096,
+          "min_single_socket": 4096
+        },
+        "option_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "receive_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "receive_limit_bytes": {
+          "max_simultaneous_sum": 8388608,
+          "max_single_socket": 8388608,
+          "min_single_socket": 8388608
+        },
+        "socket_drops": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "transmit_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        },
+        "transmit_limit_bytes": {
+          "max_simultaneous_sum": 8388608,
+          "max_single_socket": 8388608,
+          "min_single_socket": 8388608
+        },
+        "transmit_queued_allocated_bytes": {
+          "max_simultaneous_sum": 0,
+          "max_single_socket": 0,
+          "min_single_socket": 0
+        }
+      },
+      "max_observed_sockets": 1,
+      "samples_with_sockets": 31
+    }
+  },
+  "workload": {
+    "injected_packet_loss": 0,
+    "lanes": {
+      "h2": "player",
+      "h3": "owner"
+    },
+    "measure_s": 8,
+    "sample_s": 0.25,
+    "shorts_per_lane_per_second": 10,
+    "sse_event_bytes": 8192,
+    "sse_events": 24,
+    "sse_interval_ms": 40,
+    "sse_per_lane": 8,
+    "upload_bytes": 1048576,
+    "upload_interval_s": 5,
+    "warmup_s": 2
+  }
+}

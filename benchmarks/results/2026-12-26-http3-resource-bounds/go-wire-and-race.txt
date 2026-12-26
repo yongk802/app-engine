@@ -1,0 +1,21 @@
+=== RUN   TestBridgeOwnsTransportMetadataAndAltSvc
+--- PASS: TestBridgeOwnsTransportMetadataAndAltSvc (0.50s)
+=== RUN   TestBridgeRefusesAtAdmissionLimitAndRecovers
+--- PASS: TestBridgeRefusesAtAdmissionLimitAndRecovers (0.00s)
+=== RUN   TestBridgeFrozenExchangeEnvelope
+--- PASS: TestBridgeFrozenExchangeEnvelope (0.00s)
+=== RUN   TestBridgeBoundsReadsOnBothDirections
+--- PASS: TestBridgeBoundsReadsOnBothDirections (0.00s)
+=== RUN   TestBridgeSlowConsumerStopsProducerUntilCancellation
+--- PASS: TestBridgeSlowConsumerStopsProducerUntilCancellation (0.00s)
+=== RUN   TestWireResourceStreamEnvelope
+    resource_bounds_test.go:247: H2 streams=16, stream window=131072, connection window=393216. QUIC granted 16 request streams.
+--- PASS: TestWireResourceStreamEnvelope (0.03s)
+=== RUN   TestWireConnectionEnvelopeSharedAcrossTCPAndQUIC
+    resource_bounds_test.go:318: 32 mixed connections held; excess TCP and QUIC refused; closing QUIC allowed TCP
+--- PASS: TestWireConnectionEnvelopeSharedAcrossTCPAndQUIC (0.21s)
+=== RUN   TestWireShutdownReclaimsActiveStreams
+    resource_bounds_test.go:359: active H2 and H3 streams and their backhauls reclaimed in 3.001s
+--- PASS: TestWireShutdownReclaimsActiveStreams (3.04s)
+PASS
+ok  	app-engine-http3-edge	5.255s

@@ -504,7 +504,13 @@ def collect_credit_receipt(root, report):
                     report[field] = json.loads(line.removeprefix(prefix))
     if not {"managed_transport_errors", "managed_transport_policy"} <= report.keys():
         raise RuntimeError("missing managed transport receipt")
-    report["remaining_credit_sockets"] = len(list((root / "credits").iterdir()))
+    credits = root / "credits"
+    receipt = credits / "producer.json"
+    producer = json.loads(receipt.read_text())
+    if not isinstance(producer, dict) or not producer or any(type(v) is not int for v in producer.values()):
+        raise RuntimeError("invalid producer receipt")
+    report["producer_credits"] = producer
+    report["remaining_credit_sockets"] = sum(path != receipt for path in credits.iterdir())
     if not report.get("edge_resources", {}).get("credits"):
         raise RuntimeError("missing cooperative edge receipt")
 

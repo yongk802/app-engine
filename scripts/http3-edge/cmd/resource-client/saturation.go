@@ -27,6 +27,7 @@ func distinctIdentities(lanes []lane) bool {
 
 type saturationObservation struct {
 	EdgeBusy     int    `json:"drain_edge_busy"`
+	ProducerBusy int    `json:"drain_producer_busy"`
 	IdentityBusy int    `json:"drain_identity_busy"`
 	HeldH2       int    `json:"held_h2"`
 	HeldH3       int    `json:"held_h3"`
@@ -51,8 +52,8 @@ func (r *run) requireBusy(ctx context.Context, l lane) error {
 }
 
 type drainProbe struct {
-	EdgeBusy, IdentityBusy int
-	Sample                 creditSample
+	EdgeBusy, IdentityBusy, ProducerBusy int
+	Sample                               creditSample
 }
 
 // Cancellation can still be in flight when an independent, read-only
@@ -66,6 +67,8 @@ func observeDrain(ctx context.Context, request func(*creditSample) error) (drain
 		switch {
 		case errors.Is(err, errEdgeBusy):
 			probe.EdgeBusy++
+		case errors.Is(err, errProducerBusy):
+			probe.ProducerBusy++
 		case errors.Is(err, errIdentityBusy):
 			probe.IdentityBusy++
 		case err != nil:
@@ -175,6 +178,7 @@ func (r *run) saturate(identities []lane, loss *labDatagrams) (result error) {
 	for i, probe := range probes {
 		s := probe.Sample
 		stats.EdgeBusy += probe.EdgeBusy
+		stats.ProducerBusy += probe.ProducerBusy
 		stats.IdentityBusy += probe.IdentityBusy
 		if outcomes[i] != nil {
 			return outcomes[i]

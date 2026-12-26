@@ -20,7 +20,7 @@ func TestSaturationRejectsMissingDuplicateAndOverlappingIdentities(t *testing.T)
 
 func TestDrainRefusalAccounting(t *testing.T) {
 	expected := creditSample{State: "cancelled", Peak: 32768}
-	sequence := []error{errEdgeBusy, errIdentityBusy, nil, nil}
+	sequence := []error{errEdgeBusy, errIdentityBusy, errProducerBusy, nil, nil}
 	request := func(sample *creditSample) error {
 		err := sequence[0]
 		sequence = sequence[1:]

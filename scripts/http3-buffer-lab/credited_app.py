@@ -5,10 +5,12 @@ of one complete slice. HTTP payload still traverses both original hops.
 """
 import asyncio
 import hashlib
+import json
 import os
 import re
 import struct
 import sys
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 HEADER = b"x-app-engine-lab-credit"
@@ -23,27 +25,78 @@ class CreditError(OSError):
     """The exchange lost its receiver or broke the byte contract."""
 
 
+@dataclass
+class ProducerMeter:
+    """Process-local accounting at producer transitions on the sole ASGI loop."""
+
+    active: int = 0
+    peak_active: int = 0
+    opened: int = 0
+    closed: int = 0
+    refused: int = 0
+    waiting: int = 0
+    peak_waiting: int = 0
+    live_bytes: int = 0
+    peak_bytes: int = 0
+    peak_owner_bytes: int = 0
+    sent_bytes: int = 0
+    returned_bytes: int = 0
+    retired_bytes: int = 0
+
+    def open(self, reader):
+        # Edge cancellation and producer teardown are asynchronous. Do
+        # not spend a returning edge slot twice inside this process.
+        if self.active >= 64:
+            self.refused += 1
+            return None
+        self.active += 1
+        self.opened += 1
+        self.peak_active = max(self.peak_active, self.active)
+        return ResponseWindow(reader, self)
+
+
 class ResponseWindow:
     """One sequential ASGI producer, at most two slices ahead of the edge."""
 
-    def __init__(self, reader: asyncio.StreamReader):
+    def __init__(self, reader: asyncio.StreamReader, meter: ProducerMeter | None = None):
         self.reader = reader
+        self.meter = meter
         self.sent = self.returned = self.peak = self.waits = 0
 
     @property
     def outstanding(self) -> int:
         return self.sent - self.returned
 
+    def close(self) -> None:
+        if self.reader is None:
+            return
+        # A completed probe retains numbers only, never its socket reader.
+        self.reader = None
+        if meter := self.meter:
+            meter.active -= 1
+            meter.closed += 1
+            meter.live_bytes -= self.outstanding
+            meter.retired_bytes += self.outstanding
+
     async def _advance(self) -> None:
+        if meter := self.meter:
+            meter.waiting += 1
+            meter.peak_waiting = max(meter.waiting, meter.peak_waiting)
         try:
             async with asyncio.timeout(CREDIT_TIMEOUT):
                 raw = await self.reader.readexactly(ACK.size)
         except (asyncio.IncompleteReadError, OSError, TimeoutError) as exc:
             raise CreditError("response consumer disconnected") from exc
+        finally:
+            if meter:
+                meter.waiting -= 1
         (value,) = ACK.unpack(raw)
         if value != self.returned + CHUNK or value > self.sent:
             raise CreditError("invalid response acknowledgement")
         self.returned = value
+        if meter:
+            meter.live_bytes -= CHUNK
+            meter.returned_bytes += CHUNK
 
     async def reserve(self, size: int) -> None:
         if not 0 <= size <= CHUNK:
@@ -57,6 +110,11 @@ class ResponseWindow:
             raise CreditError("response window exhausted")
         self.sent += size
         self.peak = max(self.peak, self.outstanding)
+        if meter := self.meter:
+            meter.sent_bytes += size
+            meter.live_bytes += size
+            meter.peak_bytes = max(meter.peak_bytes, meter.live_bytes)
+            meter.peak_owner_bytes = max(meter.peak_owner_bytes, self.outstanding)
 
     async def finish(self) -> None:
         # Keep the acknowledgement side open through the last complete quantum.
@@ -120,8 +178,15 @@ class CreditedApp:
     def __init__(self, app, directory: Path):
         self.app = app
         self.directory = directory
+        self.meter = ProducerMeter()
 
     async def __call__(self, scope, receive, send):
+        if scope["type"] == "lifespan":
+            await self.app(scope, receive, send)
+            # Uvicorn drains request tasks before its lifespan shutdown.
+            with (self.directory / "producer.json").open("x") as stream:
+                json.dump(asdict(self.meter), stream)
+            return
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         names = [value for name, value in scope["headers"] if name.lower() == HEADER]
@@ -140,8 +205,19 @@ class CreditedApp:
             return
 
         upload = UploadReceiver(receive, writer)
-        window = ResponseWindow(reader)
+        window = self.meter.open(reader)
+        if window is None:
+            writer.close()
+            await send({"type": "http.response.start", "status": 503, "headers": []})
+            await send({"type": "http.response.body", "body": b"producer busy\n"})
+            return
+        try:
+            await self.exchange(scope, upload, send, window)
+        finally:
+            window.close()
+            writer.close()
 
+    async def exchange(self, scope, upload, send, window):
         async def forward(message):
             if message["type"] == "http.response.start":
                 await upload.consumed()
@@ -165,13 +241,10 @@ class CreditedApp:
             async for part in event_parts(index, size, window):
                 yield part
 
-        try:
-            headers = [(k, v) for k, v in scope["headers"] if k.lower() != HEADER]
-            await self.app({**scope, "headers": headers, "lab.event_parts": parts,
-                            "lab.credit_reader": reader}, upload.receive, forward)
-            await window.finish()
-        finally:
-            writer.close()
+        headers = [(k, v) for k, v in scope["headers"] if k.lower() != HEADER]
+        await self.app({**scope, "headers": headers, "lab.event_parts": parts,
+                        "lab.credit_reader": window.reader}, upload.receive, forward)
+        await window.finish()
 
 
 class UploadHold:

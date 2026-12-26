@@ -321,7 +321,64 @@ async def test_only_selected_lab_transport_retires_early(monkeypatch):
     monkeypatch.setenv("APP_ENGINE_HTTP3_MCP_BACKHAUL_PORT", "11223")
     monkeypatch.syspath_prepend(str(LAB))
     observed = importlib.import_module("observe_engine")
-    async with observed.observed_transport() as chosen, httpx.AsyncHTTPTransport() as control:
+    callbacks = []
+    async with observed.observed_transport(register=callbacks.append) as chosen, httpx.AsyncHTTPTransport() as control:
+        assert len(callbacks) == 1
         assert chosen._pool._keepalive_expiry == 4.0
         assert chosen._pool._retries == 0
         assert control._pool._keepalive_expiry == 5.0
+
+
+@pytest.mark.asyncio
+async def test_all_producers_share_a_finite_pool_and_account_for_cancelled_tails(flow):
+    meter = flow.ProducerMeter()
+    readers = [asyncio.StreamReader() for _ in range(64)]
+    owners = [meter.open(reader) for reader in readers]
+    for window in owners:
+        window.charge(CHUNK)
+        window.charge(CHUNK)
+    assert meter.open(asyncio.StreamReader()) is None
+    assert meter.active == meter.peak_active == 64
+    assert meter.live_bytes == meter.peak_bytes == 64 * 2 * CHUNK
+    assert meter.peak_owner_bytes == 2 * CHUNK
+    assert meter.refused == 1
+    paused = asyncio.create_task(owners[0].reserve(1))
+    await asyncio.sleep(0)
+    assert meter.waiting == meter.peak_waiting == 1
+    readers[0].feed_data(struct.pack("!Q", CHUNK))
+    await asyncio.wait_for(paused, 1)
+    assert meter.live_bytes == meter.peak_bytes - CHUNK
+    assert meter.waiting == 0
+    for window in owners:
+        window.close()
+        assert window.reader is None
+    assert meter.active == meter.live_bytes == 0
+    assert meter.returned_bytes == CHUNK
+    assert meter.sent_bytes == meter.returned_bytes + meter.retired_bytes
+    extra = meter.open(asyncio.StreamReader())
+    assert extra is not None
+    extra.close()
+    assert meter.opened == meter.closed == 65
+
+
+@pytest.mark.asyncio
+async def test_cancelled_credit_wait_is_released_before_lifespan_receipt(flow, tmp_path):
+    async def app(scope, receive, send):
+        assert scope["type"] == "lifespan"
+
+    adapter = flow.CreditedApp(app, tmp_path)
+    owner = adapter.meter.open(asyncio.StreamReader())
+    owner.charge(CHUNK)
+    owner.charge(CHUNK)
+    task = asyncio.create_task(owner.reserve(1))
+    await asyncio.sleep(0)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    owner.close()
+    await adapter({"type": "lifespan"}, None, None)
+    saved = json.loads((tmp_path / "producer.json").read_text())
+    assert saved["active"] == saved["waiting"] == saved["live_bytes"] == 0
+    assert saved["peak_active"] == saved["peak_waiting"] == 1
+    assert saved["retired_bytes"] == 2 * CHUNK
+    assert all(type(v) is int for v in saved.values())

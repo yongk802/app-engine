@@ -15,6 +15,7 @@ import (
 )
 
 var (
+	errProducerBusy = errors.New("fixture producer capacity reached")
 	errEdgeBusy     = errors.New("edge exchange capacity reached")
 	errIdentityBusy = errors.New("identity exchange capacity reached")
 )
@@ -49,8 +50,13 @@ func (r *run) pressureRequest(ctx context.Context, l lane, method, suffix string
 		defer response.Body.Close()
 		switch response.StatusCode {
 		case http.StatusServiceUnavailable:
-			if body, e := io.ReadAll(io.LimitReader(response.Body, 64)); e == nil && string(body) == "edge busy\n" {
-				return nil, errEdgeBusy
+			if body, e := io.ReadAll(io.LimitReader(response.Body, 64)); e == nil {
+				switch string(body) {
+				case "edge busy\n":
+					return nil, errEdgeBusy
+				case "producer busy\n":
+					return nil, errProducerBusy
+				}
 			}
 		case http.StatusTooManyRequests:
 			var reply struct{ Detail struct{ Code string } }

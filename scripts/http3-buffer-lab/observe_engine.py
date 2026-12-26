@@ -112,7 +112,7 @@ def install():
     atexit.register(STAGING.report)
 
 
-def observed_transport():
+def observed_transport(*, register=atexit.register):
     import httpx
 
     from app_engine.http3_backpressure import managed_limits, socket_options
@@ -141,7 +141,7 @@ def observed_transport():
         print("app-engine private-policy " + json.dumps(policy), file=sys.stderr, flush=True)
         print("app-engine private-requests " + json.dumps(counts), file=sys.stderr, flush=True)
 
-    atexit.register(report)
+    register(report)
     return ObservedTransport(
         trust_env=False, socket_options=socket_options(), limits=limits, retries=0,
     )

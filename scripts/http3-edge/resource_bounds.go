@@ -47,16 +47,20 @@ func (g *resourceGate) acquire() bool {
 
 func (g *resourceGate) release() { g.active.Add(-1) }
 
-type chunkedRequestBody struct{ io.ReadCloser }
+type chunkedRequestBody struct {
+	io.ReadCloser
+	size int
+}
 
 func (body chunkedRequestBody) Read(p []byte) (int, error) {
-	return body.ReadCloser.Read(p[:min(len(p), proxyChunkBytes)])
+	return body.ReadCloser.Read(p[:min(len(p), body.size)])
 }
 
 // ReverseProxy borrows one buffer per synchronous response copy, returning it
 // before the exchange releases admission. This bounds allocated and retained
 // copy buffers by the size of the exchange gate.
 type proxyBuffers struct {
+	size      int
 	idle      chan []byte
 	allocated atomic.Int32
 }
@@ -67,7 +71,7 @@ func (p *proxyBuffers) Get() []byte {
 		return chunk
 	default:
 		p.allocated.Add(1)
-		return make([]byte, proxyChunkBytes)
+		return make([]byte, p.size)
 	}
 }
 

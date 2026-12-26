@@ -40,12 +40,18 @@ type bridgeHandler struct {
 }
 
 func newBridge(target *url.URL, generation string, advertise bool, port int, transport http.RoundTripper) *bridgeHandler {
+	return buildBridge(target, generation, advertise, port, transport, "", nil)
+}
+
+func buildBridge(target *url.URL, generation string, advertise bool, port int,
+	transport http.RoundTripper, directory string, stats *creditCounters) *bridgeHandler {
+	budget := budgetFor(directory)
 	var altSvc string
 	if advertise {
 		altSvc = fmt.Sprintf("h3=\":%d\"; ma=60", port)
 	}
 	exchanges := &resourceGate{limit: maxExchanges}
-	buffers := &proxyBuffers{idle: make(chan []byte, maxExchanges)}
+	buffers := &proxyBuffers{idle: make(chan []byte, maxExchanges), size: budget.chunk}
 	proxy := &httputil.ReverseProxy{
 		Transport:     transport,
 		BufferPool:    buffers,
@@ -62,14 +68,29 @@ func newBridge(target *url.URL, generation string, advertise bool, port int, tra
 				case strings.HasPrefix(key, "x-forwarded-"),
 					key == "forwarded", key == "x-real-ip",
 					key == "x-app-engine-mtls-proxy", key == "early-data",
-					key == strings.ToLower(contextHeader):
+					key == strings.ToLower(contextHeader), key == strings.ToLower(creditHeader):
 					delete(req.Out.Header, name)
 				}
+			}
+			if credit, ok := req.In.Context().Value(creditKey{}).(*exchangeCredit); ok {
+				req.Out.Header.Set(creditHeader, credit.name)
 			}
 			clientIP, _, _ := net.SplitHostPort(req.In.RemoteAddr)
 			req.Out.Header.Set(contextHeader, encodeBridgeContext(generation, req.In.Host, clientIP))
 		},
 		ModifyResponse: func(resp *http.Response) error {
+			enrolled := resp.Header.Get(creditHeader) == "1"
+			resp.Header.Del(creditHeader)
+			resp.Trailer.Del(creditHeader)
+			if resp.Request != nil {
+				if credit, ok := resp.Request.Context().Value(creditKey{}).(*exchangeCredit); ok {
+					if enrolled {
+						resp.Body = &creditDownload{ReadCloser: resp.Body, exchange: credit}
+					} else if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+						return errors.New("managed response missing receiver contract")
+					}
+				}
+			}
 			resp.Header.Del(altSvcHeader)
 			resp.Trailer.Del(altSvcHeader)
 			resp.Body = &altSvcFilteredBody{ReadCloser: resp.Body, response: resp}
@@ -102,8 +123,19 @@ func newBridge(target *url.URL, generation string, advertise bool, port int, tra
 			// Send early application responses before discarding unread body bytes.
 			_ = http.NewResponseController(w).EnableFullDuplex()
 		}
-		if req.Body != nil && req.Body != http.NoBody {
-			req.Body = chunkedRequestBody{req.Body}
+		if directory != "" && managedProxy(req.URL.Path) {
+			credit, err := openCredit(req.Context(), directory, stats)
+			if err != nil {
+				http.Error(w, "credit unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			defer credit.close()
+			req = req.WithContext(context.WithValue(req.Context(), creditKey{}, credit))
+			if req.Body != nil && req.Body != http.NoBody {
+				req.Body = credit.upload(req.Body)
+			}
+		} else if req.Body != nil && req.Body != http.NoBody {
+			req.Body = chunkedRequestBody{req.Body, budget.chunk}
 		}
 		proxy.ServeHTTP(edgeResponse{ResponseWriter: w}, req)
 	})
@@ -129,6 +161,7 @@ func (w edgeResponse) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 func (w edgeResponse) WriteHeader(status int) {
 	// The reverse proxy also copies headers on interim responses.
 	if status < 200 {
+		w.Header().Del(creditHeader)
 		w.Header().Del(altSvcHeader)
 	}
 	w.ResponseWriter.WriteHeader(status)
@@ -142,6 +175,7 @@ type altSvcFilteredBody struct {
 func (b *altSvcFilteredBody) Close() error {
 	err := b.ReadCloser.Close()
 	// The transport can populate response trailers while reading the body.
+	b.response.Trailer.Del(creditHeader)
 	b.response.Trailer.Del(altSvcHeader)
 	return err
 }
@@ -184,6 +218,11 @@ func newBackendTransports(cfg config, target *url.URL) (backendTransports, error
 	protocols.SetHTTP1(true)
 	sockets := make(chan struct{}, maxBackendSockets)
 	dialer := &net.Dialer{Timeout: 3 * time.Second}
+	if cfg.CreditDir != "" {
+		if err := setCreditSocketLimits(dialer); err != nil {
+			return backendTransports{}, err
+		}
+	}
 	pooled := &http.Transport{
 		Protocols:              protocols,
 		TLSClientConfig:        trust,

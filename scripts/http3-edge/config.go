@@ -14,6 +14,9 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strconv"
 )
 
@@ -24,6 +27,7 @@ const (
 )
 
 type config struct {
+	CreditDir  string `json:"credit_directory,omitempty"`
 	Version    int    `json:"version"`
 	Generation string `json:"generation"`
 	Listen     string `json:"listen"`
@@ -59,6 +63,22 @@ func loopbackAddress(address string, allowZero bool) bool {
 	return err == nil && (port != 0 || allowZero) && rawPort == strconv.FormatUint(port, 10)
 }
 
+func isolatedCreditDirectory(directory string) bool {
+	if runtime.GOOS != "linux" || !filepath.IsAbs(directory) {
+		return false
+	}
+	canonical, err := filepath.EvalSymlinks(directory)
+	if err != nil || canonical != directory {
+		return false
+	}
+	info, err := os.Lstat(directory)
+	if err != nil || !info.IsDir() || info.Mode().Perm() != 0700 {
+		return false
+	}
+	interfaces, err := net.Interfaces()
+	return err == nil && len(interfaces) == 1 && interfaces[0].Flags&net.FlagLoopback != 0
+}
+
 func readConfig(source *bufio.Reader) (config, *url.URL, error) {
 	var cfg config
 	line, err := source.ReadSlice('\n')
@@ -73,6 +93,9 @@ func readConfig(source *bufio.Reader) (config, *url.URL, error) {
 	if cfg.Version != 1 || !isHex128(cfg.Generation) || !loopbackAddress(cfg.Listen, true) ||
 		(cfg.Advertise && !cfg.UDP) || (cfg.TLSProfile != "" && cfg.TLSProfile != hybridRequired) {
 		return cfg, nil, errors.New("invalid lab profile")
+	}
+	if cfg.CreditDir != "" && (cfg.TLSProfile != hybridRequired || !isolatedCreditDirectory(cfg.CreditDir)) {
+		return cfg, nil, errors.New("invalid private credit profile")
 	}
 	target, err := url.Parse(cfg.Upstream)
 	if err != nil || target == nil || cfg.Upstream != "https://"+target.Host ||

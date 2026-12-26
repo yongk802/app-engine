@@ -87,10 +87,16 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 	}
 
 	port := listener.Addr().(*net.TCPAddr).Port
-	handler := newBridge(target, cfg.Generation, cfg.Advertise, port, backend)
+	budget := budgetFor(cfg.CreditDir)
+	if !budget.valid() {
+		return errors.New("configured payload reservation exceeds the lab limits")
+	}
+	credits := &creditCounters{}
+	handler := buildBridge(target, cfg.Generation, cfg.Advertise, port, backend, cfg.CreditDir, credits)
 	connections := &resourceGate{limit: maxFrontendConnections}
 	defer func() {
 		report := struct {
+			Credits          map[string]any   `json:"credits,omitempty"`
 			Connections      edgeGateSnapshot `json:"connections"`
 			Exchanges        edgeGateSnapshot `json:"exchanges"`
 			ResponseBuffers  int32            `json:"response_buffers_allocated"`
@@ -103,8 +109,11 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 		}{
 			Connections: connections.snapshot(), Exchanges: handler.exchanges.snapshot(),
 			ResponseBuffers: handler.buffers.allocated.Load(), ResponseIdle: len(handler.buffers.idle),
-			ReceiveWindow: connectionReceiveBytes, StreamWindow: streamReceiveBytes,
-			MaximumStreams: maxRequestStreams, UploadChunkBytes: proxyChunkBytes, CopyChunkBytes: proxyChunkBytes,
+			ReceiveWindow: budget.connection, StreamWindow: budget.stream,
+			MaximumStreams: maxRequestStreams, UploadChunkBytes: budget.chunk, CopyChunkBytes: budget.chunk,
+		}
+		if cfg.CreditDir != "" {
+			report.Credits = credits.snapshot(budget)
 		}
 		data, err := json.Marshal(report)
 		if err == nil {
@@ -125,8 +134,8 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 		ErrorLog:          log.New(io.Discard, "", 0),
 		HTTP2: &http.HTTP2Config{
 			MaxConcurrentStreams: maxRequestStreams, MaxReadFrameSize: 16 << 10,
-			MaxReceiveBufferPerStream:     streamReceiveBytes,
-			MaxReceiveBufferPerConnection: connectionReceiveBytes,
+			MaxReceiveBufferPerStream:     budget.stream,
+			MaxReceiveBufferPerConnection: budget.connection,
 		},
 	}
 	serveErrors := make(chan error, 2)
@@ -152,8 +161,8 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 		defer transport.Close()
 		h3Listener, err := transport.Listen(http3.ConfigureTLSConfig(cfg.tlsConfig(edgeCert)), &quic.Config{
 			Allow0RTT: false, MaxIdleTimeout: idleTimeout, MaxIncomingStreams: maxRequestStreams,
-			InitialStreamReceiveWindow: streamReceiveBytes, MaxStreamReceiveWindow: streamReceiveBytes,
-			InitialConnectionReceiveWindow: connectionReceiveBytes, MaxConnectionReceiveWindow: connectionReceiveBytes,
+			InitialStreamReceiveWindow: uint64(budget.stream), MaxStreamReceiveWindow: uint64(budget.stream),
+			InitialConnectionReceiveWindow: uint64(budget.connection), MaxConnectionReceiveWindow: uint64(budget.connection),
 		})
 		if err != nil {
 			return errors.New("QUIC listener unavailable")

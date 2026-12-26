@@ -1,0 +1,379 @@
+{
+  "alternate_lease_release_status": [
+    [
+      204,
+      404
+    ],
+    [
+      204,
+      404
+    ]
+  ],
+  "authentication": {
+    "approval": {
+      "approved_status": 204,
+      "unapproved_status": 409
+    },
+    "authorized_leases": 2,
+    "player_using_owner_lease_status": 404,
+    "shared_execution": true
+  },
+  "capacity": {
+    "capacity-h2": {
+      "completions": 16,
+      "hold_local_ports": [
+        43858
+      ],
+      "hold_protocols": {
+        "2": 16
+      },
+      "other_identity": {
+        "confirmed_holds_at_end": 16,
+        "confirmed_holds_at_start": 16,
+        "latency_ms": 43.931,
+        "observed_local_port": 43858,
+        "outcome": "ok",
+        "protocol": 2,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "recovery": {
+        "confirmed_holds_at_end": 0,
+        "confirmed_holds_at_start": 0,
+        "latency_ms": 44.478,
+        "observed_local_port": 43858,
+        "outcome": "ok",
+        "protocol": 2,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "same_identity": [
+        {
+          "confirmed_holds_at_end": 16,
+          "confirmed_holds_at_start": 16,
+          "latency_ms": 46.132,
+          "observed_local_port": 43858,
+          "outcome": "ok",
+          "protocol": 2,
+          "refusal_code": null,
+          "response_status": 200
+        }
+      ],
+      "verdict": "FAIL: a 17th request completed during all 16 holds"
+    },
+    "capacity-h3": {
+      "completions": 16,
+      "hold_local_ports": [
+        34178
+      ],
+      "hold_protocols": {
+        "3": 16
+      },
+      "other_identity": {
+        "confirmed_holds_at_end": 16,
+        "confirmed_holds_at_start": 16,
+        "latency_ms": 43.934,
+        "observed_local_port": 34178,
+        "outcome": "ok",
+        "protocol": 3,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "recovery": {
+        "confirmed_holds_at_end": 0,
+        "confirmed_holds_at_start": 0,
+        "latency_ms": 46.511,
+        "observed_local_port": 34178,
+        "outcome": "ok",
+        "protocol": 3,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "same_identity": [
+        {
+          "confirmed_holds_at_end": 16,
+          "confirmed_holds_at_start": 16,
+          "latency_ms": 45.046,
+          "observed_local_port": 34178,
+          "outcome": "ok",
+          "protocol": 3,
+          "refusal_code": null,
+          "response_status": 200
+        }
+      ],
+      "verdict": "FAIL: a 17th request completed during all 16 holds"
+    },
+    "capacity-mixed": {
+      "completions": 16,
+      "hold_local_ports": [
+        36198,
+        52958
+      ],
+      "hold_protocols": {
+        "2": 8,
+        "3": 8
+      },
+      "other_identity": {
+        "confirmed_holds_at_end": 16,
+        "confirmed_holds_at_start": 16,
+        "latency_ms": 45.726,
+        "observed_local_port": 36198,
+        "outcome": "ok",
+        "protocol": 3,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "recovery": {
+        "confirmed_holds_at_end": 0,
+        "confirmed_holds_at_start": 0,
+        "latency_ms": 45.604,
+        "observed_local_port": 36198,
+        "outcome": "ok",
+        "protocol": 3,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "same_identity": [
+        {
+          "confirmed_holds_at_end": 16,
+          "confirmed_holds_at_start": 16,
+          "latency_ms": 46.165,
+          "observed_local_port": 36198,
+          "outcome": "ok",
+          "protocol": 3,
+          "refusal_code": null,
+          "response_status": 200
+        },
+        {
+          "confirmed_holds_at_end": 16,
+          "confirmed_holds_at_start": 16,
+          "latency_ms": 47.03,
+          "observed_local_port": 52958,
+          "outcome": "ok",
+          "protocol": 2,
+          "refusal_code": null,
+          "response_status": 200
+        }
+      ],
+      "verdict": "FAIL: a 17th request completed during all 16 holds"
+    }
+  },
+  "capacity_verdicts": {
+    "capacity-h2": "FAIL: a 17th request completed during all 16 holds",
+    "capacity-h3": "FAIL: a 17th request completed during all 16 holds",
+    "capacity-mixed": "FAIL: a 17th request completed during all 16 holds"
+  },
+  "certificate": {
+    "hostname": "yong-pc.tail8899d2.ts.net",
+    "leaf": [
+      "issuer=C=US, O=Let's Encrypt, CN=YE1",
+      "notAfter=Mar 25 17:03:23 2027 GMT",
+      "sha256 Fingerprint=23:00:50:08:0C:BC:80:A6:55:CD:BF:1E:E8:5A:1F:26:8B:1A:FF:02:D5:7C:BB:CC:45:D9:1E:BD:1E:C1:F8:D1"
+    ],
+    "trust": "Debian public CA bundle for launcher setup, Go platform trust for load"
+  },
+  "client_sha256": "0ab8588fcf67845472ce810b84f64c18f3c3a394a04e0cf4059366aa78785f92",
+  "edge_sha256": "50cf1c8c93593dc70c108ba0178e14756fb13b2b7e34070007a59967f7d66a5e",
+  "elapsed": {
+    "capacity-h2": 6.0068476690212265,
+    "capacity-h3": 6.042570712044835,
+    "capacity-mixed": 6.027550294005778
+  },
+  "environment": {
+    "cgroup": {
+      "cpu.max": "max 100000",
+      "memory.max": "max"
+    },
+    "clock_ticks_per_second": 100,
+    "cpu_model": "0x000",
+    "declared_vm": {
+      "LAB_GO_VERSION": "go version go1.27.2 darwin/arm64",
+      "LAB_HOST_HARDWARE": "Apple M4 Max",
+      "LAB_IMAGE": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff",
+      "LAB_REVISION": "a92d69a57b1c7d73c72f06372043db65abbee167"
+    },
+    "kernel_socket_bounds": {
+      "core/rmem_default": "212992",
+      "core/rmem_max": "4194304",
+      "core/wmem_default": "212992",
+      "core/wmem_max": "4194304",
+      "ipv4/tcp_rmem": "4096\t131072\t33554432",
+      "ipv4/tcp_wmem": "4096\t16384\t4194304"
+    },
+    "logical_cpus_in_affinity": 4,
+    "nginx": "nginx version: nginx/1.26.3",
+    "openssl": "OpenSSL 3.5.10 1 Dec 2026",
+    "platform": "Linux-6.18.60-0-virt-aarch64-with-glibc2.41",
+    "python": "3.15.2"
+  },
+  "fixture_sha256": "50e4dacaa73b778b4ce629825a643d562c4105ab7ed86f45b6e42599eba32fd7",
+  "mcp_gateway_preflight": {
+    "client_provider": "OpenSSL 3.5.10 1 Dec 2026",
+    "expected_role_and_bearer": true,
+    "protocol_versions": {
+      "2025-03-26": "HTTP/1.1",
+      "2025-06-18": "HTTP/1.1",
+      "2025-11-25": "HTTP/1.1"
+    }
+  },
+  "observer_heartbeat": {
+    "largest_gap_s": 2.0049345010193065,
+    "samples": 12,
+    "throttled_cpu_seconds": 0.0
+  },
+  "process_counts": {
+    "app": 1,
+    "edge": 1,
+    "engine": 1,
+    "nginx": 2
+  },
+  "processes_remaining_after_stop": 0,
+  "raw_file_sha256": {
+    "capacity-h2-resources.jsonl.gz": "2f2315ace71f47a95787dd0bb36f489e7412235c0d64da7b93e5a8a644765e76",
+    "capacity-h2.jsonl.gz": "80e6e1a573a7ec1fcaab2aae748c9e69df35d4ce005c7043b3b52e7872eb4907",
+    "capacity-h3-resources.jsonl.gz": "17a4891010ef02420bd0a62e14300020bf8d0d11b25410fead3afd10adfe4256",
+    "capacity-h3.jsonl.gz": "0f9115a92cad074e65cb816a3652d46f60bf4d1cef6b12435ad6157736470acb",
+    "capacity-mixed-resources.jsonl.gz": "043554f81cc022fb4450d76bb1f1127f53788a40ade6b9ff634b1ec446c54b74",
+    "capacity-mixed.jsonl.gz": "f188626b5bd8f4bc695485c5cf188303d6c1912fcdcfe264efc3e4b926271a9f",
+    "observer-heartbeat.jsonl.gz": "19ad2d6cbe05c6467c5894ac5b497dc88d0c4703f5162ffad1c3505b9e234bc5"
+  },
+  "release": {
+    "active_launches": 0,
+    "child_exited": true,
+    "elapsed_ms": 558.6264589801431,
+    "lease_after_release_status": [
+      404,
+      404
+    ],
+    "release_status": [
+      204,
+      204
+    ]
+  },
+  "service_exit_codes": {
+    "engine": 0,
+    "nginx": 0
+  },
+  "status": "capacity_failed",
+  "sustained": {
+    "h2": {
+      "all_run_outcomes": {},
+      "measure_unexpected_outcomes": 0,
+      "observed_sse": {
+        "mean": 0.0,
+        "peak": 0,
+        "seconds_by_live_sse_count": {
+          "0": 1800
+        }
+      },
+      "short": {
+        "completed_ok": 0,
+        "latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "p99.9": null
+        },
+        "negotiated": [],
+        "offered": 0,
+        "outcomes": {},
+        "status": {}
+      },
+      "sse": {
+        "completed_ok": 0,
+        "latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "p99.9": null
+        },
+        "negotiated": [],
+        "offered": 0,
+        "outcomes": {},
+        "status": {}
+      },
+      "upload": {
+        "completed_ok": 0,
+        "latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "p99.9": null
+        },
+        "negotiated": [],
+        "offered": 0,
+        "outcomes": {},
+        "status": {}
+      },
+      "warmup_outcomes": {}
+    },
+    "h3": {
+      "all_run_outcomes": {},
+      "measure_unexpected_outcomes": 0,
+      "observed_sse": {
+        "mean": 0.0,
+        "peak": 0,
+        "seconds_by_live_sse_count": {
+          "0": 1800
+        }
+      },
+      "short": {
+        "completed_ok": 0,
+        "latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "p99.9": null
+        },
+        "negotiated": [],
+        "offered": 0,
+        "outcomes": {},
+        "status": {}
+      },
+      "sse": {
+        "completed_ok": 0,
+        "latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "p99.9": null
+        },
+        "negotiated": [],
+        "offered": 0,
+        "outcomes": {},
+        "status": {}
+      },
+      "upload": {
+        "completed_ok": 0,
+        "latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "p99.9": null
+        },
+        "negotiated": [],
+        "offered": 0,
+        "outcomes": {},
+        "status": {}
+      },
+      "warmup_outcomes": {}
+    }
+  },
+  "workload": {
+    "injected_packet_loss": 0,
+    "lanes": {
+      "h2": "player",
+      "h3": "owner"
+    },
+    "measure_s": 1800,
+    "sample_s": 5,
+    "shorts_per_lane_per_second": 10,
+    "sse_event_bytes": 8192,
+    "sse_events": 24,
+    "sse_interval_ms": 40,
+    "sse_per_lane": 8,
+    "upload_bytes": 1048576,
+    "upload_interval_s": 5,
+    "warmup_s": 300
+  }
+}

@@ -1,0 +1,644 @@
+{
+  "alternate_lease_release_status": [
+    [
+      204,
+      404
+    ],
+    [
+      204,
+      404
+    ]
+  ],
+  "authentication": {
+    "approval": {
+      "approved_status": 204,
+      "unapproved_status": 409
+    },
+    "authorized_leases": 2,
+    "player_using_owner_lease_status": 404,
+    "shared_execution": true
+  },
+  "capacity": {
+    "capacity-h2": {
+      "completions": 16,
+      "hold_local_ports": [
+        45640
+      ],
+      "hold_protocols": {
+        "2": 16
+      },
+      "other_identity": {
+        "confirmed_holds_at_end": 16,
+        "confirmed_holds_at_start": 16,
+        "latency_ms": 45.85,
+        "observed_local_port": 45640,
+        "outcome": "ok",
+        "protocol": 2,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "recovery": {
+        "confirmed_holds_at_end": 0,
+        "confirmed_holds_at_start": 0,
+        "latency_ms": 45.617,
+        "observed_local_port": 45640,
+        "outcome": "ok",
+        "protocol": 2,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "same_identity": [
+        {
+          "confirmed_holds_at_end": 16,
+          "confirmed_holds_at_start": 16,
+          "latency_ms": 47.171,
+          "observed_local_port": 45640,
+          "outcome": "refused",
+          "protocol": 2,
+          "refusal_code": "identity_concurrency_limit",
+          "response_status": 429
+        }
+      ],
+      "verdict": "PASS"
+    },
+    "capacity-h3": {
+      "completions": 16,
+      "hold_local_ports": [
+        53461
+      ],
+      "hold_protocols": {
+        "3": 16
+      },
+      "other_identity": {
+        "confirmed_holds_at_end": 16,
+        "confirmed_holds_at_start": 16,
+        "latency_ms": 45.685,
+        "observed_local_port": 53461,
+        "outcome": "ok",
+        "protocol": 3,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "recovery": {
+        "confirmed_holds_at_end": 0,
+        "confirmed_holds_at_start": 0,
+        "latency_ms": 45.036,
+        "observed_local_port": 53461,
+        "outcome": "ok",
+        "protocol": 3,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "same_identity": [
+        {
+          "confirmed_holds_at_end": 16,
+          "confirmed_holds_at_start": 16,
+          "latency_ms": 44.282,
+          "observed_local_port": 53461,
+          "outcome": "refused",
+          "protocol": 3,
+          "refusal_code": "identity_concurrency_limit",
+          "response_status": 429
+        }
+      ],
+      "verdict": "PASS"
+    },
+    "capacity-mixed": {
+      "completions": 16,
+      "hold_local_ports": [
+        45656,
+        49399
+      ],
+      "hold_protocols": {
+        "2": 8,
+        "3": 8
+      },
+      "other_identity": {
+        "confirmed_holds_at_end": 16,
+        "confirmed_holds_at_start": 16,
+        "latency_ms": 45.939,
+        "observed_local_port": 49399,
+        "outcome": "ok",
+        "protocol": 3,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "recovery": {
+        "confirmed_holds_at_end": 0,
+        "confirmed_holds_at_start": 0,
+        "latency_ms": 44.947,
+        "observed_local_port": 49399,
+        "outcome": "ok",
+        "protocol": 3,
+        "refusal_code": null,
+        "response_status": 200
+      },
+      "same_identity": [
+        {
+          "confirmed_holds_at_end": 16,
+          "confirmed_holds_at_start": 16,
+          "latency_ms": 46.546,
+          "observed_local_port": 49399,
+          "outcome": "refused",
+          "protocol": 3,
+          "refusal_code": "identity_concurrency_limit",
+          "response_status": 429
+        },
+        {
+          "confirmed_holds_at_end": 16,
+          "confirmed_holds_at_start": 16,
+          "latency_ms": 43.881,
+          "observed_local_port": 45656,
+          "outcome": "refused",
+          "protocol": 2,
+          "refusal_code": "identity_concurrency_limit",
+          "response_status": 429
+        }
+      ],
+      "verdict": "PASS"
+    }
+  },
+  "capacity_verdicts": {
+    "capacity-h2": "PASS",
+    "capacity-h3": "PASS",
+    "capacity-mixed": "PASS"
+  },
+  "certificate": {
+    "hostname": "yong-pc.tail8899d2.ts.net",
+    "leaf": [
+      "issuer=C=US, O=Let's Encrypt, CN=YE1",
+      "notAfter=Mar 25 17:03:23 2027 GMT",
+      "sha256 Fingerprint=23:00:50:08:0C:BC:80:A6:55:CD:BF:1E:E8:5A:1F:26:8B:1A:FF:02:D5:7C:BB:CC:45:D9:1E:BD:1E:C1:F8:D1"
+    ],
+    "trust": "Debian public CA bundle for launcher setup, Go platform trust for load"
+  },
+  "client_sha256": "0ab8588fcf67845472ce810b84f64c18f3c3a394a04e0cf4059366aa78785f92",
+  "edge_sha256": "50cf1c8c93593dc70c108ba0178e14756fb13b2b7e34070007a59967f7d66a5e",
+  "elapsed": {
+    "capacity-h2": 6.1150286690099165,
+    "capacity-h3": 6.045430919039063,
+    "capacity-mixed": 6.107640252972487,
+    "sustained": 2100.8796864600154
+  },
+  "environment": {
+    "cgroup": {
+      "cpu.max": "max 100000",
+      "memory.max": "max"
+    },
+    "clock_ticks_per_second": 100,
+    "cpu_model": "0x000",
+    "declared_vm": {
+      "LAB_GO_VERSION": "go version go1.27.2 darwin/arm64",
+      "LAB_HOST_HARDWARE": "Apple M4 Max",
+      "LAB_IMAGE": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff",
+      "LAB_REVISION": "a3a60fcaff887d852ead439cc643548cffa4f802"
+    },
+    "kernel_socket_bounds": {
+      "core/rmem_default": "212992",
+      "core/rmem_max": "4194304",
+      "core/wmem_default": "212992",
+      "core/wmem_max": "4194304",
+      "ipv4/tcp_rmem": "4096\t131072\t33554432",
+      "ipv4/tcp_wmem": "4096\t16384\t4194304"
+    },
+    "logical_cpus_in_affinity": 4,
+    "nginx": "nginx version: nginx/1.26.3",
+    "openssl": "OpenSSL 3.5.10 1 Dec 2026",
+    "platform": "Linux-6.18.60-0-virt-aarch64-with-glibc2.41",
+    "python": "3.15.2"
+  },
+  "fixture_sha256": "50e4dacaa73b778b4ce629825a643d562c4105ab7ed86f45b6e42599eba32fd7",
+  "mcp_gateway_preflight": {
+    "client_provider": "OpenSSL 3.5.10 1 Dec 2026",
+    "expected_role_and_bearer": true,
+    "protocol_versions": {
+      "2025-03-26": "HTTP/1.1",
+      "2025-06-18": "HTTP/1.1",
+      "2025-11-25": "HTTP/1.1"
+    }
+  },
+  "observer_heartbeat": {
+    "largest_gap_s": 2.0143264179932885,
+    "samples": 1062,
+    "throttled_cpu_seconds": 0.0
+  },
+  "process_counts": {
+    "app": 1,
+    "edge": 1,
+    "engine": 1,
+    "nginx": 2
+  },
+  "processes_remaining_after_stop": 0,
+  "raw_file_sha256": {
+    "capacity-h2-resources.jsonl.gz": "93a82979103e9ad68d6976caf01ac4b6439cb6f1ea84becf481a4611e074f775",
+    "capacity-h2.jsonl.gz": "630d2757fa5a52e35375d4ae5c2f7265611bf858a6b2ef99a7cd96c47fe9e444",
+    "capacity-h3-resources.jsonl.gz": "bd4b3d906120e6680434c054d58febdc0137ba153184fa296317774c92ffbd65",
+    "capacity-h3.jsonl.gz": "3021a19c9898f8bdc5ddb089f1b0b3a6e6b97d4880d84ea9f85e57953dcb9a8f",
+    "capacity-mixed-resources.jsonl.gz": "81e7bde7b054e30c1c356c89a6b6301ad8e7b4f76af24d222df66d84eaa9897a",
+    "capacity-mixed.jsonl.gz": "60e7fd3dc4b2beba5d65d46e196e35b8a349a1fae525542f2ca6d7e361c007b0",
+    "observer-heartbeat.jsonl.gz": "c77621d749c3b1bff619875734420052b1ec6110fed5cd0f7a0945c8f6c0a92b",
+    "sustained-resources.jsonl.gz": "78f2b5ae0129a294b91b188794d75d5efc7bd6943c9afac056da5223b3bbfcfb",
+    "sustained.jsonl.gz": "d296d7cf292f55a9d6fa3a86e2a2a1b382e3b6c17b86d07f2c0914b39c1d0f89"
+  },
+  "release": {
+    "active_launches": 0,
+    "child_exited": true,
+    "elapsed_ms": 569.9083330109715,
+    "lease_after_release_status": [
+      404,
+      404
+    ],
+    "release_status": [
+      204,
+      204
+    ]
+  },
+  "resources": {
+    "first_samples": 60,
+    "largest_sample_gap_s": 5.055325085006189,
+    "last_samples": 60,
+    "measure_samples": 360,
+    "roles": {
+      "app": {
+        "allowed_growth_bytes": 10485760,
+        "cpu_seconds_between_samples": 85.03,
+        "cpu_window_seconds": 1797.269,
+        "final_drain_socket_fds": 22,
+        "final_median_rss_bytes": 55601152.0,
+        "growth_bytes": -225280.0,
+        "initial_median_rss_bytes": 55826432.0,
+        "peak_fds": 27,
+        "peak_rss_bytes": 56246272,
+        "peak_socket_fds": 23,
+        "peak_threads": 1,
+        "rss_gate_pass": true,
+        "window_shift_sensitivity": {
+          "-5": {
+            "growth_bytes": -223232.0,
+            "rss_gate_pass": true
+          },
+          "5": {
+            "growth_bytes": -231424.0,
+            "rss_gate_pass": true
+          }
+        }
+      },
+      "edge": {
+        "allowed_growth_bytes": 10485760,
+        "cpu_seconds_between_samples": 218.6,
+        "cpu_window_seconds": 1797.269,
+        "final_drain_socket_fds": 2,
+        "final_median_rss_bytes": 22560768.0,
+        "growth_bytes": -1951744.0,
+        "initial_median_rss_bytes": 24512512.0,
+        "peak_fds": 29,
+        "peak_rss_bytes": 28033024,
+        "peak_socket_fds": 23,
+        "peak_threads": 13,
+        "rss_gate_pass": true,
+        "window_shift_sensitivity": {
+          "-5": {
+            "growth_bytes": -1951744.0,
+            "rss_gate_pass": true
+          },
+          "5": {
+            "growth_bytes": -1978368.0,
+            "rss_gate_pass": true
+          }
+        }
+      },
+      "engine": {
+        "allowed_growth_bytes": 10485760,
+        "cpu_seconds_between_samples": 351.83,
+        "cpu_window_seconds": 1797.269,
+        "final_drain_socket_fds": 23,
+        "final_median_rss_bytes": 99229696.0,
+        "growth_bytes": 266240.0,
+        "initial_median_rss_bytes": 98963456.0,
+        "peak_fds": 57,
+        "peak_rss_bytes": 102526976,
+        "peak_socket_fds": 47,
+        "peak_threads": 2,
+        "rss_gate_pass": true,
+        "window_shift_sensitivity": {
+          "-5": {
+            "growth_bytes": 266240.0,
+            "rss_gate_pass": true
+          },
+          "5": {
+            "growth_bytes": 266240.0,
+            "rss_gate_pass": true
+          }
+        }
+      },
+      "nginx": {
+        "allowed_growth_bytes": 10485760,
+        "cpu_seconds_between_samples": 0.0,
+        "cpu_window_seconds": 1797.269,
+        "final_drain_socket_fds": null,
+        "final_median_rss_bytes": 18579456.0,
+        "growth_bytes": 0.0,
+        "initial_median_rss_bytes": 18579456.0,
+        "peak_fds": 15,
+        "peak_rss_bytes": 18579456,
+        "peak_socket_fds": null,
+        "peak_threads": 2,
+        "rss_gate_pass": true,
+        "window_shift_sensitivity": {
+          "-5": {
+            "growth_bytes": 0.0,
+            "rss_gate_pass": true
+          },
+          "5": {
+            "growth_bytes": 0.0,
+            "rss_gate_pass": true
+          }
+        }
+      },
+      "sum": {
+        "allowed_growth_bytes": 10485760,
+        "cpu_seconds_between_samples": 655.46,
+        "cpu_window_seconds": 1797.269,
+        "final_drain_socket_fds": null,
+        "final_median_rss_bytes": 196022272.0,
+        "growth_bytes": -2312192.0,
+        "initial_median_rss_bytes": 198334464.0,
+        "peak_fds": 125,
+        "peak_rss_bytes": 202997760,
+        "peak_socket_fds": null,
+        "peak_threads": 18,
+        "rss_gate_pass": true,
+        "window_shift_sensitivity": {
+          "-5": {
+            "growth_bytes": -2312192.0,
+            "rss_gate_pass": true
+          },
+          "5": {
+            "growth_bytes": -2306048.0,
+            "rss_gate_pass": true
+          }
+        }
+      }
+    }
+  },
+  "service_exit_codes": {
+    "engine": 0,
+    "nginx": 0
+  },
+  "status": "collected",
+  "sustained": {
+    "h2": {
+      "all_run_outcomes": {
+        "client_queue_full": 3,
+        "ok": 38552,
+        "status": 3,
+        "transport": 1
+      },
+      "measure_unexpected_outcomes": 7,
+      "observed_sse": {
+        "mean": 7.525,
+        "peak": 8,
+        "seconds_by_live_sse_count": {
+          "0": 13.508,
+          "1": 6.606,
+          "2": 9.853,
+          "3": 27.567,
+          "4": 20.686,
+          "5": 38.504,
+          "6": 74.412,
+          "7": 157.058,
+          "8": 1451.806
+        }
+      },
+      "short": {
+        "completed_ok": 17995,
+        "connection_trace_count": 17997,
+        "latency_ms": {
+          "p50": 49.008,
+          "p95": 62.19,
+          "p99": 146.629,
+          "p99.9": 455.378
+        },
+        "negotiated": [
+          [
+            2,
+            "h2",
+            "X25519MLKEM768"
+          ]
+        ],
+        "new_connection_traces": 0,
+        "observed_local_ports": 1,
+        "offered": 18000,
+        "outcomes": {
+          "client_queue_full": 3,
+          "ok": 17995,
+          "status": 2
+        },
+        "status": {
+          "0": 3,
+          "200": 17995,
+          "502": 2
+        }
+      },
+      "sse": {
+        "completed_ok": 14707,
+        "connection_trace_count": 14707,
+        "first_event_ms": {
+          "p50": 53.334,
+          "p95": 78.129,
+          "p99": 128.568,
+          "p99.9": 483.154
+        },
+        "latency_ms": {
+          "p50": 976.846,
+          "p95": 1013.307,
+          "p99": 1104.345,
+          "p99.9": 1427.012
+        },
+        "negotiated": [
+          [
+            2,
+            "h2",
+            "X25519MLKEM768"
+          ]
+        ],
+        "new_connection_traces": 0,
+        "observed_local_ports": 1,
+        "offered": 14707,
+        "outcomes": {
+          "ok": 14707
+        },
+        "status": {
+          "200": 14707
+        }
+      },
+      "upload": {
+        "completed_ok": 358,
+        "connection_trace_count": 360,
+        "latency_ms": {
+          "p50": 59.743,
+          "p95": 86.275,
+          "p99": null,
+          "p99.9": null
+        },
+        "negotiated": [
+          [
+            2,
+            "h2",
+            "X25519MLKEM768"
+          ]
+        ],
+        "new_connection_traces": 0,
+        "observed_local_ports": 1,
+        "offered": 360,
+        "outcomes": {
+          "ok": 358,
+          "status": 1,
+          "transport": 1
+        },
+        "status": {
+          "0": 1,
+          "200": 358,
+          "502": 1
+        }
+      },
+      "warmup_outcomes": {
+        "ok": 5490
+      }
+    },
+    "h3": {
+      "all_run_outcomes": {
+        "client_queue_full": 2,
+        "ok": 38551,
+        "status": 15
+      },
+      "measure_unexpected_outcomes": 14,
+      "observed_sse": {
+        "mean": 7.53,
+        "peak": 8,
+        "seconds_by_live_sse_count": {
+          "0": 12.294,
+          "1": 2.771,
+          "2": 11.791,
+          "3": 16.556,
+          "4": 15.202,
+          "5": 62.388,
+          "6": 90.148,
+          "7": 147.34,
+          "8": 1441.509
+        }
+      },
+      "short": {
+        "completed_ok": 17989,
+        "connection_trace_count": 17998,
+        "latency_ms": {
+          "p50": 49.317,
+          "p95": 62.391,
+          "p99": 148.285,
+          "p99.9": 446.861
+        },
+        "negotiated": [
+          [
+            3,
+            "h3",
+            "X25519MLKEM768"
+          ]
+        ],
+        "new_connection_traces": 0,
+        "observed_local_ports": 1,
+        "offered": 18000,
+        "outcomes": {
+          "client_queue_full": 2,
+          "ok": 17989,
+          "status": 9
+        },
+        "status": {
+          "0": 2,
+          "200": 17989,
+          "502": 9
+        }
+      },
+      "sse": {
+        "completed_ok": 14714,
+        "connection_trace_count": 14714,
+        "first_event_ms": {
+          "p50": 52.689,
+          "p95": 77.727,
+          "p99": 118.153,
+          "p99.9": 455.294
+        },
+        "latency_ms": {
+          "p50": 976.566,
+          "p95": 1012.816,
+          "p99": 1098.422,
+          "p99.9": 1403.786
+        },
+        "negotiated": [
+          [
+            3,
+            "h3",
+            "X25519MLKEM768"
+          ]
+        ],
+        "new_connection_traces": 0,
+        "observed_local_ports": 1,
+        "offered": 14714,
+        "outcomes": {
+          "ok": 14714
+        },
+        "status": {
+          "200": 14714
+        }
+      },
+      "upload": {
+        "completed_ok": 357,
+        "connection_trace_count": 360,
+        "latency_ms": {
+          "p50": 60.043,
+          "p95": 87.154,
+          "p99": null,
+          "p99.9": null
+        },
+        "negotiated": [
+          [
+            3,
+            "h3",
+            "X25519MLKEM768"
+          ]
+        ],
+        "new_connection_traces": 0,
+        "observed_local_ports": 1,
+        "offered": 360,
+        "outcomes": {
+          "ok": 357,
+          "status": 3
+        },
+        "status": {
+          "200": 357,
+          "502": 3
+        }
+      },
+      "warmup_outcomes": {
+        "ok": 5489,
+        "status": 3
+      }
+    }
+  },
+  "workload": {
+    "injected_packet_loss": 0,
+    "lanes": {
+      "h2": "player",
+      "h3": "owner"
+    },
+    "measure_s": 1800,
+    "sample_s": 5,
+    "shorts_per_lane_per_second": 10,
+    "sse_event_bytes": 8192,
+    "sse_events": 24,
+    "sse_interval_ms": 40,
+    "sse_per_lane": 8,
+    "upload_bytes": 1048576,
+    "upload_interval_s": 5,
+    "warmup_s": 300
+  }
+}

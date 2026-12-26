@@ -80,13 +80,24 @@ def tcp_witness(rows):
     return output
 
 
+def last_live_bytes(rows):
+    last = {row["provider"]: row["gauges"] for row in rows}
+    return {
+        provider: {name: field["live_bytes"] for name, field in gauges.items()}
+        for provider, gauges in last.items()
+    }
+
+
 def trace_hashes(path, phases):
     names = {"engine-provider"}
     for phase in phases:
         names.update((phase, f"{phase}-resources", f"{phase}-provider"))
+    artifacts = [path / "run.json", *(observation_path(path / f"{name}.jsonl") for name in sorted(names))]
+    heartbeat = observation_path(path / "observer-heartbeat.jsonl")
+    if heartbeat.exists():
+        artifacts.append(heartbeat)
     hashes = {}
-    for name in sorted(names):
-        artifact = observation_path(path / f"{name}.jsonl")
+    for artifact in artifacts:
         with artifact.open("rb") as stream:
             hashes[artifact.name] = hashlib.file_digest(stream, "sha256").hexdigest()
     return hashes
@@ -99,6 +110,7 @@ def phase_summary(path, run, phase, server):
     diagnostics = [row for row in client if row["kind"] == "buffer"]
     result = {
         "client_provider": meter_windows(diagnostics, start, stop),
+        "last_client_live_bytes": last_live_bytes(diagnostics),
         "server_provider": meter_windows(server, start, stop),
         "tcp_witness": tcp_witness(load_prefixed(path, f"{phase}-resources")),
     }
@@ -129,6 +141,31 @@ def phase_summary(path, run, phase, server):
     return result
 
 
+def end_to_end_witness(summaries):
+    pressure = summaries["pressure-aggregate"]
+    engine = pressure["server_provider"].get("asyncio_ssl", {})
+    tls = engine.get("browser_tls_total", {}).get("peak_single_owner_bytes")
+    strongest = {}
+    for field in ("transmit_queue_bytes", "transmit_unsent_bytes"):
+        candidates = {
+            side: stats[field]["peak_one_hop_bytes"]
+            for side, stats in pressure["tcp_witness"].items() if field in stats
+        }
+        if candidates:
+            side = max(candidates, key=candidates.__getitem__)
+            strongest[field] = {"side": side, "bytes": candidates[side]}
+    return {
+        "pressure_case": "pressure-aggregate",
+        "browser_backhaul_tls_per_http1_exchange_peak_bytes": tls,
+        "observed_tls_per_stream_limit_exceeded": tls > STREAM_LIMIT if tls is not None else None,
+        "same_hop_peak": strongest,
+        "observed_one_hop_unsent_limit_exceeded": (
+            strongest["transmit_unsent_bytes"]["bytes"] > ADAPTER_LIMIT
+            if "transmit_unsent_bytes" in strongest else None
+        ),
+    }
+
+
 def summarize(path):
     run = json.loads((path / "run.json").read_text())
     if run["status"] != "collected":
@@ -139,7 +176,6 @@ def summarize(path):
         if phase in run["provider_phase_windows"]
     )
     summaries = {phase: phase_summary(path, run, phase, providers) for phase in phases}
-    final_providers = {row["provider"]: row["gauges"] for row in providers}
     resources = run["edge_resources"]
     copies = resources["upload_chunk_bytes"] + resources["response_copy_chunk_bytes"]
     per_stream = resources["receive_window_per_stream_bytes"] + copies
@@ -158,12 +194,10 @@ def summarize(path):
             "configured_reservation_within_limits": per_stream <= STREAM_LIMIT and aggregate <= ADAPTER_LIMIT,
         },
         "phases": summaries,
-        "last_server_live_bytes": {
-            provider: {name: field["live_bytes"] for name, field in gauges.items()}
-            for provider, gauges in final_providers.items()
-        },
+        "end_to_end_witness": end_to_end_witness(summaries),
+        "last_server_live_bytes": last_live_bytes(providers),
         "processes_remaining_after_stop": run["processes_remaining_after_stop"],
-        "raw_file_sha256": trace_hashes(path, phases),
+        "raw_file_sha256": trace_hashes(path, run["provider_phase_windows"]),
     }
 
 

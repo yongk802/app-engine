@@ -34,6 +34,26 @@ func stalled(first, last creditSample, before, after int64) bool {
 		first.Outstanding > 0 && first.Outstanding == last.Outstanding && last.Outstanding <= last.Peak
 }
 
+// Re-read the initial 4 KiB prefix and compare every SSE byte, including
+// separators and the last EOF. Retain only one frame of the slow stream.
+func verifyResumedEvents(body io.Reader, count int) (int, error) {
+	payload := bytes.Repeat([]byte{'x'}, 65536)
+	buf := make([]byte, len(payload)+128)
+	total := 0
+	for index := range count {
+		expected := fmt.Sprintf("data: {\"index\": %d, \"payload\": \"%s\"}\n\n", index, payload)
+		frame := buf[:len(expected)]
+		if _, err := io.ReadFull(body, frame); err != nil || string(frame) != expected {
+			return 0, errors.New("unverified event after download resume")
+		}
+		total += len(frame)
+	}
+	if _, err := io.ReadFull(body, buf[:1]); err != io.EOF {
+		return 0, errors.New("missing clean end after resumed events")
+	}
+	return total, nil
+}
+
 type countingUpload struct {
 	payload *bytes.Reader
 	read    atomic.Int64
@@ -55,9 +75,10 @@ type duplexObservation struct {
 	PausedMS         int64        `json:"paused_ms"`
 	PeerMS           float64      `json:"peer_ms"`
 	PeerOK           bool         `json:"peer_ok"`
-	DownloadCancelMS float64      `json:"download_cancel_ms"`
+	DownloadCancelMS float64      `json:"download_cancel_ms,omitempty"`
 	UploadCancelMS   float64      `json:"upload_cancel_ms,omitempty"`
 	Verified         int          `json:"verified_upload_bytes,omitempty"`
+	Download         int          `json:"verified_sse_wire_bytes,omitempty"`
 	Recovery         bool         `json:"recovery_ok"`
 	Outcome          string       `json:"outcome"`
 }
@@ -199,13 +220,24 @@ func (r *run) duplexLane(l lane, action string) (result error) {
 		}
 		sample.Verified = heldSize
 	}
-	start = time.Now()
-	cancelDownload()
-	resp.Body.Close()
-	if err := r.waitState(ctx, l, "probe/"+token, "cancelled"); err != nil {
-		return err
+	if action == "cancel" {
+		start = time.Now()
+		cancelDownload()
+		resp.Body.Close()
+		if err := r.waitState(ctx, l, "probe/"+token, "cancelled"); err != nil {
+			return err
+		}
+		sample.DownloadCancelMS = float64(time.Since(start).Microseconds()) / 1000
+	} else {
+		sample.Download, err = verifyResumedEvents(io.MultiReader(bytes.NewReader(first), resp.Body), 200)
+		if err != nil {
+			return err
+		}
+		producer, err := r.readProducerProbe(ctx, l, token)
+		if err != nil || producer.State != "completed" || producer.EventCount != 200 {
+			return errors.New("missing upstream completion after resume")
+		}
 	}
-	sample.DownloadCancelMS = float64(time.Since(start).Microseconds()) / 1000
 	sample.Recovery = r.confirmShort(ctx, l, http.MethodGet, "short")
 	if !sample.Recovery {
 		return errors.New("request after pressure failed")

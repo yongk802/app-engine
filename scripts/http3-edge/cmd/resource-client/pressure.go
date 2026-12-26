@@ -154,7 +154,10 @@ func (r *run) pressureStream(l lane, name string, pause time.Duration, uploadChe
 	defer ticker.Stop()
 	for {
 		probe, err := r.readProducerProbe(pollCtx, l, name)
-		if err == nil && probe.State == "cancelled" {
+		if err != nil {
+			return err
+		}
+		if probe.State == "cancelled" {
 			stats.CancelObservedMS = float64(time.Since(cancellation).Microseconds()) / 1000
 			stats.AfterCancel = probe
 			break

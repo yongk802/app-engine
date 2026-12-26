@@ -6,6 +6,7 @@ applications, the public send path, deployment or the full P04 gate.
 """
 import argparse
 import hashlib
+import itertools
 import json
 from collections import Counter
 from pathlib import Path
@@ -282,6 +283,82 @@ def client_drained(path, phase):
     return all_drained(last, {"tls", "quic"})
 
 
+def provider_coverage(path, run):
+    # Check each producer's range independently. Engine and Go records
+    # have their own writers and need not be interleaved on disk.
+    t0 = run["provider_phase_windows"]["sustained"]["start_ns"]
+    stamps = {}
+    for row in buffers.load_prefixed(path, "engine-provider"):
+        elapsed = (row["time_ns"] - t0) / 1e9
+        if elapsed >= 0:
+            stamps.setdefault(row["provider"], []).append(elapsed)
+    return {
+        provider: {"rows": len(times), "first_s": times[0], "last_s": times[-1],
+                   "max_gap_s": max((b - a for a, b in itertools.pairwise(times)), default=None)}
+        for provider, times in stamps.items()
+    }
+
+
+def coverage_ok(values, duration):
+    return set(values) == {"tls", "quic", "asyncio_ssl"} and all(
+        0 <= item["first_s"] <= 1 and item["last_s"] >= duration - 1 and item["rows"] > 1
+        for item in values.values()
+    )
+
+
+def private_hop_ok(credits):
+    return (
+        credits.get("backhaul_cancelled_uploads") == 2
+        and 0 <= credits["backhaul_cancelled_uploads_wrapped"] <= 2
+        and not any(credits[name] for name in (
+            "engine_502", "backhaul_eof", "backhaul_other", "backhaul_cancel",
+            "backhaul_reset", "backhaul_timeout", "backhaul_no_address",
+        ))
+    )
+
+
+def interrupted(path, run):
+    """Retain an incomplete observer attempt as evidence without inferring missing peaks."""
+    if run["status"] != "incomplete":
+        raise ValueError("expected an interrupted observation")
+    workload = run["workload"]
+    return {
+        "checks": {"collected": False, "provider_coverage": False},
+        "status": run["status"],
+        "environment": run["environment"],
+        "raw_file_sha256": buffers.trace_hashes(path, run["provider_phase_windows"]),
+        "server_coverage": provider_coverage(path, run),
+        "outcomes": outcomes(buffers.load_prefixed(path, "sustained"), workload["warmup_s"], workload["measure_s"]),
+        "edge_resources": run["edge_resources"], "managed_transport_errors": run["managed_transport_errors"],
+        "release": run["release"], "processes_remaining_after_stop": run["processes_remaining_after_stop"],
+    }
+
+
+def diagnostics(path):
+    samples = buffers.load_prefixed(path, "observer-heartbeat")
+    first, last = samples[0], samples[-1]
+    if "vm_total_ticks" not in first:
+        return {}
+    engine = [row for row in samples if "engine_run_ns" in row]
+    total = last["vm_total_ticks"] - first["vm_total_ticks"]
+    output = {
+        "vm_idle_percent": round((last["vm_idle_ticks"] - first["vm_idle_ticks"]) * 100 / total, 3),
+        "vm_iowait_percent": round((last["vm_iowait_ticks"] - first["vm_iowait_ticks"]) * 100 / total, 3),
+        "vm_min_available_bytes": min(row["vm_available_bytes"] for row in samples),
+        "peak_cgroup_memory_bytes": max(row["memory_bytes"] for row in samples),
+        "oom_kills": last["oom_kills"] - first["oom_kills"],
+        "disk_read_bytes": last["read_bytes"] - first["read_bytes"],
+        "disk_written_bytes": last["written_bytes"] - first["written_bytes"],
+        "engine_samples": len(engine),
+    }
+    if len(engine) >= 2:
+        output["engine_run_s"] = (engine[-1]["engine_run_ns"] - engine[0]["engine_run_ns"]) / 1e9
+        output["engine_runnable_wait_s"] = (
+            engine[-1]["engine_runnable_wait_ns"] - engine[0]["engine_runnable_wait_ns"]
+        ) / 1e9
+    return output
+
+
 def observed(path):
     provider = buffers.summarize(path)
     run = policy.summarize(path)
@@ -292,6 +369,7 @@ def observed(path):
     rows = buffers.load_prefixed(path, "sustained")
     stats = outcomes(rows, work["warmup_s"], work["measure_s"])
     peaks = provider_peaks(path)
+    coverage = provider_coverage(path, run)
     sockets = {
         phase: socket_peaks(buffers.load_prefixed(path, phase + "-resources"))
         # Capacity preflights acquire identity evidence only. The socket
@@ -311,6 +389,7 @@ def observed(path):
         and all(loss_ok(counts, sustained=name == "sustained") for name, counts in loss.items()),
         "ten_slow_readers": pause_ok(probes),
         "observed_server_provider_peaks": provider_ok(peaks),
+        "provider_coverage": coverage_ok(coverage, work["warmup_s"] + work["measure_s"]),
         "private_socket_samples": run["socket_memory_tcp_unsent"] and all(sockets_ok(v) for v in sockets.values()),
         "service_and_lease_cleanup": cleanup_ok(run),
         "provider_drain": all_drained(provider["last_server_live_bytes"], {"tls", "quic", "asyncio_ssl"})
@@ -326,7 +405,9 @@ def observed(path):
         "checks": checks, "outcomes": stats, "raw_file_sha256": provider["raw_file_sha256"],
         "reservation": provider["edge_reservation"], "original_witness": provider["end_to_end_witness"],
         "observed_server_peaks_single_total_bytes": peaks, "loss": loss, "private_sockets": sockets,
-        "probes": probes,
+        "probes": probes, "server_coverage": coverage,
+        "pressure_context": diagnostics(path) if "observer_heartbeat" in run else {},
+        "sustained_post_warmup": phases["sustained"]["post_warmup_provider"],
         **{key: run[key] for key in (
             "edge_resources", "producer_credits", "managed_transport_policy", "managed_transport_errors",
             "observer_heartbeat", "resources", "sustained", "environment", "release", "workload",
@@ -344,11 +425,9 @@ def candidate_checks(run, probes):
     checks = {
         "managed_duplex": duplex_ok(probes["pressure-duplex"]),
         "producer_bytes": producer_ok(producer) and producer["opened"] <= c["opened"],
-        "no_private_failures": run["managed_transport_policy"] == {"idle_expiry_s": 4.0, "connect_retries": 0}
-        and {"ReadError", "WriteError", "RemoteProtocolError", "other", "returned_502"} <= errors.keys()
-        and not any(errors.values())
-        and not any(c[name] for name in ("engine_502", "backhaul_eof", "backhaul_other",
-                                         "backhaul_reset", "backhaul_timeout", "backhaul_no_address")),
+        "early_expiry": run["managed_transport_policy"] == {"idle_expiry_s": 4.0, "connect_retries": 0},
+        "no_private_failures": {"ReadError", "WriteError", "RemoteProtocolError", "other", "returned_502"}
+        <= errors.keys() and not any(errors.values()) and private_hop_ok(c),
     }
     if saturated:
         checks["all_64"] = (
@@ -365,12 +444,12 @@ def candidate_checks(run, probes):
 BASE_CHECKS = {
     "authenticated_capacity", "fixed_workload", "completed_with_verified_tls", "admission_limits",
     "edge_reservation", "loss_both_directions", "ten_slow_readers", "observed_server_provider_peaks",
-    "private_socket_samples", "service_and_lease_cleanup", "provider_drain",
+    "private_socket_samples", "service_and_lease_cleanup", "provider_drain", "provider_coverage",
 }
 
 
 def selected_trial_ok(run, *, full):
-    required = BASE_CHECKS | {"edge_credits", "producer_bytes", "managed_duplex", "no_private_failures"}
+    required = BASE_CHECKS | {"edge_credits", "producer_bytes", "managed_duplex", "no_private_failures", "early_expiry"}
     required |= {"sustained_rss_and_offered_work", "no_refusals"} if full else {"all_64"}
     return required <= run["checks"].keys() and all(run["checks"].values())
 
@@ -438,7 +517,10 @@ def compare(root):
     names = {path.name for path in directories}
     if not {"control", "rollback", "equal-expiry", "candidate", "saturation"} <= names:
         raise ValueError("missing pressure control, full profile, saturation, or rollback")
-    runs = {path.name: observed(path) for path in directories}
+    runs = {path.name: observed(path) for path in directories if path.name != "interrupted-observer"}
+    if "interrupted-observer" in names:
+        damaged = root / "interrupted-observer"
+        runs[damaged.name] = interrupted(damaged, json.loads((damaged / "run.json").read_text()))
     trials = {file.name: trial(file) for file in sorted(root.glob("pool-*.json"))}
     chosen = runs["candidate"]
     pressure = [r for n, r in runs.items() if n == "saturation" or n.startswith("saturation-")]
@@ -451,7 +533,15 @@ def compare(root):
         and chosen["environment"] == baseline["environment"] | {"declared_vm": chosen["environment"]["declared_vm"]}
         and all(chosen["environment"]["declared_vm"][key] == baseline["environment"]["declared_vm"][key]
                 for key in ("LAB_IMAGE", "LAB_GO_VERSION", "LAB_HOST_HARDWARE")),
-        "fixed_build": same_code([chosen, rollback, *pressure]),
+        "fixed_build": same_code([chosen, baseline, rollback, *pressure]),
+        "equal_expiry_observed": baseline["managed_transport_policy"] ==
+        {"idle_expiry_s": 5.0, "connect_retries": 0} and all(
+            baseline["checks"][key] for key in (
+                "provider_coverage", "provider_drain", "authenticated_capacity",
+                "fixed_workload", "loss_both_directions", "managed_duplex", "producer_bytes",
+                "edge_credits", "service_and_lease_cleanup",
+            )
+        ),
         "pool_crossing": "pool-linux.json" in trials and all(t["verified"] for t in trials.values()),
         "candidate": selected_trial_ok(chosen, full=True),
         "saturation": all(selected_trial_ok(run, full=False) for run in pressure),

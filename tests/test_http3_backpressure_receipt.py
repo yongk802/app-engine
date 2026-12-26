@@ -155,7 +155,7 @@ def test_same_code_and_full_window_required_for_comparison(proof):
     receipt = {"edge_sha256": "A", "client_sha256": "B",
                "environment": {"declared_vm": {"LAB_REVISION": "C"}},
                "checks": {**dict.fromkeys(proof.BASE_CHECKS, True), "edge_credits": True, "producer_bytes": True, "managed_duplex": True,
-                          "no_private_failures": True, "no_refusals": True,
+                          "no_private_failures": True, "early_expiry": True, "no_refusals": True,
                           "sustained_rss_and_offered_work": True}}
     assert proof.same_code([receipt, receipt])
     for key in ("client_sha256", "edge_sha256"):
@@ -209,3 +209,29 @@ def test_lab_heartbeat_records_only_numeric_pressure_counters(tmp_path, monkeypa
     assert all(type(v) in (float, int) for v in sample.values())
     (proc / "37" / "schedstat").unlink()
     assert "engine_run_ns" not in observer.sample(proc, tmp_path)
+
+
+def test_provider_coverage_needs_both_ends_of_each_sustained_trace(proof):
+    values = {name: {"first_s": 0.1, "last_s": 2100.1, "rows": 8300} for name in ("quic", "tls", "asyncio_ssl")}
+    assert proof.coverage_ok(values, 2100)
+    values["tls"]["last_s"] = 185.5
+    assert not proof.coverage_ok(values, 2100)
+    del values["tls"]
+    assert not proof.coverage_ok(values, 2100)
+
+
+def test_interrupted_experiment_is_always_diagnostic(proof):
+    with pytest.raises(ValueError):
+        proof.interrupted(None, {"status": "collected"})
+    assert not proof.selected_trial_ok({"checks": {"provider_coverage": False}}, full=True)
+
+
+def test_cancellation_requires_per_request_context_and_preserves_other_failures(proof):
+    c = {"engine_502": 0, "backhaul_timeout": 0, "backhaul_other": 0, "backhaul_eof": 0,
+         "backhaul_no_address": 0, "backhaul_reset": 0, "backhaul_cancel": 0,
+         "backhaul_cancelled_uploads": 2, "backhaul_cancelled_uploads_wrapped": 1}
+    assert proof.private_hop_ok(c)
+    for key in ("backhaul_timeout", "backhaul_cancel", "backhaul_cancelled_uploads", "backhaul_other"):
+        assert not proof.private_hop_ok({**c, key: c[key] + 1})
+    del c["backhaul_cancelled_uploads"]
+    assert not proof.private_hop_ok(c)

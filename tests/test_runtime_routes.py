@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -91,6 +92,61 @@ def _write_static_app(root: Path) -> None:
     (app / "index.html").write_text("<h1>demo</h1>", encoding="utf-8")
 
 
+def _write_managed_app(root: Path, app_id: str = "demo") -> None:
+    app = root / app_id
+    app.mkdir(parents=True)
+    (app / "app.json").write_text(
+        json.dumps(
+            {
+                "manifest_version": 2,
+                "id": app_id,
+                "label": "Demo",
+                "icon": "D",
+                "default_target": "web",
+                "targets": {
+                    "web": {
+                        "kind": "web",
+                        "runtime": {
+                            "driver": "process",
+                            "scope": "per_instance",
+                            "start": {"argv": [sys.executable, "server.py"]},
+                            "health": {
+                                "kind": "http",
+                                "path": "/health",
+                                "timeout_seconds": 3,
+                                "interval_seconds": 0.02,
+                            },
+                            "idle_timeout_seconds": 60,
+                        },
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (app / "index.html").write_text("<h1>demo</h1>", encoding="utf-8")
+    (app / "server.py").write_text(
+        """
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = b"ok"
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+ThreadingHTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_forever()
+""".lstrip(),
+        encoding="utf-8",
+    )
+
+
 @pytest.mark.asyncio
 async def test_streaming_proxy_response_preserves_repeated_headers():
     from app_engine.contracts import ProxyResponse
@@ -125,6 +181,7 @@ async def test_runtime_composes_catalog_gateway_studio_and_diagnostics(tmp_path)
     await runtime.start()
     try:
         assert runtime.catalog.snapshot(runtime.catalog_key).apps[0].manifest.app_id == "demo"
+        assert runtime.lifecycle.max_active_executions_per_app is None
         diagnostics = runtime.diagnostics()
         assert diagnostics["package_version"]
         assert diagnostics["catalog_generation"] == 1
@@ -135,6 +192,63 @@ async def test_runtime_composes_catalog_gateway_studio_and_diagnostics(tmp_path)
     finally:
         report = await runtime.close(1.0)
     assert report.incomplete_launch_ids == ()
+
+
+@pytest.mark.asyncio
+async def test_managed_open_returns_503_at_app_execution_capacity_and_recovers(tmp_path):
+    from app_engine.routes import create_app_engine_router
+    from app_engine.runtime import DefaultAppEngineRuntime, LocalHostAdapter
+
+    apps = tmp_path / "apps"
+    _write_managed_app(apps)
+    subject = HostSubject("local", "admin")
+    runtime = DefaultAppEngineRuntime(
+        host=LocalHostAdapter(
+            apps_roots=(apps,),
+            state_root=tmp_path / "state",
+            subject=subject,
+            trusted_roots=(apps,),
+        ),
+        subject=subject,
+        runtime_root=tmp_path / "runtime",
+        max_active_executions_per_app=1,
+    )
+    await runtime.start()
+    api = FastAPI()
+
+    async def authenticate() -> HostSubject:
+        return subject
+
+    api.include_router(create_app_engine_router(runtime, authenticate=authenticate))
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=api), base_url="http://test"
+        ) as client:
+            first = await client.post(
+                "/api/app-engine/apps/demo/open", json={"instance_id": "one"}
+            )
+            assert first.status_code == 200, first.text
+            launch_id = first.json()["launch_id"]
+            reused = await client.post(
+                "/api/app-engine/apps/demo/open", json={"instance_id": "one"}
+            )
+            assert reused.status_code == 200, reused.text
+            assert reused.json()["launch_id"] == launch_id
+            refused = await client.post(
+                "/api/app-engine/apps/demo/open", json={"instance_id": "two"}
+            )
+            assert refused.status_code == 503, refused.text
+            assert refused.json()["detail"]["code"] == "app_capacity_limit"
+            stopped = await client.post(f"/api/app-engine/launches/{launch_id}/stop")
+            assert stopped.status_code == 200, stopped.text
+            assert stopped.json()["stopped"] is True
+            admitted = await client.post(
+                "/api/app-engine/apps/demo/open", json={"instance_id": "two"}
+            )
+            assert admitted.status_code == 200, admitted.text
+            assert admitted.json()["launch_id"] != launch_id
+    finally:
+        await runtime.close(1.0)
 
 
 @pytest.mark.asyncio

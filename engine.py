@@ -256,6 +256,9 @@ _app_runtime = DefaultAppEngineRuntime(
     runtime_root=STATE_DIR / "runtime",
     authorize_backend=lambda manifest, url: _legacy_binding_authorized(str(manifest.app_id), manifest.root, url),
     reviewer=lambda manifest, source: _review_refusal(manifest.root),
+    max_active_executions_per_app=(
+        16 if os.environ.get("APP_ENGINE_TRANSPORT_PROFILE") == "go-lab" else None
+    ),
 )
 
 

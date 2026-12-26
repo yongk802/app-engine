@@ -126,19 +126,20 @@ class _Host(HostAdapter):
 
 
 class _Catalog(AppCatalog):
-    def __init__(self, manifest: AppManifest) -> None:
+    def __init__(self, *manifests: AppManifest) -> None:
         self.key = CatalogKey("test")
         self.current = CatalogSnapshot(
             key=self.key,
             generation=1,
-            apps=(
+            apps=tuple(
                 CatalogApp(
                     manifest=manifest,
                     source=AppSource(
-                        kind="test", root=manifest.root.parent, priority=0
+                        kind="test", root=manifest.root.parent, priority=index
                     ),
                     compatible=True,
-                ),
+                )
+                for index, manifest in enumerate(manifests)
             ),
             rejections=(),
             created_at=datetime.now(timezone.utc),
@@ -279,6 +280,7 @@ Path(sys.argv[2]).write_text("prepared", encoding="utf-8")
 def _manifest(
     root: Path,
     *,
+    app_id: str = "demo",
     scope: ProcessScope = ProcessScope.PER_USER,
     start: CommandStep | None = None,
     install: tuple[CommandStep, ...] = (),
@@ -305,7 +307,7 @@ def _manifest(
     )
     return AppManifest(
         manifest_version=2,
-        app_id=AppId("demo"),
+        app_id=AppId(app_id),
         label="Demo",
         icon="D",
         root=root,
@@ -326,8 +328,10 @@ def _manager(
     host: _Host | None = None,
     max_log_records: int = 100,
     isolation_policy=None,
+    others: tuple[AppManifest, ...] = (),
+    max_active_executions_per_app: int | None = None,
 ):
-    catalog = _Catalog(manifest)
+    catalog = _Catalog(manifest, *others)
     manager = _manager_type()(
         catalog=catalog,
         catalog_key=catalog.key,
@@ -336,6 +340,7 @@ def _manager(
         max_log_records=max_log_records,
         stop_grace_seconds=0.75,
         isolation_policy=isolation_policy,
+        max_active_executions_per_app=max_active_executions_per_app,
     )
     return manager
 
@@ -561,12 +566,13 @@ async def test_enforce_mode_never_falls_back_when_broker_fails(tmp_path, monkeyp
 
 def _request(
     *,
+    app_id: str = "demo",
     user: str = "alice",
     instance: str | None = "window-1",
     force_rebuild: bool = False,
 ) -> LaunchRequest:
     return LaunchRequest(
-        app_id=AppId("demo"),
+        app_id=AppId(app_id),
         target_id=TargetId("web"),
         subject=HostSubject(subject_id=user, role="user"),
         instance_id=InstanceId(instance) if instance else None,
@@ -818,6 +824,346 @@ async def test_per_instance_scope_reuses_only_the_same_instance(tmp_path):
         assert other_instance.launch_id != first.launch_id
     finally:
         await _stop_distinct(manager, (first, same_instance, other_instance))
+
+
+@pytest.mark.asyncio
+async def test_execution_limit_contention_reserves_before_preparation(
+    tmp_path, monkeypatch
+):
+    from app_engine.lifecycle import AppCapacityError
+
+    manager = _manager(
+        tmp_path,
+        _manifest(tmp_path / "app"),
+        max_active_executions_per_app=1,
+    )
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    original_prepare = manager._prepare
+
+    async def blocked_prepare(plan, manifest, configuration):
+        entered.set()
+        await release.wait()
+        await original_prepare(plan, manifest, configuration)
+
+    monkeypatch.setattr(manager, "_prepare", blocked_prepare)
+    first_task = asyncio.create_task(
+        manager.launch(_request(user="alice"), approval=None)
+    )
+    first = None
+    try:
+        await asyncio.wait_for(entered.wait(), timeout=5)
+        with pytest.raises(AppCapacityError) as refused:
+            await asyncio.wait_for(
+                manager.launch(_request(user="bob"), approval=None), timeout=2
+            )
+        assert refused.value.code == "app_capacity_limit"
+        assert refused.value.remediation
+        release.set()
+        first = await asyncio.wait_for(first_task, timeout=5)
+        assert (await manager.status(first.launch_id)).state is RuntimeState.READY
+    finally:
+        release.set()
+        if not first_task.done():
+            first_task.cancel()
+        completed = await asyncio.gather(first_task, return_exceptions=True)
+        handles = [first] if first is not None else []
+        if completed and not isinstance(completed[0], BaseException):
+            handles.append(completed[0])
+        await _stop_distinct(manager, tuple(handles))
+
+
+@pytest.mark.asyncio
+async def test_execution_limit_is_per_app(tmp_path):
+    from app_engine.lifecycle import AppCapacityError
+
+    manager = _manager(
+        tmp_path,
+        _manifest(tmp_path / "demo"),
+        others=(_manifest(tmp_path / "other", app_id="other"),),
+        max_active_executions_per_app=1,
+    )
+    first = await manager.launch(_request(user="alice"), approval=None)
+    other = None
+    try:
+        with pytest.raises(AppCapacityError):
+            await manager.launch(_request(user="bob"), approval=None)
+        other = await manager.launch(
+            _request(app_id="other", user="alice"), approval=None
+        )
+        assert (await manager.status(first.launch_id)).state is RuntimeState.READY
+        assert (await manager.status(other.launch_id)).state is RuntimeState.READY
+        assert other.launch_id != first.launch_id
+    finally:
+        handles = [first] if other is None else [first, other]
+        await _stop_distinct(manager, tuple(handles))
+
+
+@pytest.mark.asyncio
+async def test_execution_limit_allows_matching_scope_reuse_at_capacity(tmp_path):
+    from app_engine.lifecycle import AppCapacityError
+
+    manager = _manager(
+        tmp_path,
+        _manifest(tmp_path / "app"),
+        max_active_executions_per_app=1,
+    )
+    first = await manager.launch(_request(user="alice"), approval=None)
+    replacement = None
+    try:
+        reused = await manager.launch(_request(user="alice"), approval=None)
+        assert reused.launch_id == first.launch_id
+        with pytest.raises(AppCapacityError):
+            await manager.launch(_request(user="bob"), approval=None)
+        replacement = await manager.launch(
+            _request(user="alice", force_rebuild=True), approval=None
+        )
+        assert replacement.launch_id != first.launch_id
+        assert (
+            await manager.status(first.launch_id)
+        ).state is RuntimeState.STOPPED
+        assert (
+            await manager.status(replacement.launch_id)
+        ).state is RuntimeState.READY
+    finally:
+        if replacement is not None:
+            await manager.stop(replacement.launch_id, StopReason.USER)
+        await manager.stop(first.launch_id, StopReason.USER)
+
+
+@pytest.mark.asyncio
+async def test_execution_limit_enforces_sixteen_active_executions_per_app(tmp_path):
+    from app_engine.lifecycle import AppCapacityError
+
+    manager = _manager(
+        tmp_path,
+        _manifest(tmp_path / "app"),
+        max_active_executions_per_app=16,
+    )
+    handles = []
+    try:
+        for index in range(16):
+            handles.append(
+                await manager.launch(
+                    _request(user=f"user-{index}"), approval=None
+                )
+            )
+        assert len({handle.launch_id for handle in handles}) == 16
+        with pytest.raises(AppCapacityError):
+            await manager.launch(_request(user="overflow"), approval=None)
+        await manager.stop(handles[0].launch_id, StopReason.USER)
+        replacement = await manager.launch(
+            _request(user="overflow"), approval=None
+        )
+        handles.append(replacement)
+        assert replacement.launch_id != handles[0].launch_id
+    finally:
+        await _stop_distinct(manager, tuple(handles))
+
+
+@pytest.mark.asyncio
+async def test_execution_limit_reclaims_admission_after_preparation_error(tmp_path):
+    marker = tmp_path / "installed-once"
+    install_once = CommandStep(
+        argv=(
+            sys.executable,
+            "-c",
+            "import pathlib, sys\n"
+            "marker = pathlib.Path(sys.argv[1])\n"
+            "if not marker.exists():\n"
+            "    marker.write_text('failed', encoding='utf-8')\n"
+            "    raise SystemExit(3)\n",
+            str(marker),
+        )
+    )
+    manager = _manager(
+        tmp_path,
+        _manifest(tmp_path / "app", install=(install_once,)),
+        max_active_executions_per_app=1,
+    )
+    with pytest.raises(PreparationError) as failed:
+        await manager.launch(_request(user="alice"), approval=None)
+    assert failed.value.code == "preparation_failed"
+    assert manager.active_launch_ids() == ()
+    assert marker.exists()
+    handle = await manager.launch(_request(user="bob"), approval=None)
+    try:
+        assert (await manager.status(handle.launch_id)).state is RuntimeState.READY
+    finally:
+        await manager.stop(handle.launch_id, StopReason.USER)
+
+
+@pytest.mark.asyncio
+async def test_execution_limit_reclaims_admission_after_launch_error(
+    tmp_path, monkeypatch
+):
+    manager = _manager(
+        tmp_path,
+        _manifest(tmp_path / "app"),
+        max_active_executions_per_app=1,
+    )
+    original_spawn = manager._spawn
+    attempts = 0
+
+    async def fail_once(*args, **kwargs):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise LaunchError(
+                "process_spawn_failed",
+                "The app process could not be started.",
+                remediation="Retry the launch.",
+            )
+        await original_spawn(*args, **kwargs)
+
+    monkeypatch.setattr(manager, "_spawn", fail_once)
+    with pytest.raises(LaunchError) as failed:
+        await manager.launch(_request(user="alice"), approval=None)
+    assert failed.value.code == "process_spawn_failed"
+    assert manager.active_launch_ids() == ()
+    [record] = manager._records.values()
+    assert record.state is RuntimeState.FAILED
+    assert record.failure is not None
+    assert record.failure.code == "process_spawn_failed"
+    handle = await manager.launch(_request(user="bob"), approval=None)
+    try:
+        assert (await manager.status(handle.launch_id)).state is RuntimeState.READY
+    finally:
+        await manager.stop(handle.launch_id, StopReason.USER)
+
+
+@pytest.mark.asyncio
+async def test_execution_limit_reclaims_admission_after_preparation_cancellation(
+    tmp_path, monkeypatch
+):
+    manager = _manager(
+        tmp_path,
+        _manifest(tmp_path / "app"),
+        max_active_executions_per_app=1,
+    )
+    entered = asyncio.Event()
+    original_prepare = manager._prepare
+
+    async def blocked_prepare(plan, manifest, configuration):
+        entered.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(manager, "_prepare", blocked_prepare)
+    task = asyncio.create_task(
+        manager.launch(_request(user="alice"), approval=None)
+    )
+    try:
+        await asyncio.wait_for(entered.wait(), timeout=5)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        monkeypatch.setattr(manager, "_prepare", original_prepare)
+        assert manager.active_launch_ids() == ()
+        assert manager._records == {}
+        handle = await manager.launch(_request(user="bob"), approval=None)
+        try:
+            assert (
+                await manager.status(handle.launch_id)
+            ).state is RuntimeState.READY
+        finally:
+            await manager.stop(handle.launch_id, StopReason.USER)
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
+@pytest.mark.asyncio
+async def test_execution_limit_reclaims_admission_after_startup_cancellation(
+    tmp_path, monkeypatch
+):
+    manager = _manager(
+        tmp_path,
+        _manifest(tmp_path / "app"),
+        max_active_executions_per_app=1,
+    )
+    entered = asyncio.Event()
+    original_health = manager._wait_for_health
+
+    async def blocked_health(record, target):
+        entered.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(manager, "_wait_for_health", blocked_health)
+    task = asyncio.create_task(
+        manager.launch(_request(user="alice"), approval=None)
+    )
+    try:
+        await asyncio.wait_for(entered.wait(), timeout=5)
+        [record] = manager._records.values()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        monkeypatch.setattr(manager, "_wait_for_health", original_health)
+        assert record.state is RuntimeState.FAILED
+        assert record.failure is not None
+        assert record.failure.code == "launch_cancelled"
+        assert manager.active_launch_ids() == ()
+        handle = await manager.launch(_request(user="bob"), approval=None)
+        try:
+            assert (
+                await manager.status(handle.launch_id)
+            ).state is RuntimeState.READY
+        finally:
+            await manager.stop(handle.launch_id, StopReason.USER)
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
+@pytest.mark.asyncio
+async def test_execution_limit_stays_held_across_crash_restart(tmp_path):
+    from app_engine.lifecycle import AppCapacityError
+
+    crash_record = tmp_path / "crashed"
+    start = CommandStep(
+        argv=(sys.executable, "server.py"),
+        environment=(
+            EnvironmentBinding(
+                "CRASH_RECORD", EnvironmentSource.LITERAL, str(crash_record)
+            ),
+        ),
+    )
+    host = _Host()
+    manager = _manager(
+        tmp_path,
+        _manifest(tmp_path / "app", start=start),
+        host=host,
+        max_active_executions_per_app=1,
+    )
+    handle = await manager.launch(_request(user="alice"), approval=None)
+    try:
+        with pytest.raises(AppCapacityError):
+            await manager.launch(_request(user="bob"), approval=None)
+        for _ in range(100):
+            events = [
+                event
+                for event in host.recorded_events
+                if event.launch_id == handle.launch_id
+            ]
+            if sum(event.state is RuntimeState.READY for event in events) >= 2:
+                break
+            await asyncio.sleep(0.02)
+        else:
+            pytest.fail("process did not perform its bounded crash restart")
+        assert (await manager.status(handle.launch_id)).state is RuntimeState.READY
+        with pytest.raises(AppCapacityError):
+            await manager.launch(_request(user="bob"), approval=None)
+    finally:
+        await manager.stop(handle.launch_id, StopReason.USER)
+    replacement = await manager.launch(_request(user="bob"), approval=None)
+    try:
+        assert (
+            await manager.status(replacement.launch_id)
+        ).state is RuntimeState.READY
+    finally:
+        await manager.stop(replacement.launch_id, StopReason.USER)
 
 
 @pytest.mark.asyncio
@@ -1518,3 +1864,65 @@ async def test_configuration_invalidation_stops_running_process_without_reopen(t
             await manager.stop(replacement.launch_id, StopReason.USER)
     finally:
         await manager.stop(handle.launch_id, StopReason.USER)
+
+
+
+@pytest.mark.asyncio
+async def test_execution_limit_retains_a_failed_start_with_incomplete_cleanup(
+    tmp_path, monkeypatch
+):
+    from app_engine.lifecycle import AppCapacityError
+
+    manager = _manager(
+        tmp_path, _manifest(tmp_path / "app"), max_active_executions_per_app=1
+    )
+    original_health = manager._wait_for_health
+
+    async def failed_health(*args):
+        raise HealthCheckError("fixture_unhealthy", "synthetic health failure")
+
+    async def incomplete_cleanup(record):
+        assert record.process is not None and record.process.returncode is None
+
+    try:
+        with monkeypatch.context() as isolated:
+            isolated.setattr(manager, "_wait_for_health", failed_health)
+            isolated.setattr(manager, "_terminate_process", incomplete_cleanup)
+            with pytest.raises(HealthCheckError, match="synthetic health failure"):
+                await manager.launch(_request(user="first"), approval=None)
+        assert manager._wait_for_health == original_health
+        failed = next(iter(manager._records.values()))
+        assert manager.active_launch_ids() == (failed.launch_id,)
+        with pytest.raises(AppCapacityError):
+            await manager.launch(_request(user="another"), approval=None)
+        assert (await manager.stop(failed.launch_id, StopReason.USER)).stopped
+        replacement = await manager.launch(_request(user="another"), approval=None)
+        assert (await manager.status(replacement.launch_id)).state is RuntimeState.READY
+    finally:
+        for launch_id in manager._records:
+            await manager.stop(launch_id, StopReason.USER)
+
+
+@pytest.mark.asyncio
+async def test_execution_limit_replacement_waits_for_incomplete_cleanup(
+    tmp_path, monkeypatch
+):
+    from app_engine.lifecycle import AppCapacityError
+
+    manager = _manager(
+        tmp_path, _manifest(tmp_path / "app"), max_active_executions_per_app=2
+    )
+    first = await manager.launch(_request(), approval=None)
+
+    async def incomplete_cleanup(record):
+        assert record.launch_id == first.launch_id
+
+    try:
+        with monkeypatch.context() as isolated:
+            isolated.setattr(manager, "_terminate_process", incomplete_cleanup)
+            with pytest.raises(AppCapacityError, match="existing execution"):
+                await manager.launch(_request(force_rebuild=True), approval=None)
+        assert manager.active_launch_ids() == (first.launch_id,)
+    finally:
+        for launch_id in manager._records:
+            await manager.stop(launch_id, StopReason.USER)

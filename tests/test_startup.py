@@ -81,6 +81,24 @@ def test_unrecognized_asgi_adapter_setting_refuses_to_listen(monkeypatch, tmp_pa
 
 
 @pytest.mark.parametrize(
+    ("profile", "expected"),
+    [(None, None), ("conventional", None), ("go-lab", 16)],
+)
+def test_transport_profile_selects_the_managed_execution_limit(
+    monkeypatch, tmp_path, profile, expected
+):
+    monkeypatch.setenv("APP_ENGINE_STATE_DIR", str(tmp_path))
+    monkeypatch.delenv("APP_ENGINE_PUBLIC_ORIGIN", raising=False)
+    if profile is None:
+        monkeypatch.delenv("APP_ENGINE_TRANSPORT_PROFILE", raising=False)
+    else:
+        monkeypatch.setenv("APP_ENGINE_TRANSPORT_PROFILE", profile)
+    namespace = runpy.run_path("engine.py")
+    lifecycle = namespace["_app_runtime"].lifecycle
+    assert lifecycle.max_active_executions_per_app is expected
+
+
+@pytest.mark.parametrize(
     "settings, message",
     [
         ({"APP_ENGINE_TRANSPORT_PROFILE": "unknown"}, "APP_ENGINE_TRANSPORT_PROFILE"),

@@ -92,6 +92,25 @@ _SAFE_PARENT_ENVIRONMENT = (
 _isolation_log = logging.getLogger("app_engine.process_isolation")
 _log = logging.getLogger("app_engine.lifecycle")
 _FORCE_SIGNAL = getattr(signal, "SIGKILL", signal.SIGTERM)
+APP_CAPACITY_ERROR = "app_capacity_limit"
+
+
+class AppCapacityError(LaunchError):
+    """The app already has the maximum number of active managed executions."""
+
+    def __init__(
+        self,
+        message: str = "The app has reached its active execution limit.",
+        *,
+        remediation: str | None = None,
+        context: tuple[tuple[str, str], ...] = (),
+    ) -> None:
+        super().__init__(
+            APP_CAPACITY_ERROR,
+            message,
+            remediation=remediation,
+            context=context,
+        )
 
 
 def _now() -> datetime:
@@ -165,6 +184,7 @@ class _LaunchRecord:
     event_sequence: int = 0
     restart_count: int = 0
     leases: int = 0
+    execution_reserved: bool = False
     idle_armed: bool = False
     stream_tasks: list[asyncio.Task[None]] = field(default_factory=list)
     watcher: asyncio.Task[None] | None = None
@@ -193,6 +213,7 @@ class ProcessLifecycleManager(LifecycleManager):
         stop_grace_seconds: float = 5.0,
         max_crash_restarts: int = 1,
         isolation_policy: ProcessIsolationPolicy | None = None,
+        max_active_executions_per_app: int | None = None,
     ) -> None:
         if max_log_records < 1:
             raise ValueError("max_log_records must be positive")
@@ -202,6 +223,11 @@ class ProcessLifecycleManager(LifecycleManager):
             raise ValueError("max_log_bytes must be positive")
         if max_crash_restarts < 0:
             raise ValueError("max_crash_restarts cannot be negative")
+        if (
+            max_active_executions_per_app is not None
+            and max_active_executions_per_app < 1
+        ):
+            raise ValueError("max_active_executions_per_app must be positive")
         self._catalog = catalog
         self._catalog_key = catalog_key
         self._host = host
@@ -211,11 +237,13 @@ class ProcessLifecycleManager(LifecycleManager):
         self._max_log_record_bytes = min(64 * 1024, max_log_bytes)
         self._stop_grace_seconds = stop_grace_seconds
         self._max_crash_restarts = max_crash_restarts
+        self._max_active_executions_per_app = max_active_executions_per_app
         self._isolation_policy = (
             isolation_policy or ProcessIsolationPolicy.from_environment()
         )
         self._records: dict[LaunchId, _LaunchRecord] = {}
         self._active: dict[ScopeKey, LaunchId] = {}
+        self._active_executions: dict[AppId, int] = {}
         self._scope_locks: dict[ScopeKey, asyncio.Lock] = {}
         self._prepare_locks: dict[PlanFingerprint, asyncio.Lock] = {}
         self._prepared: set[PlanFingerprint] = set()
@@ -227,6 +255,11 @@ class ProcessLifecycleManager(LifecycleManager):
         self._ledger_path = (
             self._runtime_root / "processes" / f"{uuid.uuid4().hex}.json"
         )
+
+    @property
+    def max_active_executions_per_app(self) -> int | None:
+        """The configured per-app managed execution ceiling, if any."""
+        return self._max_active_executions_per_app
 
     async def recover(self) -> tuple[int, ...]:
         """Stop app processes left behind by an engine that never shut down.
@@ -449,10 +482,16 @@ class ProcessLifecycleManager(LifecycleManager):
                                 initial_state=existing.state,
                             )
                 if existing is not None:
-                    await self.stop(existing.launch_id, StopReason.RESTART)
+                    await self._stop_for_replacement(existing)
 
             manifest, target = self._resolve_target(request)
-            await self._prepare(plan, manifest, configuration)
+            reserved = self._reserve_execution(plan.scope_key.app_id)
+            try:
+                await self._prepare(plan, manifest, configuration)
+            except BaseException:
+                if reserved:
+                    self._release_execution(plan.scope_key.app_id)
+                raise
 
             launch_id = LaunchId(uuid.uuid4().hex)
             record = _LaunchRecord(
@@ -463,13 +502,15 @@ class ProcessLifecycleManager(LifecycleManager):
                 manifest=manifest,
                 target=target,
                 configuration=configuration,
+                execution_reserved=reserved,
             )
             self._records[launch_id] = record
             self._active[plan.scope_key] = launch_id
-            await self._transition(record, RuntimeState.STARTING, "Starting app")
             try:
+                await self._transition(record, RuntimeState.STARTING, "Starting app")
                 await self._spawn(record, plan, manifest, target, configuration)
                 await self._wait_for_health(record, target)
+                await self._transition(record, RuntimeState.READY, "App is ready")
             except asyncio.CancelledError:
                 await self._terminate_process(record)
                 await self._drain_streams(record)
@@ -497,7 +538,6 @@ class ProcessLifecycleManager(LifecycleManager):
                 self._remove_active(record)
                 raise
 
-            await self._transition(record, RuntimeState.READY, "App is ready")
             record.watcher = asyncio.create_task(self._watch(record))
             return LaunchHandle(
                 launch_id=record.launch_id,
@@ -643,8 +683,8 @@ class ProcessLifecycleManager(LifecycleManager):
         return tuple(
             record.launch_id
             for record in self._records.values()
-            if record.state
-            not in {RuntimeState.STOPPED, RuntimeState.FAILED}
+            if record.execution_reserved
+            or record.state not in {RuntimeState.STOPPED, RuntimeState.FAILED}
         )
 
     def _resolve_target(
@@ -1488,9 +1528,47 @@ class ProcessLifecycleManager(LifecycleManager):
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
 
+    async def _stop_for_replacement(self, record: _LaunchRecord) -> None:
+        result = await self.stop(record.launch_id, StopReason.RESTART)
+        if record.execution_reserved and not result.stopped:
+            raise AppCapacityError(
+                "The existing execution for this scope could not be stopped.",
+                remediation="Retry after the existing execution has stopped.",
+            )
+
+    def _reserve_execution(self, app_id: AppId) -> bool:
+        limit = self._max_active_executions_per_app
+        if limit is None:
+            return False
+        active = self._active_executions.get(app_id, 0)
+        if active >= limit:
+            raise AppCapacityError(
+                remediation="Wait for an active app session to stop, then retry.",
+                context=(("app_id", str(app_id)), ("limit", str(limit))),
+            )
+        self._active_executions[app_id] = active + 1
+        return True
+
+    def _release_execution(self, app_id: AppId) -> None:
+        active = self._active_executions.get(app_id, 0)
+        if active <= 1:
+            self._active_executions.pop(app_id, None)
+        else:
+            self._active_executions[app_id] = active - 1
+
+    def _release_record_execution(self, record: _LaunchRecord) -> None:
+        if record.execution_reserved:
+            record.execution_reserved = False
+            self._release_execution(record.scope_key.app_id)
+
     def _remove_active(self, record: _LaunchRecord) -> None:
+        if record.execution_reserved and record.process is not None and record.process.returncode is None:
+            # A failed cleanup still occupies this slot and must remain
+            # discoverable by the next stop or shutdown attempt.
+            return
         if self._active.get(record.scope_key) == record.launch_id:
             self._active.pop(record.scope_key, None)
+        self._release_record_execution(record)
 
     @staticmethod
     def _free_port() -> int:
@@ -1509,4 +1587,4 @@ class ProcessLifecycleManager(LifecycleManager):
             ) from None
 
 
-__all__ = ["ProcessLifecycleManager"]
+__all__ = ["APP_CAPACITY_ERROR", "AppCapacityError", "ProcessLifecycleManager"]

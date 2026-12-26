@@ -229,6 +229,7 @@ class DefaultAppEngineRuntime(AppEngineRuntime):
         providers: ProviderRegistry | None = None,
         authorize_backend=None,
         reviewer=None,
+        max_active_executions_per_app: int | None = None,
     ) -> None:
         self.host = host
         self.subject = subject
@@ -240,6 +241,7 @@ class DefaultAppEngineRuntime(AppEngineRuntime):
             catalog_key=catalog_key,
             host=host,
             runtime_root=runtime_root,
+            max_active_executions_per_app=max_active_executions_per_app,
         )
         self.gateway = DefaultAppGateway(
             catalog=self.catalog,

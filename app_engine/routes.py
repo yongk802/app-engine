@@ -31,6 +31,7 @@ from .contracts import (
     StopReason,
     TargetId,
 )
+from .lifecycle import AppCapacityError
 from .public_origin import http_origin
 from .request_limits import MANAGED_PROXY_ADMISSION
 from .response_headers import nonce_page, proxied_defaults
@@ -170,6 +171,12 @@ def _field(payload: dict, key: str) -> str:
 
 def _refused(exc: AppEngineError) -> HTTPException:
     return HTTPException(400, detail={"code": exc.code, "message": str(exc)})
+
+
+def _open_refusal(exc: AppEngineError) -> HTTPException:
+    if isinstance(exc, AppCapacityError):
+        return HTTPException(503, detail={"code": exc.code, "message": str(exc)})
+    return _refused(exc)
 
 
 async def _studio(call: Awaitable):
@@ -386,7 +393,7 @@ def create_app_engine_router(
         except HTTPException:
             raise
         except AppEngineError as exc:
-            raise HTTPException(400, detail={"code": exc.code, "message": str(exc)}) from exc
+            raise _open_refusal(exc) from exc
         await access.add(runtime, session, request, subject)
         if session.launch_id is not None:
             launch_owners[session.launch_id] = subject.subject_id

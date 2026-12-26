@@ -87,15 +87,19 @@ async def tool(body: ToolInput) -> dict[str, str]:
 
 
 async def event_body(
-    count: int, interval_ms: int, event_bytes: int, receipt: Probe | None
+    count: int, interval_ms: int, event_bytes: int, receipt: Probe | None, parts=None
 ) -> AsyncGenerator[str, None]:
-    payload = json.dumps("x" * event_bytes)
+    payload = json.dumps("x" * event_bytes) if parts is None else None
     completed = False
     try:
         for index in range(count):
             if index:
                 await asyncio.sleep(interval_ms / 1000)
-            yield f'data: {{"index": {index}, "payload": {payload}}}\n\n'
+            if parts is None:
+                yield f'data: {{"index": {index}, "payload": {payload}}}\n\n'
+            else:
+                async for part in parts(index, event_bytes, receipt):
+                    yield part
             if receipt is not None:
                 receipt.emitted()
         completed = True
@@ -125,13 +129,15 @@ class EventStream(StreamingResponse):
 
 @app.get("/events")
 async def events(
+    request: Request,
     count: Annotated[int, Query(ge=1, le=200)],
     interval_ms: Annotated[int, Query(ge=0, le=200)],
     event_bytes: Annotated[int, Query(ge=0, le=65_536)],
     probe: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9_-]{1,64}$")] = None,
 ) -> StreamingResponse:
     receipt = open_probe(probe) if probe is not None else None
-    return EventStream(event_body(count, interval_ms, event_bytes, receipt), receipt)
+    body = event_body(count, interval_ms, event_bytes, receipt, request.scope.get("lab.event_parts"))
+    return EventStream(body, receipt)
 
 
 @app.get("/probe/{token}")

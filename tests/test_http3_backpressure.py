@@ -277,3 +277,51 @@ async def test_a_spurious_credit_does_not_release_a_stalled_upload(flow):
     with pytest.raises(flow.CreditError):
         await gate.wait(reader)
     assert gate.state == "cancelled"
+
+
+def test_managed_pool_expires_before_uvicorn_without_shrinking_active_capacity():
+    import httpx
+    import uvicorn
+
+    from app_engine.http3_backpressure import managed_limits
+
+    limits = managed_limits()
+    assert limits.keepalive_expiry == 4.0
+    assert limits.keepalive_expiry < uvicorn.Config("unused").timeout_keep_alive
+    assert httpx.Limits().keepalive_expiry == 5.0
+    assert limits.max_connections == 100 and limits.max_keepalive_connections == 20
+
+
+@pytest.mark.parametrize("wrong", ["crossed", "control", "reconnect", "duplicate"])
+def test_keepalive_mechanism_proof_rejects_missing_failure_or_retry(monkeypatch, wrong):
+    monkeypatch.syspath_prepend(str(LAB))
+    experiment = importlib.import_module("keepalive_trial")
+    rows = [
+        {"policy": policy, "case": case, "attempts": 1,
+         "fresh": policy == "early" and case != "short",
+         "outcome": "RemoteProtocolError" if (case,policy)==("cross","equal") else "ok"}
+        for policy in ("equal", "early") for case in ("cross", "control", "short")
+    ]
+    assert experiment.evidence(rows, repeats=1)
+    if wrong == "crossed":
+        rows[0]["outcome"] = "ok"
+    elif wrong == "control":
+        rows[1]["outcome"] = "ReadError"
+    elif wrong == "reconnect":
+        rows[3]["fresh"] = False
+    else:
+        rows[3]["attempts"] = 2
+    assert not experiment.evidence(rows, repeats=1)
+
+
+@pytest.mark.asyncio
+async def test_only_selected_lab_transport_retires_early(monkeypatch):
+    import httpx
+
+    monkeypatch.setenv("APP_ENGINE_HTTP3_MCP_BACKHAUL_PORT", "11223")
+    monkeypatch.syspath_prepend(str(LAB))
+    observed = importlib.import_module("observe_engine")
+    async with observed.observed_transport() as chosen, httpx.AsyncHTTPTransport() as control:
+        assert chosen._pool._keepalive_expiry == 4.0
+        assert chosen._pool._retries == 0
+        assert control._pool._keepalive_expiry == 5.0

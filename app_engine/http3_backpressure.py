@@ -50,3 +50,10 @@ class BoundedHTTP(H11Protocol):
             transport.abort()
             raise
         super().connection_made(transport)
+
+
+def managed_limits():
+    """Retire an idle managed connection before the fixture's 5 s server close."""
+    import httpx
+
+    return httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=4.0)

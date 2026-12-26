@@ -491,6 +491,24 @@ def prepare_backpressure(root):
     return {helper.name: digest(helper) for helper in helpers}
 
 
+def collect_credit_receipt(root, report):
+    with (root / "engine.log").open() as stream:
+        for line in stream:
+            for prefix, field in (
+                ("app-engine private-requests ", "managed_transport_errors"),
+                ("app-engine private-policy ", "managed_transport_policy"),
+            ):
+                if line.startswith(prefix):
+                    if field in report:
+                        raise RuntimeError("duplicate managed transport receipt")
+                    report[field] = json.loads(line.removeprefix(prefix))
+    if not {"managed_transport_errors", "managed_transport_policy"} <= report.keys():
+        raise RuntimeError("missing managed transport receipt")
+    report["remaining_credit_sockets"] = len(list((root / "credits").iterdir()))
+    if not report.get("edge_resources", {}).get("credits"):
+        raise RuntimeError("missing cooperative edge receipt")
+
+
 async def evaluate(args, report, root):
     state = root / "state"
     public_chain, certificate = deployment.public_browser_identity(
@@ -629,14 +647,7 @@ async def evaluate(args, report, root):
         managed.require(len(resource_rows) == 1, "expected one edge resource snapshot")
         report["edge_resources"] = resource_rows[0]
     if args.backpressure:
-        marker = "app-engine private-requests "
-        with (root / "engine.log").open() as stream:
-            (report["managed_transport_errors"],) = (
-                json.loads(line.removeprefix(marker)) for line in stream if line.startswith(marker)
-            )
-        report["remaining_credit_sockets"] = len(list((root / "credits").iterdir()))
-        if not report.get("edge_resources", {}).get("credits"):
-            raise RuntimeError("missing cooperative edge receipt")
+        collect_credit_receipt(root, report)
     report["processes_remaining_after_stop"] = await asyncio.to_thread(
         processes_remaining, owned
     )

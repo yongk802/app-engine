@@ -115,7 +115,7 @@ def install():
 def observed_transport():
     import httpx
 
-    from app_engine.http3_backpressure import socket_options
+    from app_engine.http3_backpressure import managed_limits, socket_options
 
     counts = {name: 0 for name in (
         "ConnectError", "ReadError", "WriteError", "RemoteProtocolError",
@@ -134,11 +134,17 @@ def observed_transport():
                 counts["returned_502"] += 1
             return response
 
+    limits = managed_limits()
+
     def report():
+        policy = {"idle_expiry_s": limits.keepalive_expiry, "connect_retries": 0}
+        print("app-engine private-policy " + json.dumps(policy), file=sys.stderr, flush=True)
         print("app-engine private-requests " + json.dumps(counts), file=sys.stderr, flush=True)
 
     atexit.register(report)
-    return ObservedTransport(trust_env=False, socket_options=socket_options())
+    return ObservedTransport(
+        trust_env=False, socket_options=socket_options(), limits=limits, retries=0,
+    )
 
 
 def enable_credit_experiment(directory: Path):

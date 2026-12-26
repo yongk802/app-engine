@@ -79,6 +79,9 @@ func buildBridge(target *url.URL, generation string, advertise bool, port int,
 			req.Out.Header.Set(contextHeader, encodeBridgeContext(generation, req.In.Host, clientIP))
 		},
 		ModifyResponse: func(resp *http.Response) error {
+			if stats != nil && resp.StatusCode == http.StatusBadGateway {
+				stats.engine502.Add(1)
+			}
 			enrolled := resp.Header.Get(creditHeader) == "1"
 			resp.Header.Del(creditHeader)
 			resp.Trailer.Del(creditHeader)
@@ -99,7 +102,10 @@ func buildBridge(target *url.URL, generation string, advertise bool, port int,
 			}
 			return nil
 		},
-		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, _ error) {
+		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+			if stats != nil {
+				stats.failure(err)
+			}
 			http.Error(w, "upstream unavailable", http.StatusBadGateway)
 		},
 	}

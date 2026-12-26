@@ -112,13 +112,39 @@ def install():
     atexit.register(STAGING.report)
 
 
+def observed_transport():
+    import httpx
+
+    from app_engine.http3_backpressure import socket_options
+
+    counts = {name: 0 for name in (
+        "ConnectError", "ReadError", "WriteError", "RemoteProtocolError",
+        "ConnectTimeout", "PoolTimeout", "WriteTimeout", "other", "returned_502",
+    )}
+
+    class ObservedTransport(httpx.AsyncHTTPTransport):
+        async def handle_async_request(self, request):
+            try:
+                response = await super().handle_async_request(request)
+            except httpx.HTTPError as exc:
+                kind = type(exc).__name__
+                counts[kind if kind in counts else "other"] += 1
+                raise
+            if response.status_code == 502:
+                counts["returned_502"] += 1
+            return response
+
+    def report():
+        print("app-engine private-requests " + json.dumps(counts), file=sys.stderr, flush=True)
+
+    atexit.register(report)
+    return ObservedTransport(trust_env=False, socket_options=socket_options())
+
+
 def enable_credit_experiment(directory: Path):
     # Only the networkless verifier composes these overrides. Neither the
     # public launcher nor an application can opt into them through a header.
-    import httpx
-
     from app_engine import http3_lab, runtime
-    from app_engine.http3_backpressure import socket_options
 
     if (sys.platform != "linux" or {p.name for p in Path("/sys/class/net").iterdir()} != {"lo"}
             or os.environ.get("APP_ENGINE_PUBLIC_APPS") != "transport-managed"
@@ -129,7 +155,7 @@ def enable_credit_experiment(directory: Path):
     http3_lab.run_lab = functools.partial(http3_lab.run_lab, credit_directory=directory)
     runtime.DefaultAppGateway = functools.partial(
         runtime.DefaultAppGateway,
-        transport=httpx.AsyncHTTPTransport(trust_env=False, socket_options=socket_options()),
+        transport=observed_transport(),
     )
 
 

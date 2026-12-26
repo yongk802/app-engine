@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -53,8 +54,27 @@ func managedProxy(path string) bool {
 type creditKey struct{}
 
 type creditCounters struct {
+	engine502, eof, cancel, other, reset, timeout, noAddress                        atomic.Uint64
 	opened, closed, uploadWaits, uploadReturns, downloadReturns, invalid, cancelled atomic.Uint64
 	active, peak, peakUpload                                                        atomic.Int64
+}
+
+func (c *creditCounters) failure(err error) {
+	var network net.Error
+	switch {
+	case errors.Is(err, context.Canceled):
+		c.cancel.Add(1)
+	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		c.eof.Add(1)
+	case errors.Is(err, syscall.ECONNRESET), errors.Is(err, syscall.EPIPE):
+		c.reset.Add(1)
+	case errors.Is(err, syscall.EADDRNOTAVAIL):
+		c.noAddress.Add(1)
+	case errors.As(err, &network) && network.Timeout():
+		c.timeout.Add(1)
+	default:
+		c.other.Add(1)
+	}
 }
 
 func maximum(counter *atomic.Int64, value int64) {
@@ -73,7 +93,11 @@ func (c *creditCounters) snapshot(b payloadBudget) map[string]any {
 		"peak": c.peak.Load(), "peak_upload_outstanding_bytes": c.peakUpload.Load(),
 		"upload_waits": c.uploadWaits.Load(), "upload_acknowledgements": c.uploadReturns.Load(),
 		"download_acknowledgements": c.downloadReturns.Load(), "invalid": c.invalid.Load(),
-		"cancelled": c.cancelled.Load(),
+		"cancel_callback_releases": c.cancelled.Load(),
+		"engine_502":               c.engine502.Load(), "backhaul_eof": c.eof.Load(),
+		"backhaul_cancel": c.cancel.Load(), "backhaul_other": c.other.Load(),
+		"backhaul_reset": c.reset.Load(), "backhaul_timeout": c.timeout.Load(),
+		"backhaul_no_address": c.noAddress.Load(),
 	}
 }
 

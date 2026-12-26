@@ -23,6 +23,7 @@ if test -n "$(git status --porcelain --untracked-files=normal)"; then
   exit 2
 fi
 revision=$(git rev-parse HEAD)
+observer=$(cd "$(dirname "$0")" && pwd)/pressure_heartbeat.py
 mkdir "$scratch/$name"
 image=app-engine-http3-debian-deployment:local
 # The observer variables and command arguments expand inside the container.
@@ -35,6 +36,7 @@ caffeinate -i docker run --pull=never --rm --init --network none --read-only --n
   --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add KILL \
   --add-host "$lab_host:127.0.0.1" --add-host mcp.deployment.test:127.0.0.1 \
   --mount "type=bind,src=$PWD,dst=/repo,readonly" \
+  --mount "type=bind,src=$observer,dst=/observer.py,readonly" \
   --mount "type=bind,src=$scratch/tools,dst=/tools,readonly" \
   --mount "type=bind,src=$scratch/$name,dst=/results" \
   --mount "type=bind,src=$certs/fullchain.pem,dst=/lab-cert/fullchain.pem,readonly" \
@@ -47,16 +49,7 @@ caffeinate -i docker run --pull=never --rm --init --network none --read-only --n
   "$image" sh -c '
     set -eu
     mkdir /tmp/observations
-    /opt/hybrid-python/bin/python -u -c "
-import json, time
-from pathlib import Path
-while True:
-    fields = dict(line.split() for line in Path(\"/sys/fs/cgroup/cpu.stat\").read_text().splitlines())
-    print(json.dumps(dict(monotonic_s=time.monotonic(), time_s=time.time(),
-                          usage_us=int(fields[\"usage_usec\"]),
-                          throttled_us=int(fields.get(\"throttled_usec\", 0)))))
-    time.sleep(2)
-" > /tmp/observer-heartbeat.jsonl &
+    /opt/hybrid-python/bin/python /observer.py > /tmp/observer-heartbeat.jsonl &
     observer=$!
     save() {
        kill "$observer" 2>/dev/null || :

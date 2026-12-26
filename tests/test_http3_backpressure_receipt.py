@@ -181,3 +181,31 @@ def test_runner_refuses_unselected_profiles_before_any_external_work(monkeypatch
     monkeypatch.setenv("PATH", "")
     result = subprocess.run([shell, str(runner), trial], capture_output=True, text=True, check=False)
     assert result.returncode == 2 and "select" in result.stderr
+
+
+def test_lab_heartbeat_records_only_numeric_pressure_counters(tmp_path, monkeypatch):
+    lab = Path(__file__).resolve().parents[1] / "scripts" / "http3-buffer-lab"
+    monkeypatch.syspath_prepend(str(lab))
+    observer = importlib.import_module("pressure_heartbeat")
+    proc = tmp_path / "proc"
+    proc.mkdir()
+    (proc / "stat").write_text("cpu  5 1 4 90 3 0 2 0 0 0\ncpu0 4 9 8\n")
+    (proc / "meminfo").write_text("MemTotal: 5555 kB\nMemAvailable: 4096 kB\n")
+    (tmp_path / "cpu.stat").write_text("usage_usec 888\nthrottled_usec 33\n")
+    (tmp_path / "memory.current").write_text("4321\n")
+    (tmp_path / "memory.events").write_text("oom_kill 0\n")
+    (tmp_path / "io.stat").write_text("1:2 rbytes=10 wbytes=20 ios=2\n2:3 rbytes=3 wbytes=15\n")
+    (proc / "50").mkdir()
+    (proc / "50" / "comm").write_text("edge\n")
+    (proc / "50" / "status").write_text("PPid:\t37\n")
+    (proc / "37").mkdir()
+    (proc / "37" / "schedstat").write_text("777 32 20\n")
+    sample = observer.sample(proc, tmp_path)
+    assert (sample["usage_us"], sample["throttled_us"]) == (888, 33)
+    assert (sample["vm_total_ticks"], sample["vm_idle_ticks"], sample["vm_iowait_ticks"]) == (105, 90, 3)
+    assert sample["vm_available_bytes"] == 4096 * 1024
+    assert (sample["read_bytes"], sample["written_bytes"]) == (13, 35)
+    assert sample["engine_run_ns"] == 777 and sample["engine_runnable_wait_ns"] == 32
+    assert all(type(v) in (float, int) for v in sample.values())
+    (proc / "37" / "schedstat").unlink()
+    assert "engine_run_ns" not in observer.sample(proc, tmp_path)

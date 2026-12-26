@@ -14,6 +14,11 @@ import (
 	"time"
 )
 
+var (
+	errEdgeBusy     = errors.New("edge exchange capacity reached")
+	errIdentityBusy = errors.New("identity exchange capacity reached")
+)
+
 type producerProbe struct {
 	State      string `json:"state"`
 	EventCount int    `json:"event_count"`
@@ -33,12 +38,27 @@ func (r *run) pressureRequest(ctx context.Context, l lane, method, suffix string
 	if err != nil {
 		return nil, errors.New("pressure request transport failure")
 	}
-	if response.StatusCode != 200 || response.ProtoMajor != l.Protocol || response.TLS == nil ||
+	if response.ProtoMajor != l.Protocol || response.TLS == nil ||
 		response.TLS.Version != tls.VersionTLS13 || response.TLS.CurveID != tls.X25519MLKEM768 ||
 		len(response.TLS.VerifiedChains) == 0 {
 		response.Body.Close()
 		return nil, fmt.Errorf("pressure request returned status %d over protocol %d",
 			response.StatusCode, response.ProtoMajor)
+	}
+	if response.StatusCode != http.StatusOK {
+		defer response.Body.Close()
+		switch response.StatusCode {
+		case http.StatusServiceUnavailable:
+			if body, e := io.ReadAll(io.LimitReader(response.Body, 64)); e == nil && string(body) == "edge busy\n" {
+				return nil, errEdgeBusy
+			}
+		case http.StatusTooManyRequests:
+			var reply struct{ Detail struct{ Code string } }
+			if json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&reply) == nil && reply.Detail.Code == "identity_concurrency_limit" {
+				return nil, errIdentityBusy
+			}
+		}
+		return nil, fmt.Errorf("unexpected pressure response status %d", response.StatusCode)
 	}
 	return response, nil
 }

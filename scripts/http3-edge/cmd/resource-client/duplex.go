@@ -81,7 +81,10 @@ func (r *run) waitState(ctx context.Context, l lane, path, state string) error {
 	defer stop()
 	for {
 		var receipt struct{ State string }
-		if r.jsonControl(deadline, l, http.MethodGet, path, &receipt) == nil && receipt.State == state {
+		if err := r.jsonControl(deadline, l, http.MethodGet, path, &receipt); err != nil {
+			return err
+		}
+		if receipt.State == state {
 			return nil
 		}
 		select {

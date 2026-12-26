@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -27,35 +26,62 @@ func distinctIdentities(lanes []lane) bool {
 }
 
 type saturationObservation struct {
-	HeldH2    int    `json:"held_h2"`
-	HeldH3    int    `json:"held_h3"`
-	Refused   int    `json:"refused_status"`
-	Cancelled int    `json:"upstream_cancelled"`
-	Recovered int    `json:"identities_recovered"`
-	Peak      int    `json:"producer_peak_bytes"`
-	Waits     int    `json:"producer_waits"`
-	DrainMS   int64  `json:"batch_observed_ms"`
-	Outcome   string `json:"outcome"`
+	EdgeBusy     int    `json:"drain_edge_busy"`
+	IdentityBusy int    `json:"drain_identity_busy"`
+	HeldH2       int    `json:"held_h2"`
+	HeldH3       int    `json:"held_h3"`
+	Refused      int    `json:"refused_status"`
+	Cancelled    int    `json:"upstream_cancelled"`
+	Recovered    int    `json:"identities_recovered"`
+	Peak         int    `json:"producer_peak_bytes"`
+	Waits        int    `json:"producer_waits"`
+	DrainMS      int64  `json:"batch_observed_ms"`
+	Outcome      string `json:"outcome"`
 }
 
 func (r *run) requireBusy(ctx context.Context, l lane) error {
-	req, err := http.NewRequestWithContext(ctx, "GET", r.origin+l.Path+"short", nil)
-	if err != nil {
-		return errors.New("invalid capacity request")
+	resp, err := r.pressureRequest(ctx, l, http.MethodGet, "short", nil)
+	if resp != nil {
+		resp.Body.Close()
 	}
-	req.AddCookie(&http.Cookie{Name: "app_engine_session", Value: l.Cookie})
-	resp, err := l.client.Do(req)
-	if err != nil {
-		return errors.New("no overload response")
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 64))
-	if err != nil || resp.StatusCode != 503 || string(body) != "edge busy\n" ||
-		resp.ProtoMajor != l.Protocol || resp.TLS == nil || len(resp.TLS.VerifiedChains) == 0 ||
-		resp.TLS.Version != tls.VersionTLS13 || resp.TLS.CurveID != tls.X25519MLKEM768 {
-		return fmt.Errorf("expected aggregate edge refusal, status %d", resp.StatusCode)
+	if !errors.Is(err, errEdgeBusy) {
+		return fmt.Errorf("expected aggregate edge refusal, got %v", err)
 	}
 	return nil
+}
+
+type drainProbe struct {
+	EdgeBusy, IdentityBusy int
+	Sample                 creditSample
+}
+
+// Cancellation can still be in flight when an independent, read-only
+// status query arrives. Keep each validated refusal visible and never
+// retry malformed receipts, transport failures, or HTTP 502 responses.
+func observeDrain(ctx context.Context, request func(*creditSample) error) (drainProbe, error) {
+	var probe drainProbe
+	for {
+		var current creditSample
+		err := request(&current)
+		switch {
+		case errors.Is(err, errEdgeBusy):
+			probe.EdgeBusy++
+		case errors.Is(err, errIdentityBusy):
+			probe.IdentityBusy++
+		case err != nil:
+			return probe, err
+		case current.State == "cancelled":
+			probe.Sample = current
+			return probe, nil
+		case current.State != "streaming":
+			return probe, errors.New("unexpected producer state during drain")
+		}
+		select {
+		case <-ctx.Done():
+			return probe, ctx.Err()
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
 }
 
 func (r *run) saturate(identities []lane, loss *labDatagrams) (result error) {
@@ -129,23 +155,27 @@ func (r *run) saturate(identities []lane, loss *labDatagrams) (result error) {
 	start := time.Now()
 	release()
 	// Verify all original probe IDs, with only one poller per identity.
-	var samples [64]creditSample
+	var probes [64]drainProbe
 	for subject := range identities {
 		group.Go(func() {
 			for j := range 16 {
 				i := 16*subject + j
 				l := peers[i/4]
 				path := fmt.Sprintf("window/full-%d", i)
-				outcomes[i] = r.waitState(ctx, l, path, "cancelled")
-				if outcomes[i] == nil {
-					outcomes[i] = r.jsonControl(ctx, l, http.MethodGet, path, &samples[i])
-				}
+				deadline, stop := context.WithTimeout(ctx, 2*time.Second)
+				probes[i], outcomes[i] = observeDrain(deadline, func(s *creditSample) error {
+					return r.jsonControl(deadline, l, http.MethodGet, path, s)
+				})
+				stop()
 			}
 		})
 	}
 	group.Wait()
 	stats.DrainMS = time.Since(start).Milliseconds()
-	for i, s := range samples {
+	for i, probe := range probes {
+		s := probe.Sample
+		stats.EdgeBusy += probe.EdgeBusy
+		stats.IdentityBusy += probe.IdentityBusy
 		if outcomes[i] != nil {
 			return outcomes[i]
 		}

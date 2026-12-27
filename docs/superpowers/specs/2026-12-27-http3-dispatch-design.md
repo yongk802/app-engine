@@ -36,6 +36,21 @@ different observations. Never subtract an unrelated CPU counter from
 a request latency or infer the physical host's scheduling decisions
 from an aggregate guest counter.
 
+## Descriptive thresholds
+
+Before the long series, define a slow short as at least 600 ms from
+worker start to finish and a slow upload as at least five seconds.
+These follow from slot count times offer interval. They are diagnostics,
+not changes to a gate. Compare complete one-second bins containing
+measured misses to the other bins. Show guest and host timer lateness
+and loop lateness of at least 20 ms and main-thread runnable wait of
+at least 50 ms per second as separate indicators. Use the same bins
+for each indicator, report uncovered bins, and include a neighboring
+second when describing delay associations separately. Host alignment
+uses bracketing clock samples and interpolation, with no assumption
+that this bounds drift between samples. Keep the earlier five-second
+resource series separately for comparisons to the original run.
+
 ## Fixed sequence
 
 Check the instrumentation in short trials before measured trials.

@@ -119,3 +119,47 @@ and the [TCP_INFO counters](https://github.com/torvalds/linux/blob/v6.18/include
 The original independent ss resource scans continue during this trial.
 Keep separate output directories and the same packet loss, capacity and
 timing requirements. Failed or missing observations remain failed.
+
+## Replay the interrupted run and extended cancellation tests
+
+Keep the first failed reader run as `direct-incomplete` alongside
+`direct-smoke`. The traceback repair is at
+`a084644eb6d98229528ff08540b944bb367ad294`. In a separate clean
+worktree at that revision, rebuild the same tools. Repeat the two
+reader commands as `retry-smoke` and `retry-long`, keeping the same
+calibration check. In the diagnostics directory, include both
+`timeout-before` and `timeout-after` from the fault controls. The
+diagnostic script requires the matched JSON report next to its inputs.
+
+Use the original measurement revision, group and shell function for
+the extra cancellations. Start one guest at a time. Replay each
+guest before the next. Keep these results separate from the six
+matched trials. Each invocation includes a pair of standard pressure
+probes and 56 additional pairs.
+
+```sh
+run_isolated_trial probe-on-2 private --smoke --cancel-repetitions 56
+run_isolated_trial probe-off-2 private-control --smoke --cancel-repetitions 56
+run_isolated_trial probe-off-3 private-control --smoke --cancel-repetitions 56
+run_isolated_trial probe-on-3 private --smoke --cancel-repetitions 56
+run_isolated_trial probe-on-4 private --smoke --cancel-repetitions 56
+run_isolated_trial probe-off-4 private-control --smoke --cancel-repetitions 56
+```
+
+The cancellation replayer accepts `--pack /absolute/path/to/probe-on-2`
+after a fresh destination directory. Each compressed JSONL record is a
+pair containing a basename and the exact UTF-8 text of one JSON or JSONL
+file. The writer round-trips and compares each file before returning.
+Only package the approved output directory after checking its contents.
+
+To replay the saved observations from the result revision run
+
+```sh
+results=benchmarks/results/2026-12-27-http3-private-tcp
+.venv/bin/python scripts/summarize_http3_private_cancellation.py "$results-cancellation"
+.venv/bin/python scripts/summarize_http3_private_diagnostics.py "$results-diagnostics"
+```
+
+Both commands write JSON to stdout. A failing check returns status 1.
+Check the individual trial and timing fields, including deliberate
+failure controls, before interpreting either report.

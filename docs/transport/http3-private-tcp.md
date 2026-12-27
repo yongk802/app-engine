@@ -1,9 +1,12 @@
 # Private TCP delivery and cancellation under isolated CPU load
 
-**The Go lab remains off by default. P04 remains open.** Both enabled
-runs delivered every measured request and passed the resident-memory
-checks. Both missed a required observation of simultaneous buffer use.
-This is evidence from one cooperative application in an offline lab.
+**Go remains off by default and P04 stays open.** Enabling TCP_NODELAY
+on the private connections reduced HTTP/3 short-request p95 latency
+by 52% and 73% across the two matched pairs. Both controls and both
+enabled runs delivered every measured request and passed the memory
+growth checks. Neither enabled run captured the stable private queue
+measurements needed for P04. The study used one cooperative application
+in an offline lab.
 
 ## Changes and rollback
 
@@ -17,8 +20,9 @@ in the control. We checked the result of each connection with
 `getsockopt`. No front-end TCP socket, UDP socket or Unix credit channel
 is targeted by this policy.
 
-The dedicated MCP gateway has a different evidence boundary. We explicitly
-enable the two nginx location directives for the TLS upstream. In
+For the dedicated MCP gateway we set `tcp_nodelay on` and
+`proxy_ssl_session_reuse on` in the nginx location for the TLS
+upstream. In
 [nginx 1.26.3](https://github.com/nginx/nginx/blob/release-1.26.3/src/http/ngx_http_upstream.c#L1605-L1630)
 that branch calls the [TCP option setter](https://github.com/nginx/nginx/blob/release-1.26.3/src/core/ngx_connection.c#L1393-L1436)
 before the handshake and fails the request on error. Successful strict
@@ -59,14 +63,14 @@ None contributes to performance or release acceptance.
 
 The [matched report](../../benchmarks/results/2026-12-27-http3-private-tcp.json)
 and [raw records](../../benchmarks/results/2026-12-27-http3-private-tcp/)
-include the settings, executables, timing distributions and every
+include the settings, executable hashes, timing distributions and every
 failed check. Four fresh guests ran in the order shown. All used the clean
 `64def966cc8713f5c184800d708fe3ef4a3ade53` build on one Apple M4 Max.
 Each had five minutes of warm-up and 30 minutes of measurement.
 **All 262,976 measured offers succeeded**, including 131,423 with
-the private option enabled. Including warm-up and drain, all 306,904
-offers succeeded. Short and upload schedules were fixed. The number of
-replacement streams varied with their completion times.
+the private option enabled. Across warm-up, measurement and drain,
+all 306,904 offers succeeded. Short and upload schedules were fixed.
+The number of replacement streams varied with their completion times.
 
 | Run | Measured successes | H2 short p50 / p95 / p99, ms | H3 short p50 / p95 / p99, ms | H3 private body p50, ms | Peak RSS sum / growth, MiB |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -171,12 +175,14 @@ based only on this timeout.
 
 ### Serial pressure and timing
 
-All **816 of 816** ordinary serial cancellations were confirmed on the
-first poll. Each probe held a managed stream under pressure, allowed at most
+The client confirmed **all 816 serial cancellations** on the first
+poll. Each probe held a managed stream under pressure, allowed at most
 one more event over a 300 ms observation interval, cancelled the stream
-and checked the length and digest of a 6 MiB upload. The [cancellation report](../../benchmarks/results/2026-12-27-http3-private-tcp-cancellation.json)
-uses four fresh guests per setting in paired order, with 33 + 57 + 57
-+ 57 observations per protocol. Only durations are pooled across boots.
+and checked the length and digest of a 6 MiB upload.
+The [cancellation report](../../benchmarks/results/2026-12-27-http3-private-tcp-cancellation.json)
+uses four fresh guests per setting in paired order. For each protocol
+the first guest supplied 33 observations and the next three supplied
+57 each. Only durations are pooled across boots.
 The original pressure probes and additional repeats on the eight short
 guests form this set. The deliberate stalls, separate reader study and
 sustained preflights are excluded.
@@ -199,5 +205,65 @@ Both policies met the [100 ms loopback p95 criterion](acceptance-gates.v1.json)
 for each lane. The slowest control H3 confirmation took 124.322 ms.
 We omit p99 because each group has fewer than 1,000 samples. This is a serial
 loopback study with no added RTT, clean H2 and deterministic H3 loss.
-It gives no primary network profile, concurrent cancellation, external
-side-effect or deployment credit.
+These results do not cover the primary impaired network profile,
+concurrent cancellation, external side effects or a live deployment.
+
+## Shorter queue observation
+
+The [separate diagnostic](../../benchmarks/results/2026-12-27-http3-private-tcp-diagnostics.json)
+follows the [reader plan](../superpowers/specs/2026-12-27-http3-queue-observer.md).
+It used the Linux socket diagnostics interface between two reads
+of the same provider counters. The independent periodic `ss` measurements
+continued throughout. The first smoke trial succeeded. The first long
+trial failed during warm-up after 295.739 s. A second await during
+cleanup replaced the failing reader's traceback. The archived error is
+a `ValueError` with no proven source. We fixed the traceback handling
+and kept the full failed attempt.
+
+The retry passed the short check and matched `ss` on nonempty queues
+including 4,096 unread TCP bytes, 12,288 unsent TCP bytes and 896 bytes
+of allocated UDP receive memory. In the fresh 5 + 30 minute run the
+median time from the start of the first counter read to the end of
+the second fell to 1.408 ms from 8.028 and 6.473 ms on the two
+matched enabled runs. This comparison only assesses the reading
+interval. Host load and measurement overhead differed.
+
+All 65,494 measured requests succeeded. Peak summed RSS was 191.023 MiB
+and growth was 0.604 MiB. Of 3,668 scans, 2,500 were stable with active
+slots. All 598 readings with private unread or unsent data fell inside
+changing intervals. None of the six five-minute intervals qualified.
+The diagnostic again failed only `joint_measurement`. Its results do
+not enter the matched totals.
+
+## Verification
+
+All three JSON reports reproduced byte for byte from the archived data.
+The matched and shorter-reader commands returned status 1 for the
+missing queue observations. The serial timing command returned 0.
+An independent calculation from the original guest files confirmed the
+offer counts, short latency percentiles, RSS growth, private queue
+counts, injected loss and 816 cancellation timelines.
+
+The macOS suite recorded 1,078 passes and 16 skips. We excluded the
+one public-bind test. Five of the skips passed in the networkless
+OpenSSL container, including the combined gateway test. Four isolated
+network tests and a knowledge-pack check also passed separately.
+Six optional loss, interruption and UDP-blocking tests were outside
+this comparison. Go module verification, vet and race tests passed
+for the edge and client. The conventional launcher still resolves to
+no Go lab when its environment is empty.
+
+## Decision
+
+Keep TCP_NODELAY on for this explicitly selected lab and retain the
+conventional default. Faster delivery may shorten the window for
+observing queued data. These samples cannot establish its duration
+or a combined bound. Preserve the original check. The next useful experiment
+is to record queue occupancy at the producer and transport transitions
+that change the charged bytes. Check the events against the independent
+kernel measurements and prove coverage before using them for a bound.
+
+P04 remains open. The measured RSS and serial cancellation results do
+not certify every provider buffer, arbitrary untrusted application
+memory, sustained public MCP traffic or every target environment.
+No production route, Atrium instance or public listener changed.

@@ -204,7 +204,14 @@ def enable_credit_experiment(directory: Path):
         from private_tcp import Audit
 
         audit = Audit(nodelay)
-        audit.watch_clients()
+        probe = None
+        if nodelay and (directory.parent / "queue-state").is_file():
+            sys.path[:0] = [str(ENG.parent / "scripts"), str(Path(__file__).resolve().parent / "isolated")]
+            import queue_kernel
+
+            probe = queue_kernel.start(directory.parent, STAGING, sample)
+            atexit.register(probe.close)
+        audit.watch_clients(probe)
         http3_lab.PrivateListener = audit.listener(http3_lab.PrivateListener, lambda port: "mcp" if port == MCP else "browser")
         atexit.register(audit.write, directory.parent / "dispatch" / "engine-tcp.json")
     # Leave all historical measurement profiles, including the randomized

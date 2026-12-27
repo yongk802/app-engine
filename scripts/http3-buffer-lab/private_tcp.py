@@ -58,7 +58,7 @@ class Audit:
 
         return Measured
 
-    def watch_clients(self):
+    def watch_clients(self, probe=None):
         # Only in the dedicated engine process. The managed gateway uses
         # HTTPX/AnyIO. Its direct health probe uses http.client instead.
         import http.client
@@ -73,6 +73,8 @@ class Audit:
             stream = await connect(backend, *args, **kwargs)
             try:
                 self.record("managed_client", stream.get_extra_info("socket"))
+                if probe is not None:
+                    probe.enroll(stream)
             except Exception:
                 await stream.aclose()
                 raise

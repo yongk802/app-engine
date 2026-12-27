@@ -30,7 +30,8 @@ QUIC = ("crypto_retransmit", "crypto_write_pending", "datagram_send_wire", "stre
 ENGINE = tuple(f"{role}_{kind}" for role in ("browser", "mcp") for kind in (
     "bio_input", "bio_output", "plain_read_pending", "plain_write_backlog", "tls_total", "selector_write_buffer",
 ))
-NAMES = ADAPTER + H2 + H3 + TLS + QUIC + ENGINE
+MANAGED = ("managed_read_queue", "managed_selector_write")
+NAMES = ADAPTER + H2 + H3 + TLS + QUIC + ENGINE + MANAGED
 INDEX = {name: i for i, name in enumerate(NAMES)}
 DOMAINS = {"tls": H2 + TLS, "quic": H3 + QUIC, "asyncio_ssl": ENGINE}
 GAUGE = Struct("<7Q")
@@ -74,6 +75,7 @@ def describe(image):
         slots.append([a, b, c, d, 0, 0, u])
     return {
         "steps": meta[1] // 2, "versions": list(meta[2:7]), "peak": list(meta[7:9]),
+        "managed": meta[13], "app_steps": meta[14],
         "opens": list(meta[9:13]), "slots": sorted(slots),
         "unmatched": [len(edge.keys()-app.keys()), len(app.keys()-edge.keys())],
         "gauges": [list(GAUGE.unpack_from(image, (HEADER+i*WIDTH)*8)) for i in range(len(NAMES))],
@@ -178,6 +180,12 @@ class Table:
             self.update(INDEX[name], old, new, live, largest)
             data[6] = version
 
+    def managed(self, name, old, new, live, largest):
+        with self.write() as data:
+            check(name in MANAGED and old != new, "invalid private queue change")
+            self.update(INDEX[name], old, new, live, largest)
+            data[13] += 1
+
     def app(self, action, tag, credit, upload, version):
         with self.write() as data:
             check(len(tag) == 16 and tag != ZERO and version > data[3], "app sequence")
@@ -203,3 +211,4 @@ class Table:
                     values = [row[key-1] for row in self.owners.values()]
                     self.update(key, old, new, sum(values), max(values, default=0))
             data[3] = version
+            data[14] += 1

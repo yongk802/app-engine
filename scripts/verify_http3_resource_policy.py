@@ -652,6 +652,10 @@ def joint_setup(args, stack, root, report):
         args.joint_reader = joint_probe.Reader(root / "joint")
         stack.callback(args.joint_reader.close)
         if getattr(args, "queue_changes", False):
+            sys.path.insert(0, str(Path(joint_probe.__file__).parent / "isolated"))
+            import queue_kernel
+
+            report["queue_changes"]["calibration"] = queue_kernel.calibrate()
             args.joint_reader.changes = args.change_table
         if args.direct_scan:
             sys.path.insert(0, str(Path(joint_probe.__file__).parent / "isolated"))

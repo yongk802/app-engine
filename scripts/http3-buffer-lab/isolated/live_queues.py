@@ -124,7 +124,7 @@ def snapshot(hops):
     return groups
 
 
-def calibrate():
+def calibrate(check=None):
     """Require matching, nonempty TCP and UDP observations before accepting data."""
     check_guest({n.name for n in Path("/sys/class/net").iterdir()}, Path("/proc/cmdline").read_text())
     with socket.socket() as listener, socket.socket() as tx, socket.socket(type=socket.SOCK_DGRAM) as udp:
@@ -137,13 +137,15 @@ def calibrate():
         # Reuse the same number for UDP without adding a second TCP port.
         udp.bind(listener.getsockname())
         tx.connect(listener.getsockname())
-        with listener.accept()[0]:
+        with listener.accept()[0] as rx:
             tx.sendall(bytes(16384))
             udp.sendto(bytes(256), udp.getsockname())
             time.sleep(0.08)
             hops = {listener.getsockname()[1]: ("public_tcp", "edge", "client")}
             before = reference.snapshot(hops, incumbent=False, tcp_unsent=True)
             direct = snapshot(hops)
+            if check:
+                check(tx, rx, direct)
             after = reference.snapshot(hops, incumbent=False, tcp_unsent=True)
             if before != direct or direct != after:
                 raise ValueError("direct kernel accounting disagreed with ss")

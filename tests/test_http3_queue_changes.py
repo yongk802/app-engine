@@ -206,3 +206,157 @@ def test_finalize_saves_a_clean_anonymous_receipt(q, tmp_path):
     assert report["queue_changes"]["probe"]["callbacks"] == 3
     assert (args.out/"queue-kernel.jsonl").read_text() == "{}\n"
     assert not (args.out/q.FILE).exists()
+
+
+def test_kernel_read_requires_consistent_independent_counters(q):
+    kernel = importlib.import_module("queue_kernel")
+    # TCP state, cumulative received, unread, notsent, total send, tcp_info notsent.
+    row = [1, 6000, 1000, 14, 20, 14]
+    assert kernel.status([row]*3, 5000) == "ok"
+    assert kernel.status([row]*3, 4999) == "disagree"
+    for i in (2, 3, 4, 5):
+        bad = row.copy()
+        bad[i] += 1
+        assert kernel.status([row, bad, row], 5000) == "disagree"
+    for i in (0, 1):
+        moving = row.copy()
+        moving[i] += 1
+        assert kernel.status([row, moving, row], 5000) == "moving"
+
+
+def test_anyio_remainders_are_counted_once_on_the_wire_and_drained(q, table):
+    kernel = importlib.import_module("queue_kernel")
+    pending = kernel.Pending(table)
+    owner = kernel.ManagedQueue(pending)
+    owner.append(b"x"*60)
+    delivered = owner.popleft()
+    owner.appendleft(delivered[18:])
+    owner.append(b"y"*10)
+    assert owner.delivered == 70
+    assert owner.popleft() == b"x"*42
+    assert owner.popleft() == b"y"*10
+    state = q.describe(table.capture())
+    read = state["gauges"][q.INDEX["managed_read_queue"]]
+    assert read == [0, 0, 6, 112, 112, 60, 60]
+    assert state["managed"] == 6
+    assert not pending.live
+
+
+def test_bad_or_stale_socket_evidence_is_not_accepted(q):
+    kernel = importlib.import_module("queue_kernel")
+    import struct
+
+    key = bytes(range(36))
+    data = struct.pack("=BB2x", 2, 1) + key + bytes(32)
+    with pytest.raises(ValueError):
+        kernel.exact_data(data, key)
+    with pytest.raises(ValueError):
+        kernel.exact_data(data, bytes(36))
+    with pytest.raises(ValueError):
+        kernel.exact_data(b"broken", key)
+
+
+def test_event_read_rules_out_fill_and_drain_during_kernel_read(q, table, tmp_path, monkeypatch):
+    import io
+    import json
+
+    kernel = importlib.import_module("queue_kernel")
+    row = [1, 73, 23, 0, 0, 0]
+    probe = kernel.Probe.__new__(kernel.Probe)
+    probe.events = io.StringIO()
+    probe.reader = object()
+    probe.count = 0
+    monkeypatch.setattr(kernel, "direct", lambda sock: row)
+    monkeypatch.setattr(kernel, "key_for", lambda sock: object())
+
+    def moving(reader, key, seq):
+        table.engine("browser_tls_total", 0, 1, 1, 1, 1)
+        table.engine("browser_tls_total", 1, 0, 0, 0, 2)
+        return row
+
+    monkeypatch.setattr(kernel, "exact", moving)
+    with q.Table(tmp_path) as reader:
+        probe.changes = reader
+        probe.sample(None, 50)
+        monkeypatch.setattr(kernel, "exact", lambda *args: row)
+        probe.sample(None, 50)
+        with table.write():
+            probe.sample(None, 50)
+    busy, good, contended = map(json.loads, probe.events.getvalue().splitlines())
+    assert [busy["state"]["steps"], busy["end"], busy["same"]] == [0, 2, False]
+    assert good["state"]["steps"] == good["end"] == 2 and good["same"]
+    assert contended["state"] is contended["end"] is None
+    assert not contended["same"]
+
+
+def test_every_managed_read_checks_wire_delivery_and_flags_races(q, monkeypatch):
+    kernel = importlib.import_module("queue_kernel")
+    from types import SimpleNamespace
+
+    class Socket:
+        def getsockopt(self, *args):
+            return self.raw
+
+    sock = Socket()
+    sock.raw = bytearray(256)
+    sock.raw[0] = sock.raw[kernel.RECEIVED] = 1
+    monkeypatch.setattr(kernel.socket, "TCP_INFO", 11, raising=False)
+    ticks = SimpleNamespace(delivered=0)
+    monkeypatch.setattr(kernel, "ioctl", lambda *args: 1)
+    assert kernel.conservation(sock, ticks) == ("ok", 1)
+    ticks.delivered = 1
+    assert kernel.conservation(sock, ticks) == ("disagree", 1)
+    sock.raw[0] = 8
+    assert kernel.conservation(sock, ticks) == ("moving", 1)
+
+
+def test_selector_drains_and_sample_failures_never_hide_payload(q, table, monkeypatch):
+    from asyncio import selector_events
+    from types import SimpleNamespace
+
+    class Fake:
+        def _read_ready(self):
+            self.reads += 1
+
+    kernel = importlib.import_module("queue_kernel")
+    monkeypatch.setattr(selector_events, "_SelectorSocketTransport", Fake)
+    probe = kernel.Probe.__new__(kernel.Probe)
+    probe.pending = kernel.Pending(table)
+    probe.failures = kernel.Counter()
+    kernel.install_selector(probe, lambda t: None)
+    transport = Fake()
+    transport._conn_lost, transport._sock, transport.reads = False, None, 0
+    transport._lab_managed = SimpleNamespace(owner=object())
+    transport._buffer_size = 123
+    transport._buffer_size = 14
+    transport._read_ready()
+    assert transport.reads == 1 and sum(probe.failures.values()) == 2
+    transport._buffer_size = 0
+    state = q.describe(table.capture())
+    name = q.INDEX["managed_selector_write"]
+    assert state["gauges"][name] == [0, 0, 3, 123, 123, 123, 123]
+
+
+def test_ssl_reads_report_each_bio_change_even_inside_a_read_loop(q, monkeypatch):
+    import ssl
+    from asyncio import sslproto
+
+    class Record:
+        def read(self):
+            self.live -= 10
+            return self.live
+
+    class FakeProtocol:
+        def __init__(self):
+            self._sslobj = Record()
+            self._sslobj.live = 20
+
+    kernel = importlib.import_module("queue_kernel")
+    monkeypatch.setattr(ssl, "SSLObject", Record)
+    monkeypatch.setattr(sslproto, "SSLProtocol", FakeProtocol)
+    seen = []
+    kernel.install_bio(lambda obj: seen.append(obj._sslobj.live), methods=("read",))
+    protocol = FakeProtocol()
+    assert protocol._sslobj.read() == 10
+    assert protocol._sslobj.read() == 0
+    assert seen == [20, 10, 10, 0]

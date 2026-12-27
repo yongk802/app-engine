@@ -180,10 +180,11 @@ class UploadReceiver:
 class CreditedApp:
     """ASGI adapter for a single trusted, supervised benchmark application."""
 
-    def __init__(self, app, directory: Path):
+    def __init__(self, app, directory: Path, *, queues=None):
         self.app = app
         self.directory = directory
         self.meter = ProducerMeter()
+        self.queues = queues
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "lifespan":
@@ -191,6 +192,9 @@ class CreditedApp:
             # Uvicorn drains request tasks before its lifespan shutdown.
             with (self.directory / "producer.json").open("x") as stream:
                 json.dump(asdict(self.meter), stream)
+            if self.queues is not None:
+                with (self.directory / "queues.json").open("x") as stream:
+                    json.dump(self.queues.snapshot(), stream)
             return
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
@@ -245,9 +249,12 @@ class CreditedApp:
             async for part in event_parts(index, size, window):
                 yield part
 
-        headers = [(k, v) for k, v in scope["headers"] if k.lower() != HEADER]
-        await self.app({**scope, "headers": headers, "lab.event_parts": parts,
-                        "lab.credit_reader": window.reader}, upload.receive, forward)
+        if self.queues is not None and scope["method"] == "GET" and scope["path"].startswith("/lab-queue/"):
+            await self.queues.route(scope["path"], window, forward)
+        else:
+            headers = [(k, v) for k, v in scope["headers"] if k.lower() != HEADER]
+            await self.app({**scope, "headers": headers, "lab.event_parts": parts,
+                            "lab.credit_reader": window.reader}, upload.receive, forward)
         await window.finish()
 
 
@@ -279,7 +286,7 @@ class UploadHold:
             await asyncio.gather(ready, lost, return_exceptions=True)
 
 
-def serve(directory: Path):
+def serve(directory: Path, *, queues=None):
     import socket
 
     import server
@@ -327,7 +334,7 @@ def serve(directory: Path):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         configure_socket(listener)
         listener.bind(("127.0.0.1", int(os.environ["PORT"])))
-        config = uvicorn.Config(CreditedApp(server.app, directory), http=BoundedHTTP,
+        config = uvicorn.Config(CreditedApp(server.app, directory, queues=queues), http=BoundedHTTP,
                                 loop="asyncio", access_log=False)
         uvicorn.Server(config).run(sockets=[listener])
 

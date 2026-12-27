@@ -300,6 +300,9 @@ async def pressure_and_sustained(args, auth, pids, report, hops):
         modes.append("pressure-aggregate")
     if args.backpressure:
         modes.append("pressure-duplex")
+    if args.producer_queues:
+        pair = ["pressure-inline", "pressure-pipe"]
+        modes.extend(reversed(pair) if args.producer_queues == "pipe-first" else pair)
     modes.append("sustained")
     for mode in modes:
         report["elapsed"][mode] = await load(args, auth, pids, mode=mode, hops=hops)
@@ -329,7 +332,8 @@ def save_provider_rows(lines, destination):
 
 async def load(args, auth, pids, *, mode, hops=None):
     flags = ("-incumbent",) if args.incumbent else ()
-    if args.loss_every and mode in ("sustained", "pressure-h3", "pressure-aggregate", "pressure-duplex", "pressure-saturation"):
+    if args.loss_every and mode in ("sustained", "pressure-h3", "pressure-aggregate", "pressure-duplex",
+                                    "pressure-saturation", "pressure-inline", "pressure-pipe"):
         flags += ("-loss-every", str(args.loss_every))
     duration = args.warmup + args.measure if mode == "sustained" else 28
     started = time.monotonic()
@@ -479,7 +483,7 @@ async def release(auth):
     }
 
 
-def prepare_backpressure(root):
+def prepare_backpressure(root, *, queues=False):
     """Enroll only the disposable fixture, including every approved startup input."""
     credits = root / "credits"
     credits.mkdir(mode=0o700)
@@ -488,6 +492,9 @@ def prepare_backpressure(root):
         Path(__file__).with_name("http3-buffer-lab") / "credited_app.py",
         deployment.ROOT / "app_engine" / "http3_backpressure.py",
     )
+    if queues:
+        lab = Path(__file__).with_name("http3-buffer-lab")
+        helpers += (lab / "eager_worker.py", lab / "producer_queues.py")
     manifest = folder / "app.json"
     data = json.loads(manifest.read_text())
     inputs = data["targets"]["web"]["runtime"]["start"]["inputs"]
@@ -497,7 +504,8 @@ def prepare_backpressure(root):
     write_json(manifest, data)
     # The managed process gets a clean environment. Do not write bytecode
     # for imported helpers into the fingerprinted, owner-approved source.
-    command = shlex.join([sys.executable, "-B", "credited_app.py", str(credits)])
+    launcher = "producer_queues.py" if queues else "credited_app.py"
+    command = shlex.join([sys.executable, "-B", launcher, str(credits)])
     (folder / "start.sh").write_text(f"#!/bin/sh\nexec {command}\n")
     return {helper.name: digest(helper) for helper in helpers}
 
@@ -521,7 +529,12 @@ def collect_credit_receipt(root, report):
     if not isinstance(producer, dict) or not producer or any(type(v) is not int for v in producer.values()):
         raise RuntimeError("invalid producer receipt")
     report["producer_credits"] = producer
-    report["remaining_credit_sockets"] = sum(path != receipt for path in credits.iterdir())
+    artifacts = {receipt}
+    if "queue_order" in report:
+        queues = credits / "queues.json"
+        report["queue_exit"] = json.loads(queues.read_text())
+        artifacts.add(queues)
+    report["remaining_credit_sockets"] = sum(path not in artifacts for path in credits.iterdir())
     if not report.get("edge_resources", {}).get("credits"):
         raise RuntimeError("missing cooperative edge receipt")
 
@@ -540,7 +553,9 @@ async def evaluate(args, report, root):
     )
     managed.seed_fixture(root)
     if args.backpressure:
-        report["credit_fixture_sha256"] = prepare_backpressure(root)
+        report["credit_fixture_sha256"] = prepare_backpressure(root, queues=bool(args.producer_queues))
+        if args.producer_queues:
+            report["queue_order"] = args.producer_queues
     if args.execution_capacity_only:
         execution_capacity.provision(root)
     ports = [443, *deployment.free_ports(3)]
@@ -698,6 +713,8 @@ def lab_options():
                         help="measure original HTTPX idle expiry with the identical credit profile")
     parser.add_argument("--backpressure", action="store_true",
                         help="enroll the cooperative producer and bounded private lab transports")
+    parser.add_argument("--producer-queues", choices=("inline-first", "pipe-first"),
+                        help="pair the eager producer with the process-limited pipe under signed lab traffic")
     parser.add_argument("--live-buffers", action="store_true", help="use the pinned provider-observer Go binaries")
     parser.add_argument("--tcp-unsent", action="store_true", help="record not-yet-sent TCP bytes")
     parser.add_argument("--loss-every", type=int, default=0, help="drop every Nth QUIC datagram per direction")
@@ -707,6 +724,8 @@ def lab_options():
     path.add_argument("--execution-capacity-only", action="store_true")
     args = parser.parse_args()
     isolated(args.hostname)
+    if args.producer_queues and (not args.backpressure or args.loss_every != 200 or args.equal_expiry_control):
+        parser.error("--producer-queues requires --backpressure at --loss-every 200 with early idle expiry")
     if args.equal_expiry_control and not args.backpressure:
         parser.error("--equal-expiry-control requires --backpressure")
     if args.saturate_credits and not args.backpressure:

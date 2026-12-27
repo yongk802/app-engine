@@ -54,3 +54,117 @@ to rebuild the evidence. The initial guest checks are preserved,
 including the early nonempty output directory, omitted knowledge pack,
 missing Linux diagnostic modules and missing app shutdown receipt.
 None contributes to performance or release acceptance.
+
+## Sustained comparison
+
+The [matched report](../../benchmarks/results/2026-12-27-http3-private-tcp.json)
+and [raw records](../../benchmarks/results/2026-12-27-http3-private-tcp/)
+include the settings, executables, timing distributions and every
+failed check. Four fresh guests ran in the order shown. All used the clean
+`64def966cc8713f5c184800d708fe3ef4a3ade53` build on one Apple M4 Max.
+Each had five minutes of warm-up and 30 minutes of measurement.
+**All 262,976 measured offers succeeded**, including 131,423 with
+the private option enabled. Including warm-up and drain, all 306,904
+offers succeeded. Short and upload schedules were fixed. The number of
+replacement streams varied with their completion times.
+
+| Run | Measured successes | H2 short p50 / p95 / p99, ms | H3 short p50 / p95 / p99, ms | H3 private body p50, ms | Peak RSS sum / growth, MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Control 1 | 65,823 | 47.785 / 61.734 / 124.154 | 47.978 / 64.800 / 126.507 | 40.379 | 195.746 / +1.203 |
+| Enabled 1 | 65,587 | 9.575 / 28.639 / 59.448 | 9.892 / 31.130 / 62.512 | 0.193 | 191.203 / +1.023 |
+| Enabled 2 | 65,836 | 6.701 / 15.385 / 26.060 | 6.952 / 16.312 / 32.842 | 0.114 | 192.945 / +0.021 |
+| Control 2 | 65,730 | 47.063 / 58.239 / 92.308 | 47.255 / 60.434 / 92.635 | 40.409 | 193.855 / −0.273 |
+
+Each lane contributed 18,000 short calls per run. Times cover worker
+start to completion. The private body interval covers the engine's
+first ASGI body send through the edge's first body read, including
+scheduling and delivery. The roughly 40 ms median interval disappeared
+with the option enabled and returned on rollback. The repeatable
+short-request gain supports keeping the change in the opt-in lab.
+
+The result varies by operation. Median SSE completion remained
+986–995 ms. Upload medians improved in both pairs, but H2 and H3 upload
+p95 rose from 138.156 / 141.104 to 149.993 / 157.190 ms in the first
+pair. They fell from 116.718 / 130.176 to 65.298 / 75.436 ms in the
+second pair. These four local runs do not establish an upload tail,
+mobile or remote desktop improvement.
+
+Both controls also delivered every offer. No measured guest second in
+any run reached 50 ms of engine main-thread runnable wait. Previously,
+198 of 199 missed offers in the [dispatch study](http3-dispatch.md)
+shared a second with that much wait. This scheduling symptom was
+absent in both configurations on the dedicated guests. The data cannot
+attribute zero misses to TCP_NODELAY or prove a single cause for the
+earlier 973 misses on the shared VM.
+
+### Socket, loss and cleanup checks
+
+The enabled trials verified the option at both ends of 76,786 and
+76,913 private browser connections including the readiness probe.
+They also verified both ends of 743 and 749 managed connections
+including health, and all seven engine-side MCP accepts per trial.
+Controls confirmed the prior listener and accept settings. Actual
+injected loss across all four sustained phases was 0.499901–0.499953%
+toward the server and 0.499968–0.499994% toward the client, strictly
+below 1% in both directions.
+
+All 1,800 per-second placement checks per run matched. No guest
+throttling or OOM kills were recorded. Each run provided 359 or 360
+measured RSS samples. Growth compares the first and last five-minute
+medians. Every component and their sum stayed within the larger of
+10 MiB and 5% of its starting median. Both leases closed, subsequent
+access returned 404, the managed child exited and the active launch
+count returned to zero in at most 556 ms.
+
+### Why the matched experiment fails
+
+The only failed check was `joint_measurement` on both enabled runs.
+The rule requires unchanged adapter and provider counters bracketing
+a kernel read with actual private unread or unsent bytes in each of six
+five-minute intervals. It also requires at least one such sample with
+all live adapter and producer slots matched. A transmit queue containing
+bytes awaiting acknowledgements alone cannot supply this evidence.
+
+| Run | Kernel scans | Stable with active slots | Eligible in consecutive five-minute intervals | Fully matched |
+| --- | ---: | ---: | --- | ---: |
+| Control 1 | 3,615 | 1,309 | 74 / 69 / 38 / 53 / 59 / 62 | 77 |
+| Enabled 1 | 3,603 | 1,121 | 0 / 0 / 0 / 0 / 0 / 0 | 0 |
+| Enabled 2 | 3,630 | 1,715 | 0 / 0 / 0 / 0 / 0 / 0 | 0 |
+| Control 2 | 3,626 | 1,448 | 79 / 62 / 41 / 75 / 65 / 55 | 67 |
+
+The enabled runs caught unread or unsent private bytes 897 and 624
+times. In every one of those intervals the counters moved. The
+largest gap between scans was under 0.70 seconds in all four runs.
+There were no sampled budget violations. Separate pressure probes
+captured 102 and 95 fully matched observations on the enabled path.
+Those probes cannot replace evidence under the sustained workload.
+
+## Investigating the failed HTTP/2 cancellation
+
+The old [partial trace](../../benchmarks/results/2026-12-27-http3-dispatch/wire-incomplete/)
+ended after a valid paused stream. All 63 subsequent resource samples
+showed 286 unread bytes on the app side and no change in the sampled
+application CPU ticks for at least 1,975.94 ms. There was no final
+producer timestamp and the observer timeout hid the first client error.
+Neither the pending data nor an idle process proves whether the
+application had already cancelled.
+
+The updated client timestamps cancellation and confirmation using the
+same guest monotonic clock as the edge's credit release and application
+terminal record. It preserves the client failure stage and any missing
+observer replies separately. Two **intentional failures** stalled the
+same disposable H2 fixture for 2.35 s. Both had one outstanding poll,
+286 unread bytes in every remaining scan and zero app CPU tick change.
+Both missed the unchanged two-second deadline and lacked the app's
+observer reply.
+
+| Intentional pause | Edge released, ms | Producer cancelled, ms | Client gave up, ms | Remaining socket scans |
+| --- | ---: | ---: | ---: | ---: |
+| Before recording cancellation | 0.190 | 2,350.684 | 2,000.376 | 65 |
+| After recording cancellation | 0.356 | 0.471 | 2,001.077 | 66 |
+
+A client timeout can therefore hide either a slow producer or a
+completed cancellation with a stalled acknowledgement. The original
+cause remains undetermined. Retain the separate event records and
+the two-second deadline. Do not retry a state-changing operation
+based only on this timeout.

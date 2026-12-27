@@ -1,5 +1,9 @@
 # P04 dispatch delays and CPU scheduling
 
+The [follow-up study](http3-private-tcp.md) compares both private
+socket policies on dedicated guest CPUs and investigates the
+incomplete HTTP/2 cancellation.
+
 **The sustained workload failed. All five measured memory checks passed.**
 The [five-run series](../../benchmarks/results/2026-12-27-http3-dispatch.json)
 missed 199 of 332,426 measured offers. Every miss occurred in the

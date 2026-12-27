@@ -2,6 +2,7 @@
 import asyncio
 import contextvars
 import json
+import random
 import socket
 import struct
 import time
@@ -54,21 +55,24 @@ def instrument(app, pulse=None, *, timing=True):
         record = (timing and path.startswith("/api/app-engine/sessions/")
                   and path.endswith(("/proxy/short", "/proxy/upload")))
         span = [time.monotonic_ns(), 0, 0, 0, 0] if record else None
+        position = None
         logged = False
         token = CURRENT.set(span)
 
         async def stamped(msg):
-            nonlocal logged
+            nonlocal logged, position
             if msg["type"] == "http.response.start":
                 headers = [(k, v) for k, v in msg.get("headers", []) if k.lower() != HEADER]
                 if span and span[2] and msg["status"] == 200:
+                    if pulse is not None and path.endswith("/proxy/short"):
+                        position = pulse.before_headers(scope)
                     stamps = [*span[:3], time.monotonic_ns()]
                     headers.append((HEADER, ",".join(map(str, stamps)).encode("ascii")))
                 msg = {**msg, "headers": headers}
             if span and span[4] and msg.get("body") and not logged and pulse is not None:
                 start = time.monotonic_ns()
                 await send(msg)
-                pulse.write_body(scope, span, start, time.monotonic_ns())
+                pulse.write_body(scope, span, start, time.monotonic_ns(), position)
                 logged = True
             else:
                 await send(msg)
@@ -81,16 +85,44 @@ def instrument(app, pulse=None, *, timing=True):
     return measured
 
 
+class SocketPairs:
+    """Within adjacent eligible response starts, set the option on just one."""
+
+    def __init__(self):
+        self.order = random.Random(20261227)
+        self.position = 0
+        self.second = None
+
+    def observe(self, sock):
+        if sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY):
+            raise RuntimeError("unexpected socket policy in the paired probe")
+        if self.second is None:
+            enable = self.order.getrandbits(1)
+            self.second = 1 - enable
+        else:
+            enable, self.second = self.second, None
+        if enable:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self.position += 1
+        return self.position
+
+
 class Pulse:
     """A delayed callback contributes one observation, never a spurious burst."""
 
-    def __init__(self, target):
+    def __init__(self, target, *, paired=False):
+        self.pairs = SocketPairs() if paired else None
         self.output = target.open("x")
         self.bodies = target.with_name("dispatch-engine.jsonl").open("x")
         self.connections = weakref.WeakValueDictionary()
         self.handle = None
 
-    def write_body(self, scope, span, start, end):
+    def before_headers(self, scope):
+        if self.pairs is not None:
+            protocol = self.connections[scope["client"]]
+            return self.pairs.observe(protocol.transport.get_extra_info("socket"))
+
+    def write_body(self, scope, span, start, end, position):
         import fcntl
 
         protocol = self.connections[scope["client"]]
@@ -98,7 +130,10 @@ class Pulse:
         # Linux SIOCOUTQNSD, pinned to the verifier kernel ABI.
         unread, = struct.unpack("i", fcntl.ioctl(sock, 0x894B, bytes(4)))
         no_delay = sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY)
-        self.bodies.write(json.dumps([span[0], span[3], span[4], start, end, unread, no_delay]) + "\n")
+        row = [span[0], span[3], span[4], start, end, unread, no_delay]
+        if position is not None:
+            row.append(position)
+        self.bodies.write(json.dumps(row) + "\n")
 
     def watch_connections(self):
         from app_engine.http3_backpressure import BoundedHTTP
@@ -131,12 +166,12 @@ class Pulse:
         self.output.close()
 
 
-def install(root, *, timing):
+def install(root, *, timing, paired=False):
     import atexit
 
     from app_engine import http3_lab_asgi
 
-    pulse = Pulse(root / "dispatch-loop.jsonl")
+    pulse = Pulse(root / "dispatch-loop.jsonl", paired=paired)
     pulse.watch_connections()
     atexit.register(pulse.close)
     original = http3_lab_asgi.authenticated_lab_app

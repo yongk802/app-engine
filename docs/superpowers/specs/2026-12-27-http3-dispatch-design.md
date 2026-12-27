@@ -77,3 +77,26 @@ result. Keep incomplete diagnostics identifiable. Require a byte-for-byte
 offline replay, independent counts and clean teardown. Removing the
 extra build flag and lab profile restores the previous observer.
 Go remains off by default. No deployment or product acceptance follows.
+
+## Separate private-socket diagnostic
+
+The corrected short checks showed a roughly 40 ms median gap from the
+start of the ASGI body send to the edge reading data on both lanes.
+The engine's private sockets had TCP_NODELAY off and usually had
+unsent data immediately after that send. After the fixed series, run
+one separate shared-CPU diagnostic with five seconds of warm-up and
+120 seconds of observation. Compare two responses in each successive
+pair of eligible /short starts at the engine, using a seeded coin
+(Python Random, seed 20261227) to choose which one gets TCP_NODELAY.
+Use only fresh private connections with the option initially off.
+Preserve uploads, streams, scheduling, real loss, service limits and
+all public-facing behavior. Leave the setting unchanged outside this
+isolated experiment. Verify assignment against the observed socket
+state. Discard neither member from outcome counts. Show complete pairs
+in the measured window, their time separation, differences in elapsed
+time, per-lane distributions and the fraction with unsent bytes.
+Header delivery and the first managed body chunk are separate controls.
+
+This diagnostic can isolate a socket contribution. It cannot establish
+the exact ACK sequence or qualify a production change. Retain the
+registered series and rollback unchanged, irrespective of this outcome.

@@ -211,3 +211,20 @@ def test_same_tick_edge_reads_require_unique_causal_joins(timing):
         timing.edge_index(events, [alt, [5, 25, 68]])
     with pytest.raises(ValueError):
         timing.edge_index(events, [alt])
+
+
+def test_socket_diagnostic_replays_pair_order_and_never_cherry_picks(receipt):
+    import random
+
+    pair = importlib.import_module("summarize_http3_socket_pairs")
+    rng = random.Random(20261227)
+    rows = []
+    for i in range(12):
+        flag = rng.getrandbits(1)
+        rows.extend([[i, 0, 0, 0, 0, 0, flag, 2*i+1], [i, 0, 0, 0, 0, 0, 1-flag, 2*i+2]])
+    assert pair.sequence(list(reversed(rows))) == 24
+    rows[9][6] ^= 1
+    with pytest.raises(ValueError):
+        pair.sequence(rows)
+    with pytest.raises(ValueError):
+        pair.sequence(rows[1:])

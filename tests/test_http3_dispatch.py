@@ -109,3 +109,58 @@ def test_deadline_probe_skips_lost_ticks_without_a_catch_up_burst():
     assert vm.next_tick(100, 100, 20) == 120
     assert vm.next_tick(100, 159, 20) == 160
     assert vm.next_tick(100, 160, 20) == 180
+
+
+def test_private_socket_pairs_use_one_fresh_socket_and_never_disable_nodelay():
+    import socket
+
+    trace = importlib.import_module("dispatch_engine")
+
+    class Sock:
+        def __init__(self, setting):
+            self.setting = setting
+
+        def getsockopt(self, level, key):
+            assert (level, key) == (socket.IPPROTO_TCP, socket.TCP_NODELAY)
+            return self.setting
+
+        def setsockopt(self, level, key, value):
+            assert (level, key, value) == (socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            self.setting = value
+
+    assign = trace.SocketPairs()
+    with pytest.raises(RuntimeError):
+        assign.observe(Sock(1))
+    values = []
+    for _ in range(40):
+        sock = Sock(0)
+        assert assign.observe(sock) == len(values)+1
+        values.append(sock.setting)
+    assert set(zip(values[::2], values[1::2])) == {(0, 1), (1, 0)}
+
+
+@pytest.mark.asyncio
+async def test_private_socket_probe_only_touches_successful_short_responses():
+    trace = importlib.import_module("dispatch_engine")
+    sockets = []
+
+    class Pulse:
+        def start(self):
+            pass
+
+        def before_headers(self, scope):
+            sockets.append(scope["path"])
+
+    async def app(scope, receive, send):
+        with trace.upstream():
+            pass
+        await send({"type": "http.response.start", "status": scope["status"], "headers": []})
+
+    async def ignore(msg):
+        pass
+
+    measured = trace.instrument(app, Pulse())
+    path = "/api/app-engine/sessions/test/proxy/"
+    for op, status in (("upload", 200), ("short", 403), ("short", 200)):
+        await measured({"path": path + op, "type": "http", "status": status}, None, ignore)
+    assert sockets == [path+"short"]

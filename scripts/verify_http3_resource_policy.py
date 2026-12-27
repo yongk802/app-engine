@@ -791,7 +791,7 @@ def lab_options():
     parser.add_argument("--producer-queues", choices=("inline-first", "pipe-first"),
                         help="pair the eager producer with the process-limited pipe under signed lab traffic")
     parser.add_argument("--wide-receiver", action="store_true", help="1 MiB peer windows in the two eager arms only")
-    parser.add_argument("--dispatch", choices=("shared", "split", "wire"), help="use the scheduling observer")
+    parser.add_argument("--dispatch", choices=("shared", "split", "wire", "paired"), help="use the scheduling observer")
     parser.add_argument("--joint", action="store_true", help="bracket socket reads with private live byte counts")
     parser.add_argument("--live-buffers", action="store_true", help="use the pinned provider-observer Go binaries")
     parser.add_argument("--tcp-unsent", action="store_true", help="record not-yet-sent TCP bytes")
@@ -803,10 +803,11 @@ def lab_options():
     args = parser.parse_args()
     isolated(args.hostname)
     validate_joint_options(args, parser)
+    durations = {(5, 120, 5)} if args.dispatch == "paired" else {(2, 20, 0.5), (300, 1800, 5)}
     if args.dispatch and (not args.joint or args.producer_queues or args.saturate_credits
                           or args.incumbent or args.execution_capacity_only or args.capacity_only
                           or not args.live_buffers or not args.tcp_unsent
-                          or (args.warmup, args.measure, args.sample) not in {(2, 20, 0.5), (300, 1800, 5)}):
+                          or (args.warmup, args.measure, args.sample) not in durations):
         parser.error("dispatch profiles require the fixed joint experiment")
     if args.equal_expiry_control and not args.backpressure:
         parser.error("--equal-expiry-control requires --backpressure")

@@ -8,7 +8,7 @@ from pathlib import Path
 
 STEP = 20_000_000
 CLOCK_ROUNDS = 6
-PLACEMENTS = ("shared", "split", "wire")
+PLACEMENTS = ("shared", "split", "wire", "paired")
 
 
 def masks(profile, available):

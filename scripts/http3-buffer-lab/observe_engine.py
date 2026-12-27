@@ -211,7 +211,8 @@ if __name__ == "__main__":
                 if mode := os.environ.get("LAB_SCHEDULE"):
                     import dispatch_engine
 
-                    dispatch_engine.install(Path(directory).parent / "dispatch", timing=mode != "wire")
+                    dispatch_engine.install(Path(directory).parent / "dispatch", timing=mode != "wire",
+                                            paired=mode == "paired")
         try:
             runpy.run_path(str(ENG), run_name="__main__")
         finally:

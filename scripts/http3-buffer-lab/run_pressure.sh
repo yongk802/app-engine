@@ -7,10 +7,11 @@ umask 077
 test "$#" = 1 || { echo 'select one lab profile' >&2; exit 2; }
 profile=$1
 case "${1-}" in
-  dispatch-shared|dispatch-split|dispatch-wire|dispatch-smoke-shared|dispatch-smoke-split|dispatch-smoke-wire)
+  dispatch-paired|dispatch-shared|dispatch-split|dispatch-wire|dispatch-smoke-shared|dispatch-smoke-split|dispatch-smoke-wire)
     placement=${profile##*-}
     set -- --dispatch "$placement" --joint --backpressure
     case "$profile" in
+      dispatch-paired) set -- "$@" --warmup 5 --measure 120 --sample 5 ;;
       dispatch-smoke-*) set -- "$@" --warmup 2 --measure 20 --sample 0.5 ;;
       *) set -- "$@" --warmup 300 --measure 1800 --sample 5 ;;
     esac ;;
@@ -31,7 +32,7 @@ case "${1-}" in
   candidate) set -- --backpressure --warmup 300 --measure 1800 --sample 5 ;;
   saturation) set -- --backpressure --saturate-credits --warmup 2 --measure 12 --sample 0.5 ;;
   rollback) set -- --warmup 2 --measure 8 --sample 0.5 ;;
-  *) echo 'select dispatch-shared, dispatch-split, dispatch-wire, joint-pressure, joint-smoke, joint-full, queues, queues-reversed, queues-off, queues-wide, candidate, equal-expiry, saturation or rollback' >&2; exit 2 ;;
+  *) echo 'select dispatch-paired, dispatch-shared, dispatch-split, dispatch-wire, joint-pressure, joint-smoke, joint-full, queues, queues-reversed, queues-off, queues-wide, candidate, equal-expiry, saturation or rollback' >&2; exit 2 ;;
 esac
 : "${scratch:?set scratch}" "${lab_host:?set lab_host}" "${certs:?set certs}" "${name:?set name}"
 case "$name" in [!a-z]*|*[!a-z0-9-]*) echo 'invalid run name' >&2; exit 2 ;; esac

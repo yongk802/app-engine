@@ -34,3 +34,17 @@ def test_only_the_target_probe_pauses_and_order_is_real(monkeypatch, tmp_path, w
         control.variant(source, "other")
     with pytest.raises(ValueError):
         control.variant(b"", which)
+
+
+@pytest.mark.parametrize("which", ["before", "after"])
+def test_incomplete_timeouts_cannot_certify_terminal_state_by_themselves(monkeypatch, which):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    import summarize_http3_private_diagnostics as evidence
+
+    root = SCRIPTS.parent / "benchmarks/results/2026-12-27-http3-private-tcp-diagnostics"
+    row = evidence.failure(root/("timeout-" + which))
+    assert row["same_single_pending_poll"] and row["terminal_before_deadline"] == (which == "after")
+    assert 0 <= row["edge_ms"] < 2000
+    assert row["client_failure"] == "poll_deadline"
+    assert row["observer_missing"] == ["app"]
+    assert row["unread_bytes"] == 286 and row["app_cpu_delta_ticks"] == 0

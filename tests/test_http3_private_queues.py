@@ -81,3 +81,30 @@ def test_direct_kernel_diagnostic_is_separate_from_original_trials(live):
     with pytest.raises(SystemExit):
         verify.validate_dedicated_options(Namespace(direct_scan=True, dispatch="private", cancel_repetitions=1), parser)
     verify.validate_dedicated_options(Namespace(direct_scan=True, dispatch="private", cancel_repetitions=0), parser)
+
+
+def test_calibration_requires_real_unread_unsent_and_udp_occupancy(live):
+    from copy import deepcopy
+
+    import summarize_http3_private_diagnostics as diag
+
+    root = Path(__file__).resolve().parents[1] / "benchmarks/results/2026-12-27-http3-private-tcp-diagnostics"
+    calibration = diag.read(root / "direct-smoke/run.json")["direct_scan_calibration"]
+    assert diag.nonempty(calibration)
+    for role, key in (("public_tcp:edge", "receive_queue_bytes"),
+                      ("public_tcp:client", "transmit_unsent_bytes"),
+                      ("public_udp:edge", "receive_allocated_bytes")):
+        empty = deepcopy(calibration)
+        empty[role][0][key] = 0
+        assert not diag.nonempty(empty)
+
+
+def test_early_reader_failure_never_counts_as_a_measurement(live):
+    import summarize_http3_private_diagnostics as diag
+
+    root = Path(__file__).resolve().parents[1] / "benchmarks/results/2026-12-27-http3-private-tcp-diagnostics"
+    row = diag.interrupted(root / "direct-incomplete")
+    assert row["status"] == "incomplete"
+    assert row["phase"]["observer_failure"] == "ValueError" and row["seconds"] < 300
+    assert row["source_unknown"] and row["partial_fences"] == 595
+    assert row["release"]["active_launches"] == 0 and row["release"]["child_exited"]

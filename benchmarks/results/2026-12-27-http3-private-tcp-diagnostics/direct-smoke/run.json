@@ -1,0 +1,429 @@
+{
+  "alternate_lease_release_status": [
+    [
+      204,
+      404
+    ],
+    [
+      204,
+      404
+    ]
+  ],
+  "authentication": {
+    "approval": {
+      "approved_status": 204,
+      "unapproved_status": 409
+    },
+    "authorized_leases": 2,
+    "player_using_owner_lease_status": 404,
+    "shared_execution": true
+  },
+  "capacity_verdicts": {
+    "capacity-h2": "PASS",
+    "capacity-h3": "PASS",
+    "capacity-mixed": "PASS"
+  },
+  "certificate": {
+    "hostname": "yong-pc.tail8899d2.ts.net",
+    "leaf": [
+      "issuer=C=US, O=Let's Encrypt, CN=YE1",
+      "notAfter=Mar 25 17:03:23 2027 GMT",
+      "sha256 Fingerprint=23:00:50:08:0C:BC:80:A6:55:CD:BF:1E:E8:5A:1F:26:8B:1A:FF:02:D5:7C:BB:CC:45:D9:1E:BD:1E:C1:F8:D1"
+    ],
+    "trust": "Debian public CA bundle for launcher setup, Go platform trust for load"
+  },
+  "client_sha256": "e6fcad6d901d848fa561caf2d53ba03e40c4fa4ed711c2821b7203d301d31b9c",
+  "credit_fixture_sha256": {
+    "credited_app.py": "4b62270fbb1d51b13570b0829cc98c327848366e1ce3dd3ad841d349b47452b8",
+    "http3_backpressure.py": "3be4d6a50d139b6ad76054dfc64217d4f55f2a80103828feba18225de71d7166",
+    "http3_private_tcp.py": "31e77213197177ac92c5bce7e83319ee390cfe62a3831f658512d247abb7f401",
+    "joint_probe.py": "25336676229be91fcc62f04e73f04c553dcfcb8831ba4b3d75ca9ebac2242334",
+    "private_tcp.py": "cf6795ca3b3a11ca18ee01cf9d8bba1fe17427178013e8c7966cc158b1e4defd"
+  },
+  "direct_scan_calibration": {
+    "public_tcp:client": [
+      {
+        "backlog_allocated_bytes": 0,
+        "forward_allocated_bytes": 2304,
+        "option_allocated_bytes": 0,
+        "receive_allocated_bytes": 0,
+        "receive_limit_bytes": 131072,
+        "receive_queue_bytes": 0,
+        "socket_drops": 0,
+        "transmit_allocated_bytes": 0,
+        "transmit_limit_bytes": 32768,
+        "transmit_queue_bytes": 12288,
+        "transmit_queued_allocated_bytes": 14080,
+        "transmit_unsent_bytes": 12288
+      }
+    ],
+    "public_tcp:edge": [
+      {
+        "backlog_allocated_bytes": 0,
+        "forward_allocated_bytes": 2304,
+        "option_allocated_bytes": 0,
+        "receive_allocated_bytes": 5888,
+        "receive_limit_bytes": 8192,
+        "receive_queue_bytes": 4096,
+        "socket_drops": 0,
+        "transmit_allocated_bytes": 0,
+        "transmit_limit_bytes": 2626560,
+        "transmit_queue_bytes": 0,
+        "transmit_queued_allocated_bytes": 0,
+        "transmit_unsent_bytes": 0
+      }
+    ],
+    "public_udp:edge": [
+      {
+        "backlog_allocated_bytes": 0,
+        "forward_allocated_bytes": 3200,
+        "option_allocated_bytes": 0,
+        "receive_allocated_bytes": 896,
+        "receive_limit_bytes": 212992,
+        "socket_drops": 0,
+        "transmit_allocated_bytes": 0,
+        "transmit_limit_bytes": 212992,
+        "transmit_queued_allocated_bytes": 0
+      }
+    ]
+  },
+  "dispatch": {
+    "app": [
+      2
+    ],
+    "clock_start": [
+      [
+        1948601250,
+        3268206113947666,
+        1950791875
+      ],
+      [
+        1951066209,
+        3268206117322625,
+        1954167500
+      ],
+      [
+        1954404709,
+        3268206120650958,
+        1957686125
+      ],
+      [
+        1957911625,
+        3268206123782916,
+        1960924500
+      ],
+      [
+        1961211584,
+        3268206126579625,
+        1963113667
+      ],
+      [
+        1963331750,
+        3268206129564666,
+        1966720709
+      ]
+    ],
+    "clock_stop": [
+      [
+        51466719941,
+        3268255736825208,
+        51574096316
+      ],
+      [
+        51574374149,
+        3268255739716875,
+        51576422357
+      ],
+      [
+        51576681524,
+        3268255742982708,
+        51580121399
+      ],
+      [
+        51580359107,
+        3268255745798458,
+        51582272441
+      ],
+      [
+        51582501024,
+        3268255749082083,
+        51585706732
+      ],
+      [
+        51585944816,
+        3268255751781333,
+        51588830774
+      ]
+    ],
+    "edge": [
+      1
+    ],
+    "engine": [
+      3
+    ],
+    "other": [
+      0
+    ],
+    "period_ns": 20000000,
+    "placement": "private",
+    "timing_header": true
+  },
+  "edge_resources": {
+    "connections": {
+      "active": 0,
+      "limit": 32,
+      "peak": 6,
+      "refused": 0
+    },
+    "credits": {
+      "active": 0,
+      "backhaul_cancel": 0,
+      "backhaul_cancelled_uploads": 2,
+      "backhaul_cancelled_uploads_wrapped": 0,
+      "backhaul_eof": 0,
+      "backhaul_no_address": 0,
+      "backhaul_other": 0,
+      "backhaul_reset": 0,
+      "backhaul_timeout": 0,
+      "cancel_callback_releases": 10,
+      "closed": 948,
+      "download_acknowledgements": 6580,
+      "engine_502": 0,
+      "exchange_reservation_bytes": 196608,
+      "invalid": 0,
+      "opened": 948,
+      "peak": 20,
+      "peak_upload_outstanding_bytes": 32768,
+      "private_window_bytes": 32768,
+      "provider_headroom_bytes": 98304,
+      "quantum_bytes": 16384,
+      "upload_acknowledgements": 2035,
+      "upload_waits": 2037
+    },
+    "exchanges": {
+      "active": 0,
+      "limit": 64,
+      "peak": 20,
+      "refused": 0
+    },
+    "max_request_streams_per_connection": 16,
+    "receive_window_per_connection_bytes": 131072,
+    "receive_window_per_stream_bytes": 65536,
+    "response_buffers_allocated": 18,
+    "response_buffers_idle": 18,
+    "response_copy_chunk_bytes": 16384,
+    "upload_chunk_bytes": 16384
+  },
+  "edge_sha256": "99c357f9566f08d525f6fdb99458260a29901a5674d0bcd4b760974d546d0aee",
+  "elapsed": {
+    "capacity-h2": 5.988493585999999,
+    "capacity-h3": 6.019902211,
+    "capacity-mixed": 5.9986656279999995,
+    "pressure-aggregate": 1.6425815010000022,
+    "pressure-duplex": 2.8419623760000015,
+    "pressure-h2": 0.7624162500000011,
+    "pressure-h3": 0.7823368749999986,
+    "sustained": 22.538656968999998
+  },
+  "environment": {
+    "cgroup": {
+      "cpu.max": "max 100000",
+      "memory.max": "max"
+    },
+    "clock_ticks_per_second": 100,
+    "cpu_model": "0x000",
+    "declared_vm": {
+      "LAB_GO_VERSION": "go version go1.27.2 darwin/arm64",
+      "LAB_HOST_HARDWARE": "Apple M4 Max",
+      "LAB_IMAGE": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff",
+      "LAB_REVISION": "4536fe0abced86cc5f177edd1796afa3dee524a3"
+    },
+    "kernel_socket_bounds": {
+      "core/rmem_default": "212992",
+      "core/rmem_max": "4194304",
+      "core/wmem_default": "212992",
+      "core/wmem_max": "4194304",
+      "ipv4/tcp_rmem": "4096\t131072\t33554432",
+      "ipv4/tcp_wmem": "4096\t16384\t4194304"
+    },
+    "logical_cpus_in_affinity": 4,
+    "nginx": "nginx version: nginx/1.26.3",
+    "openssl": "OpenSSL 3.5.10 1 Dec 2026",
+    "platform": "Linux-6.18.60-0-virt-aarch64-with-glibc2.41",
+    "python": "3.15.2"
+  },
+  "fixture_sha256": "c8dc981d148f9bc71cdb4ebf2e893e4761f1b8373cbd83ba2beca72aeb6b0c95",
+  "joint": {
+    "pressure_interval_s": 0.041,
+    "remaining_endpoints": 0,
+    "sustained_interval_s": 0.487,
+    "version": 1
+  },
+  "managed_transport_errors": {
+    "ConnectError": 0,
+    "ConnectTimeout": 0,
+    "PoolTimeout": 0,
+    "ReadError": 0,
+    "RemoteProtocolError": 0,
+    "WriteError": 0,
+    "WriteTimeout": 0,
+    "other": 0,
+    "returned_502": 0
+  },
+  "managed_transport_policy": {
+    "connect_retries": 0,
+    "idle_expiry_s": 4.0
+  },
+  "mcp_gateway_preflight": {
+    "client_provider": "OpenSSL 3.5.10 1 Dec 2026",
+    "expected_role_and_bearer": true,
+    "protocol_versions": {
+      "2025-03-26": "HTTP/1.1",
+      "2025-06-18": "HTTP/1.1",
+      "2025-11-25": "HTTP/1.1"
+    }
+  },
+  "process_counts": {
+    "app": 1,
+    "edge": 1,
+    "engine": 1,
+    "nginx": 2
+  },
+  "processes_remaining_after_stop": 0,
+  "producer_credits": {
+    "active": 0,
+    "closed": 939,
+    "live_bytes": 0,
+    "opened": 939,
+    "peak_active": 19,
+    "peak_bytes": 409760,
+    "peak_owner_bytes": 32768,
+    "peak_waiting": 15,
+    "refused": 0,
+    "retired_bytes": 572725,
+    "returned_bytes": 107806720,
+    "sent_bytes": 108379445,
+    "waiting": 0
+  },
+  "profile": "go-h3-h2-lab",
+  "provider_phase_windows": {
+    "capacity-h2": {
+      "end_ns": 1798404183274156132,
+      "start_ns": 1798404177286034379
+    },
+    "capacity-h3": {
+      "end_ns": 1798404177285352254,
+      "start_ns": 1798404171265884710
+    },
+    "capacity-mixed": {
+      "end_ns": 1798404189272826302,
+      "start_ns": 1798404183274727465
+    },
+    "pressure-aggregate": {
+      "end_ns": 1798404192569645970,
+      "start_ns": 1798404190927315719
+    },
+    "pressure-duplex": {
+      "end_ns": 1798404195411343346,
+      "start_ns": 1798404192569914970
+    },
+    "pressure-h2": {
+      "end_ns": 1798404190144830385,
+      "start_ns": 1798404189382538885
+    },
+    "pressure-h3": {
+      "end_ns": 1798404190927155886,
+      "start_ns": 1798404190144964427
+    },
+    "sustained": {
+      "end_ns": 1798404217948292857,
+      "start_ns": 1798404195411890429
+    }
+  },
+  "release": {
+    "active_launches": 0,
+    "child_exited": true,
+    "elapsed_ms": 501.2483340000031,
+    "lease_after_release_status": [
+      404,
+      404
+    ],
+    "release_status": [
+      204,
+      204
+    ]
+  },
+  "remaining_credit_sockets": 0,
+  "service_exit_codes": {
+    "engine": 0,
+    "nginx": 0
+  },
+  "socket_memory_observer": "ss utility, iproute2-6.15.0",
+  "socket_memory_tcp_unsent": true,
+  "status": "collected",
+  "tcp_nodelay": {
+    "app": {
+      "managed_listener": [
+        1,
+        1
+      ],
+      "managed_server": [
+        45,
+        45
+      ]
+    },
+    "edge": {
+      "browser_client": [
+        973,
+        973
+      ],
+      "probe": [
+        1,
+        1
+      ]
+    },
+    "engine": {
+      "browser_listener": [
+        1,
+        1
+      ],
+      "browser_server": [
+        974,
+        974
+      ],
+      "health_client": [
+        1,
+        1
+      ],
+      "managed_client": [
+        44,
+        44
+      ],
+      "mcp_listener": [
+        1,
+        1
+      ],
+      "mcp_server": [
+        7,
+        7
+      ]
+    }
+  },
+  "workload": {
+    "injected_packet_loss": 0.5,
+    "lanes": {
+      "h2": "player",
+      "h3": "owner"
+    },
+    "measure_s": 20,
+    "sample_s": 0.5,
+    "shorts_per_lane_per_second": 10,
+    "sse_event_bytes": 8192,
+    "sse_events": 24,
+    "sse_interval_ms": 40,
+    "sse_per_lane": 8,
+    "upload_bytes": 1048576,
+    "upload_interval_s": 5,
+    "warmup_s": 2
+  }
+}

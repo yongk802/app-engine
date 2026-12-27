@@ -98,11 +98,16 @@ def descendant(pid, engine):
 
 def finish(args, report):
     report["dispatch"]["clock_stop"] = handshake(Path("/results"), "stop")
-    if args.dispatch in DEDICATED:
-        receipts = [(args.dispatch_root / f"{role}-tcp.json") for role in ("app", "engine", "edge")]
-        report["tcp_nodelay"] = {path.stem.removesuffix("-tcp"): json.loads(path.read_text()) for path in receipts}
     for name in ("dispatch-loop.jsonl", "dispatch-engine.jsonl", "dispatch-edge.jsonl"):
         (args.dispatch_root / name).replace(args.out / name)
+    if args.dispatch in DEDICATED:
+        counts = report["tcp_nodelay"] = {}
+        for role in ("app", "engine", "edge"):
+            path = args.dispatch_root / f"{role}-tcp.json"
+            if path.exists():
+                counts[role] = json.loads(path.read_text())
+        if len(counts) != 3:
+            raise RuntimeError("missing private TCP receipt")
 
 
 def read_pair(path):

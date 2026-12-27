@@ -186,7 +186,8 @@ class UploadReceiver:
 class CreditedApp:
     """ASGI adapter for a single trusted, supervised benchmark application."""
 
-    def __init__(self, app, directory: Path, *, queues=None, joint=False):
+    def __init__(self, app, directory: Path, *, queues=None, joint=False, audit=None):
+        self.audit = audit
         self.joint = joint
         self.monitor = None
         self.app = app
@@ -207,6 +208,8 @@ class CreditedApp:
             # Uvicorn drains request tasks before its lifespan shutdown.
             with (self.directory / "producer.json").open("x") as stream:
                 json.dump(asdict(self.meter), stream)
+            if self.audit is not None:
+                self.audit.write(self.directory.parent / "dispatch" / "app-tcp.json")
             if self.queues is not None:
                 with (self.directory / "queues.json").open("x") as stream:
                     json.dump(self.queues.snapshot(), stream)
@@ -350,24 +353,22 @@ def serve(directory: Path, *, queues=None, joint=False, private=None):
         return {"sent": credit.sent, "outstanding": credit.outstanding, "peak": credit.peak,
                 "waits": credit.waits, "state": receipt.state}
 
+    audit = None
     if private is not None:
-        import atexit
-
         from http3_private_tcp import PrivateListener
         from private_tcp import Audit
 
         if private not in ("private", "private-control") or not joint or queues:
             raise ValueError("unexpected private TCP profile")
         audit = Audit(private == "private")
-        atexit.register(audit.write, directory.parent / "dispatch" / "app-tcp.json")
         bound = audit.listener(PrivateListener, lambda port: "managed")(nodelay=audit.required)
     else:
         bound = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     with bound as listener:
         configure_socket(listener)
         listener.bind(("127.0.0.1", int(os.environ["PORT"])))
-        config = uvicorn.Config(CreditedApp(server.app, directory, queues=queues, joint=joint), http=BoundedHTTP,
-                                loop="asyncio", access_log=False)
+        service = CreditedApp(server.app, directory, queues=queues, joint=joint, audit=audit)
+        config = uvicorn.Config(service, http=BoundedHTTP, loop="asyncio", access_log=False)
         uvicorn.Server(config).run(sockets=[listener])
 
 

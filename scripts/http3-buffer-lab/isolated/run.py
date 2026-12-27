@@ -17,7 +17,7 @@ import dispatch_host
 import queue_build
 
 IMAGE = "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff"
-SOURCES = ("scripts", "app_engine", "engine.py", "app.schema.json", "model-registry.json",
+SOURCES = ("scripts", "app_engine", "knowledge", "engine.py", "app.schema.json", "model-registry.json",
            "pyproject.toml", "launcher.html", "requirements.txt")
 
 

@@ -250,7 +250,7 @@ func newBackendTransports(cfg config, target *url.URL) (backendTransports, error
 				return nil, errors.New("upstream connection capacity reached")
 			}
 			release := func() { <-sockets }
-			conn, err := dialer.DialContext(ctx, "tcp4", target.Host)
+			conn, err := dialBackhaul(ctx, dialer, target.Host)
 			if err != nil {
 				release()
 				return nil, err

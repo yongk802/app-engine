@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptrace"
 	"os"
@@ -36,8 +37,41 @@ func clockNS() int64 {
 
 var edgeBodies *os.File
 
+// A fixed-size count for the startup probe and the request dialer.
+// Read the live TCP socket before either writer starts TLS.
+type socketAudit struct{ total, enabled atomic.Int64 }
+
+var probeTCP, requestTCP socketAudit
+
+func (m *socketAudit) observe(c *net.TCPConn) {
+	m.total.Add(1)
+	raw, err := c.SyscallConn()
+	if err != nil {
+		return
+	}
+	_ = raw.Control(func(fd uintptr) {
+		value, err := unix.GetsockoptInt(int(fd), unix.IPPROTO_TCP, unix.TCP_NODELAY)
+		if err == nil && value != 0 {
+			m.enabled.Add(1)
+		}
+	})
+}
+
+func saveSocketAudit(dir string) {
+	out, err := os.OpenFile(filepath.Join(dir, "edge-tcp.json"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		panic(err)
+	}
+	_, err = fmt.Fprintf(out, `{"probe":[%d,%d],"browser_client":[%d,%d]}`,
+		probeTCP.total.Load(), probeTCP.enabled.Load(), requestTCP.total.Load(), requestTCP.enabled.Load())
+	if closeErr := out.Close(); err != nil || closeErr != nil {
+		panic("could not save the private socket readbacks")
+	}
+}
+
 func closeBodies() {
 	if edgeBodies != nil {
+		saveSocketAudit(filepath.Dir(edgeBodies.Name()))
 		if err := edgeBodies.Close(); err != nil {
 			panic(err)
 		}

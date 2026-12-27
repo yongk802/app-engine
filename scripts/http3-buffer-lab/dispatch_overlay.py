@@ -31,6 +31,8 @@ def client(source):
 
 
 def bridge(source):
+    source = insert_once(source, "return &countedConn{Conn: conn, release: release}, nil",
+                         "requestTCP.observe(conn)\n\t\t\treturn &countedConn{Conn: conn, release: release}, nil")
     source = insert_once(source, "budget := budgetFor(directory)", """budget := budgetFor(directory)
     measuring := labDispatchMode(directory)""")
     source = insert_once(source, "if req.Method == http.MethodConnect", """if measuring { req = traceRequest(req) }
@@ -41,6 +43,9 @@ def bridge(source):
 
 
 def extend(edge, overlay, dest, add):
+    config = edge / "config.go"
+    add(config, insert_once(config.read_text(), "conn := tls.Client(raw, probe)",
+                            "probeTCP.observe(raw)\n\tconn := tls.Client(raw, probe)"), "dispatch_config.go")
     source = Path(overlay[str(edge / "main.go")])
     if source.parent != dest:
         raise ValueError("unexpected edge overlay location")

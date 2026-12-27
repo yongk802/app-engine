@@ -150,12 +150,15 @@ func probeUpstream(ctx context.Context, target *url.URL, client *tls.Config, gen
 		}
 		return cert, nil
 	}
-	dialer := tls.Dialer{Config: probe}
-	conn, err := dialer.DialContext(ctx, "tcp4", target.Host)
+	raw, err := dialBackhaul(ctx, &net.Dialer{}, target.Host)
 	if err != nil {
+		return errors.New("upstream private connection failed")
+	}
+	conn := tls.Client(raw, probe)
+	defer conn.Close()
+	if err := conn.HandshakeContext(ctx); err != nil {
 		return errors.New("upstream mTLS handshake failed")
 	}
-	defer conn.Close()
 	if !requested {
 		return errors.New("upstream did not request a client certificate")
 	}

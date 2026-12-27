@@ -305,7 +305,7 @@ class UploadHold:
             await asyncio.gather(ready, lost, return_exceptions=True)
 
 
-def serve(directory: Path, *, queues=None, joint=False):
+def serve(directory: Path, *, queues=None, joint=False, private=None):
     import socket
 
     import server
@@ -350,7 +350,20 @@ def serve(directory: Path, *, queues=None, joint=False):
         return {"sent": credit.sent, "outstanding": credit.outstanding, "peak": credit.peak,
                 "waits": credit.waits, "state": receipt.state}
 
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+    if private is not None:
+        import atexit
+
+        from http3_private_tcp import PrivateListener
+        from private_tcp import Audit
+
+        if private not in ("private", "private-control") or not joint or queues:
+            raise ValueError("unexpected private TCP profile")
+        audit = Audit(private == "private")
+        atexit.register(audit.write, directory.parent / "dispatch" / "app-tcp.json")
+        bound = audit.listener(PrivateListener, lambda port: "managed")(nodelay=audit.required)
+    else:
+        bound = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    with bound as listener:
         configure_socket(listener)
         listener.bind(("127.0.0.1", int(os.environ["PORT"])))
         config = uvicorn.Config(CreditedApp(server.app, directory, queues=queues, joint=joint), http=BoundedHTTP,
@@ -359,4 +372,5 @@ def serve(directory: Path, *, queues=None, joint=False):
 
 
 if __name__ == "__main__":
-    serve(Path(sys.argv[1]), joint=sys.argv[2:] == ["--joint"])
+    serve(Path(sys.argv[1]), joint=sys.argv[2:3] == ["--joint"],
+          private=sys.argv[3] if len(sys.argv) == 4 else None)

@@ -512,7 +512,7 @@ async def release(auth):
     }
 
 
-def prepare_backpressure(root, *, queues=False, joint=False):
+def prepare_backpressure(root, *, queues=False, joint=False, private=None):
     """Enroll only the disposable fixture, including every approved startup input."""
     credits = root / "credits"
     credits.mkdir(mode=0o700)
@@ -527,6 +527,11 @@ def prepare_backpressure(root, *, queues=False, joint=False):
     if joint:
         (root / "joint").mkdir(mode=0o700)
         helpers += (Path(__file__).with_name("http3-buffer-lab") / "joint_probe.py",)
+    if private is not None:
+        if not joint or queues or private not in ("private", "private-control"):
+            raise ValueError("unexpected private TCP fixture")
+        helpers += (deployment.ROOT / "app_engine" / "http3_private_tcp.py",
+                    Path(__file__).with_name("http3-buffer-lab") / "private_tcp.py")
     manifest = folder / "app.json"
     data = json.loads(manifest.read_text())
     inputs = data["targets"]["web"]["runtime"]["start"]["inputs"]
@@ -540,6 +545,8 @@ def prepare_backpressure(root, *, queues=False, joint=False):
     command = shlex.join([sys.executable, "-B", launcher, str(credits)])
     if joint:
         command += " --joint"
+    if private is not None:
+        command += " " + private
     (folder / "start.sh").write_text(f"#!/bin/sh\nexec {command}\n")
     return {helper.name: digest(helper) for helper in helpers}
 
@@ -547,7 +554,11 @@ def prepare_backpressure(root, *, queues=False, joint=False):
 def prepare_producers(args, report, root):
     if not args.backpressure:
         return
-    report["credit_fixture_sha256"] = prepare_backpressure(root, queues=bool(args.producer_queues), joint=args.joint)
+    profile = getattr(args, "dispatch", None)
+    report["credit_fixture_sha256"] = prepare_backpressure(
+        root, queues=bool(args.producer_queues), joint=args.joint,
+        private=profile if profile in ("private", "private-control") else None,
+    )
     if args.producer_queues:
         report["queue_order"] = args.producer_queues
         if args.wide_receiver:

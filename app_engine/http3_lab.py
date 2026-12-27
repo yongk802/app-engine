@@ -26,6 +26,7 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from starlette.types import ASGIApp
 
 from .http3_lab_settings import COMPATIBILITY, HYBRID_REQUIRED, MCPBackhaul
+from .http3_private_tcp import PrivateListener
 
 _LOOPBACK = "127.0.0.1"
 _CONTROL_MAX = 65_536
@@ -377,8 +378,8 @@ async def _supervise(
                 await _serve_edge({backend, mcp_backend}, *args, mcp_port=mcp_listener.getsockname()[1])
 
 
-def _bind(stack: ExitStack, port: int) -> socket.socket:
-    listener = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
+def _bind(stack: ExitStack, port: int, *, nodelay: bool = True) -> socket.socket:
+    listener = stack.enter_context(PrivateListener(nodelay=nodelay))
     listener.bind((_LOOPBACK, port))
     return listener
 
@@ -410,6 +411,7 @@ def run_lab(
     timeout_graceful_shutdown: int = 3,
     mcp_backhaul: MCPBackhaul | None = None,
     credit_directory: Path | None = None,
+    private_nodelay: bool = True,
 ) -> None:
     """Run the explicitly selected loopback lab from the standalone launcher."""
     from .http3_lab_asgi import authenticated_lab_app, authenticated_mcp_app
@@ -428,8 +430,8 @@ def run_lab(
         credentials = _backhaul_credentials(Path(directory), generation, tls_profile=tls_profile)
     mcp_context = _mcp_backhaul_context(mcp_backhaul, tls_profile) if mcp_backhaul else None
     with ExitStack() as listeners:
-        mcp_listener = _bind(listeners, mcp_backhaul.port) if mcp_backhaul else None
-        listener = _bind(listeners, 0)
+        mcp_listener = _bind(listeners, mcp_backhaul.port, nodelay=private_nodelay) if mcp_backhaul else None
+        listener = _bind(listeners, 0, nodelay=private_nodelay)
         backend_port = listener.getsockname()[1]
         browser_config = _uvicorn_config(
             authenticated_lab_app(app, generation), backend_port, credentials.server_context,

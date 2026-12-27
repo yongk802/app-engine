@@ -131,7 +131,7 @@ def install():
     provider.connection_lost = lost
 
 
-def observed_transport(*, register=atexit.register, equal_expiry=False):
+def observed_transport(*, register=atexit.register, equal_expiry=False, nodelay=False):
     import httpx
 
     from app_engine.http3_backpressure import managed_limits, socket_options
@@ -171,8 +171,13 @@ def observed_transport(*, register=atexit.register, equal_expiry=False):
         print("app-engine private-requests " + json.dumps(counts), file=sys.stderr, flush=True)
 
     register(report)
+    options = socket_options()
+    if nodelay:
+        import socket
+
+        options.append((socket.IPPROTO_TCP, socket.TCP_NODELAY, 1))
     return ObservedTransport(
-        trust_env=False, socket_options=socket_options(), limits=limits, retries=0,
+        trust_env=False, socket_options=options, limits=limits, retries=0,
     )
 
 
@@ -187,10 +192,21 @@ def enable_credit_experiment(directory: Path):
             or not directory.is_dir() or directory.resolve() != directory
             or directory.stat().st_mode & 0o777 != 0o700):
         raise SystemExit("the private credit experiment requires the isolated cooperative lab")
-    http3_lab.run_lab = functools.partial(http3_lab.run_lab, credit_directory=directory)
+    mode = os.environ.get("LAB_SCHEDULE")
+    nodelay = mode == "private"
+    if mode in ("private", "private-control"):
+        from private_tcp import Audit
+
+        audit = Audit(nodelay)
+        audit.watch_clients()
+        http3_lab.PrivateListener = audit.listener(http3_lab.PrivateListener, lambda port: "mcp" if port == MCP else "browser")
+        atexit.register(audit.write, directory.parent / "dispatch" / "engine-tcp.json")
+    # Leave all historical measurement profiles, including the randomized
+    # one-response comparison, on their original listener policy.
+    http3_lab.run_lab = functools.partial(http3_lab.run_lab, credit_directory=directory, private_nodelay=nodelay)
     runtime.DefaultAppGateway = functools.partial(
         runtime.DefaultAppGateway,
-        transport=observed_transport(equal_expiry=os.environ.get("LAB_EQUAL_EXPIRY") == "1"),
+        transport=observed_transport(equal_expiry=os.environ.get("LAB_EQUAL_EXPIRY") == "1", nodelay=nodelay),
     )
 
 

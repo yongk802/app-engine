@@ -1,0 +1,64 @@
+# Client scheduling and transport time in the P04 lab
+
+This continues the [joint memory study](../../transport/http3-joint-memory.md)
+at 1b19654 and its approved follow-up in atrium-yzhv0r.15. Work only in
+the existing networkless deployment image. Preserve the frozen gates,
+the application, the ordinary Go build, the identity policy and the
+authenticated MCP preflight. Do not change the host or other containers.
+
+## Questions
+
+The Go generator has six pending short slots and one upload slot per
+lane. It offers one short every 100 ms and one upload every five seconds.
+Late wake-ups and full slots are separate pre-dispatch outcomes. Rebuild
+the lower bound on occupied slots from all recorded worker lifetimes
+at the actual decision time, including calls started before a window.
+A worker owns its slot longer than the interval recorded in the trace.
+The old telemetry cannot identify which part of an outstanding call
+took time. Retain all 973 measured misses and 486 warm-up misses.
+
+For the new run timestamp due time, wake, start, client send, edge
+entry, fresh backhaul TLS start and finish, ASGI entry, managed HTTPX
+call and return, response start, edge response, client headers and
+completion. Use one Linux monotonic clock. A timing field on synthetic
+short and upload responses carries only numbers. Install the hooks only
+in the private observer build and enrolled lab. Do not change a route,
+the body, the offered mix or admission. Measure the cost of the probe
+with the header disabled. Report overlapping scheduler observations
+separately from the disjoint request phases. A TLS or client span also
+includes scheduling and peer work. Do not label it pure network time.
+
+Collect independent Linux and macOS timer wake-ups, engine loop delay
+and Linux runnable and CPU counters. Calibrate clocks around each trial.
+Report gaps, uncertainty, actual thread placement and failures. An
+engine waiting for CPU, a late event loop and a delayed guest are
+different observations. Never subtract an unrelated CPU counter from
+a request latency or infer the physical host's scheduling decisions
+from an aggregate guest counter.
+
+## Fixed sequence
+
+Check the instrumentation in short trials before measured trials.
+Hold all client slots, rates, request timeouts, private credits, buffers,
+admission, receiver windows, every-200th QUIC datagram loss in both
+directions, and five-second resource cadence fixed. Retain the existing
+joint observer and a five-minute warm-up plus 30 minutes of mixed load.
+Run the same binaries serially in this order.
+
+| Trial | Placement | Response timing |
+| --- | --- | --- |
+| shared-1 | All four virtual CPUs shared | On |
+| split-1 | Engine on CPU 3, load generator, edge and fixture on 0–2 | On |
+| split-2 | Same split | On |
+| shared-2 | Same shared | On |
+| wire | Same shared | Off |
+
+The split is a lab-only scheduling comparison. Preserve four Go execution
+slots in each diagnostic. It cannot reserve a physical core. Report
+timings per lane and operation, high-latency phases, observed misses,
+RSS windows, real impairment, pressure, cleanup, and the off control.
+Do not pool away a failed run or extend the series to select a passing
+result. Keep incomplete diagnostics identifiable. Require a byte-for-byte
+offline replay, independent counts and clean teardown. Removing the
+extra build flag and lab profile restores the previous observer.
+Go remains off by default. No deployment or product acceptance follows.

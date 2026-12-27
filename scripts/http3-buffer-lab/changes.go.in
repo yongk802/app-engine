@@ -1,0 +1,226 @@
+// Installed only by the private, opt-in queue measurement overlay.
+package main
+
+import (
+	"crypto/tls"
+	"encoding/binary"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"sync"
+
+	"github.com/quic-go/quic-go"
+	"golang.org/x/sys/unix"
+)
+
+const (
+	changeTableSize = 12288
+	changeSlots     = 4096
+	changeSlotSize  = 40
+	changeSlotCount = 64
+)
+
+var edgeChanges *changeTable // protected by liveCredits
+
+type changeTable struct {
+	mu   sync.Mutex
+	file *os.File
+	raw  []byte
+}
+
+func openChangeTable(root string) *changeTable {
+	path := filepath.Join(root, "queue-state")
+	file, err := os.OpenFile(path, os.O_RDWR|unix.O_NOFOLLOW, 0)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		panic("cannot open private queue table")
+	}
+	info, err := os.Lstat(root)
+	var stat unix.Stat_t
+	if err != nil || !info.IsDir() || info.Mode().Perm() != 0700 ||
+		unix.Fstat(int(file.Fd()), &stat) != nil || stat.Mode&unix.S_IFMT != unix.S_IFREG ||
+		stat.Mode&0777 != 0600 || int(stat.Uid) != os.Geteuid() || stat.Nlink != 1 || stat.Size != changeTableSize {
+		file.Close()
+		panic("invalid queue file")
+	}
+	raw, err := unix.Mmap(int(file.Fd()), 0, changeTableSize, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_SHARED)
+	if err != nil {
+		file.Close()
+		panic("queue table mapping failed")
+	}
+	state := &changeTable{file: file, raw: raw}
+	if state.get(0) != 0x41455131 {
+		state.close()
+		panic("unexpected queue table")
+	}
+	return state
+}
+
+func (t *changeTable) close() {
+	if unix.Munmap(t.raw) != nil || t.file.Close() != nil {
+		panic("cannot release queue table")
+	}
+}
+
+func (t *changeTable) get(i int) int {
+	return int(binary.LittleEndian.Uint64(t.raw[8*i:]))
+}
+
+func (t *changeTable) put(i, value int) {
+	if value < 0 {
+		panic("negative queue accounting")
+	}
+	binary.LittleEndian.PutUint64(t.raw[8*i:], uint64(value))
+}
+
+func (t *changeTable) flock(how int) {
+	for {
+		err := unix.Flock(int(t.file.Fd()), how)
+		if err == unix.EINTR {
+			continue
+		}
+		if err != nil {
+			panic("queue publication lock failed")
+		}
+		return
+	}
+}
+
+func (t *changeTable) begin() {
+	t.mu.Lock()
+	t.flock(unix.LOCK_EX)
+	if t.get(1)%2 != 0 {
+		panic("partial queue change")
+	}
+	t.put(1, t.get(1)+1)
+}
+
+func (t *changeTable) triple(first, offset int) int {
+	i := 16 + first*7 + offset
+	return t.get(i) + t.get(i+7) + t.get(i+14)
+}
+
+func (t *changeTable) commit() {
+	// Receiver bytes are already charged to upload credit. Each owner
+	// envelope deliberately overcharges possible copies across roles.
+	total := t.triple(0, 0) + t.triple(4, 0) + t.triple(7, 0)
+	stream := t.triple(0, 1) + max(t.triple(4, 1), t.triple(7, 1))
+	t.put(7, max(t.get(7), total))
+	t.put(8, max(t.get(8), stream))
+	t.put(1, t.get(1)+1)
+	t.flock(unix.LOCK_UN)
+	t.mu.Unlock()
+}
+
+func (t *changeTable) update(id, old, size, live, largest int) {
+	i := 16 + 7*id
+	if old < 0 || old > t.get(i) || size < 0 || size > largest || largest > live || t.get(i)-old+size != live {
+		panic("queue turnover mismatch")
+	}
+	t.put(i, live)
+	t.put(i+1, largest)
+	if old == size {
+		return
+	}
+	t.put(i+2, t.get(i+2)+1)
+	if size > old {
+		t.put(i+3, t.get(i+3)+(size-old))
+	} else {
+		t.put(i+4, t.get(i+4)+(old-size))
+	}
+	t.put(i+5, max(t.get(i+5), live))
+	t.put(i+6, max(t.get(i+6), size))
+}
+
+func (t *changeTable) provider(name string, old, size, live, largest int, version uint64) {
+	key, ok := changeNames[name]
+	if !ok || size == old {
+		panic("unknown or empty provider mutation")
+	}
+	t.begin()
+	if uint64(t.get(key[1])+1) != version {
+		panic("lost provider mutation")
+	}
+	t.update(key[0], old, size, live, largest)
+	t.put(key[1], int(version))
+	t.commit()
+}
+
+func (t *changeTable) slot(s *labSlot, active bool, version uint64) {
+	t.begin()
+	if uint64(t.get(2)+1) != version {
+		panic("lost edge mutation")
+	}
+	if s.position == 0 {
+		if !active {
+			panic("missing edge owner")
+		}
+		for i := 0; i < changeSlotCount; i++ {
+			pos := changeSlots + i*changeSlotSize
+			if t.get(pos/8+2) != 0 {
+				continue
+			}
+			if n, err := hex.Decode(t.raw[pos:pos+16], []byte(s.tag)); n != 16 || err != nil {
+				panic("invalid private slot")
+			}
+			s.position = pos
+			t.put(9, t.get(9)+1)
+			break
+		}
+		if s.position == 0 {
+			panic("edge owner cap")
+		}
+	}
+	index := s.position / 8
+	to := s.data
+	if !active {
+		to = [3]int{}
+	}
+	for n := 0; n < 2; n++ {
+		prev := t.get(index + 3 + n)
+		if to[1+n] == prev {
+			continue
+		}
+		t.put(index+3+n, to[1+n])
+		live, largest := 0, 0
+		for i := 0; i < changeSlotCount; i++ {
+			size := t.get((changeSlots+i*changeSlotSize)/8 + 3 + n)
+			live += size
+			largest = max(largest, size)
+		}
+		t.update(n, prev, to[1+n], live, largest)
+	}
+	t.put(index+2, to[0])
+	t.put(2, int(version))
+	if !active {
+		clear(t.raw[s.position : s.position+changeSlotSize])
+		t.put(10, t.get(10)+1)
+		s.position = 0
+	}
+	t.commit()
+}
+
+func startQueueChanges(directory string) func() {
+	if directory == "" {
+		return func() {}
+	}
+	t := openChangeTable(filepath.Dir(directory))
+	if t == nil {
+		return func() {}
+	}
+	tls.AppEngineLabQueueWatch(t.provider)
+	quic.AppEngineLabQueueWatch(t.provider)
+	liveCredits.Lock()
+	edgeChanges = t
+	liveCredits.Unlock()
+	return func() {
+		tls.AppEngineLabQueueWatch(nil)
+		quic.AppEngineLabQueueWatch(nil)
+		liveCredits.Lock()
+		edgeChanges = nil
+		liveCredits.Unlock()
+		t.close()
+	}
+}

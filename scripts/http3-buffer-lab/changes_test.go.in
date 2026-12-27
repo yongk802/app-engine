@@ -1,0 +1,63 @@
+package main
+
+import (
+	"encoding/binary"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestLabQueueChanges(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "queue-state")
+	initial := make([]byte, 12288)
+	binary.LittleEndian.PutUint64(initial, 0x41455131)
+	if err := os.WriteFile(path, initial, 0600); err != nil {
+		t.Fatal(err)
+	}
+	state := openChangeTable(root)
+	defer state.close()
+	state.provider("stream_send_total", 0, 16384, 16384, 16384, 1)
+	x := &labSlot{tag: "10000000000000000000000000000000", data: [3]int{3}}
+	state.slot(x, true, 1)
+	x.data[1] = 32768
+	state.slot(x, true, 2)
+	state.provider("stream_send_total", 16384, 0, 0, 0, 2)
+	state.slot(x, false, 3)
+	var words [32]int
+	for i := range words {
+		words[i] = state.get(i)
+	}
+	if words[1] != 10 || words[2] != 3 || words[5] != 2 || words[7] != 49152 || words[8] != 49152 ||
+		words[9] != 1 || words[10] != 1 || words[16] != 0 || words[18] != 2 || words[19] != 32768 || words[20] != 32768 {
+		t.Fatalf("incorrect changes %v", words[:23])
+	}
+	for _, b := range state.raw[4096:] {
+		if b != 0 {
+			t.Fatal("association retained")
+		}
+	}
+}
+
+func TestLabQueueRejectsInvalidReceipt(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if openChangeTable(root) != nil {
+		t.Fatal("observer enabled implicitly")
+	}
+	path := filepath.Join(root, "queue-state")
+	if err := os.WriteFile(path, make([]byte, 12288), 0600); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if recover() == nil {
+			t.Fatal("accepted uninitialized table")
+		}
+	}()
+	openChangeTable(root)
+}

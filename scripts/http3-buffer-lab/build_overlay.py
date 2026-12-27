@@ -95,7 +95,9 @@ def connection_edits(text):
     ])
 
 
-def create_overlay(destination, *, queues=False, joint=False, dispatch=False):
+def create_overlay(destination, *, queues=False, joint=False, dispatch=False, changes=False):
+    if changes and not dispatch:
+        raise ValueError("change accounting requires the isolated dispatch overlay")
     if dispatch and not joint:
         raise ValueError("dispatch timing requires the joint observer")
     if joint and not queues:
@@ -149,6 +151,10 @@ def create_overlay(destination, *, queues=False, joint=False, dispatch=False):
         import dispatch_overlay
 
         dispatch_overlay.extend(EDGE, overlay, destination, add)
+    if changes:
+        import changes_overlay
+
+        changes_overlay.extend(EDGE, tls, quic, overlay, destination, add)
     path = destination / "overlay.json"
     path.write_text(json.dumps({"Replace": overlay}, indent=2) + "\n")
     print(path)
@@ -160,8 +166,9 @@ if __name__ == "__main__":
     parser.add_argument("--queues", action="store_true", help="observe the additional public send queues")
     parser.add_argument("--joint", action="store_true", help="observe live queues before and after kernel reads")
     parser.add_argument("--dispatch", action="store_true", help="measure the isolated short and upload paths")
+    parser.add_argument("--changes", action="store_true", help="include isolated queue change accounting")
     args = parser.parse_args()
     root = args.destination.resolve()
     root.mkdir(parents=True, exist_ok=True)
     os.environ.update(GOPROXY="off", GOSUMDB="off")
-    create_overlay(root, queues=args.queues, joint=args.joint, dispatch=args.dispatch)
+    create_overlay(root, queues=args.queues, joint=args.joint, dispatch=args.dispatch, changes=args.changes)

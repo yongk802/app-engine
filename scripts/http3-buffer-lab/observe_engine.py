@@ -25,6 +25,7 @@ class Staging:
         self.endpoint = None
         self.directory = None
         self.gauges = {}
+        self.changes = None
         self.next_report = time.monotonic_ns() + REPORT_INTERVAL_NS
 
     def snapshot(self):
@@ -52,6 +53,11 @@ class Staging:
                 gauge["live_bytes"] += change
                 gauge["changes"] += 1
                 self.version += 1
+                if self.changes:
+                    largest = max((row[name] for owner, row in self.live.items()
+                                   if owner is not protocol and name in row), default=0)
+                    self.changes.engine(name, before.get(name, 0), size, gauge["live_bytes"],
+                                        max(largest, size), self.version)
             gauge["window_peak_bytes"] = max(gauge["window_peak_bytes"], gauge["live_bytes"])
             gauge["window_owner_peak_bytes"] = max(gauge["window_owner_peak_bytes"], size)
         if any(values.values()):

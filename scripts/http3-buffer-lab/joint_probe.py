@@ -57,12 +57,42 @@ class Producer:
         self.live = {}
         self.queues = queues
         self.meter = meter
+        self.changes = None
+        if (directory.parent/"queue-state").is_file():
+            from queue_changes import Table
+            self.changes = Table(directory.parent)
         self.endpoint = Responder(directory, "app", self.snapshot)
 
     def attach(self, window, name, upload):
         # Join only inside the trusted collector. Neither the socket basename
         # nor this one-way tag belongs in the persisted measurements.
         self.live[window] = hashlib.sha256(name).hexdigest()[:32], upload
+        if self.changes:
+            self.publish(window, "open")
+            upload.window = window
+            window.observe = self.publish
+
+    def stop(self):
+        self.endpoint.close()
+        if self.changes:
+            self.changes.close()
+
+    def version(self):
+        meter = self.meter
+        version = meter.opened + meter.closed + meter.sent_bytes + meter.returned_bytes
+        return version + meter.upload_transitions + (self.queues.transitions if self.queues else 0)
+
+    def publish(self, window, action="move"):
+        tag, upload = self.live[window]
+        self.changes.app(action, bytes.fromhex(tag), window.outstanding,
+                         len(upload.pending) + upload.previous, self.version())
+
+    def detach(self, window):
+        entry = self.live.pop(window, None)
+        if self.changes and entry:
+            tag, upload = entry
+            window.observe = upload.window = None
+            self.changes.app("close", bytes.fromhex(tag), 0, 0, self.version() + 1)
 
     def snapshot(self):
         workers = [0, 0, 0]
@@ -77,12 +107,7 @@ class Producer:
                     workers[2] += item["vms"]
         slots = {key: [window.outstanding, *extra.get(window, (0, 0)), len(upload.pending) + upload.previous]
                  for window, (key, upload) in self.live.items()}
-        meter = self.meter
-        version = meter.opened + meter.closed + meter.sent_bytes + meter.returned_bytes
-        if self.queues:
-            version += self.queues.transitions
-        version += meter.upload_transitions
-        return {"version": version, "slots": slots, "workers": workers}
+        return {"version": self.version(), "slots": slots, "workers": workers}
 
 
 def receive(result, role, packet, query):

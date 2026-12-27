@@ -70,6 +70,7 @@ class ResponseWindow:
         self.reader = reader
         self.meter = meter
         self.sent = self.returned = self.peak = self.waits = 0
+        self.observe = None
 
     @property
     def outstanding(self) -> int:
@@ -104,6 +105,8 @@ class ResponseWindow:
         if meter:
             meter.live_bytes -= CHUNK
             meter.returned_bytes += CHUNK
+            if self.observe:
+                self.observe(self)
 
     async def reserve(self, size: int) -> None:
         if not 0 <= size <= CHUNK:
@@ -122,6 +125,8 @@ class ResponseWindow:
             meter.live_bytes += size
             meter.peak_bytes = max(meter.peak_bytes, meter.live_bytes)
             meter.peak_owner_bytes = max(meter.peak_owner_bytes, self.outstanding)
+            if size and self.observe:
+                self.observe(self)
 
     async def finish(self) -> None:
         # Keep the acknowledgement side open through the last complete quantum.
@@ -153,6 +158,7 @@ class UploadReceiver:
         self._receive = receive
         self.writer = writer
         self.total = self.previous = 0
+        self.window = None
         self.pending = b""
         self.more = False
 
@@ -162,6 +168,8 @@ class UploadReceiver:
             self.meter.upload_transitions += 1
         self.total += self.previous
         self.previous = 0
+        if self.window is not None and before != self.total:
+            self.window.observe(self.window)
         if self.total // CHUNK > before // CHUNK:
             self.writer.write(ACK.pack(self.total // CHUNK * CHUNK))
             await with_deadline(self.writer.drain())
@@ -180,6 +188,8 @@ class UploadReceiver:
         self.previous = len(body)
         if self.meter:
             self.meter.upload_transitions += 1
+            if self.window is not None:
+                self.window.observe(self.window)
         return {"type": "http.request", "body": body, "more_body": bool(self.pending) or self.more}
 
 
@@ -204,7 +214,7 @@ class CreditedApp:
                 await self.app(scope, receive, send)
             finally:
                 if self.monitor:
-                    self.monitor.endpoint.close()
+                    self.monitor.stop()
             # Uvicorn drains request tasks before its lifespan shutdown.
             with (self.directory / "producer.json").open("x") as stream:
                 json.dump(asdict(self.meter), stream)
@@ -243,7 +253,7 @@ class CreditedApp:
             await self.exchange(scope, upload, send, window)
         finally:
             if self.monitor:
-                self.monitor.live.pop(window, None)
+                self.monitor.detach(window)
             window.close()
             writer.close()
 

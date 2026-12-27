@@ -19,6 +19,11 @@ migration is involved.
 [Comparison and checks](../../benchmarks/results/2026-12-26-http3-producer-queues.json) ·
 [All raw trials](../../benchmarks/results/2026-12-26-http3-producer-queues/)
 
+The [simultaneous buffer and memory study](http3-joint-memory.md)
+follows the same queues through individual socket scans and compares
+three sustained RSS runs. It preserves the missed offers separately
+from the memory results.
+
 ## What the comparison isolates
 
 The two arms call the same fixed generator. It allocates 3 MiB at once

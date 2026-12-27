@@ -324,10 +324,11 @@ def long_trial(path, report, summary):
     return checks
 
 
-def joint_trial(path, run, report, overhead):
+def joint_trial(path, run, report, overhead, *, repetitions=0):
     phases, ledgers = analyze_joints(path, run, overhead)
     report.update(joint=phases, private_response=ledgers)
     expected = baseline.PRESSURE | {"pressure-duplex"}
+    expected |= {f"repeat-{i:02}-h{p}" for i in range(1, repetitions + 1) for p in (2, 3)}
     if path.name == "pressure":
         expected |= {"pressure-inline", "pressure-pipe"}
     checks = {

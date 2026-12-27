@@ -152,9 +152,23 @@ def conditional(events, start, readings, threshold):
     return {k: {lane: stats(samples) for lane, samples in lanes.items()} for k, lanes in groups.items()}
 
 
+def relative_host(rows, convert):
+    """Validate all raw samples, then align only ticks after guest boot."""
+    last = -1
+    aligned = []
+    for stamp, late in rows:
+        require(stamp > last and late >= 0, "invalid host timer record")
+        last = stamp
+        current = convert(stamp)
+        if current >= 0:
+            aligned.append((current, late))
+    require(aligned, "no host observations during guest lifetime")
+    return aligned
+
+
 def summarize(events, clocks, vm, loop, host, epoch, start, end):
     convert, sync = calibration(clocks["clock_start"], clocks["clock_stop"])
-    readings = {"guest": vm, "loop": loop, "host": [(convert(t), late) for t, late in host]}
+    readings = {"guest": vm, "loop": loop, "host": relative_host(host, convert)}
     left, right, duration = epoch + start * NS, epoch + end * NS, end-start
     require(convert(sync["start"]["host_ns"]) < left < right < convert(sync["end"]["host_ns"]),
             "trial outside clock calibration")

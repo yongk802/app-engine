@@ -1,0 +1,1 @@
+{"status": 1, "frames": [["verify_http3_resource_policy.py", "923"], ["verify_http3_resource_policy.py", "894"], ["dispatch_vm.py", "103"]], "exceptions": ["FileNotFoundError"]}

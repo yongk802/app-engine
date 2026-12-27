@@ -1,4 +1,5 @@
 """Analyze byte counters that bracket a Linux socket scan in the managed lab."""
+import re
 from itertools import pairwise
 from statistics import median
 
@@ -194,7 +195,9 @@ def useful(row, phase):
     if not private_backlog(row):
         return False
     state = row["first"]
-    if phase == "sustained" or phase in ("pressure-h2", "pressure-h3"):
+    if phase in ("sustained", "pressure-h2", "pressure-h3") or re.fullmatch(
+        r"repeat-(0[1-9]|[1-5][0-9]|6[0-4])-h[23]", phase
+    ):
         return True
     if not mixed(row):
         return False

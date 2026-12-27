@@ -259,3 +259,77 @@ def test_producer_terminal_does_not_depend_on_confirming_poll_or_store_arbitrary
     path = tmp_path / "app-cancel.json"
     audit.terminals(path)
     assert json.loads(path.read_text()) == [[2, 0, 321, 1, True], [3, 32, 321, 1, True]]
+
+
+def test_preboot_host_samples_preserve_calibration_and_order():
+    schedule = importlib.import_module("http3_dispatch_scheduling")
+
+    def convert(point):
+        return point - 103
+
+    rows = [[95, 3], [101, 2], [103, 5], [111, 4]]
+    assert schedule.relative_host(rows, convert) == [(0, 5), (8, 4)]
+    for malformed in ([[98, 1], *rows], [[94, -1], *rows], [*rows, [111, 9]]):
+        with pytest.raises(ValueError):
+            schedule.relative_host(malformed, convert)
+
+
+def test_socket_receipt_requires_both_private_directions_and_separate_gateway():
+    import copy
+
+    check = importlib.import_module("http3_private_backhaul")
+    meter = {
+        "app": {"managed_listener": [1, 1], "managed_server": [10, 10]},
+        "edge": {"probe": [1, 1], "browser_client": [82, 82]},
+        "engine": {"managed_client": [9, 9], "health_client": [1, 1],
+                   "browser_listener": [1, 1], "browser_server": [83, 83],
+                   "mcp_listener": [1, 1], "mcp_server": [7, 7]},
+    }
+    assert check.socket_policy(meter, enabled=True)
+    assert not check.socket_policy(meter, enabled=False)
+    for role, counts in meter.items():
+        for name in counts:
+            private = copy.deepcopy(meter)
+            private[role][name][1] -= 1
+            assert not check.socket_policy(private, enabled=True)
+            private[role].pop(name)
+            assert not check.socket_policy(private, enabled=True)
+    meter["engine"]["browser_server"] = [82, 82]
+    assert not check.socket_policy(meter, enabled=True)
+
+
+def test_real_cancellation_replay_rejects_independent_or_unmatched_evidence():
+    import gzip
+    import json
+
+    check = importlib.import_module("http3_private_backhaul")
+    folder = ROOT / "benchmarks/results/2026-12-27-http3-private-tcp/cancel-on"
+    releases = json.loads((folder/"edge-cancel.json").read_text())
+    events = json.loads((folder/"app-cancel.json").read_text())
+    with gzip.open(folder / "pressure-h2.jsonl.gz") as stream:
+        row = json.loads(stream.readline())
+    result = check.cancellation(row, releases[0], events[0])
+    assert result["confirmed"] == result["producer"] + result["poll"]
+    for bad in ([*events[0][:-1], False], events[1]):
+        with pytest.raises(ValueError):
+            check.cancellation(row, releases[0], bad)
+    for change in ({"client_cancel_ns": 1}, {"poll_finished_ns": 5}, {"cancel_stage": "poll_deadline"},
+                   {"verified_upload_bytes": 1}, {"probe": "resource-pressure-h2-3"}):
+        with pytest.raises(ValueError):
+            check.cancellation({**row, **change}, releases[0], events[0])
+    with pytest.raises(ValueError):
+        check.cancellation(row, releases[1], events[0])
+    with pytest.raises(ValueError):
+        check.serial(folder, 31)
+
+
+def test_cancel_receipts_are_diagnostics_with_verified_mcp_workload_and_loss():
+    summary = importlib.import_module("summarize_http3_private_tcp")
+    root = ROOT / "benchmarks/results/2026-12-27-http3-private-tcp"
+    for name in ("cancel-on", "cancel-control"):
+        record = summary.trial(root/name)
+        assert record["role"] == "repetitions" and record["failed_checks"] == []
+        assert record["serial"]["both"]["count"] == 66
+        assert record["checks"]["socket_policy"] and record["checks"]["repeated_loss"]
+        assert record["checks"]["placement"] and record["checks"]["joint_queue_checks"]
+        assert record["outcomes"]["all_unexpected"] == 0

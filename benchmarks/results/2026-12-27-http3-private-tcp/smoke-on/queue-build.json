@@ -1,0 +1,22 @@
+{
+  "edge": {
+    "CGO_ENABLED": "0",
+    "GOARCH": "arm64",
+    "GOOS": "linux",
+    "sha256": "d614bf99b1dad74a10f4f9c94bea081ad052822a110e8cd67ef9c0cfcf029b38",
+    "vcs": "git",
+    "vcs.modified": "false",
+    "vcs.revision": "9c74fabdadd3112fdc2bede4d25f19fddb6b1453",
+    "version": "go1.27.2"
+  },
+  "resource-client": {
+    "CGO_ENABLED": "0",
+    "GOARCH": "arm64",
+    "GOOS": "linux",
+    "sha256": "fa77f626bfe5b993fc9192ec40e50c0fa2cb3dad784f2e1cbedcf9b72b6975d1",
+    "vcs": "git",
+    "vcs.modified": "false",
+    "vcs.revision": "9c74fabdadd3112fdc2bede4d25f19fddb6b1453",
+    "version": "go1.27.2"
+  }
+}

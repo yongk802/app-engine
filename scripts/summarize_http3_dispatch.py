@@ -64,9 +64,9 @@ def counts_ok(groups, seconds):
                 for clock in ("outcomes_by_start", "outcomes_by_due")))
 
 
-def diagnostic(path, run, report, events):
+def diagnostic(path, run, report, events, *, profile=None):
     settings = run["dispatch"]
-    placed = path.name.split("-")[0]
+    placed = profile or path.name.split("-")[0]
     probes = placed != "wire"
     start = run["workload"]["warmup_s"]
     seconds = run["workload"]["measure_s"]
@@ -84,6 +84,8 @@ def diagnostic(path, run, report, events):
     report.update(analysis=analysis, timing_context=sched, settings=settings)
     audit = sched["placement"]
     expected = ([3], [0, 1, 2]) if placed == "split" else ([0, 1, 2, 3], [0, 1, 2, 3])
+    if placed in ("private", "private-control"):
+        expected = ([3], [0])
     return {
         "profile": settings["placement"] == placed and settings["timing_header"] is probes
         and settings["period_ns"] == scheduling.PERIOD and (settings["engine"], settings["other"]) == expected,

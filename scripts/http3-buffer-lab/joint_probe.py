@@ -5,6 +5,7 @@ import json
 import os
 import socket
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 SOURCES = ("app", "edge", "engine")
@@ -164,9 +165,13 @@ STACK_FIELDS = {
 
 def network_counters(directory=Path("/proc/net")):
     """Network-namespace totals. These do not identify individual connections."""
+    return parse_counters((directory / name).read_text() for name in ("netstat", "snmp"))
+
+
+def parse_counters(contents):
     result = {}
-    for name in ("netstat", "snmp"):
-        lines = (directory / name).read_text().splitlines()
+    for data in contents:
+        lines = data.splitlines()
         for keys, values in zip(lines[::2], lines[1::2], strict=True):
             protocol, *fields = keys.split()
             if protocol not in STACK_FIELDS:
@@ -193,6 +198,7 @@ class Reader:
         private(directory)
         self.seq = 0
         self.direct_scan = None
+        self.survey = None
         self.changes = None
         self.directory = directory
         self.origin = directory / "read"
@@ -262,7 +268,11 @@ def resident(pids):
 
 async def observe(reader, hops, waiter, started, mode, out):
     interval = 0.487 if mode == "sustained" else 0.041
-    with (out / (mode + "-joint.jsonl")).open("x", buffering=1) as stream:
+    extra = nullcontext()
+    if mode == "sustained" and getattr(reader, "survey", None) is not None:
+        import queue_survey
+        extra = queue_survey.observe(reader.directory.parent, out, hops, started, reader.survey)
+    with extra, (out / (mode + "-joint.jsonl")).open("x", buffering=1) as stream:
         while True:
             row = await asyncio.to_thread(reader.scan, hops, started)
             stream.write(json.dumps(row, separators=(",", ":")) + "\n")

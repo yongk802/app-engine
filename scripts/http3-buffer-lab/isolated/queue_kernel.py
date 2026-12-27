@@ -93,10 +93,13 @@ def status(series, delivered):
     return "ok"
 
 
-def calibrate():
+def calibrate(survey=None):
     evidence = {}
 
     def check(tx, rx, full):
+        if survey is not None:
+            import queue_survey
+            survey["calibration"] = queue_survey.calibration(rx, full)
         with netlink() as reader:
             for index, (role, sock) in enumerate((("edge", rx), ("client", tx)), start=1):
                 row, = full["public_tcp:"+role]

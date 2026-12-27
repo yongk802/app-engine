@@ -39,7 +39,8 @@ def run():
             heartbeat.terminate()
             heartbeat.wait(timeout=3)
             for record in out.iterdir():
-                if record.suffix in (".json", ".jsonl") and record.is_file() and not record.is_symlink():
+                valid = record.suffix in (".json", ".jsonl") or record.name == "queue-survey.jsonl.gz"
+                if valid and record.is_file() and not record.is_symlink():
                     shutil.copyfile(record, results / record.name)
     # A failed trial must be distinguishable from normal VM shutdown.
     receipt = {"status": status}

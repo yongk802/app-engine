@@ -74,9 +74,10 @@ def account(path, run):
     return receipt, checks
 
 
-def replay(path, *, changed, full, revision=REVISION):
+def replay(path, *, changed, full, revision=REVISION, survey=False):
     run = prior.read(path/"run.json")
-    require(("queue_changes" in run) == changed and "direct_scan_calibration" not in run,
+    require(("queue_changes" in run) == changed and ("queue_survey" in run) == survey
+            and "direct_scan_calibration" not in run,
             "wrong measurement profile")
     result = prior.replay(path, enabled=True, count=0, full=full, revision=revision)
     checks = result["checks"]

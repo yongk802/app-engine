@@ -655,7 +655,9 @@ def joint_setup(args, stack, root, report):
             sys.path.insert(0, str(Path(joint_probe.__file__).parent / "isolated"))
             import queue_kernel
 
-            report["queue_changes"]["calibration"] = queue_kernel.calibrate()
+            if args.queue_survey:
+                args.joint_reader.survey = report["queue_survey"] = {}
+            report["queue_changes"]["calibration"] = queue_kernel.calibrate(args.joint_reader.survey)
             args.joint_reader.changes = args.change_table
         if args.direct_scan:
             sys.path.insert(0, str(Path(joint_probe.__file__).parent / "isolated"))
@@ -842,6 +844,8 @@ def validate_joint_options(args, parser):
 
 
 def validate_dedicated_options(args, parser):
+    if getattr(args, "queue_survey", False) and not args.queue_changes:
+        parser.error("the independent survey requires the private queue observer")
     if getattr(args, "queue_changes", False) and (
         args.dispatch != "private" or args.direct_scan or args.cancel_repetitions or args.loss_every != 200
         or not (args.joint and args.backpressure and args.live_buffers and args.tcp_unsent)
@@ -881,6 +885,7 @@ def lab_options():
     parser.add_argument("--wide-receiver", action="store_true", help="1 MiB peer windows in the two eager arms only")
     parser.add_argument("--dispatch", choices=("shared", "split", "wire", "paired", "private", "private-control"),
                         help="use the scheduling observer")
+    parser.add_argument("--queue-survey", action="store_true", help="additional full kernel diagnostic")
     parser.add_argument("--queue-changes", action="store_true", help="record live private guest queue transitions")
     parser.add_argument("--direct-scan", action="store_true", help="diagnose joint kernel scan time in a dedicated guest")
     parser.add_argument("--cancel-repetitions", type=int, default=0,

@@ -48,7 +48,11 @@ def files(path, original):
     hashes = dict(original)
     for key in RAW:
         hashes[key] = joint.digest(path/key)
-    extra = ("queue-kernel",) if "queue_changes" in read(path/"run.json") else ()
+    run = read(path/"run.json")
+    extra = ("queue-kernel",) if "queue_changes" in run else ()
+    if "queue_survey" in run:
+        require(bool(extra), "unregistered kernel survey")
+        extra += ("queue-survey",)
     return dispatch.raw_hashes(path, {"raw_file_sha256": hashes}, (*dispatch.PULSES, *dispatch.BODIES, *extra))
 
 

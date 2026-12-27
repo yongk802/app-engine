@@ -98,3 +98,20 @@ def serial(path, repetitions):
         traces[lane].append(item)
         sequence.append(item)
     return {"both": totals(sequence), **{k: totals(v) for k, v in traces.items()}}
+
+
+def backlog_counts(rows):
+    """Separate moving interval evidence from stable eligible observations."""
+    from http3_joint_accounting import PRIVATE
+
+    by_bin = {"moving": [0]*6, "stable": [0]*6}
+    by_hop = {"moving_by_hop": Counter(), "stable_by_hop": Counter()}
+    for row in rows:
+        index = int(row["elapsed_s"]//300)-1
+        if 0 <= index < 6:
+            busy = [k for k, group in row["kernel"].items() if k in PRIVATE and (group[1] or group[3])]
+            if busy:
+                key = "stable" if row["stable"] else "moving"
+                by_bin[key][index] += 1
+                by_hop[key+"_by_hop"].update(busy)
+    return {**by_bin, **by_hop}

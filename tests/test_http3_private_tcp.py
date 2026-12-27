@@ -333,3 +333,28 @@ def test_cancel_receipts_are_diagnostics_with_verified_mcp_workload_and_loss():
         assert record["checks"]["socket_policy"] and record["checks"]["repeated_loss"]
         assert record["checks"]["placement"] and record["checks"]["joint_queue_checks"]
         assert record["outcomes"]["all_unexpected"] == 0
+
+
+def test_moving_bytes_and_data_waiting_for_ack_cannot_fill_stable_bins():
+    helper = importlib.import_module("http3_private_backhaul")
+
+    def sample(stamp, unread, unsent, *, moving=False):
+        return {"elapsed_s": stamp, "stable": not moving, "kernel": {
+            "browser_backhaul:engine": [1, unread, 2400, unsent, 120, 8192, 0, 0, 0],
+            "public_tcp:edge": [1, 100, 0, 0, 0, 0, 0, 0, 0],
+        }}
+
+    rows = [sample(299.9, 100, 0), sample(300, 0, 0), sample(420, 0, 1, moving=True),
+            sample(600, 20, 0), sample(2099, 0, 50), sample(2100, 20, 0)]
+    observed = helper.backlog_counts(rows)
+    assert observed["moving"] == [1, 0, 0, 0, 0, 0]
+    assert observed["stable"] == [0, 1, 0, 0, 0, 1]
+    assert observed["moving_by_hop"] == {"browser_backhaul:engine": 1}
+
+
+def test_negative_controls_cannot_be_silently_counted_as_matches():
+    summary = importlib.import_module("summarize_http3_private_tcp")
+    assert summary.LONG == ("control-1", "on-1", "on-2", "control-2")
+    for name in ("timeout-before", "timeout-after", "direct-sustained", "other"):
+        with pytest.raises(ValueError):
+            summary.trial(Path(name))

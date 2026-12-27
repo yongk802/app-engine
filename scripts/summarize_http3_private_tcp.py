@@ -64,13 +64,13 @@ def validate_repetitions(path, run, count):
     return True
 
 
-def phases(path, report, run, summary, *, enabled, count):
+def phases(path, report, run, summary, *, enabled, count, full, revision):
     mode = "private" if enabled else "private-control"
     isolation = report["isolation"]
-    seconds = (2, 20, 0.5) if count else (300, 1800, 5)
+    seconds = (300, 1800, 5) if full else (2, 20, 0.5)
     checks = {
         **summary["checks"], "clean_build": eager.build_ok(run, report["build"]),
-        "revision": run["environment"]["declared_vm"]["LAB_REVISION"] == REVISION,
+        "revision": run["environment"]["declared_vm"]["LAB_REVISION"] == revision,
         "duration": tuple(run["workload"][key] for key in ("warmup_s", "measure_s", "sample_s")) == seconds,
         "private_guest": (read(path/"guest.json") == {"status": 0} and run["status"] == "collected"
                           and isolation["profile"] == mode and all(isolation[k] == v for k, v in PINNED.items())
@@ -81,8 +81,9 @@ def phases(path, report, run, summary, *, enabled, count):
         "serial_cancel": report["serial"]["both"]["count"] == 2 * (count + 1),
     }
     checks.update(joint.joint_trial(path, run, report, 0, repetitions=count))
-    if not count:
+    if full:
         checks.update(dispatch.long_checks(path, report, summary))
+        report["private_backlog_scans"] = tcp.backlog_counts(buffers.load_prefixed(path, "sustained-joint"))
     events = buffers.load_prefixed(path, "sustained")
     checks.update(dispatch.diagnostic(path, run, report, events, profile=mode))
     audits = [row[6] for row in buffers.load_prefixed(path, "dispatch-vm") if len(row) == 7]
@@ -93,9 +94,14 @@ def phases(path, report, run, summary, *, enabled, count):
 
 def trial(path):
     require(path.name in SERIES, "unknown comparison")
+    result = replay(path, enabled=path.name in ("cancel-on", "on-1", "on-2"),
+                    count=32 if path.name in REPEATS else 0, full=path.name in LONG, revision=REVISION)
+    require(not result.get("direct_scan_calibration"), "kernel timing diagnostics are separate")
+    return result
+
+
+def replay(path, *, enabled, count, full, revision):
     run = read(path/"run.json")
-    count = 32 if path.name in REPEATS else 0
-    enabled = path.name in ("cancel-on", "on-1", "on-2")
     summary = baseline.observed(path)
     report = {k: summary[k] for k in (
         "workload", "environment", "outcomes", "edge_resources", "reservation", "loss", "server_coverage",
@@ -103,12 +109,14 @@ def trial(path):
         "managed_transport_errors", "managed_transport_policy", "producer_credits", "fixture_sha256", "credit_fixture_sha256",
     )}
     report.update(
-        role="repetitions" if count else "sustained", isolation=read(path/"isolation.json"),
+        role="sustained" if full else "repetitions" if count else "smoke", isolation=read(path/"isolation.json"),
         build=read(path/"queue-build.json"), certificate=run["certificate"], gateway=run["mcp_gateway_preflight"],
         tcp_nodelay=run["tcp_nodelay"], serial=tcp.serial(path, count), interval=run["provider_phase_windows"]["sustained"],
         raw_file_sha256=files(path, summary["raw_file_sha256"]),
     )
-    checks = phases(path, report, run, summary, enabled=enabled, count=count)
+    if "direct_scan_calibration" in run:
+        report["direct_scan_calibration"] = run["direct_scan_calibration"]
+    checks = phases(path, report, run, summary, enabled=enabled, count=count, full=full, revision=revision)
     report["checks"] = checks
     report["failed_checks"] = sorted(k for k, v in checks.items() if not v)
     # Each repetition retained its own trace. Keep the combined report small.

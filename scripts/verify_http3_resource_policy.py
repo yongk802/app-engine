@@ -330,6 +330,31 @@ def save_provider_rows(lines, destination):
         raise ValueError(f"{invalid} malformed provider records, remaining observations saved")
 
 
+async def resource_row(args, elapsed, mode, pids, hops, observer):
+    queues = tcp_queues()
+    sample = {
+        role: [process_sample(pid, queues) for pid in ids]
+        for role, ids in pids.items()
+    }
+    row = {"elapsed_s": elapsed, "roles": sample}
+    if observer is not None:
+        import joint_probe
+
+        if observer.done():
+            observer.result()
+        if mode == "sustained":
+            row["resident"] = joint_probe.resident(pids)
+    if hops is not None:
+        row["sample_time_ns"] = time.time_ns()
+        row["socket_memory"] = await asyncio.to_thread(
+            http3_socket_memory.snapshot,
+            hops,
+            incumbent=args.incumbent,
+            tcp_unsent=args.tcp_unsent,
+        )
+    return row
+
+
 async def load(args, auth, pids, *, mode, hops=None):
     flags = ("-incumbent",) if args.incumbent else ()
     if args.loss_every and mode in ("sustained", "pressure-h3", "pressure-aggregate", "pressure-duplex",
@@ -339,6 +364,7 @@ async def load(args, auth, pids, *, mode, hops=None):
     started = time.monotonic()
     if args.live_buffers:
         args.phases[mode] = {"start_ns": time.time_ns()}
+    observer = None
     with (
         (args.out / f"{mode}.jsonl").open("w") as events,
         (args.out / f"{mode}-resources.jsonl").open("w", buffering=1) as samples,
@@ -364,22 +390,13 @@ async def load(args, auth, pids, *, mode, hops=None):
             process.stdin.close()
             next_progress = 60
             waiter = asyncio.create_task(process.wait())
+            if args.joint and hops is not None:
+                import joint_probe
+
+                observer = asyncio.create_task(joint_probe.observe(args.joint_reader, hops, waiter, started, mode, args.out))
             while True:
                 elapsed = time.monotonic() - started
-                queues = tcp_queues()
-                sample = {
-                    role: [process_sample(pid, queues) for pid in ids]
-                    for role, ids in pids.items()
-                }
-                row = {"elapsed_s": elapsed, "roles": sample}
-                if hops is not None:
-                    row["sample_time_ns"] = time.time_ns()
-                    row["socket_memory"] = await asyncio.to_thread(
-                        http3_socket_memory.snapshot,
-                        hops,
-                        incumbent=args.incumbent,
-                        tcp_unsent=args.tcp_unsent,
-                    )
+                row = await resource_row(args, elapsed, mode, pids, hops, observer)
                 samples.write(json.dumps(row) + "\n")
                 if process.returncode is not None:
                     break
@@ -411,6 +428,8 @@ async def load(args, auth, pids, *, mode, hops=None):
                 args.phases[mode]["end_ns"] = time.time_ns()
                 diagnostics.seek(0)
                 save_provider_rows(diagnostics, args.out / f"{mode}-provider.jsonl")
+            if observer is not None:
+                await observer
     return time.monotonic() - started
 
 
@@ -486,7 +505,7 @@ async def release(auth):
     }
 
 
-def prepare_backpressure(root, *, queues=False):
+def prepare_backpressure(root, *, queues=False, joint=False):
     """Enroll only the disposable fixture, including every approved startup input."""
     credits = root / "credits"
     credits.mkdir(mode=0o700)
@@ -498,6 +517,9 @@ def prepare_backpressure(root, *, queues=False):
     if queues:
         lab = Path(__file__).with_name("http3-buffer-lab")
         helpers += (lab / "eager_worker.py", lab / "producer_queues.py")
+    if joint:
+        (root / "joint").mkdir(mode=0o700)
+        helpers += (Path(__file__).with_name("http3-buffer-lab") / "joint_probe.py",)
     manifest = folder / "app.json"
     data = json.loads(manifest.read_text())
     inputs = data["targets"]["web"]["runtime"]["start"]["inputs"]
@@ -509,6 +531,8 @@ def prepare_backpressure(root, *, queues=False):
     # for imported helpers into the fingerprinted, owner-approved source.
     launcher = "producer_queues.py" if queues else "credited_app.py"
     command = shlex.join([sys.executable, "-B", launcher, str(credits)])
+    if joint:
+        command += " --joint"
     (folder / "start.sh").write_text(f"#!/bin/sh\nexec {command}\n")
     return {helper.name: digest(helper) for helper in helpers}
 
@@ -516,7 +540,7 @@ def prepare_backpressure(root, *, queues=False):
 def prepare_producers(args, report, root):
     if not args.backpressure:
         return
-    report["credit_fixture_sha256"] = prepare_backpressure(root, queues=bool(args.producer_queues))
+    report["credit_fixture_sha256"] = prepare_backpressure(root, queues=bool(args.producer_queues), joint=args.joint)
     if args.producer_queues:
         report["queue_order"] = args.producer_queues
         if args.wide_receiver:
@@ -550,6 +574,15 @@ def collect_credit_receipt(root, report):
     report["remaining_credit_sockets"] = sum(path not in artifacts for path in credits.iterdir())
     if not report.get("edge_resources", {}).get("credits"):
         raise RuntimeError("missing cooperative edge receipt")
+
+
+def joint_setup(args, stack, root):
+    if args.joint:
+        sys.path.insert(0, str(Path(__file__).with_name("http3-buffer-lab")))
+        import joint_probe
+
+        args.joint_reader = joint_probe.Reader(root / "joint")
+        stack.callback(args.joint_reader.close)
 
 
 async def evaluate(args, report, root):
@@ -598,6 +631,9 @@ async def evaluate(args, report, root):
         env["LAB_ASYNCIO_TELEMETRY"] = str(root / "asyncio-provider.log")
     if args.equal_expiry_control:
         env["LAB_EQUAL_EXPIRY"] = "1"
+    if args.joint:
+        env["LAB_JOINT"] = "1"
+        report["joint"] = {"version": 1, "sustained_interval_s": 0.487, "pressure_interval_s": 0.041}
     if args.backpressure:
         env["LAB_PRIVATE_CREDITS"] = str(root / "credits")
     nginx_config, _ = deployment.write_nginx(
@@ -679,6 +715,7 @@ async def evaluate(args, report, root):
             elif args.incumbent or (
                 await verify_capacity(args, auth, pids, report) and not args.capacity_only
             ):
+                joint_setup(args, stack, root)
                 await pressure_and_sustained(args, auth, pids, report, hops)
         finally:
             report["release"] = await release(auth)
@@ -694,6 +731,8 @@ async def evaluate(args, report, root):
         report["edge_resources"] = resource_rows[0]
     if args.backpressure:
         collect_credit_receipt(root, report)
+    if args.joint:
+        report["joint"]["remaining_endpoints"] = len(list((root / "joint").iterdir()))
     report["processes_remaining_after_stop"] = await asyncio.to_thread(
         processes_remaining, owned
     )
@@ -701,6 +740,15 @@ async def evaluate(args, report, root):
         "engine": engine.returncode,
         "nginx": nginx.returncode,
     }
+
+
+def validate_joint_options(args, parser):
+    if args.joint and (not args.backpressure or args.loss_every != 200 or args.equal_expiry_control):
+        parser.error("--joint requires --backpressure at --loss-every 200 with early idle expiry")
+    if args.wide_receiver and not args.producer_queues:
+        parser.error("--wide-receiver requires --producer-queues")
+    if args.producer_queues and (not args.backpressure or args.loss_every != 200 or args.equal_expiry_control):
+        parser.error("--producer-queues requires --backpressure at --loss-every 200 with early idle expiry")
 
 
 def lab_options():
@@ -726,6 +774,7 @@ def lab_options():
     parser.add_argument("--producer-queues", choices=("inline-first", "pipe-first"),
                         help="pair the eager producer with the process-limited pipe under signed lab traffic")
     parser.add_argument("--wide-receiver", action="store_true", help="1 MiB peer windows in the two eager arms only")
+    parser.add_argument("--joint", action="store_true", help="bracket socket reads with private live byte counts")
     parser.add_argument("--live-buffers", action="store_true", help="use the pinned provider-observer Go binaries")
     parser.add_argument("--tcp-unsent", action="store_true", help="record not-yet-sent TCP bytes")
     parser.add_argument("--loss-every", type=int, default=0, help="drop every Nth QUIC datagram per direction")
@@ -735,10 +784,7 @@ def lab_options():
     path.add_argument("--execution-capacity-only", action="store_true")
     args = parser.parse_args()
     isolated(args.hostname)
-    if args.wide_receiver and not args.producer_queues:
-        parser.error("--wide-receiver requires --producer-queues")
-    if args.producer_queues and (not args.backpressure or args.loss_every != 200 or args.equal_expiry_control):
-        parser.error("--producer-queues requires --backpressure at --loss-every 200 with early idle expiry")
+    validate_joint_options(args, parser)
     if args.equal_expiry_control and not args.backpressure:
         parser.error("--equal-expiry-control requires --backpressure")
     if args.saturate_credits and not args.backpressure:

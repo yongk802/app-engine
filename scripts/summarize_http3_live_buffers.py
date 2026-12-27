@@ -93,6 +93,10 @@ def trace_hashes(path, phases):
     for phase in phases:
         names.update((phase, f"{phase}-resources", f"{phase}-provider"))
     artifacts = [path / "run.json", *(observation_path(path / f"{name}.jsonl") for name in sorted(names))]
+    for phase in phases:
+        joint = observation_path(path / f"{phase}-joint.jsonl")
+        if joint.is_file():
+            artifacts.append(joint)
     if (path / "queue-build.json").is_file():
         artifacts.append(path / "queue-build.json")
     heartbeat = observation_path(path / "observer-heartbeat.jsonl")

@@ -21,10 +21,22 @@ class Staging:
     def __init__(self, output=None):
         self.output = output
         self.live = {}
+        self.version = 0
+        self.endpoint = None
+        self.directory = None
         self.gauges = {}
         self.next_report = time.monotonic_ns() + REPORT_INTERVAL_NS
 
+    def snapshot(self):
+        return {"version": self.version, "bytes": {
+            name: [gauge["live_bytes"], max((row.get(name, 0) for row in self.live.values()), default=0)]
+            for name, gauge in self.gauges.items()
+        }}
+
     def update(self, protocol, values):
+        if self.directory is not None and self.endpoint is None:
+            from joint_probe import Responder
+            self.endpoint = Responder(self.directory, "engine", self.snapshot)
         before = self.live.get(protocol, {})
         for name, size in values.items():
             gauge = self.gauges.setdefault(
@@ -35,6 +47,7 @@ class Staging:
             if change:
                 gauge["live_bytes"] += change
                 gauge["changes"] += 1
+                self.version += 1
             gauge["window_peak_bytes"] = max(gauge["window_peak_bytes"], gauge["live_bytes"])
             gauge["window_owner_peak_bytes"] = max(gauge["window_owner_peak_bytes"], size)
         if any(values.values()):
@@ -180,7 +193,11 @@ if __name__ == "__main__":
         install()
         if directory := os.environ.get("LAB_PRIVATE_CREDITS"):
             enable_credit_experiment(Path(directory))
+            if os.environ.get("LAB_JOINT") == "1":
+                STAGING.directory = Path(directory).parent / "joint"
         try:
             runpy.run_path(str(ENG), run_name="__main__")
         finally:
+            if STAGING.endpoint:
+                STAGING.endpoint.close()
             STAGING.report()

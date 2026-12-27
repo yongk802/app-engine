@@ -1,0 +1,109 @@
+// Only in the joint observer build for the private, loopback lab.
+package main
+
+import (
+	"crypto/sha256"
+	"crypto/tls"
+	"encoding/hex"
+	"encoding/json"
+	"net"
+	"os"
+	"path/filepath"
+	"sync"
+
+	"github.com/quic-go/quic-go"
+)
+
+type labSlot struct {
+	tag  string
+	data [3]int // Protocol, outgoing private upload credit, response copy.
+}
+
+var liveCredits = struct {
+	sync.Mutex
+	version uint64
+	slots   map[*exchangeCredit]*labSlot
+}{slots: make(map[*exchangeCredit]*labSlot)}
+
+func labAttach(x *exchangeCredit, protocol int) {
+	digest := sha256.Sum256([]byte(x.name))
+	liveCredits.Lock()
+	defer liveCredits.Unlock()
+	liveCredits.slots[x] = &labSlot{tag: hex.EncodeToString(digest[:16]), data: [3]int{protocol}}
+	liveCredits.version++
+}
+
+func labDetach(x *exchangeCredit) {
+	liveCredits.Lock()
+	defer liveCredits.Unlock()
+	delete(liveCredits.slots, x)
+	liveCredits.version++
+}
+
+func labCreditSize(x *exchangeCredit, column, n int) {
+	liveCredits.Lock()
+	defer liveCredits.Unlock()
+	if slot, ok := liveCredits.slots[x]; ok {
+		slot.data[column] = n
+		liveCredits.version++
+	}
+}
+
+func labJointAnswer() ([]byte, error) {
+	liveCredits.Lock()
+	version := liveCredits.version
+	slots := make(map[string][3]int, len(liveCredits.slots))
+	for _, slot := range liveCredits.slots {
+		slots[slot.tag] = slot.data
+	}
+	liveCredits.Unlock()
+	return json.Marshal(map[string]any{
+		"version": version, "slots": slots,
+		"tls": tls.AppEngineLabLevels(), "quic": quic.AppEngineLabLevels(),
+	})
+}
+
+func labJointStart(creditDir string) (func(), error) {
+	if creditDir == "" {
+		return func() {}, nil
+	}
+	folder := filepath.Join(filepath.Dir(creditDir), "joint")
+	info, err := os.Lstat(folder)
+	if os.IsNotExist(err) {
+		return func() {}, nil
+	}
+	if err != nil || !info.IsDir() || info.Mode().Perm() != 0700 {
+		return nil, os.ErrPermission
+	}
+	local := &net.UnixAddr{Name: filepath.Join(folder, "edge"), Net: "unixgram"}
+	conn, err := net.ListenUnixgram("unixgram", local)
+	if err != nil {
+		return nil, err
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		var query [9]byte
+		for {
+			n, peer, err := conn.ReadFromUnix(query[:])
+			if err != nil {
+				return
+			}
+			if n != 8 || peer == nil || peer.Name != filepath.Join(folder, "read") {
+				continue
+			}
+			data, err := labJointAnswer()
+			if err != nil {
+				return
+			}
+			if _, err := conn.WriteToUnix(append(query[:8:8], data...), peer); err != nil {
+				return
+			}
+		}
+	}()
+	return func() {
+		conn.Close()
+		<-done
+		os.Remove(local.Name)
+	}, nil
+}

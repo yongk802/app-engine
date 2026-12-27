@@ -106,6 +106,7 @@ async def status(send, code, body, media=b"text/plain"):
 class QueueLab:
     def __init__(self):
         self.slots = {}
+        self.transitions = 0
         self.opened = self.reaped = self.refused = 0
         self.completed = self.cancelled = self.failed = 0
         self.peak_active = self.peak_retained = self.largest_slice = 0
@@ -164,6 +165,7 @@ class QueueLab:
                 del self.slots[slot]
 
     async def transfer(self, slot, body, send, *, more):
+        self.transitions += 1
         slot.retained = len(body)
         self.peak_retained = max(self.peak_retained, sum(s.retained for s in self.slots))
         if slot.worker is not None:
@@ -172,6 +174,7 @@ class QueueLab:
             await send({"type": "http.response.body", "body": body, "more_body": more})
             slot.forwarded += len(body)
         finally:
+            self.transitions += 1
             slot.retained = 0
 
     async def drain(self, slot, window, send):
@@ -180,6 +183,7 @@ class QueueLab:
             # before even asking the kernel for bytes and never read ahead.
             await window.reserve(CHUNK)
             data = await read_ready(slot.fd)
+            self.transitions += 1
             if not data:
                 break
             if slot.forwarded + len(data) > eager_worker.SIZE:
@@ -207,4 +211,4 @@ class QueueLab:
 if __name__ == "__main__":
     from credited_app import serve
 
-    serve(Path(sys.argv[1]), queues=QueueLab())
+    serve(Path(sys.argv[1]), queues=QueueLab(), joint=sys.argv[2:] == ["--joint"])

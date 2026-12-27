@@ -7,6 +7,9 @@ umask 077
 test "$#" = 1 || { echo 'select one lab profile' >&2; exit 2; }
 profile=$1
 case "${1-}" in
+  joint-pressure) set -- --joint --backpressure --producer-queues inline-first --wide-receiver --warmup 2 --measure 12 --sample 0.5 ;;
+  joint-smoke) set -- --joint --backpressure --warmup 2 --measure 12 --sample 0.5 ;;
+  joint-full) set -- --joint --backpressure --warmup 300 --measure 1800 --sample 5 ;;
   queues|queues-reversed|queues-off|queues-wide)
     order=inline-first
     case "$1" in queues-reversed) order=pipe-first ;; esac
@@ -21,7 +24,7 @@ case "${1-}" in
   candidate) set -- --backpressure --warmup 300 --measure 1800 --sample 5 ;;
   saturation) set -- --backpressure --saturate-credits --warmup 2 --measure 12 --sample 0.5 ;;
   rollback) set -- --warmup 2 --measure 8 --sample 0.5 ;;
-  *) echo 'select queues, queues-reversed, queues-off, queues-wide, candidate, equal-expiry, saturation or rollback' >&2; exit 2 ;;
+  *) echo 'select joint-pressure, joint-smoke, joint-full, queues, queues-reversed, queues-off, queues-wide, candidate, equal-expiry, saturation or rollback' >&2; exit 2 ;;
 esac
 : "${scratch:?set scratch}" "${lab_host:?set lab_host}" "${certs:?set certs}" "${name:?set name}"
 case "$name" in [!a-z]*|*[!a-z0-9-]*) echo 'invalid run name' >&2; exit 2 ;; esac
@@ -38,7 +41,7 @@ revision=$(git rev-parse HEAD)
 observer=$(cd "$(dirname "$0")" && pwd)/pressure_heartbeat.py
 mkdir "$scratch/$name"
 case "$profile" in
-  queues*)
+  queues*|joint-*)
     python3 scripts/http3-buffer-lab/queue_build.py "$scratch/tools" "$revision" > "$scratch/$name/queue-build.json" ;;
 esac
 image=app-engine-http3-debian-deployment:local

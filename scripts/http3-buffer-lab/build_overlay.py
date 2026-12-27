@@ -95,7 +95,9 @@ def connection_edits(text):
     ])
 
 
-def create_overlay(destination, *, queues=False):
+def create_overlay(destination, *, queues=False, joint=False):
+    if joint and not queues:
+        raise ValueError('joint observer requires the queue instrumentation')
     version = go("env", "GOVERSION")
     revision = go("list", "-m", "-f", "{{.Version}}", "github.com/quic-go/quic-go")
     if (version, revision) != ("go1.27.2", "v0.67.0"):
@@ -137,6 +139,10 @@ def create_overlay(destination, *, queues=False):
         from queue_overlay import extend
 
         extend(tls, quic, overlay, destination, add)
+    if joint:
+        import joint_overlay
+
+        joint_overlay.extend(EDGE, tls, quic, overlay, destination, add)
     path = destination / "overlay.json"
     path.write_text(json.dumps({"Replace": overlay}, indent=2) + "\n")
     print(path)
@@ -146,8 +152,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--queues", action="store_true", help="observe the additional public send queues")
+    parser.add_argument("--joint", action="store_true", help="observe live queues before and after kernel reads")
     args = parser.parse_args()
     root = args.destination.resolve()
     root.mkdir(parents=True, exist_ok=True)
     os.environ.update(GOPROXY="off", GOSUMDB="off")
-    create_overlay(root, queues=args.queues)
+    create_overlay(root, queues=args.queues, joint=args.joint)

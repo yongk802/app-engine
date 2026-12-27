@@ -36,6 +36,7 @@ class CreditError(OSError):
 class ProducerMeter:
     """Process-local accounting at producer transitions on the sole ASGI loop."""
 
+    upload_transitions = 0  # joint observer only, excluded from the prior terminal receipt
     active: int = 0
     peak_active: int = 0
     opened: int = 0
@@ -147,7 +148,8 @@ async def event_parts(index: int, event_bytes: int, window: ResponseWindow):
 class UploadReceiver:
     """Credit only the previous body slice when the consumer asks for more."""
 
-    def __init__(self, receive, writer: asyncio.StreamWriter):
+    def __init__(self, receive, writer: asyncio.StreamWriter, meter=None):
+        self.meter = meter
         self._receive = receive
         self.writer = writer
         self.total = self.previous = 0
@@ -156,6 +158,8 @@ class UploadReceiver:
 
     async def consumed(self) -> None:
         before = self.total
+        if self.meter and self.previous:
+            self.meter.upload_transitions += 1
         self.total += self.previous
         self.previous = 0
         if self.total // CHUNK > before // CHUNK:
@@ -174,13 +178,17 @@ class UploadReceiver:
                 raise CreditError("upload window exceeded")
         body, self.pending = self.pending[:CHUNK], self.pending[CHUNK:]
         self.previous = len(body)
+        if self.meter:
+            self.meter.upload_transitions += 1
         return {"type": "http.request", "body": body, "more_body": bool(self.pending) or self.more}
 
 
 class CreditedApp:
     """ASGI adapter for a single trusted, supervised benchmark application."""
 
-    def __init__(self, app, directory: Path, *, queues=None):
+    def __init__(self, app, directory: Path, *, queues=None, joint=False):
+        self.joint = joint
+        self.monitor = None
         self.app = app
         self.directory = directory
         self.meter = ProducerMeter()
@@ -188,7 +196,14 @@ class CreditedApp:
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "lifespan":
-            await self.app(scope, receive, send)
+            if self.joint:
+                from joint_probe import Producer
+                self.monitor = Producer(self.directory.parent / "joint", self.queues, self.meter)
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                if self.monitor:
+                    self.monitor.endpoint.close()
             # Uvicorn drains request tasks before its lifespan shutdown.
             with (self.directory / "producer.json").open("x") as stream:
                 json.dump(asdict(self.meter), stream)
@@ -212,7 +227,7 @@ class CreditedApp:
             await send({"type": "http.response.body", "body": b""})
             return
 
-        upload = UploadReceiver(receive, writer)
+        upload = UploadReceiver(receive, writer, self.meter if self.monitor else None)
         window = self.meter.open(reader)
         if window is None:
             writer.close()
@@ -220,8 +235,12 @@ class CreditedApp:
             await send({"type": "http.response.body", "body": b"producer busy\n"})
             return
         try:
+            if self.monitor:
+                self.monitor.attach(window, names[0], upload)
             await self.exchange(scope, upload, send, window)
         finally:
+            if self.monitor:
+                self.monitor.live.pop(window, None)
             window.close()
             writer.close()
 
@@ -286,7 +305,7 @@ class UploadHold:
             await asyncio.gather(ready, lost, return_exceptions=True)
 
 
-def serve(directory: Path, *, queues=None):
+def serve(directory: Path, *, queues=None, joint=False):
     import socket
 
     import server
@@ -334,10 +353,10 @@ def serve(directory: Path, *, queues=None):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         configure_socket(listener)
         listener.bind(("127.0.0.1", int(os.environ["PORT"])))
-        config = uvicorn.Config(CreditedApp(server.app, directory, queues=queues), http=BoundedHTTP,
+        config = uvicorn.Config(CreditedApp(server.app, directory, queues=queues, joint=joint), http=BoundedHTTP,
                                 loop="asyncio", access_log=False)
         uvicorn.Server(config).run(sockets=[listener])
 
 
 if __name__ == "__main__":
-    serve(Path(sys.argv[1]))
+    serve(Path(sys.argv[1]), joint=sys.argv[2:] == ["--joint"])

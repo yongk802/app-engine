@@ -34,9 +34,10 @@ type lane struct {
 }
 
 type config struct {
-	Origin string
-	Lanes  []lane
-	Extra  []lane
+	WideReceiver bool
+	Origin       string
+	Lanes        []lane
+	Extra        []lane
 }
 
 type event struct {
@@ -399,6 +400,11 @@ func execute(mode string, duration time.Duration, incumbent bool, lossEvery uint
 		var closeClient func()
 		l.client, closeClient = newClient(l.Protocol, strings.HasPrefix(mode, "pressure-"), loss)
 		defer closeClient()
+		if cfg.WideReceiver {
+			if err := widenReceiver(l.client, mode); err != nil {
+				return err
+			}
+		}
 		if strings.HasPrefix(mode, "capacity-") {
 			l.alternateClient, closeClient = newClient(l.Protocol, false, nil)
 			defer closeClient()
@@ -426,7 +432,7 @@ func execute(mode string, duration time.Duration, incumbent bool, lossEvery uint
 	case "pressure-duplex":
 		return r.duplexPressure(cfg.Lanes)
 	case "pressure-inline", "pressure-pipe":
-		return r.eager(cfg.Lanes, strings.TrimPrefix(mode, "pressure-"))
+		return r.eager(cfg.Lanes, strings.TrimPrefix(mode, "pressure-"), cfg.WideReceiver)
 	case "pressure-aggregate":
 		return r.aggregatePressure(cfg.Lanes)
 	case "pressure-h3":

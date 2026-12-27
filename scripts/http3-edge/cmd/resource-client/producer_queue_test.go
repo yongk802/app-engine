@@ -3,8 +3,41 @@ package main
 import (
 	"bytes"
 	"io"
+	"net/http"
 	"testing"
+
+	"github.com/quic-go/quic-go/http3"
 )
+
+func TestEagerReceiverChangeOnlyAppliesToTheTwoExtraPhases(t *testing.T) {
+	for _, p := range []int{2, 3} {
+		c, closeClient := newClient(p, true, nil)
+		defer closeClient()
+		if widenReceiver(c, "sustained") == nil || widenReceiver(c, "pressure-aggregate") == nil {
+			t.Fatal("unrelated profile changed")
+		}
+		check := func(size int) {
+			switch tr := c.Transport.(type) {
+			case *http.Transport:
+				if int(tr.HTTP2.MaxReceiveBufferPerStream) != size || int(tr.HTTP2.MaxReceiveBufferPerConnection) != 8*size {
+					t.Fatal("unexpected H2 budget")
+				}
+			case *http3.Transport:
+				q := tr.QUICConfig
+				if q.MaxStreamReceiveWindow != uint64(size) || q.InitialStreamReceiveWindow != uint64(size) || q.MaxConnectionReceiveWindow != uint64(8*size) || q.InitialConnectionReceiveWindow != uint64(8*size) {
+					t.Fatal("unexpected H3 budget")
+				}
+			default:
+				t.Fatal("unknown transport")
+			}
+		}
+		check(32 << 10)
+		if err := widenReceiver(c, "pressure-pipe"); err != nil {
+			t.Fatal(err)
+		}
+		check(1 << 20)
+	}
+}
 
 func TestEagerResumeRequiresExactBytesAndCleanEOF(t *testing.T) {
 	packet := make([]byte, 256)

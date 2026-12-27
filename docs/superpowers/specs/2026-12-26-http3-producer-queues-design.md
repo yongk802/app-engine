@@ -55,3 +55,13 @@ both connection and per-stream ownership. Missing evidence fails the
 specific observation. Even successful observations leave full P04 open
 for other applications, simultaneous combined ownership, provider
 internals and outer MCP staging.
+
+## Receiver sensitivity
+
+In a separate follow-up to the 32 KiB slow-reader runs, repeat both
+eager arms with a 1 MiB receive window per client stream and 8 MiB per
+client connection. Keep the app, edge and loss policy fixed. Require
+each blocked producer to have sent at least 1 MiB to demonstrate that
+the larger receive allowance took effect. Preserve the same absolute
+queue checks and any failure. Report the result separately from the
+three matched trials. No production flow control value changes.

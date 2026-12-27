@@ -10,7 +10,32 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/quic-go/quic-go/http3"
 )
+
+// Keep both signed lanes on the exact same transports and loss shim.
+// Only the eager diagnostic may enlarge a client's receive allowance.
+func widenReceiver(client *http.Client, mode string) error {
+	if mode != "pressure-inline" && mode != "pressure-pipe" {
+		return errors.New("unexpected receiver profile")
+	}
+	switch tr := client.Transport.(type) {
+	case *http.Transport:
+		if tr.HTTP2 != nil {
+			tr.HTTP2.MaxReceiveBufferPerStream = 1 << 20
+			tr.HTTP2.MaxReceiveBufferPerConnection = 8 << 20
+			return nil
+		}
+	case *http3.Transport:
+		if q := tr.QUICConfig; q != nil {
+			q.InitialStreamReceiveWindow, q.MaxStreamReceiveWindow = 1<<20, 1<<20
+			q.InitialConnectionReceiveWindow, q.MaxConnectionReceiveWindow = 8<<20, 8<<20
+			return nil
+		}
+	}
+	return errors.New("missing receiver configuration")
+}
 
 const (
 	eagerSize   = 3 << 20
@@ -94,6 +119,7 @@ func unchanged(mode string, before, after eagerState) bool {
 }
 
 type eagerObservation struct {
+	Wide      bool               `json:"wide_receiver"`
 	Mode      string             `json:"mode"`
 	Stage     string             `json:"stage"`
 	Before    eagerState         `json:"before"`
@@ -194,10 +220,10 @@ func resumeEager(streams []eagerReader, receipt map[string]int) error {
 	return nil
 }
 
-func (r *run) eager(lanes []lane, mode string) (err error) {
+func (r *run) eager(lanes []lane, mode string, wide bool) (err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
-	obs := eagerObservation{Mode: mode, Stage: "preflight", PeerMS: map[string]float64{}, Refusals: map[string]int{},
+	obs := eagerObservation{Mode: mode, Wide: wide, Stage: "preflight", PeerMS: map[string]float64{}, Refusals: map[string]int{},
 		Held: map[string]int{}, Verified: map[string]int{}, Recovered: map[string]bool{}}
 	defer func() { err = errors.Join(err, r.out.Encode(obs)) }()
 	check := func(target *eagerState, test func(eagerState) bool) error {

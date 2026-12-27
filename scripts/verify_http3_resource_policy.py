@@ -356,7 +356,10 @@ async def load(args, auth, pids, *, mode, hops=None):
             stderr=diagnostics if args.live_buffers else None,
         )
         try:
-            process.stdin.write(json.dumps(auth["config"]).encode())
+            config = auth["config"]
+            if args.wide_receiver and mode in ("pressure-inline", "pressure-pipe"):
+                config = {**config, "WideReceiver": True}
+            process.stdin.write(json.dumps(config).encode())
             await process.stdin.drain()
             process.stdin.close()
             next_progress = 60
@@ -510,6 +513,16 @@ def prepare_backpressure(root, *, queues=False):
     return {helper.name: digest(helper) for helper in helpers}
 
 
+def prepare_producers(args, report, root):
+    if not args.backpressure:
+        return
+    report["credit_fixture_sha256"] = prepare_backpressure(root, queues=bool(args.producer_queues))
+    if args.producer_queues:
+        report["queue_order"] = args.producer_queues
+        if args.wide_receiver:
+            report["queue_receiver"] = {"stream_bytes": 1 << 20, "connection_bytes": 8 << 20}
+
+
 def collect_credit_receipt(root, report):
     with (root / "engine.log").open() as stream:
         for line in stream:
@@ -552,10 +565,7 @@ async def evaluate(args, report, root):
         root, state, browser_cert=public_chain
     )
     managed.seed_fixture(root)
-    if args.backpressure:
-        report["credit_fixture_sha256"] = prepare_backpressure(root, queues=bool(args.producer_queues))
-        if args.producer_queues:
-            report["queue_order"] = args.producer_queues
+    prepare_producers(args, report, root)
     if args.execution_capacity_only:
         execution_capacity.provision(root)
     ports = [443, *deployment.free_ports(3)]
@@ -715,6 +725,7 @@ def lab_options():
                         help="enroll the cooperative producer and bounded private lab transports")
     parser.add_argument("--producer-queues", choices=("inline-first", "pipe-first"),
                         help="pair the eager producer with the process-limited pipe under signed lab traffic")
+    parser.add_argument("--wide-receiver", action="store_true", help="1 MiB peer windows in the two eager arms only")
     parser.add_argument("--live-buffers", action="store_true", help="use the pinned provider-observer Go binaries")
     parser.add_argument("--tcp-unsent", action="store_true", help="record not-yet-sent TCP bytes")
     parser.add_argument("--loss-every", type=int, default=0, help="drop every Nth QUIC datagram per direction")
@@ -724,6 +735,8 @@ def lab_options():
     path.add_argument("--execution-capacity-only", action="store_true")
     args = parser.parse_args()
     isolated(args.hostname)
+    if args.wide_receiver and not args.producer_queues:
+        parser.error("--wide-receiver requires --producer-queues")
     if args.producer_queues and (not args.backpressure or args.loss_every != 200 or args.equal_expiry_control):
         parser.error("--producer-queues requires --backpressure at --loss-every 200 with early idle expiry")
     if args.equal_expiry_control and not args.backpressure:

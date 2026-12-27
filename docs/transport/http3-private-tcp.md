@@ -168,3 +168,36 @@ completed cancellation with a stalled acknowledgement. The original
 cause remains undetermined. Retain the separate event records and
 the two-second deadline. Do not retry a state-changing operation
 based only on this timeout.
+
+### Serial pressure and timing
+
+All **816 of 816** ordinary serial cancellations were confirmed on the
+first poll. Each probe held a managed stream under pressure, allowed at most
+one more event over a 300 ms observation interval, cancelled the stream
+and checked the length and digest of a 6 MiB upload. The [cancellation report](../../benchmarks/results/2026-12-27-http3-private-tcp-cancellation.json)
+uses four fresh guests per setting in paired order, with 33 + 57 + 57
++ 57 observations per protocol. Only durations are pooled across boots.
+The original pressure probes and additional repeats on the eight short
+guests form this set. The deliberate stalls, separate reader study and
+sustained preflights are excluded.
+
+| Policy and protocol | n | Edge release p95, ms | Producer stopped p95, ms | Producer to poll p95, ms | Confirmation p50 / p95 / max, ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Control H2 | 204 | 3.105 | 5.490 | 63.167 | 49.009 / 68.278 / 91.069 |
+| Enabled H2 | 204 | 2.064 | 3.731 | 18.606 | 8.237 / 20.983 / 38.544 |
+| Control H3 | 204 | 3.077 | 5.191 | 64.265 | 50.036 / 71.937 / 124.322 |
+| Enabled H3 | 204 | 2.442 | 5.014 | 16.145 | 7.925 / 22.069 / 40.110 |
+
+Edge release, producer stop and confirmation are measured from the
+client's cancel signal. The producer-to-poll column is the remaining
+time between producer stop and confirmation. Edge release can race
+producer stop. Each percentile is calculated independently, so the
+columns need not add up. Most of the improvement occurred after
+producer termination. The original two-second timeout did not recur.
+
+Both policies met the [100 ms loopback p95 criterion](acceptance-gates.v1.json)
+for each lane. The slowest control H3 confirmation took 124.322 ms.
+We omit p99 because each group has fewer than 1,000 samples. This is a serial
+loopback study with no added RTT, clean H2 and deterministic H3 loss.
+It gives no primary network profile, concurrent cancellation, external
+side-effect or deployment credit.

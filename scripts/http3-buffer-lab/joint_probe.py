@@ -130,6 +130,31 @@ def kernel_stats(sockets):
     return output
 
 
+STACK_FIELDS = {
+    "Tcp:": {"OutSegs", "InSegs", "RetransSegs"},
+    "TcpExt:": {"TCPRcvQDrop", "TCPBacklogDrop", "TCPZeroWindowDrop"},
+    "Udp:": {"InDatagrams", "OutDatagrams", "InErrors", "RcvbufErrors", "SndbufErrors"},
+}
+
+
+def network_counters(directory=Path("/proc/net")):
+    """Network-namespace totals. These do not identify individual connections."""
+    result = {}
+    for name in ("netstat", "snmp"):
+        lines = (directory / name).read_text().splitlines()
+        for keys, values in zip(lines[::2], lines[1::2], strict=True):
+            protocol, *fields = keys.split()
+            if protocol not in STACK_FIELDS:
+                continue
+            group, *counts = values.split()
+            if group != protocol:
+                raise ValueError("mismatched kernel counter fields")
+            result.update({k: int(v) for k, v in zip(fields, counts, strict=True) if k in STACK_FIELDS[group]})
+    if result.keys() != set.union(*STACK_FIELDS.values()):
+        raise ValueError("missing transport counters")
+    return result
+
+
 class Reader:
     def __init__(self, directory):
         private(directory)
@@ -164,13 +189,14 @@ class Reader:
         first = self.group()
         t1 = time.monotonic_ns()
         sockets = http3_socket_memory.snapshot(hops, incumbent=False, tcp_unsent=True)
+        network = network_counters()
         t2 = time.monotonic_ns()
         last = self.group()
         t3 = time.monotonic_ns()
         return {
             "sequence": self.seq // 2, "elapsed_s": t0 / 1e9 - started,
             "time_ns": [t0, t1, t2, t3], "first": first, "last": last,
-            "stable": stable(first, last), "kernel": kernel_stats(sockets),
+            "stable": stable(first, last), "kernel": kernel_stats(sockets), "stack": network,
         }
 
 

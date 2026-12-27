@@ -110,3 +110,37 @@ def test_overlay_rejects_unrecognized_upstream_sources(monkeypatch):
     for patch in (probe.receive_h2, probe.receive_quic, probe.credit, probe.meter):
         with pytest.raises(ValueError):
             patch("package changed")
+
+
+def test_selector_can_drain_outside_an_ssl_callback(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("APP_ENGINE_HTTP3_MCP_BACKHAUL_PORT", "11223")
+    monkeypatch.syspath_prepend(str(LAB))
+    observer = importlib.import_module("observe_engine")
+
+    class Protocol:
+        _transport = SimpleNamespace(get_extra_info=lambda _: ("127.0.0.1", 6010), get_write_buffer_size=lambda: 0)
+        _incoming = _outgoing = SimpleNamespace(pending=0)
+        _sslobj = SimpleNamespace(pending=lambda: 0)
+        _write_buffer_size = 0
+
+    stage = observer.Staging()
+    item = Protocol()
+    stage.update(item, {"browser_selector_write_buffer": 12557})
+    before = stage.version
+    refreshed = stage.snapshot()
+    assert refreshed["bytes"]["browser_selector_write_buffer"] == [0, 0]
+    assert refreshed["version"] > before and not stage.live
+
+
+def test_only_approved_counter_names_leave_the_network_namespace(joint, tmp_path):
+    (tmp_path / "snmp").write_text("Tcp: InSegs OutSegs RetransSegs Private\nTcp: 100 102 2 55\n"
+                                   "Udp: InDatagrams OutDatagrams InErrors RcvbufErrors SndbufErrors\nUdp: 11 10 0 0 0\n")
+    (tmp_path / "netstat").write_text("TcpExt: TCPBacklogDrop TCPRcvQDrop TCPZeroWindowDrop\nTcpExt: 1 4 2\n")
+    counts = joint.network_counters(tmp_path)
+    assert counts["TCPRcvQDrop"] == 4 and counts["RetransSegs"] == 2
+    assert "Private" not in counts
+    (tmp_path / "netstat").write_text("")
+    with pytest.raises(ValueError):
+        joint.network_counters(tmp_path)

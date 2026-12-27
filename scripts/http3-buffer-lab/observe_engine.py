@@ -28,6 +28,10 @@ class Staging:
         self.next_report = time.monotonic_ns() + REPORT_INTERVAL_NS
 
     def snapshot(self):
+        # A raw selector write can drain without a TLS callback. Re-read
+        # every previously occupied protocol on this event loop at both fences.
+        for protocol in tuple(self.live):
+            sample(protocol, staging=self)
         return {"version": self.version, "bytes": {
             name: [gauge["live_bytes"], max((row.get(name, 0) for row in self.live.values()), default=0)]
             for name, gauge in self.gauges.items()
@@ -79,12 +83,11 @@ class Staging:
 STAGING = Staging()
 
 
-def sample(protocol):
+def sample(protocol, *, staging=STAGING):
     transport = protocol._transport
-    if transport is None:
-        return
-    address = transport.get_extra_info("sockname")
-    if not address:
+    address = transport.get_extra_info("sockname") if transport is not None else None
+    if not address or protocol._sslobj is None:
+        staging.clear(protocol)
         return
     prefix = "mcp_" if address[1] == MCP else "browser_"
     values = {
@@ -97,7 +100,7 @@ def sample(protocol):
     # input BIO. Selector write buffering is reported as a separate layer.
     values["tls_total"] = sum(values.values())
     values["selector_write_buffer"] = transport.get_write_buffer_size()
-    STAGING.update(protocol, {prefix + field: value for field, value in values.items()})
+    staging.update(protocol, {prefix + field: value for field, value in values.items()})
 
 
 def observe(method):

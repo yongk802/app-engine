@@ -61,3 +61,20 @@ producers, concurrent outer MCP traffic or an untested deployment.
 
 Save compressed raw samples and an offline replay with hashes. Removing the
 profile, probe helpers and joint build option restores the earlier lab.
+
+## Fixed follow-up for scheduling failures
+
+The first sustained attempt hit the client pending limit on both protocols
+during warm-up. Keep this attempt through drain. Before looking at measured
+outcomes, specify two further 35-minute runs on those same binaries.
+Use the existing candidate profile once with joint sampling disabled and
+then repeat the original joint profile once. Keep the same offer rates,
+client caps, credit policy, transport, impairment and gate thresholds.
+Preserve the outcome of each trial independently. No success in a later
+trial can erase a scheduling or application failure in an earlier one.
+
+All runs retain the independent VM heartbeat. Supplement it with aggregate
+macOS paging and load samples. These began partway through the initial
+warm-up. They cannot explain earlier stalls, attribute activity to any
+particular host process, or establish causality. Keep them outside the
+container and outside the RSS gate. Report the coverage actually available.

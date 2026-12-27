@@ -113,7 +113,41 @@ def pilot(path, settings):
             "engine_masks": sorted({v for m in masks for v in m["engine"]})}
 
 
+def incomplete(path):
+    """The pressure client failed before any scheduled workload or clock stop."""
+    run = json.loads((path / "run.json").read_text())
+    build = json.loads((path / "queue-build.json").read_text())
+    errors = (path / "errors.txt").read_text().splitlines()
+    require(errors == ["RuntimeError: pressure-h2 client exited with status 1", "TimeoutError: timed out",
+                       "RuntimeError: incomplete isolated trial or clock exchange"], "unexpected failure order")
+    require(run["status"] == "incomplete" and run["failure_type"] == "TimeoutError"
+            and run["dispatch"]["placement"] == "wire" and "clock_stop" not in run["dispatch"]
+            and "sustained" not in run["provider_phase_windows"], "unexpected incomplete trial")
+    required = {"run.json", "queue-build.json", "errors.txt"}
+    phases = ("capacity-h2", "capacity-h3", "capacity-mixed", "pressure-h2")
+    for phase in phases:
+        required.update(phase + suffix + ".jsonl.gz" for suffix in ("", "-resources", "-provider"))
+    required.update(k + ".jsonl.gz" for k in ("pressure-h2-joint", "engine-provider", "observer-heartbeat",
+                                              "dispatch-host", "host-context"))
+    require({p.name for p in path.iterdir()} == required and eager.build_ok(run, build), "partial evidence missing")
+    hashes = {p.name: joint.digest(p) for p in path.iterdir()}
+    probes = buffers.load_prefixed(path, "pressure-h2")
+    require(len(probes) == 1 and "outcome" not in probes[0] and "cancel_observed_ms" not in probes[0],
+            "unexpected pressure completion")
+    return {
+        "role": "incomplete_before_sustained", "errors_in_reported_order": errors,
+        "interval": run["provider_phase_windows"]["pressure-h2"], "pressure": probes[0],
+        "build": build, "release": run["release"], "settings": run["dispatch"],
+        "environment": run["environment"], "workload": run["workload"], "certificate": run["certificate"],
+        "fixture_sha256": run["fixture_sha256"], "credit_fixture_sha256": run["credit_fixture_sha256"],
+        "raw_file_sha256": hashes, "outcomes": {"all_unexpected": None, "measured_offered": None},
+        "failed_checks": ["pressure_h2_client", "joint_sampling", "incomplete_clock_exchange"],
+    }
+
+
 def read_trial(path):
+    if path.name == "wire-incomplete":
+        return incomplete(path)
     run = json.loads((path / "run.json").read_text())
     build = json.loads((path / "queue-build.json").read_text())
     summary = baseline.observed(path)
@@ -153,7 +187,16 @@ def environment(row):
 def comparability(trials, original):
     first = trials["shared-1"]
     matched = [trials[k] for k in (*DIAGNOSTICS, "rollback")]
+    previous = trials.get("wire-incomplete")
+    if previous:
+        matched_order = [trials[k] for k in (*CHECKS, *SERIES[:-1], "wire-incomplete", "wire", "rollback")]
+    else:
+        matched_order = matched
     return {
+        "attempt_matches": not previous or (previous["build"] == first["build"]
+                                            and all(previous[k] == first[k] for k in (
+                                                "environment", "workload", "certificate",
+                                                "fixture_sha256", "credit_fixture_sha256"))),
         "workload_unchanged": all(trials[k]["workload"] == original["workload"] for k in SERIES),
         "fixture_unchanged": all(r[k] == original[k] for r in matched
                                  for k in ("fixture_sha256", "credit_fixture_sha256", "certificate")),
@@ -162,7 +205,7 @@ def comparability(trials, original):
         "same_binaries": all(trials[k]["build"] == first["build"] for k in DIAGNOSTICS),
         "rollback_binaries": all(trials["rollback"]["build"][k]["sha256"] != v["sha256"]
                                  for k, v in first["build"].items()),
-        "fixed_order": all(a["interval"]["end_ns"] < b["interval"]["start_ns"] for a, b in pairwise(matched)),
+        "fixed_order": all(a["interval"]["end_ns"] < b["interval"]["start_ns"] for a, b in pairwise(matched_order)),
     }
 
 
@@ -180,7 +223,7 @@ def verdict(trials, comparable):
 
 
 def trial_set(root, *, fresh):
-    expected = {*DIAGNOSTICS, "rollback"} if fresh else {"pilot", *DIAGNOSTICS, "rollback"}
+    expected = {*DIAGNOSTICS, "rollback"} if fresh else {"pilot", "wire-incomplete", *DIAGNOSTICS, "rollback"}
     require({p.name for p in root.iterdir()} == expected, f"expected exactly {sorted(expected)}")
     return expected
 
@@ -193,6 +236,7 @@ def comparison(root, *, fresh=False):
     return {
         "scope": "Managed legacy fixture only, four-vCPU networkless verifier, Linux monotonic time",
         "historical": old, "order": SERIES, "trials": trials,
+        "attempt_order": SERIES if fresh else (*SERIES[:-1], "wire-incomplete", "wire"),
         **verdict(trials, comparability(trials, original)),
         "unverified": [
             "Physical host dispatch decisions and the uninstrumented phases of prior requests",

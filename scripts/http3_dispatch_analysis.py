@@ -3,6 +3,7 @@
 All detailed stamps share Linux CLOCK_MONOTONIC. A phase is an elapsed
 interval, possibly including waiting or descheduling at either endpoint.
 """
+from bisect import bisect_right
 from collections import Counter
 from itertools import pairwise
 
@@ -133,6 +134,19 @@ def occupancy(times, workers, limit):
             "phase_hits": dict(phases), "unique_workers": len(seen)}, seen
 
 
+def missing_boundaries(times, calls, cap):
+    starts = sorted(a for a, _, _ in calls)
+    ends = sorted(b for _, b, _ in calls)
+    gaps = []
+    for t in times:
+        a, b = bisect_right(starts, t), bisect_right(ends, t)
+        if a-b < cap:
+            gaps.append({"wake_s": t, "visible": a-b,
+                         "last_finish_ms_before": round((t-ends[b-1])*1e3, 6) if b else None,
+                         "next_start_ms_after": round((starts[a]-t)*1e3, 6) if a < len(starts) else None})
+    return gaps
+
+
 def previous_lane(rows, op, left, right):
     calls = [(r["start_s"], r["end_s"], {"unknown": r["end_s"]}) for r in rows if r["outcome"] not in LOCAL]
     selected = [r for r in rows if left <= r["start_s"] < right]
@@ -141,6 +155,7 @@ def previous_lane(rows, op, left, right):
     occupancy_result, _ = occupancy(blocked, calls, SLOTS[op])
     elapsed = [round((b-a) * NS) for a, b, _ in calls if left <= a < right]
     return {"occupancy": occupancy_result, "worker_ms": stats(elapsed),
+            "shortfall_context": missing_boundaries(blocked, calls, SLOTS[op]),
             "slow_workers": sum(is_slow(op, v) for v in elapsed), "late_count": len(late),
             "late_start_s": [r["start_s"] for r in late[:8]],
             "late_ms": stats((r["end_s"]-r["start_s"]) * NS for r in late)}

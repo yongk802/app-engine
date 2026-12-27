@@ -276,3 +276,24 @@ def test_same_deadline_pairing_keeps_one_sided_misses_and_external_timing_separa
     del x["span"]
     del y["span"]
     assert list(timing.paired_short(samples[:2], 0, 0, 1)["h3_minus_h2_ms"]) == ["worker"]
+
+
+def test_preflight_failure_is_required_in_archived_results_and_blocks_a_clean_series(receipt, tmp_path):
+    for k in (*receipt.DIAGNOSTICS, "rollback", "pilot"):
+        (tmp_path / k).mkdir()
+    with pytest.raises(ValueError):
+        receipt.trial_set(tmp_path, fresh=False)
+    (tmp_path / "wire-incomplete").mkdir()
+    assert "wire-incomplete" in receipt.trial_set(tmp_path, fresh=False)
+    trials = {k: {"outcomes": {"all_unexpected": 0}, "failed_checks": [],
+                  "memory": {"passed": True}} for k in receipt.SERIES}
+    trials["wire-incomplete"] = {"failed_checks": ["pressure_h2_client"], "outcomes": {"all_unexpected": None}}
+    result = receipt.verdict(trials, {"matched": True})
+    assert result["unexpected_offers"]["wire-incomplete"] is None
+    assert not result["run_checks"]["wire-incomplete"] and result["experiment"] != "PASS"
+
+def test_uncertain_historical_occupancy_retains_adjacent_boundaries(timing):
+    calls = [(0.1, 0.4, {}), (0.3, 1.2, {}), (0.6, 1.4, {})]
+    assert timing.missing_boundaries([0.35, 0.5], calls, 2) == [
+        {"wake_s": 0.5, "last_finish_ms_before": 100., "next_start_ms_after": 100., "visible": 1}
+    ]

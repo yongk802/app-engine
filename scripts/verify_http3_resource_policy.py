@@ -634,13 +634,19 @@ def collect_credit_receipt(root, report):
         raise RuntimeError("missing cooperative edge receipt")
 
 
-def joint_setup(args, stack, root):
+def joint_setup(args, stack, root, report):
     if args.joint:
         sys.path.insert(0, str(Path(__file__).with_name("http3-buffer-lab")))
         import joint_probe
 
         args.joint_reader = joint_probe.Reader(root / "joint")
         stack.callback(args.joint_reader.close)
+        if args.direct_scan:
+            sys.path.insert(0, str(Path(joint_probe.__file__).parent / "isolated"))
+            import live_queues
+
+            report["direct_scan_calibration"] = live_queues.calibrate()
+            args.joint_reader.direct_scan = live_queues.snapshot
 
 
 def configure_lab(env, args, root, report):
@@ -783,7 +789,7 @@ async def evaluate(args, report, root):
             elif args.incumbent or (
                 await verify_capacity(args, auth, pids, report) and not args.capacity_only
             ):
-                joint_setup(args, stack, root)
+                joint_setup(args, stack, root, report)
                 await pressure_and_sustained(args, auth, pids, report, hops)
         finally:
             report["release"] = await release(auth)
@@ -819,6 +825,16 @@ def validate_joint_options(args, parser):
         parser.error("--producer-queues requires --backpressure at --loss-every 200 with early idle expiry")
 
 
+def validate_dedicated_options(args, parser):
+    if args.direct_scan and (args.dispatch != "private" or args.cancel_repetitions):
+        parser.error("direct scans require a separate private measurement")
+    if args.cancel_repetitions and (
+        args.dispatch not in ("private-control", "private") or not 1 <= args.cancel_repetitions <= 64
+        or (args.warmup, args.measure, args.sample) != (2, 20, 0.5)
+    ):
+        parser.error("extra cancellations require a dedicated short profile and 1 to 64 pairs")
+
+
 def lab_options():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hostname", required=True)
@@ -844,6 +860,7 @@ def lab_options():
     parser.add_argument("--wide-receiver", action="store_true", help="1 MiB peer windows in the two eager arms only")
     parser.add_argument("--dispatch", choices=("shared", "split", "wire", "paired", "private", "private-control"),
                         help="use the scheduling observer")
+    parser.add_argument("--direct-scan", action="store_true", help="diagnose joint kernel scan time in a dedicated guest")
     parser.add_argument("--cancel-repetitions", type=int, default=0,
                         help="extra paired independent pressure probes in private short diagnostics only")
     parser.add_argument("--joint", action="store_true", help="bracket socket reads with private live byte counts")
@@ -863,11 +880,7 @@ def lab_options():
                           or not args.live_buffers or not args.tcp_unsent
                           or (args.warmup, args.measure, args.sample) not in durations):
         parser.error("dispatch profiles require the fixed joint experiment")
-    if args.cancel_repetitions and (
-        args.dispatch not in ("private-control", "private") or not 1 <= args.cancel_repetitions <= 64
-        or (args.warmup, args.measure, args.sample) != (2, 20, 0.5)
-    ):
-        parser.error("extra cancellations require a dedicated short profile and 1 to 64 pairs")
+    validate_dedicated_options(args, parser)
     if args.equal_expiry_control and not args.backpressure:
         parser.error("--equal-expiry-control requires --backpressure")
     if args.saturate_credits and not args.backpressure:

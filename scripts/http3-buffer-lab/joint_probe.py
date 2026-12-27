@@ -167,6 +167,7 @@ class Reader:
     def __init__(self, directory):
         private(directory)
         self.seq = 0
+        self.direct_scan = None
         self.directory = directory
         self.origin = directory / "read"
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
@@ -199,7 +200,10 @@ class Reader:
         t0 = time.monotonic_ns()
         first = self.group()
         t1 = time.monotonic_ns()
-        sockets = http3_socket_memory.snapshot(hops, incumbent=False, tcp_unsent=True)
+        if self.direct_scan is None:
+            sockets = http3_socket_memory.snapshot(hops, incumbent=False, tcp_unsent=True)
+        else:
+            sockets = self.direct_scan(hops)
         network = network_counters()
         t2 = time.monotonic_ns()
         last = self.group()

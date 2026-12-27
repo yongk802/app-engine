@@ -162,7 +162,10 @@ def calibrated(calibration):
 
 def relevant(data):
     """Use the original activity predicate. The new bridge queues cannot earn a witness."""
-    state = legacy(data)
+    return relevant_legacy(legacy(data))
+
+
+def relevant_legacy(state):
     levels = account.providers(state)
     names = ("h2_handler", "h2_unread", "stream_total", "quic_unread", "engine_tls", "engine_selector")
     return account.adapter(state)["charged_bytes"] > 0 and any(levels[k+"_bytes"] for k in names)

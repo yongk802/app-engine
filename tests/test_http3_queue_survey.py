@@ -158,3 +158,151 @@ def test_event_clock_retains_lost_ticks_and_only_moves_after_complete_reads(surv
         rows = [json.loads(line) for line in source]
     assert [r["tick"] for r in rows] == [0, 1, 4, 5]
     assert [r["regular"] for r in rows[1:]] == [True, False, False]
+
+
+@pytest.fixture
+def analysis(survey):
+    return importlib.import_module("http3_queue_survey_analysis")
+
+
+def snapshot(survey):
+    q = survey.q
+    levels = [0] * (len(q.NAMES)*2)
+    levels[4:6] = [22, 22]
+    i = 2*q.INDEX["stream_send_total"]
+    levels[i:i+2] = [11, 11]
+    return {"steps": 4, "versions": [1, 23, 0, 1, 0], "managed": 0,
+            "unmatched": [0, 0], "slots": [[3, 0, 0, 22, 0, 0, 0]], "levels": levels}
+
+
+def reading(survey, analysis):
+    states = [snapshot(survey) for _ in range(2)]
+    queues = {k: [1]+[0]*8 for k in analysis.REQUIRED}
+    queues["managed_app:engine"][1] = 22
+    return {"tick": 0, "time_ns": [1, 2, 3, 4], "first": states[0], "last": states[1],
+            "regular": True, "same": True, "raced": 0, "kernel": queues, "stack": dict.fromkeys(analysis.account.NETWORK, 0)}
+
+
+def test_original_witness_is_stricter_with_new_bridge_revisions(survey, analysis):
+    captured = reading(survey, analysis)
+    row = analysis.observation(captured, 1, 0)
+    assert row["stable"] and analysis.account.private_backlog(row)
+    captured["last"]["managed"] = 2
+    captured["last"]["steps"] += 2
+    with pytest.raises(ValueError):
+        analysis.observation(captured, 1, 0)
+    captured["same"] = False
+    row = analysis.observation(captured, 1, 0)
+    assert not row["stable"] and not analysis.account.private_backlog(row)
+
+
+def test_absent_endpoint_or_ack_alone_never_qualifies(survey, analysis):
+    captured = reading(survey, analysis)
+    captured["kernel"]["managed_app:engine"][1:3] = [0, 500]
+    assert not analysis.account.private_backlog(analysis.observation(captured, 1, 0))
+    del captured["kernel"]["public_udp:edge"]
+    with pytest.raises(ValueError):
+        analysis.observation(captured, 1, 0)
+
+
+def test_missing_registry_entry_or_wrong_trigger_must_fail(survey, analysis):
+    captured = reading(survey, analysis)
+    captured["first"]["levels"][4] = 0
+    with pytest.raises(ValueError):
+        analysis.observation(captured, 1, 0)
+    captured = reading(survey, analysis)
+    captured["regular"] = False
+    for item in ("first", "last"):
+        captured[item]["levels"][2*survey.q.INDEX["stream_send_total"]:] = [0]*(
+            2*(len(survey.q.NAMES)-survey.q.INDEX["stream_send_total"]))
+    with pytest.raises(ValueError):
+        analysis.observation(captured, 1, 0)
+
+
+def test_profiler_overlap_is_disclosed(survey, analysis):
+    times = [(10, 11), (19, 27)]
+    assert analysis.overlaps(times, 6, 10)
+    assert analysis.overlaps(times, 12, 21)
+    assert analysis.overlaps(times, 23, 25)
+    assert not analysis.overlaps(times, 12, 18)
+
+
+def test_incomplete_read_still_exposes_a_counterexample(survey, analysis):
+    captured = reading(survey, analysis)
+    captured.update(same=False, last=None)
+    captured["kernel"]["managed_app:engine"][4] = 300000
+    row = analysis.observation(captured, 1, 0)
+    assert analysis.exposure(row)
+    assert not analysis.complete(captured)
+
+
+def test_replay_accounts_for_every_tick_and_excludes_overlapping_private_probes(survey, analysis, tmp_path):
+    import gzip
+    import json
+
+    source = tmp_path / survey.FILE
+    first = reading(survey, analysis)
+    no_read = {"tick": 1, "time": survey.STEP_NS, "skip": "inactive", "levels": [0, 0]}
+    last = reading(survey, analysis)
+    last.update(tick=4, regular=False, time_ns=[4*survey.STEP_NS+t for t in range(4)])
+    with gzip.open(source, "wt") as out:
+        for row in (first, no_read, last):
+            out.write(json.dumps(row)+"\n")
+    receipt = {"origin_ns": 0, "step_ns": survey.STEP_NS, "stride": survey.STRIDE, "ticks": 3, "skipped": 2,
+               "dumps": 2, "bytes": source.stat().st_size}
+    rows, stats = analysis.decode(source, receipt)
+    assert len(rows) == 2 and stats["inactive"] == 1 and stats["complete"] == 2
+    bins = analysis.independent(rows, [(1, 7)], 0, 1)
+    assert bins["paired"] == bins["witnesses"] == [1]
+    assert bins["overlapping"] == 1
+    for k in ("ticks", "skipped", "dumps", "bytes"):
+        with pytest.raises(ValueError):
+            analysis.decode(source, receipt | {k: receipt[k]+1})
+
+
+def test_regularity_is_decided_without_reading_the_socket(survey, analysis):
+    row = reading(survey, analysis)
+    assert analysis.counts(row, 0, -1, -1) == (0, 0)
+    with pytest.raises(ValueError):
+        analysis.counts(row | {"regular": False}, 0, -1, -1)
+    with pytest.raises(ValueError):
+        analysis.counts({"skip": "inactive", "levels": [32, 0], "time": 1, "tick": 0}, 0, -1, -1)
+
+
+def test_full_survey_is_not_a_substitute_for_the_matched_result(analysis):
+    module = importlib.import_module("summarize_http3_queue_survey")
+    full = {"covered": True, "valid": True, "private_backlog_per_bin": [1]*6, "fully_paired_samples": 2}
+    independent = {"witnesses": [1]*6, "paired": [0, 0, 1, 0, 1, 0]}
+    assert module.coverage(full, independent)
+    assert not module.coverage(full, independent | {"witnesses": [1, 1, 0, 1, 1, 1]})
+    assert not module.coverage(full | {"valid": False}, independent)
+    assert not module.coverage(full | {"covered": False}, independent)
+    assert not module.coverage(full | {"fully_paired_samples": 0}, independent)
+    assert not module.coverage(full, independent | {"paired": [0]*6})
+    assert not module.coverage(full | {"private_backlog_per_bin": [1]*5}, independent)
+
+
+def test_linux_raw_and_full_sockets_follow_each_consumed_slice(survey):
+    import sys
+
+    if sys.platform != "linux" or {p.name for p in Path("/sys/class/net").iterdir()} != {"lo"}:
+        pytest.skip("live counters require the networkless Linux verifier")
+    wire = importlib.import_module("queue_kernel")
+    with socket.socket() as listener, socket.socket() as writer, wire.netlink() as exact, wire.netlink() as full:
+        full.settimeout(2)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        writer.connect(listener.getsockname())
+        with listener.accept()[0] as reader:
+            writer.sendall(bytes(12345))
+            key = wire.key_for(reader)
+            for i in range(3):
+                seq = i+1
+                a = wire.direct(reader)
+                b = wire.exact(exact, key, seq)
+                batch = survey.dump(full, seq, True)
+                msg, = [m for m in survey.messages(batch, seq) if m[4:40] == key]
+                assert wire.exact_data(msg, key) == b
+                assert wire.status([a, b, wire.direct(reader)], i*2048) == "ok"
+                assert a[2] == 12345-i*2048
+                assert len(reader.recv(2048)) == 2048

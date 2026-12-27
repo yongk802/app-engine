@@ -355,6 +355,34 @@ async def resource_row(args, elapsed, mode, pids, hops, observer):
     return row
 
 
+async def finish_observer(observer, phase, primary):
+    """Keep a failed client as the primary cause when a final fence also fails."""
+    try:
+        await observer
+    except Exception as exc:
+        from joint_probe import SampleTimeout
+
+        phase["observer_failure"] = type(exc).__name__
+        if isinstance(exc, SampleTimeout):
+            phase["missing_sources"] = exc.missing
+        if primary is None:
+            raise
+
+
+async def finish_load(args, mode, process, diagnostics, observer, primary):
+    if process.returncode is None:
+        process.kill()
+        await process.wait()
+    if args.live_buffers:
+        args.phases[mode]["end_ns"] = time.time_ns()
+        if process.returncode:
+            args.phases[mode]["client_exit"] = process.returncode
+        diagnostics.seek(0)
+        save_provider_rows(diagnostics, args.out / f"{mode}-provider.jsonl")
+    if observer is not None:
+        await finish_observer(observer, args.phases[mode], primary)
+
+
 async def load(args, auth, pids, *, mode, hops=None):
     flags = ("-incumbent",) if args.incumbent else ()
     if args.loss_every and mode in ("sustained", "pressure-h3", "pressure-aggregate", "pressure-duplex",
@@ -428,15 +456,8 @@ async def load(args, auth, pids, *, mode, hops=None):
                     f"{mode} client exited with status {process.returncode}"
                 )
         finally:
-            if process.returncode is None:
-                process.kill()
-                await process.wait()
-            if args.live_buffers:
-                args.phases[mode]["end_ns"] = time.time_ns()
-                diagnostics.seek(0)
-                save_provider_rows(diagnostics, args.out / f"{mode}-provider.jsonl")
-            if observer is not None:
-                await observer
+            primary = sys.exc_info()[1]
+            await finish_load(args, mode, process, diagnostics, observer, primary)
     return time.monotonic() - started
 
 

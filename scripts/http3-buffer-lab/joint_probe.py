@@ -155,6 +155,14 @@ def network_counters(directory=Path("/proc/net")):
     return result
 
 
+class SampleTimeout(TimeoutError):
+    """Identify just the roles missing from one coherent sampling fence."""
+
+    def __init__(self, missing):
+        self.missing = [name for name in SOURCES if name in missing]
+        super().__init__("missing live measurement reply")
+
+
 class Reader:
     def __init__(self, directory):
         private(directory)
@@ -176,7 +184,10 @@ class Reader:
         for name in SOURCES:
             self.sock.sendto(query, str(self.directory / name))
         for _ in SOURCES:
-            packet, peer = self.sock.recvfrom(65536)
+            try:
+                packet, peer = self.sock.recvfrom(65536)
+            except TimeoutError as exc:
+                raise SampleTimeout(set(SOURCES) - replies.keys()) from exc
             if Path(peer).parent != self.directory:
                 raise ValueError("unrecognized measurement socket")
             receive(replies, Path(peer).name, packet, query)

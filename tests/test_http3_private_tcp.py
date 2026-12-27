@@ -136,3 +136,90 @@ def test_mcp_location_uses_the_private_tls_nodelay_branch():
     for directive in ("tcp_nodelay on;", "proxy_ssl_session_reuse on;", "proxy_ssl_verify on;",
                       "proxy_ssl_protocols TLSv1.3;"):
         assert directive in template.splitlines()
+
+
+def test_cancel_observer_preserves_primary_and_reports_only_missing_role(monkeypatch, tmp_path):
+    import asyncio
+    import json
+
+    joint = importlib.import_module("joint_probe")
+    verifier = importlib.import_module("verify_http3_resource_policy")
+    monkeypatch.chdir(tmp_path)
+    tmp_path.chmod(0o700)
+    reader = joint.Reader(Path("."))
+    try:
+        class Missing:
+            def __init__(self):
+                self.pending = ["app", "edge"]
+
+            def sendto(self, packet, address):
+                self.query = packet
+
+            def recvfrom(self, _):
+                if not self.pending:
+                    raise TimeoutError("never copy this text")
+                return self.query + b"{}", self.pending.pop()
+
+        with monkeypatch.context() as patch:
+            patch.setattr(reader, "sock", Missing())
+            with pytest.raises(joint.SampleTimeout) as err:
+                reader.group()
+    finally:
+        reader.close()
+
+    async def stalled():
+        raise err.value
+
+    receipt = {}
+    primary = RuntimeError("pressure client exited with status 1")
+    asyncio.run(verifier.finish_observer(stalled(), receipt, primary))
+    assert receipt == {"observer_failure": "SampleTimeout", "missing_sources": ["engine"]}
+    assert "never copy" not in json.dumps(receipt)
+    with pytest.raises(joint.SampleTimeout):
+        asyncio.run(verifier.finish_observer(stalled(), {}, None))
+
+
+def test_failed_pressure_client_keeps_primary_stage_and_observer(monkeypatch, tmp_path):
+    import asyncio
+    import json
+    from types import SimpleNamespace
+
+    joint = importlib.import_module("joint_probe")
+    verifier = importlib.import_module("verify_http3_resource_policy")
+
+    class Process:
+        returncode = 1
+
+        def write(self, _):
+            pass
+
+        async def drain(self):
+            pass
+
+        def close(self):
+            pass
+
+        async def wait(self):
+            return self.returncode
+
+    async def launch(*args, **kwargs):
+        process = Process()
+        process.stdin = process
+        return process
+
+    async def scan(*args):
+        return {}
+
+    async def stall(*args):
+        raise joint.SampleTimeout(["edge"])
+
+    args = SimpleNamespace(incumbent=False, loss_every=200, live_buffers=True, phases={}, dispatch="private",
+                           out=tmp_path, client="fake", wide_receiver=False, joint=True, joint_reader=None)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", launch)
+    monkeypatch.setattr(verifier, "resource_row", scan)
+    monkeypatch.setattr(joint, "observe", stall)
+    with pytest.raises(RuntimeError, match="pressure-h2 client exited with status 1"):
+        asyncio.run(verifier.load(args, {"config": {}}, {}, mode="pressure-h2", hops={}))
+    phase = json.loads(json.dumps(args.phases["pressure-h2"]))
+    assert phase["client_exit"] == 1 and phase["missing_sources"] == ["edge"]
+    assert phase["start_ns"] <= phase["end_ns"]

@@ -24,6 +24,8 @@ def run():
         "--live-buffers", "--loss-every", "200", "--tcp-unsent", "--joint", "--backpressure",
         "--out", str(out), *settings["flags"],
     ]
+    if settings["pause"]:
+        program[1:2] = ["scripts/http3-buffer-lab/isolated/pause_fixture.py", settings["pause"]]
     with (results / "observer-heartbeat.jsonl").open("x") as data, subprocess.Popen(
         ["taskset", "-c", "0", sys.executable, "scripts/http3-buffer-lab/pressure_heartbeat.py"], stdout=data,
     ) as heartbeat:

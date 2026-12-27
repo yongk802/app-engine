@@ -25,7 +25,7 @@ def capture(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
-def inputs(trial, group, root, flags):
+def inputs(trial, group, root, flags, pause):
     if capture("git", "status", "--porcelain"):
         raise ValueError("use a clean standalone worktree")
     revision = capture("git", "rev-parse", "HEAD")
@@ -42,7 +42,7 @@ def inputs(trial, group, root, flags):
     env = {"LAB_HOST_HARDWARE": capture("sysctl", "-n", "machdep.cpu.brand_string"),
            "LAB_IMAGE": IMAGE, "LAB_GO_VERSION": capture("go", "version"), "LAB_REVISION": revision}
     (trial / "hosts").write_text(f"127.0.0.1 localhost {host} mcp.deployment.test\n")
-    (trial / "settings.json").write_text(json.dumps({"host": host, "env": env, "flags": flags}))
+    (trial / "settings.json").write_text(json.dumps({"host": host, "env": env, "flags": flags, "pause": pause}))
     certs = Path(os.environ["certs"])
     (trial / "lab-cert").mkdir()
     for name in ("fullchain.pem", "privkey.pem"):
@@ -71,7 +71,10 @@ def main():
     parser.add_argument("mode", choices=("private", "private-control"))
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--cancel-repetitions", type=int, default=0)
+    parser.add_argument("--pause", choices=("before", "after"), help="intentional failed H2 control only")
     args = parser.parse_args()
+    if args.pause and (not args.smoke or args.cancel_repetitions or args.mode != "private-control"):
+        parser.error("use private-control --smoke for a separate intentional H2 failure")
     if args.cancel_repetitions and (not args.smoke or not 1 <= args.cancel_repetitions <= 64):
         parser.error("extra paired cancellations are available only for short diagnostics")
     group = args.group.resolve(strict=True)
@@ -96,7 +99,7 @@ def main():
         flags.extend(("--cancel-repetitions", str(args.cancel_repetitions)))
     with tempfile.TemporaryDirectory(dir=scratch, prefix="input-") as path:
         trial = Path(path)
-        inputs(trial, group, root, flags)
+        inputs(trial, group, root, flags, args.pause)
         boot(scratch, trial, root, 200 + 8 * args.cancel_repetitions if args.smoke else 2400)
 
 

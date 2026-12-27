@@ -1,0 +1,94 @@
+// Only the private resource-client overlay can request these observations.
+package main
+
+import (
+	"context"
+	"net/http"
+	"os"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+type dispatchKey struct{}
+
+type dispatchTrace struct {
+	Due     int64   `json:"due"`
+	Wake    int64   `json:"wake"`
+	Start   int64   `json:"start,omitempty"`
+	Send    int64   `json:"send,omitempty"`
+	Receive int64   `json:"receive,omitempty"`
+	End     int64   `json:"end,omitempty"`
+	Span    []int64 `json:"span,omitempty"`
+}
+
+func stampNS() int64 {
+	var now unix.Timespec
+	if err := unix.ClockGettime(unix.CLOCK_MONOTONIC, &now); err != nil {
+		panic(err)
+	}
+	return now.Nano()
+}
+
+func dispatchEpoch(start time.Time) int64 {
+	if os.Getenv("LAB_SCHEDULE") != "1" {
+		return 0
+	}
+	runtime.GOMAXPROCS(4)
+	var origin int64
+	best := int64(1000000000)
+	for range 8 {
+		lo := stampNS()
+		elapsed := time.Since(start).Nanoseconds()
+		hi := stampNS()
+		if hi-lo < best {
+			best = hi - lo
+			origin = lo + best/2 - elapsed
+		}
+	}
+	if best > 1000000 || origin <= 0 {
+		panic("unreliable monotonic origin")
+	}
+	return origin
+}
+
+func (r *run) wake(offset time.Duration) *dispatchTrace {
+	if r.epoch == 0 {
+		return nil
+	}
+	return &dispatchTrace{Due: r.epoch + offset.Nanoseconds(), Wake: stampNS()}
+}
+
+func tracedContext(t *dispatchTrace) context.Context {
+	if t == nil {
+		return context.Background()
+	}
+	return context.WithValue(context.Background(), dispatchKey{}, t)
+}
+
+func (t *dispatchTrace) headers(resp *http.Response) {
+	t.Receive = stampNS()
+	if resp == nil {
+		return
+	}
+	raw := resp.Header.Get("X-Lab-Dispatch-Ns")
+	if len(raw) > 180 {
+		return
+	}
+	parts := strings.Split(raw, ",")
+	if len(parts) != 9 {
+		return
+	}
+	row := make([]int64, 9)
+	for i, str := range parts {
+		v, err := strconv.ParseInt(str, 10, 64)
+		if err != nil || v <= 0 {
+			return
+		}
+		row[i] = v
+	}
+	t.Span = row
+}

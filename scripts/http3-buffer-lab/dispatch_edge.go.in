@@ -1,0 +1,103 @@
+// Compiled only by the isolated --dispatch overlay.
+package main
+
+import (
+	"context"
+	"crypto/tls"
+	"net/http"
+	"net/http/httptrace"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync/atomic"
+
+	"golang.org/x/sys/unix"
+)
+
+const dispatchHeader = "X-Lab-Dispatch-Ns"
+
+type traceContext struct{}
+type spanTrace struct {
+	arrival                    int64
+	begin, tlsStart, tlsFinish atomic.Int64
+}
+
+func clockNS() int64 {
+	var now unix.Timespec
+	if err := unix.ClockGettime(unix.CLOCK_MONOTONIC, &now); err != nil {
+		panic(err)
+	}
+	return now.Nano()
+}
+
+func labDispatchMode(dir string) bool {
+	if dir == "" {
+		return false
+	}
+	info, err := os.Lstat(filepath.Join(filepath.Dir(dir), "dispatch"))
+	if err != nil || !info.IsDir() || info.Mode().Perm() != 0700 {
+		return false
+	}
+	runtime.GOMAXPROCS(4)
+	return true
+}
+
+func traceRequest(req *http.Request) *http.Request {
+	if !strings.HasSuffix(req.URL.Path, "/proxy/short") && !strings.HasSuffix(req.URL.Path, "/proxy/upload") {
+		return req
+	}
+	span := &spanTrace{arrival: clockNS()}
+	return req.WithContext(context.WithValue(req.Context(), traceContext{}, span))
+}
+
+func traceBackend(req *http.Request) *http.Request {
+	span, ok := req.Context().Value(traceContext{}).(*spanTrace)
+	if !ok {
+		return req
+	}
+	span.begin.Store(clockNS())
+	trace := &httptrace.ClientTrace{
+		TLSHandshakeStart: func() { span.tlsStart.Store(clockNS()) },
+		TLSHandshakeDone: func(_ tls.ConnectionState, err error) {
+			if err == nil {
+				span.tlsFinish.Store(clockNS())
+			}
+		},
+	}
+	return req.WithContext(httptrace.WithClientTrace(req.Context(), trace))
+}
+
+func traceResponse(resp *http.Response) {
+	value := resp.Header.Get(dispatchHeader)
+	resp.Header.Del(dispatchHeader)
+	if resp.Request == nil || resp.StatusCode != 200 || value == "" {
+		return
+	}
+	span, ok := resp.Request.Context().Value(traceContext{}).(*spanTrace)
+	if !ok || len(value) > 80 {
+		return
+	}
+	points := []int64{span.arrival, span.begin.Load(), span.tlsStart.Load(), span.tlsFinish.Load()}
+	stamps := strings.Split(value, ",")
+	if len(stamps) != 4 {
+		return
+	}
+	for _, s := range stamps {
+		n, err := strconv.ParseInt(s, 10, 64)
+		if err != nil || n <= 0 {
+			return
+		}
+		points = append(points, n)
+	}
+	points = append(points, clockNS())
+	values := make([]string, len(points))
+	for i, n := range points {
+		if n <= 0 || (i > 0 && n < points[i-1]) {
+			return
+		}
+		values[i] = strconv.FormatInt(n, 10)
+	}
+	resp.Header.Set(dispatchHeader, strings.Join(values, ","))
+}

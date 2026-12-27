@@ -1,0 +1,135 @@
+"""Independent timer and scheduler accounting in the private four-vCPU verifier."""
+import contextlib
+import json
+import os
+import threading
+import time
+from pathlib import Path
+
+STEP = 20_000_000
+CLOCK_ROUNDS = 6
+PLACEMENTS = ("shared", "split", "wire")
+
+
+def masks(profile, available):
+    if available != set(range(4)) or profile not in PLACEMENTS:
+        raise ValueError("expected the four-CPU deployment VM and a scheduling profile")
+    return ({3}, {0, 1, 2}) if profile == "split" else (available, available)
+
+
+def next_tick(target, now, step):
+    return target + (max(0, now - target) // step + 1) * step
+
+
+def handshake(folder, stage):
+    """Bound guest minus host monotonic offset by bracketing one file exchange."""
+    rows = []
+    for index in range(CLOCK_ROUNDS):
+        path = folder / f"clock-{stage}-{index}"
+        reply = path.with_suffix(".reply")
+        start = time.monotonic_ns()
+        path.touch(exist_ok=False)
+        while not reply.is_file():
+            if time.monotonic_ns() - start > 15_000_000_000:
+                raise TimeoutError("start the isolated trial through dispatch_host.py")
+            time.sleep(0.001)
+        host = int(reply.read_text())
+        stop = time.monotonic_ns()
+        rows.append([start, host, stop])
+        path.unlink()
+        reply.unlink()
+    return rows
+
+
+def prepare(args, root, report):
+    if ({p.name for p in Path("/sys/class/net").iterdir()} != {"lo"}
+            or not Path("/results").is_dir() or not args.joint or not args.backpressure):
+        raise RuntimeError("scheduling experiment requires the isolated lab and joint observer")
+    engine, rest = masks(args.dispatch, os.sched_getaffinity(0))
+    args.dispatch_root = root / "dispatch"
+    args.dispatch_root.mkdir(mode=0o700)
+    args.engine_mask = engine
+    os.sched_setaffinity(0, rest)
+    report["dispatch"] = {
+        "placement": args.dispatch, "engine": sorted(engine), "other": sorted(rest),
+        "timing_header": args.dispatch != "wire", "period_ns": STEP,
+        "clock_start": handshake(Path("/results"), "start"),
+    }
+
+
+def attach(args, pids):
+    # Only the engine loop of this verifier's own immediate child. All
+    # other actors inherited the chosen worker mask before startup.
+    engine, = pids["engine"]
+    if str(engine) not in Path(f"/proc/self/task/{os.getpid()}/children").read_text().split():
+        raise RuntimeError("expected the owned lab engine child")
+    os.sched_setaffinity(engine, args.engine_mask)
+    if os.sched_getaffinity(engine) != args.engine_mask:
+        raise RuntimeError("engine placement failed")
+
+
+def finish(args, report):
+    report["dispatch"]["clock_stop"] = handshake(Path("/results"), "stop")
+    (args.dispatch_root / "dispatch-loop.jsonl").replace(args.out / "dispatch-loop.jsonl")
+
+
+def read_pair(path):
+    fields = path.read_bytes().split()
+    return int(fields[0]), int(fields[1])
+
+
+def cpu_masks(processes):
+    # No identifiers leave the container. A thread may disappear while
+    # reading its mask. Keep the number of observed threads in each role.
+    result = {}
+    for name, pid in processes.items():
+        group = []
+        for thread in Path(f"/proc/{pid}/task").iterdir():
+            with contextlib.suppress(ProcessLookupError):
+                group.append(sum(1 << core for core in os.sched_getaffinity(int(thread.name))))
+        result[name] = sorted(group)
+    return result
+
+
+class Monitor:
+    def __init__(self, args, pids, client):
+        self.destination = args.out
+        self.actors = {name: pids[name][0] for name in ("engine", "app", "edge")}
+        self.actors.update(client=client, sampler=os.getpid())
+        self.done = threading.Event()
+        self.failure = None
+        self.thread = threading.Thread(target=self.observe, daemon=True)
+
+    def start(self):
+        self.thread.start()
+        return self
+
+    def close(self):
+        self.done.set()
+        self.thread.join(timeout=2)
+        if self.failure or self.thread.is_alive():
+            raise RuntimeError("scheduling observer did not drain") from self.failure
+
+    def observe(self):
+        try:
+            with (self.destination / "dispatch-vm.jsonl").open("x") as output:
+                self.measure(output)
+        except (OSError, ValueError, RuntimeError) as exc:
+            self.failure = exc
+
+    def measure(self, output):
+        engine, app = [Path(f"/proc/{self.actors[k]}/schedstat") for k in ("engine", "app")]
+        due = audit = time.monotonic_ns()
+        while not self.done.wait(max(0, due - time.monotonic_ns()) / 1e9):
+            now = time.monotonic_ns()
+            observed = [now, max(0, now - due), *read_pair(engine), *read_pair(app)]
+            if now >= audit:
+                try:
+                    observed.append(cpu_masks(self.actors))
+                except FileNotFoundError:
+                    if Path(f"/proc/{self.actors['client']}").exists():
+                        raise
+                    return
+                audit = next_tick(audit, now, 1_000_000_000)
+            output.write(json.dumps(observed, separators=(",", ":")) + "\n")
+            due = next_tick(due, now, STEP)

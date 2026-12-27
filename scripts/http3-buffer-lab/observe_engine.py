@@ -141,10 +141,15 @@ def observed_transport(*, register=atexit.register, equal_expiry=False):
         "ConnectTimeout", "PoolTimeout", "WriteTimeout", "other", "returned_502",
     )}
 
+    span = nullcontext
+    if os.environ.get("LAB_SCHEDULE"):
+        from dispatch_engine import upstream as span
+
     class ObservedTransport(httpx.AsyncHTTPTransport):
         async def handle_async_request(self, request):
             try:
-                response = await super().handle_async_request(request)
+                with span():
+                    response = await super().handle_async_request(request)
             except httpx.HTTPError as exc:
                 kind = type(exc).__name__
                 counts[kind if kind in counts else "other"] += 1
@@ -198,6 +203,10 @@ if __name__ == "__main__":
             enable_credit_experiment(Path(directory))
             if os.environ.get("LAB_JOINT") == "1":
                 STAGING.directory = Path(directory).parent / "joint"
+                if mode := os.environ.get("LAB_SCHEDULE"):
+                    import dispatch_engine
+
+                    dispatch_engine.install(Path(directory).parent / "dispatch", timing=mode != "wire")
         try:
             runpy.run_path(str(ENG), run_name="__main__")
         finally:

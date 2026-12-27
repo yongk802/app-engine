@@ -13,7 +13,7 @@ import socket
 import ssl
 import sys
 import time
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, ExitStack
 from itertools import chain
 from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
@@ -365,7 +365,9 @@ async def load(args, auth, pids, *, mode, hops=None):
     if args.live_buffers:
         args.phases[mode] = {"start_ns": time.time_ns()}
     observer = None
+    timing = getattr(args, "dispatch", None) and mode == "sustained"
     with (
+        ExitStack() as monitoring,
         (args.out / f"{mode}.jsonl").open("w") as events,
         (args.out / f"{mode}-resources.jsonl").open("w", buffering=1) as samples,
         TemporaryFile(mode="w+t") as diagnostics,
@@ -380,8 +382,13 @@ async def load(args, auth, pids, *, mode, hops=None):
             stdin=asyncio.subprocess.PIPE,
             stdout=events,
             stderr=diagnostics if args.live_buffers else None,
+            env={**os.environ, "LAB_SCHEDULE": "1"} if timing else None,
         )
         try:
+            if timing:
+                import dispatch_vm
+
+                monitoring.callback(dispatch_vm.Monitor(args, pids, process.pid).start().close)
             config = auth["config"]
             if args.wide_receiver and mode in ("pressure-inline", "pressure-pipe"):
                 config = {**config, "WideReceiver": True}
@@ -585,6 +592,34 @@ def joint_setup(args, stack, root):
         stack.callback(args.joint_reader.close)
 
 
+def configure_lab(env, args, root, report):
+    env.update(
+        {
+            "APP_ENGINE_PUBLIC_APPS": managed.APP,
+            "APP_ENGINE_APP_ORIGINS": "same",
+            "APP_ENGINE_TRUST_SAME_ORIGIN_APPS": "1",
+            "APP_ENGINE_PROCESS_ISOLATION": "legacy",
+            "SSL_CERT_FILE": str(deployment.DEBIAN_CA_BUNDLE),
+            "PYTHONUNBUFFERED": "1",
+        }
+    )
+    if args.execution_capacity_only:
+        env["APP_ENGINE_PUBLIC_APPS"] = ",".join(
+            (managed.APP, *execution_capacity.APPS)
+        )
+    if args.live_buffers:
+        env["LAB_ASYNCIO_TELEMETRY"] = str(root / "asyncio-provider.log")
+    if args.equal_expiry_control:
+        env["LAB_EQUAL_EXPIRY"] = "1"
+    if args.joint:
+        env["LAB_JOINT"] = "1"
+        report["joint"] = {"version": 1, "sustained_interval_s": 0.487, "pressure_interval_s": 0.041}
+    if args.dispatch:
+        env["LAB_SCHEDULE"] = args.dispatch
+    if args.backpressure:
+        env["LAB_PRIVATE_CREDITS"] = str(root / "credits")
+
+
 async def evaluate(args, report, root):
     state = root / "state"
     public_chain, certificate = deployment.public_browser_identity(
@@ -613,29 +648,7 @@ async def evaluate(args, report, root):
         combined=not args.incumbent,
         strict=True,
     )
-    env.update(
-        {
-            "APP_ENGINE_PUBLIC_APPS": managed.APP,
-            "APP_ENGINE_APP_ORIGINS": "same",
-            "APP_ENGINE_TRUST_SAME_ORIGIN_APPS": "1",
-            "APP_ENGINE_PROCESS_ISOLATION": "legacy",
-            "SSL_CERT_FILE": str(deployment.DEBIAN_CA_BUNDLE),
-            "PYTHONUNBUFFERED": "1",
-        }
-    )
-    if args.execution_capacity_only:
-        env["APP_ENGINE_PUBLIC_APPS"] = ",".join(
-            (managed.APP, *execution_capacity.APPS)
-        )
-    if args.live_buffers:
-        env["LAB_ASYNCIO_TELEMETRY"] = str(root / "asyncio-provider.log")
-    if args.equal_expiry_control:
-        env["LAB_EQUAL_EXPIRY"] = "1"
-    if args.joint:
-        env["LAB_JOINT"] = "1"
-        report["joint"] = {"version": 1, "sustained_interval_s": 0.487, "pressure_interval_s": 0.041}
-    if args.backpressure:
-        env["LAB_PRIVATE_CREDITS"] = str(root / "credits")
+    configure_lab(env, args, root, report)
     nginx_config, _ = deployment.write_nginx(
         root,
         ports,
@@ -691,6 +704,10 @@ async def evaluate(args, report, root):
             managed.require(len(edge) == 1, "could not identify the Go transport process")
             pids["edge"] = edge
         owned = [pid for group in pids.values() for pid in group]
+        if args.dispatch:
+            import dispatch_vm
+
+            dispatch_vm.attach(args, pids)
         report["process_counts"] = {role: len(ids) for role, ids in pids.items()}
         write_json(args.out / "run.json", report)
         print(
@@ -774,6 +791,7 @@ def lab_options():
     parser.add_argument("--producer-queues", choices=("inline-first", "pipe-first"),
                         help="pair the eager producer with the process-limited pipe under signed lab traffic")
     parser.add_argument("--wide-receiver", action="store_true", help="1 MiB peer windows in the two eager arms only")
+    parser.add_argument("--dispatch", choices=("shared", "split", "wire"), help="use the scheduling observer")
     parser.add_argument("--joint", action="store_true", help="bracket socket reads with private live byte counts")
     parser.add_argument("--live-buffers", action="store_true", help="use the pinned provider-observer Go binaries")
     parser.add_argument("--tcp-unsent", action="store_true", help="record not-yet-sent TCP bytes")
@@ -785,6 +803,11 @@ def lab_options():
     args = parser.parse_args()
     isolated(args.hostname)
     validate_joint_options(args, parser)
+    if args.dispatch and (not args.joint or args.producer_queues or args.saturate_credits
+                          or args.incumbent or args.execution_capacity_only or args.capacity_only
+                          or not args.live_buffers or not args.tcp_unsent
+                          or (args.warmup, args.measure, args.sample) not in {(2, 20, 0.5), (300, 1800, 5)}):
+        parser.error("dispatch profiles require the fixed joint experiment")
     if args.equal_expiry_control and not args.backpressure:
         parser.error("--equal-expiry-control requires --backpressure")
     if args.saturate_credits and not args.backpressure:
@@ -848,7 +871,14 @@ def main():
         with TemporaryDirectory(prefix="http3-resource-") as directory:
             root = Path(directory)
             try:
+                if args.dispatch:
+                    sys.path.insert(0, str(Path(__file__).with_name("http3-buffer-lab")))
+                    import dispatch_vm
+
+                    dispatch_vm.prepare(args, root, report)
                 asyncio.run(evaluate(args, report, root))
+                if args.dispatch:
+                    dispatch_vm.finish(args, report)
             finally:
                 if args.live_buffers:
                     report["provider_phase_windows"] = args.phases

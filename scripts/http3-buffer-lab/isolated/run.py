@@ -1,0 +1,97 @@
+"""Start one fresh, networkless Apple Silicon VM with no external runtime access."""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+from pathlib import Path
+
+import private_vm as vm
+
+sys.path.insert(0, str(vm.HERE.parent))
+import dispatch_host
+import queue_build
+
+IMAGE = "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff"
+SOURCES = ("scripts", "app_engine", "engine.py", "app.schema.json", "model-registry.json",
+           "pyproject.toml", "launcher.html", "requirements.txt")
+
+
+def capture(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def inputs(trial, group, root, flags):
+    if capture("git", "status", "--porcelain"):
+        raise ValueError("use a clean standalone worktree")
+    revision = capture("git", "rev-parse", "HEAD")
+    tools = trial / "tools"
+    tools.mkdir()
+    for name in ("edge", "resource-client"):
+        vm.link_input(group / "tools" / name, tools / name)
+    stamps = {name: queue_build.inspect(tools / name, revision) for name in ("edge", "resource-client")}
+    (root / "queue-build.json").write_text(json.dumps(stamps, sort_keys=True, indent=2) + "\n")
+    subprocess.run(["git", "archive", "--format=tar", "-o", trial / "repo.tar", revision, *SOURCES], check=True)
+    host = os.environ["lab_host"]
+    if not re.fullmatch("[a-zA-Z0-9.-]{1,253}", host):
+        raise ValueError("expected a lab hostname")
+    env = {"LAB_HOST_HARDWARE": capture("sysctl", "-n", "machdep.cpu.brand_string"),
+           "LAB_IMAGE": IMAGE, "LAB_GO_VERSION": capture("go", "version"), "LAB_REVISION": revision}
+    (trial / "hosts").write_text(f"127.0.0.1 localhost {host} mcp.deployment.test\n")
+    (trial / "settings.json").write_text(json.dumps({"host": host, "env": env, "flags": flags}))
+    certs = Path(os.environ["certs"])
+    (trial / "lab-cert").mkdir()
+    for name in ("fullchain.pem", "privkey.pem"):
+        vm.link_input(certs / name, trial / "lab-cert" / name, secret=name == "privkey.pem")
+
+
+def boot(scratch, trial, root, timeout):
+    args = [scratch / "runner", scratch / "boot", scratch / "source", trial, root]
+    with subprocess.Popen(args) as child:
+        watchdog = threading.Timer(timeout, child.kill)
+        watchdog.start()
+        try:
+            dispatch_host.observe(child, root)
+        finally:
+            watchdog.cancel()
+            if child.poll() is None:
+                child.kill()
+    if json.loads((root / "guest.json").read_text()) != {"status": 0}:
+        raise RuntimeError("guest rejected the trial")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("group", type=Path)
+    parser.add_argument("name")
+    parser.add_argument("mode", choices=("private", "private-control"))
+    parser.add_argument("--smoke", action="store_true")
+    args = parser.parse_args()
+    group = args.group.resolve(strict=True)
+    scratch = group.parent
+    source = scratch / "source"
+    if (sys.platform != "darwin" or scratch.stat().st_mode & 0o077 or scratch.stat().st_uid != os.getuid()
+            or set(source.iterdir()) != {source / "root.tar"} or (source / "root.tar").is_symlink()):
+        raise ValueError("expected private Apple Silicon scratch and exported Debian root only")
+    root = vm.destination(group, args.name)
+    os.umask(0o077)
+    vm.prepare(scratch)
+    root.mkdir()
+    with (source / "root.tar").open("rb") as image:
+        receipt = {"kernel": vm.KERNEL, "initrd": vm.INITRD, "root": hashlib.file_digest(image, "sha256").hexdigest(),
+                   "profile": args.mode, "vcpus": 4, "memory_gib": 6, "network_devices": 0}
+    (root / "isolation.json").write_text(json.dumps(receipt) + "\n")
+    times = ("2", "20", "0.5") if args.smoke else ("300", "1800", "5")
+    flags = ["--dispatch", args.mode, "--warmup", times[0], "--measure", times[1], "--sample", times[2]]
+    with tempfile.TemporaryDirectory(dir=scratch, prefix="input-") as path:
+        trial = Path(path)
+        inputs(trial, group, root, flags)
+        boot(scratch, trial, root, 200 if args.smoke else 2400)
+
+
+if __name__ == "__main__":
+    main()

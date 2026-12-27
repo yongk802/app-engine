@@ -37,6 +37,9 @@ def calibration(start, stop):
 
 
 def placed(masks, profile):
+    if profile in ("private", "private-control"):
+        expected = {"engine": 8, "edge": 2, "app": 4, "sampler": 1, "client": 1, "nginx": 1, "heartbeat": 1}
+        return masks.keys() == expected.keys() and all(set(masks[k]) == {v} for k, v in expected.items())
     if masks.keys() != ROLES or profile not in ("shared", "split", "wire", "paired"):
         return False
     for role, group in masks.items():
@@ -51,7 +54,7 @@ def audit(vm, profile, left, right):
     gaps = [b-a for a, b in pairwise([left, *(t for t, _ in masks), right])]
     return {"observations": len(masks), "max_gap_ms": round(max(gaps) / 1e6, 3),
             "mismatches": sum(not placed(m, profile) for _, m in masks),
-            "masks": {k: sorted({v for _, m in masks for v in m[k]}) for k in sorted(ROLES)}}
+            "masks": {k: sorted({v for _, m in masks for v in m.get(k, ())}) for k in sorted(set(ROLES).union(*(m.keys() for _, m in masks)))}}
 
 
 def timer_bins(rows, left, duration):

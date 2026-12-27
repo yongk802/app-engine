@@ -8,12 +8,15 @@ from pathlib import Path
 
 STEP = 20_000_000
 CLOCK_ROUNDS = 6
-PLACEMENTS = ("shared", "split", "wire", "paired")
+DEDICATED = ("private", "private-control")
+PLACEMENTS = ("shared", "split", "wire", "paired", *DEDICATED)
 
 
 def masks(profile, available):
     if available != set(range(4)) or profile not in PLACEMENTS:
         raise ValueError("expected the four-CPU deployment VM and a scheduling profile")
+    if profile in DEDICATED:
+        return {3}, {0}
     return ({3}, {0, 1, 2}) if profile == "split" else (available, available)
 
 
@@ -46,6 +49,10 @@ def prepare(args, root, report):
             or not Path("/results").is_dir() or not args.joint or not args.backpressure):
         raise RuntimeError("scheduling experiment requires the isolated lab and joint observer")
     engine, rest = masks(args.dispatch, os.sched_getaffinity(0))
+    if args.dispatch in DEDICATED:
+        if "rdinit=/lab-init" not in Path("/proc/cmdline").read_text().split():
+            raise RuntimeError("dedicated profile requires the single-use guest")
+        args.heartbeat = int(os.environ["LAB_HEARTBEAT"])
     args.dispatch_root = root / "dispatch"
     args.dispatch_root.mkdir(mode=0o700)
     args.engine_mask = engine
@@ -54,6 +61,7 @@ def prepare(args, root, report):
         "placement": args.dispatch, "engine": sorted(engine), "other": sorted(rest),
         "timing_header": args.dispatch != "wire", "period_ns": STEP,
         "clock_start": handshake(Path("/results"), "start"),
+        **({"edge": [1], "app": [2]} if args.dispatch in DEDICATED else {}),
     }
 
 
@@ -61,16 +69,31 @@ def pin_engine(threads, mask):
     for tid in threads:
         os.sched_setaffinity(tid, mask)
         if os.sched_getaffinity(tid) != mask:
-            raise RuntimeError("engine placement failed")
+            raise RuntimeError("lab thread placement failed")
 
 
 def attach(args, pids):
-    # Only the engine threads of this verifier's own immediate child. All
-    # other actors inherited the chosen worker mask before startup.
+    # Other actors inherit the worker mask before startup. Only move
+    # threads after confirming that they belong to this lab's process tree.
     engine, = pids["engine"]
     if str(engine) not in Path(f"/proc/self/task/{os.getpid()}/children").read_text().split():
         raise RuntimeError("expected the owned lab engine child")
     pin_engine({int(p.name) for p in Path(f"/proc/{engine}/task").iterdir()}, args.engine_mask)
+    if args.dispatch in DEDICATED:
+        for role, cpu in (("edge", 1), ("app", 2)):
+            pid, = pids[role]
+            if not descendant(pid, engine):
+                raise RuntimeError("expected an owned lab process")
+            pin_engine({int(p.name) for p in Path(f"/proc/{pid}/task").iterdir()}, {cpu})
+
+
+def descendant(pid, engine):
+    while pid > 1:
+        lines = Path(f"/proc/{pid}/status").read_text().splitlines()
+        pid = int(next(line.split()[1] for line in lines if line.startswith("PPid:")))
+        if pid == engine:
+            return True
+    return False
 
 
 def finish(args, report):
@@ -102,6 +125,9 @@ class Monitor:
         self.destination = args.out
         self.actors = {name: pids[name][0] for name in ("engine", "app", "edge")}
         self.actors.update(client=client, sampler=os.getpid())
+        self.extra = {}
+        if args.dispatch in DEDICATED:
+            self.extra = {"heartbeat": args.heartbeat, **{f"nginx{i}": pid for i, pid in enumerate(pids["nginx"])}}
         self.done = threading.Event()
         self.failure = None
         self.thread = threading.Thread(target=self.observe, daemon=True)
@@ -131,7 +157,12 @@ class Monitor:
             observed = [now, max(0, now - due), *read_pair(engine), *read_pair(app)]
             if now >= audit:
                 try:
-                    observed.append(cpu_masks(self.actors))
+                    placement = cpu_masks(self.actors)
+                    if self.extra:
+                        more = cpu_masks(self.extra)
+                        placement["heartbeat"] = more.pop("heartbeat")
+                        placement["nginx"] = [v for group in more.values() for v in group]
+                    observed.append(placement)
                 except FileNotFoundError:
                     if Path(f"/proc/{self.actors['client']}").exists():
                         raise

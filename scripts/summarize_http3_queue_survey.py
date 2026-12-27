@@ -38,6 +38,10 @@ def check_run(path, *, full, revision=REVISION):
     active = analysis.independent(rows, probes, warmup, duration)
     report = {
         "receipt": receipt, "whole_run": stats, "independent": active,
+        "sensitivity": {
+            f"exclude_within_{ms}ms": analysis.independent(rows, probes, warmup, duration, guard_ns=ms*1_000_000)
+            for ms in (1, 5)
+        },
         "median_kernel_us": median((r["time_ns"][2]-r["time_ns"][1])/1000 for r in rows),
         "median_bracket_us": median((r["time_ns"][3]-r["time_ns"][0])/1000 for r in rows),
     }

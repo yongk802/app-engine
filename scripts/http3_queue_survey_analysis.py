@@ -116,7 +116,7 @@ def decode(path, receipt):
     return rows, dict(stats)
 
 
-def independent(rows, probes, start, duration):
+def independent(rows, probes, start, duration, *, guard_ns=0):
     """Exclude brackets that overlap the single-socket read callback or lack live endpoints."""
     bins = (duration+299)//300
     counts, paired, systematic = [0]*bins, [0]*bins, [0]*bins
@@ -125,7 +125,7 @@ def independent(rows, probes, start, duration):
         elapsed = row["elapsed_s"]
         if not start <= elapsed < start+duration or not account.private_backlog(row):
             continue
-        if overlaps(probes, row["time_ns"][0], row["time_ns"][-1]):
+        if overlaps(probes, row["time_ns"][0]-guard_ns, row["time_ns"][-1]+guard_ns):
             overlapping += 1
             continue
         if not REQUIRED <= row["kernel"].keys():

@@ -306,3 +306,15 @@ def test_linux_raw_and_full_sockets_follow_each_consumed_slice(survey):
                 assert wire.status([a, b, wire.direct(reader)], i*2048) == "ok"
                 assert a[2] == 12345-i*2048
                 assert len(reader.recv(2048)) == 2048
+
+
+def test_overlap_sensitivity_uses_both_sides_of_the_original_probe(survey, analysis):
+    captured = reading(survey, analysis)
+    rows = [analysis.observation(captured, 1, 0)]
+    rows[0]["regular"] = False
+    probes = [(1_000_003, 1_000_011)]
+    assert analysis.independent(rows, probes, 0, 1)["witnesses"] == [1]
+    assert analysis.independent(rows, probes, 0, 1, guard_ns=1_000_000)["witnesses"] == [0]
+    rows[0]["time_ns"] = [4_000_000+n for n in (0, 1, 2, 3)]
+    assert analysis.independent(rows, probes, 0, 1, guard_ns=1_000_000)["witnesses"] == [1]
+    assert analysis.independent(rows, probes, 0, 1, guard_ns=5_000_000)["witnesses"] == [0]

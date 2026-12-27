@@ -1,0 +1,244 @@
+{
+  "alternate_lease_release_status": [
+    [
+      204,
+      404
+    ],
+    [
+      204,
+      404
+    ]
+  ],
+  "authentication": {
+    "approval": {
+      "approved_status": 204,
+      "unapproved_status": 409
+    },
+    "authorized_leases": 2,
+    "player_using_owner_lease_status": 404,
+    "shared_execution": true
+  },
+  "capacity_verdicts": {
+    "capacity-h2": "PASS",
+    "capacity-h3": "PASS",
+    "capacity-mixed": "PASS"
+  },
+  "certificate": {
+    "hostname": "yong-pc.tail8899d2.ts.net",
+    "leaf": [
+      "issuer=C=US, O=Let's Encrypt, CN=YE1",
+      "notAfter=Mar 25 17:03:23 2027 GMT",
+      "sha256 Fingerprint=23:00:50:08:0C:BC:80:A6:55:CD:BF:1E:E8:5A:1F:26:8B:1A:FF:02:D5:7C:BB:CC:45:D9:1E:BD:1E:C1:F8:D1"
+    ],
+    "trust": "Debian public CA bundle for launcher setup, Go platform trust for load"
+  },
+  "client_sha256": "a76c26f6f8802dc4d447cb4ffca346f028f4df58a2fe012a3b709eda5b2fa28b",
+  "credit_fixture_sha256": {
+    "credited_app.py": "1cd569e8835afeafc312fef36248df689347bfd952d0b2f0bca13e7a49f36b8c",
+    "http3_backpressure.py": "3be4d6a50d139b6ad76054dfc64217d4f55f2a80103828feba18225de71d7166"
+  },
+  "edge_resources": {
+    "connections": {
+      "active": 0,
+      "limit": 32,
+      "peak": 6,
+      "refused": 0
+    },
+    "credits": {
+      "active": 0,
+      "backhaul_cancel": 0,
+      "backhaul_cancelled_uploads": 2,
+      "backhaul_cancelled_uploads_wrapped": 0,
+      "backhaul_eof": 0,
+      "backhaul_no_address": 0,
+      "backhaul_other": 0,
+      "backhaul_reset": 0,
+      "backhaul_timeout": 0,
+      "cancel_callback_releases": 16,
+      "closed": 674,
+      "download_acknowledgements": 5236,
+      "engine_502": 0,
+      "exchange_reservation_bytes": 196608,
+      "invalid": 0,
+      "opened": 674,
+      "peak": 20,
+      "peak_upload_outstanding_bytes": 32768,
+      "private_window_bytes": 32768,
+      "provider_headroom_bytes": 98304,
+      "quantum_bytes": 16384,
+      "upload_acknowledgements": 1783,
+      "upload_waits": 1785
+    },
+    "exchanges": {
+      "active": 0,
+      "limit": 64,
+      "peak": 20,
+      "refused": 0
+    },
+    "max_request_streams_per_connection": 16,
+    "receive_window_per_connection_bytes": 131072,
+    "receive_window_per_stream_bytes": 65536,
+    "response_buffers_allocated": 20,
+    "response_buffers_idle": 20,
+    "response_copy_chunk_bytes": 16384,
+    "upload_chunk_bytes": 16384
+  },
+  "edge_sha256": "f6ce64cd6cd1e383b1bd5d9e06492da08488da54b6f3db12d149e2946018979c",
+  "elapsed": {
+    "capacity-h2": 6.00289058702765,
+    "capacity-h3": 6.012545835983474,
+    "capacity-mixed": 6.001653085986618,
+    "pressure-aggregate": 1.9634098340175115,
+    "pressure-duplex": 4.01161616895115,
+    "pressure-h2": 1.0241698760073632,
+    "pressure-h3": 1.0533232089946978,
+    "sustained": 14.743053965037689
+  },
+  "environment": {
+    "cgroup": {
+      "cpu.max": "max 100000",
+      "memory.max": "max"
+    },
+    "clock_ticks_per_second": 100,
+    "cpu_model": "0x000",
+    "declared_vm": {
+      "LAB_GO_VERSION": "go version go1.27.2 darwin/arm64",
+      "LAB_HOST_HARDWARE": "Apple M4 Max",
+      "LAB_IMAGE": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff",
+      "LAB_REVISION": "7fec29b80a2d0e9c1a7d4567b930a8754e942b95"
+    },
+    "kernel_socket_bounds": {
+      "core/rmem_default": "212992",
+      "core/rmem_max": "4194304",
+      "core/wmem_default": "212992",
+      "core/wmem_max": "4194304",
+      "ipv4/tcp_rmem": "4096\t131072\t33554432",
+      "ipv4/tcp_wmem": "4096\t16384\t4194304"
+    },
+    "logical_cpus_in_affinity": 4,
+    "nginx": "nginx version: nginx/1.26.3",
+    "openssl": "OpenSSL 3.5.10 1 Dec 2026",
+    "platform": "Linux-6.18.60-0-virt-aarch64-with-glibc2.41",
+    "python": "3.15.2"
+  },
+  "fixture_sha256": "c8dc981d148f9bc71cdb4ebf2e893e4761f1b8373cbd83ba2beca72aeb6b0c95",
+  "managed_transport_errors": {
+    "ConnectError": 0,
+    "ConnectTimeout": 0,
+    "PoolTimeout": 0,
+    "ReadError": 0,
+    "RemoteProtocolError": 0,
+    "WriteError": 0,
+    "WriteTimeout": 0,
+    "other": 0,
+    "returned_502": 0
+  },
+  "managed_transport_policy": {
+    "connect_retries": 0,
+    "idle_expiry_s": 4.0
+  },
+  "mcp_gateway_preflight": {
+    "client_provider": "OpenSSL 3.5.10 1 Dec 2026",
+    "expected_role_and_bearer": true,
+    "protocol_versions": {
+      "2025-03-26": "HTTP/1.1",
+      "2025-06-18": "HTTP/1.1",
+      "2025-11-25": "HTTP/1.1"
+    }
+  },
+  "process_counts": {
+    "app": 1,
+    "edge": 1,
+    "engine": 1,
+    "nginx": 2
+  },
+  "processes_remaining_after_stop": 0,
+  "producer_credits": {
+    "active": 0,
+    "closed": 665,
+    "live_bytes": 0,
+    "opened": 665,
+    "peak_active": 18,
+    "peak_bytes": 409760,
+    "peak_owner_bytes": 32768,
+    "peak_waiting": 15,
+    "refused": 0,
+    "retired_bytes": 475117,
+    "returned_bytes": 85786624,
+    "sent_bytes": 86261741,
+    "waiting": 0
+  },
+  "profile": "go-h3-h2-lab",
+  "provider_phase_windows": {
+    "capacity-h2": {
+      "end_ns": 1798331105730989912,
+      "start_ns": 1798331099728478992
+    },
+    "capacity-h3": {
+      "end_ns": 1798331099727739117,
+      "start_ns": 1798331093715692573
+    },
+    "capacity-mixed": {
+      "end_ns": 1798331111732537498,
+      "start_ns": 1798331105731573995
+    },
+    "pressure-aggregate": {
+      "end_ns": 1798331115890222250,
+      "start_ns": 1798331113927160832
+    },
+    "pressure-duplex": {
+      "end_ns": 1798331119901633960,
+      "start_ns": 1798331115890586500
+    },
+    "pressure-h2": {
+      "end_ns": 1798331112873544124,
+      "start_ns": 1798331111849633123
+    },
+    "pressure-h3": {
+      "end_ns": 1798331113926738499,
+      "start_ns": 1798331112873820040
+    },
+    "sustained": {
+      "end_ns": 1798331134643254092,
+      "start_ns": 1798331119902218127
+    }
+  },
+  "release": {
+    "active_launches": 0,
+    "child_exited": true,
+    "elapsed_ms": 554.5659589697607,
+    "lease_after_release_status": [
+      404,
+      404
+    ],
+    "release_status": [
+      204,
+      204
+    ]
+  },
+  "remaining_credit_sockets": 0,
+  "service_exit_codes": {
+    "engine": 0,
+    "nginx": 0
+  },
+  "socket_memory_observer": "ss utility, iproute2-6.15.0",
+  "socket_memory_tcp_unsent": true,
+  "status": "collected",
+  "workload": {
+    "injected_packet_loss": 0.5,
+    "lanes": {
+      "h2": "player",
+      "h3": "owner"
+    },
+    "measure_s": 12,
+    "sample_s": 0.5,
+    "shorts_per_lane_per_second": 10,
+    "sse_event_bytes": 8192,
+    "sse_events": 24,
+    "sse_interval_ms": 40,
+    "sse_per_lane": 8,
+    "upload_bytes": 1048576,
+    "upload_interval_s": 5,
+    "warmup_s": 2
+  }
+}

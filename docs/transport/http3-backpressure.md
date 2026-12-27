@@ -10,6 +10,11 @@ MCP gateway, and Atrium require no changes.
 [Input traces and control runs](../../benchmarks/results/2026-12-26-http3-backpressure/) ·
 [Design and rollback](../superpowers/specs/2026-12-26-http3-backpressure-design.md)
 
+The [eager producer follow-up](http3-producer-queues.md) tests what
+happens when a producer hands ASGI an entire 3 MiB body. It also measures
+HTTP/2 scheduling, HTTP/3 staging and QUIC send queues. The new tests
+leave the sustained result below unchanged.
+
 ## Candidate result
 
 All **66,590 measured requests** succeeded on `764bb09`, with 77,689

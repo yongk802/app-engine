@@ -65,3 +65,14 @@ each blocked producer to have sent at least 1 MiB to demonstrate that
 the larger receive allowance took effect. Preserve the same absolute
 queue checks and any failure. Report the result separately from the
 three matched trials. No production flow control value changes.
+
+The first wide probe on `54750f4` failed. Six slots had waited for
+private credit but had yet to offer one full peer window. Retain that
+outcome. On the synchronized build require all eight to reach the
+declared window, record that first qualifying sample and settle once
+for 350 ms as in the original slow-reader probe. Take exactly one
+before and after pair over the same measured pause. Any movement
+during that pause still fails. Repeat both window sizes and rollback
+on that build. Separately report staged, outstanding and retransmitted
+STREAM bytes without the pending write's borrowed slice. Compare this
+subset against headroom remaining after the pipe reservation.

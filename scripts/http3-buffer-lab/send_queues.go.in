@@ -16,6 +16,7 @@ func (s *SendStream) labSendQueues() {
     }
     labBufferSet("stream_write_pending", s, pending)
     labBufferSet("stream_next_frame", s, staged)
+    labBufferSet("stream_send_retained", s, staged+s.labFlight+retry)
     labBufferSet("stream_send_total", s, pending+staged+s.labFlight+retry)
 }
 

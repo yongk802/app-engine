@@ -60,6 +60,31 @@ func TestEagerResumeRequiresExactBytesAndCleanEOF(t *testing.T) {
 
 type badEnd struct{}
 
+func TestEagerWaitsForWindowFillBeforeMeasuringPlateau(t *testing.T) {
+	state := eagerState{Active: eagerSlots}
+	// All slots had waited for private credit, but six were still
+	// filling the 1 MiB peer window on the first wide trial.
+	for _, sent := range []int{1097728, 1097728, 999424, 966656, 671744, 540672, 294912, 147456} {
+		state.Slots = append(state.Slots, eagerSlot{Sent: sent, Retained: eagerSize, Outstanding: 32768, Waits: 1})
+	}
+	if !state.stalled("inline") || state.atWindow("inline", true) {
+		t.Fatal("premature wide sample")
+	}
+	if !state.atWindow("inline", false) {
+		t.Fatal("missing narrow fill")
+	}
+	for i := range state.Slots {
+		state.Slots[i].Sent = 1097728
+	}
+	if !state.atWindow("inline", true) {
+		t.Fatal("missing wide fill")
+	}
+	state.Slots[2].Sent = (1 << 20) - 1
+	if state.atWindow("inline", true) {
+		t.Fatal("one short stream was overlooked")
+	}
+}
+
 func (badEnd) Read([]byte) (int, error) { return 0, io.ErrUnexpectedEOF }
 
 func TestEagerSamplesRequireARealStall(t *testing.T) {

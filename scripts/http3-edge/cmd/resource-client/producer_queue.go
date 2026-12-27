@@ -105,6 +105,22 @@ func (s eagerState) stalled(mode string) bool {
 	return true
 }
 
+func (s eagerState) atWindow(mode string, wide bool) bool {
+	target := 32 << 10
+	if wide {
+		target = 1 << 20
+	}
+	if !s.stalled(mode) {
+		return false
+	}
+	for _, slot := range s.Slots {
+		if slot.Sent < target {
+			return false
+		}
+	}
+	return true
+}
+
 func unchanged(mode string, before, after eagerState) bool {
 	if !before.stalled(mode) || !after.stalled(mode) {
 		return false
@@ -119,6 +135,8 @@ func unchanged(mode string, before, after eagerState) bool {
 }
 
 type eagerObservation struct {
+	Filled    eagerState         `json:"filled"`
+	SettleMS  int64              `json:"settle_ms"`
 	Wide      bool               `json:"wide_receiver"`
 	Mode      string             `json:"mode"`
 	Stage     string             `json:"stage"`
@@ -243,9 +261,22 @@ func (r *run) eager(lanes []lane, mode string, wide bool) (err error) {
 		held = append(held, s)
 		obs.Held[s.lane.Name]++
 	}
-	obs.Stage = "stall"
-	if err = check(&obs.First, func(s eagerState) bool { return s.stalled(mode) }); err != nil {
+	obs.Stage = "fill"
+	if err = check(&obs.Filled, func(s eagerState) bool { return s.atWindow(mode, wide) }); err != nil {
 		return err
+	}
+	// The private producer can still advance as the last frames reach
+	// the client's window. Use the same fixed settling time as the
+	// original pressure probes, then take exactly one measured pair.
+	settle := time.Now()
+	time.Sleep(350 * time.Millisecond)
+	obs.SettleMS = time.Since(settle).Milliseconds()
+	obs.Stage = "stall"
+	if err = check(&obs.First, func(s eagerState) bool { return true }); err != nil {
+		return err
+	}
+	if !obs.First.atWindow(mode, wide) {
+		return errors.New("missing full receiver window at start of stall")
 	}
 	start := time.Now()
 	if err = r.tryEagerPeers(ctx, lanes, &obs); err != nil {

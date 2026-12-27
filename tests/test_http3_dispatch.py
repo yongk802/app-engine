@@ -60,6 +60,39 @@ async def test_asgi_stamps_only_the_authentic_managed_span_and_removes_untrusted
         assert trace.HEADER not in dict(result)
 
 
+def test_helper_and_loop_threads_must_share_the_engine_mask(monkeypatch):
+    vm = importlib.import_module("dispatch_vm")
+    engine_threads = {121, 144}
+    assigned = {}
+    monkeypatch.setattr(vm.os, "sched_setaffinity", lambda tid, cores: assigned.update({tid: cores}), raising=False)
+    monkeypatch.setattr(vm.os, "sched_getaffinity", assigned.__getitem__, raising=False)
+    vm.pin_engine(engine_threads, {3})
+    assert assigned == {121: {3}, 144: {3}}
+
+
+@pytest.mark.asyncio
+async def test_body_meter_preserves_every_byte_and_closes_exactly_once():
+    probe = importlib.import_module("dispatch_engine")
+    import httpx
+
+    closed = []
+
+    class Source(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"part one"
+            yield b"part two"
+
+        async def aclose(self):
+            closed.append(True)
+
+    span = [1, 2, 3, 0, 0]
+    stream = probe.timed_stream(Source(), span)
+    assert [v async for v in stream] == [b"part one", b"part two"]
+    assert span[4] >= span[3] > span[2]
+    await stream.aclose()
+    assert closed == [True]
+
+
 def test_placement_rejects_missing_or_shared_cpu_in_split():
     vm = importlib.import_module("dispatch_vm")
     assert vm.masks("shared", {0, 1, 2, 3}) == ({0, 1, 2, 3}, {0, 1, 2, 3})

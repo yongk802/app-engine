@@ -141,9 +141,12 @@ def observed_transport(*, register=atexit.register, equal_expiry=False):
         "ConnectTimeout", "PoolTimeout", "WriteTimeout", "other", "returned_502",
     )}
 
+    tracing = bool(os.environ.get("LAB_SCHEDULE"))
     span = nullcontext
-    if os.environ.get("LAB_SCHEDULE"):
-        from dispatch_engine import upstream as span
+    if tracing:
+        import dispatch_engine
+
+        span = dispatch_engine.upstream
 
     class ObservedTransport(httpx.AsyncHTTPTransport):
         async def handle_async_request(self, request):
@@ -154,6 +157,8 @@ def observed_transport(*, register=atexit.register, equal_expiry=False):
                 kind = type(exc).__name__
                 counts[kind if kind in counts else "other"] += 1
                 raise
+            if tracing and (record := dispatch_engine.CURRENT.get()):
+                response.stream = dispatch_engine.timed_stream(response.stream, record)
             if response.status_code == 502:
                 counts["returned_502"] += 1
             return response

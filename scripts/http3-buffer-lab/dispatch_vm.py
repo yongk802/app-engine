@@ -57,20 +57,26 @@ def prepare(args, root, report):
     }
 
 
+def pin_engine(threads, mask):
+    for tid in threads:
+        os.sched_setaffinity(tid, mask)
+        if os.sched_getaffinity(tid) != mask:
+            raise RuntimeError("engine placement failed")
+
+
 def attach(args, pids):
-    # Only the engine loop of this verifier's own immediate child. All
+    # Only the engine threads of this verifier's own immediate child. All
     # other actors inherited the chosen worker mask before startup.
     engine, = pids["engine"]
     if str(engine) not in Path(f"/proc/self/task/{os.getpid()}/children").read_text().split():
         raise RuntimeError("expected the owned lab engine child")
-    os.sched_setaffinity(engine, args.engine_mask)
-    if os.sched_getaffinity(engine) != args.engine_mask:
-        raise RuntimeError("engine placement failed")
+    pin_engine({int(p.name) for p in Path(f"/proc/{engine}/task").iterdir()}, args.engine_mask)
 
 
 def finish(args, report):
     report["dispatch"]["clock_stop"] = handshake(Path("/results"), "stop")
-    (args.dispatch_root / "dispatch-loop.jsonl").replace(args.out / "dispatch-loop.jsonl")
+    for name in ("dispatch-loop.jsonl", "dispatch-engine.jsonl", "dispatch-edge.jsonl"):
+        (args.dispatch_root / name).replace(args.out / name)
 
 
 def read_pair(path):

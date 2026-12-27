@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"os"
 	"runtime"
@@ -21,6 +22,7 @@ type dispatchTrace struct {
 	Start   int64   `json:"start,omitempty"`
 	Send    int64   `json:"send,omitempty"`
 	Receive int64   `json:"receive,omitempty"`
+	Body    int64   `json:"body,omitempty"`
 	End     int64   `json:"end,omitempty"`
 	Span    []int64 `json:"span,omitempty"`
 }
@@ -69,11 +71,25 @@ func tracedContext(t *dispatchTrace) context.Context {
 	return context.WithValue(context.Background(), dispatchKey{}, t)
 }
 
+type timedBody struct {
+	io.ReadCloser
+	timer *dispatchTrace
+}
+
+func (b timedBody) Read(dst []byte) (int, error) {
+	n, err := b.ReadCloser.Read(dst)
+	if n > 0 && b.timer.Body == 0 {
+		b.timer.Body = stampNS()
+	}
+	return n, err
+}
+
 func (t *dispatchTrace) headers(resp *http.Response) {
 	t.Receive = stampNS()
 	if resp == nil {
 		return
 	}
+	resp.Body = timedBody{ReadCloser: resp.Body, timer: t}
 	raw := resp.Header.Get("X-Lab-Dispatch-Ns")
 	if len(raw) > 180 {
 		return

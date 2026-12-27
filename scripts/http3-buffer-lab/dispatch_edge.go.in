@@ -4,6 +4,8 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptrace"
 	"os"
@@ -32,6 +34,33 @@ func clockNS() int64 {
 	return now.Nano()
 }
 
+var edgeBodies *os.File
+
+func closeBodies() {
+	if edgeBodies != nil {
+		if err := edgeBodies.Close(); err != nil {
+			panic(err)
+		}
+	}
+}
+
+type measuredBody struct {
+	io.ReadCloser
+	entry int64
+}
+
+func (b *measuredBody) Read(dst []byte) (int, error) {
+	start := clockNS()
+	n, err := b.ReadCloser.Read(dst)
+	if n > 0 && b.entry != 0 {
+		if _, e := fmt.Fprintf(edgeBodies, "[%d,%d,%d]\n", b.entry, start, clockNS()); e != nil {
+			panic(e)
+		}
+		b.entry = 0
+	}
+	return n, err
+}
+
 func labDispatchMode(dir string) bool {
 	if dir == "" {
 		return false
@@ -39,6 +68,10 @@ func labDispatchMode(dir string) bool {
 	info, err := os.Lstat(filepath.Join(filepath.Dir(dir), "dispatch"))
 	if err != nil || !info.IsDir() || info.Mode().Perm() != 0700 {
 		return false
+	}
+	edgeBodies, err = os.OpenFile(filepath.Join(filepath.Dir(dir), "dispatch", "dispatch-edge.jsonl"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		panic(err)
 	}
 	runtime.GOMAXPROCS(4)
 	return true
@@ -99,5 +132,6 @@ func traceResponse(resp *http.Response) {
 		}
 		values[i] = strconv.FormatInt(n, 10)
 	}
+	resp.Body = &measuredBody{ReadCloser: resp.Body, entry: span.arrival}
 	resp.Header.Set(dispatchHeader, strings.Join(values, ","))
 }

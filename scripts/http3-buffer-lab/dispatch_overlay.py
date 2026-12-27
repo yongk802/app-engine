@@ -41,6 +41,10 @@ def bridge(source):
 
 
 def extend(edge, overlay, dest, add):
+    source = Path(overlay[str(edge / "main.go")])
+    if source.parent != dest:
+        raise ValueError("unexpected edge overlay location")
+    source.write_text(insert_once(source.read_text(), "func main() {", "func main() {\n\tdefer closeBodies()"))
     for folder, file, edit, template in (
         (edge, "bridge.go", bridge, "dispatch_edge.go"),
         (edge / "cmd/resource-client", "main.go", client, "dispatch_client.go"),

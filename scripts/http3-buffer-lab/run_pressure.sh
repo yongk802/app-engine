@@ -5,11 +5,11 @@ set -eu
 umask 077
 
 test "$#" = 1 || { echo 'select one lab profile' >&2; exit 2; }
+profile=$1
 case "${1-}" in
   queues|queues-reversed|queues-off|queues-wide)
     order=inline-first
     case "$1" in queues-reversed) order=pipe-first ;; esac
-    profile=$1
     set -- --backpressure --warmup 2 --measure 12 --sample 0.5
     if [ "$profile" != queues-off ]; then
       set -- "$@" --producer-queues "$order"
@@ -37,6 +37,10 @@ fi
 revision=$(git rev-parse HEAD)
 observer=$(cd "$(dirname "$0")" && pwd)/pressure_heartbeat.py
 mkdir "$scratch/$name"
+case "$profile" in
+  queues*)
+    python3 scripts/http3-buffer-lab/queue_build.py "$scratch/tools" "$revision" > "$scratch/$name/queue-build.json" ;;
+esac
 image=app-engine-http3-debian-deployment:local
 # The observer variables and command arguments expand inside the container.
 # shellcheck disable=SC2016

@@ -52,3 +52,23 @@ func (h *sendQueue) Run() error {
     assert data.index("h.labWire.add(-len(e.buf.Data))") > data.index("h.conn.Write")
     with pytest.raises(ValueError):
         overlay.datagrams(source.replace("h.conn.Write", "h.other"))
+
+
+@pytest.mark.parametrize("key", ["vcs.revision", "vcs.modified", "GOARCH", "GOOS", "CGO_ENABLED"])
+def test_preflight_rejects_dirty_mismatched_or_unstamped_binaries(monkeypatch, key):
+    monkeypatch.syspath_prepend(str(LAB))
+    provenance = importlib.import_module("queue_build")
+    revision = "a" * 40
+    fields = {"vcs.revision": revision, "vcs.modified": "false", "vcs": "git", "GOARCH": "arm64",
+              "GOOS": "linux", "CGO_ENABLED": "0"}
+
+    def render():
+        return "bin: go1.27.2\n" + "\n".join(f"\tbuild\t{k}={v}" for k, v in fields.items())
+
+    assert provenance.checked(render(), revision)["vcs.revision"] == revision
+    fields[key] = "true" if key == "vcs.modified" else "wrong"
+    with pytest.raises(ValueError):
+        provenance.checked(render(), revision)
+    del fields[key]
+    with pytest.raises(ValueError):
+        provenance.checked(render(), revision)

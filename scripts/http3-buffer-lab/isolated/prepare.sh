@@ -7,6 +7,7 @@ case "$scratch" in /*) ;; *) exit 2 ;; esac
 here=$(dirname "$0")
 mkdir "$scratch/source" "$scratch/boot"
 bsdtar -xOf "$iso" boot/vmlinuz-virt > "$scratch/kernel"
+bsdtar -xOf "$iso" boot/modloop-virt > "$scratch/source/modloop"
 bsdtar -xOf "$iso" boot/initramfs-virt > "$scratch/initrd"
 swiftc -swift-version 5 -framework Virtualization "$here/guest.swift" -o "$scratch/runner"
 codesign --force -s - --entitlements "$here/virtualization.plist" "$scratch/runner"

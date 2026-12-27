@@ -75,14 +75,16 @@ def main():
     scratch = group.parent
     source = scratch / "source"
     if (sys.platform != "darwin" or scratch.stat().st_mode & 0o077 or scratch.stat().st_uid != os.getuid()
-            or set(source.iterdir()) != {source / "root.tar"} or (source / "root.tar").is_symlink()):
+            or set(source.iterdir()) != {source / "root.tar", source / "modloop"}
+            or any(path.is_symlink() for path in source.iterdir())):
         raise ValueError("expected private Apple Silicon scratch and exported Debian root only")
     root = vm.destination(group, args.name)
     os.umask(0o077)
     vm.prepare(scratch)
     root.mkdir()
     with (source / "root.tar").open("rb") as image:
-        receipt = {"kernel": vm.KERNEL, "initrd": vm.INITRD, "root": hashlib.file_digest(image, "sha256").hexdigest(),
+        receipt = {"kernel": vm.KERNEL, "initrd": vm.INITRD, "modules": vm.MODULES,
+                   "root": hashlib.file_digest(image, "sha256").hexdigest(),
                    "profile": args.mode, "vcpus": 4, "memory_gib": 6, "network_devices": 0}
     (root / "isolation.json").write_text(json.dumps(receipt) + "\n")
     times = ("2", "20", "0.5") if args.smoke else ("300", "1800", "5")

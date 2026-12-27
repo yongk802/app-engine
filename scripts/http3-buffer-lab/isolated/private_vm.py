@@ -8,6 +8,7 @@ import struct
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+MODULES = "66a1dd17098320aba89ede367b28cc053672876eb8297cb541847bae37ce4115"
 KERNEL = "cd05fed9e617b5df93dc62ece9b78c422fd94e9b432a2f7c092714b139d5eef4"
 INITRD = "a455c5759f95a0582aab90fffb8cf9be1e3e21036d740b53b76d93b1503ee0cd"
 
@@ -41,6 +42,8 @@ def entrypoint(init):
 def prepare(scratch):
     boot = scratch / "boot"
     boot.mkdir(exist_ok=True)
+    if hashlib.sha256((scratch / "source/modloop").read_bytes()).hexdigest() != MODULES:
+        raise ValueError("unexpected diagnostics modules")
     kernel, init = ((scratch / name).read_bytes() for name in ("kernel", "initrd"))
     if hashlib.sha256(kernel).hexdigest() != KERNEL or hashlib.sha256(init).hexdigest() != INITRD:
         raise ValueError("unexpected boot artifacts")

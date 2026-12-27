@@ -24,6 +24,16 @@ mount -t virtiofs -o ro source /source
 mount -t virtiofs -o ro trial /trial
 mount -t virtiofs results /results
 
+phase=diagnostics
+modprobe loop
+modprobe squashfs
+mkdir -p /extensions
+cp /source/modloop /modloop
+mount -t squashfs -o ro,loop /modloop /extensions
+for module in inet_diag tcp_diag udp_diag; do
+    insmod "/extensions/modules/$(uname -r)/kernel/net/ipv4/$module.ko"
+done
+umount /extensions
 phase=limits
 echo 4194304 > /proc/sys/net/core/rmem_max
 echo 4194304 > /proc/sys/net/core/wmem_max

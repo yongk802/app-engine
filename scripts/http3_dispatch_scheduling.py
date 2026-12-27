@@ -8,7 +8,7 @@ from collections import Counter
 from itertools import pairwise
 from statistics import mean
 
-from http3_dispatch_analysis import LOCAL, NS, STEP, is_slow, require, stats
+from http3_dispatch_analysis import LANES, LOCAL, NS, STEP, is_slow, require, stats
 
 PERIOD = 20_000_000
 WAIT = 50_000_000
@@ -135,6 +135,20 @@ def summarize_bins(indices, metrics, counts):
     return result
 
 
+def conditional(events, start, readings, threshold):
+    """Describe short latency by start-second context, without imputing missing reads."""
+    groups = {k: {lane: [] for lane in LANES} for k in ("high", "low", "unknown")}
+    for r in events:
+        i = int(r["start_s"]) - start
+        if r["op"] != "short" or r["outcome"] != "ok" or not 0 <= i < len(readings):
+            continue
+        v = readings[i]
+        key = "unknown" if v is None else "high" if v >= threshold else "low"
+        t = r["dispatch_ns"]
+        groups[key][r["lane"]].append(t["end"] - t["start"])
+    return {k: {lane: stats(samples) for lane, samples in lanes.items()} for k, lanes in groups.items()}
+
+
 def summarize(events, clocks, vm, loop, host, epoch, start, end):
     convert, sync = calibration(clocks["clock_start"], clocks["clock_stop"])
     readings = {"guest": vm, "loop": loop, "host": [(convert(t), late) for t, late in host]}
@@ -158,6 +172,9 @@ def summarize(events, clocks, vm, loop, host, epoch, start, end):
         "thresholds_ns": {"timer": PERIOD, "wait": WAIT}, "indicators": conditions,
         "engine_wait_threshold_ambiguous_seconds": uncertain,
         "misses_by_joint_signal": joint_signal(counts, metrics),
+        "successful_short_ms_by_start_second": {
+            k: conditional(events, start, metrics[k], PERIOD if k in readings else WAIT) for k in conditions
+        },
     }
 
 

@@ -228,3 +228,34 @@ def test_socket_diagnostic_replays_pair_order_and_never_cherry_picks(receipt):
         pair.sequence(rows)
     with pytest.raises(ValueError):
         pair.sequence(rows[1:])
+
+
+def test_upper_one_percent_preserves_individual_phase_sums_and_small_samples(timing):
+    workers = [(i, i+v, {"prepare": i+1, "rest": i+v}) for i, v in enumerate(range(2, 202))]
+    result = timing.longest_workers(workers, list(range(200)), 0)
+    assert result["upper_one_percent"]["workers"] == 2
+    assert result["upper_one_percent"]["phase_ns"] == {"prepare": 2, "rest": 399}
+    assert result["worst"]["elapsed_ns"] == sum(result["worst"]["phase_ns"].values()) == 201
+    assert not timing.longest_workers(workers, [], 0)["worst"]
+    assert timing.longest_workers(workers, list(range(20)), 0)["upper_one_percent"] is None
+
+
+def test_wait_strata_include_only_started_shorts_and_keep_unobserved_seconds(clocks):
+    t = {"start": 150_000_000_000, "end": 150_820_000_000}
+    r = {"op": "short", "lane": "h2", "start_s": 3.2, "outcome": "ok", "dispatch_ns": t}
+    rows = [r, {**r, "start_s": 4.1}, {**r, "start_s": 5.9, "lane": "h3"}, {**r, "start_s": 6.0},
+            {**r, "outcome": "schedule_miss"}, {**r, "op": "upload"}]
+    selected = clocks.conditional(rows, 3, [49_000_000, 50_000_000, None], 50_000_000)
+    assert selected["low"]["h2"]["p50"] == 820
+    assert selected["high"]["h2"]["n"] == 1 and selected["unknown"]["h3"]["n"] == 1
+    assert sum(v["n"] for group in selected.values() for v in group.values()) == 3
+
+def test_fresh_run_may_omit_only_the_nonqualifying_pilot(receipt, tmp_path):
+    for k in (*receipt.DIAGNOSTICS, "rollback"):
+        (tmp_path / k).mkdir()
+    assert receipt.trial_set(tmp_path, fresh=True) == set(receipt.DIAGNOSTICS) | {"rollback"}
+    with pytest.raises(ValueError):
+        receipt.trial_set(tmp_path, fresh=False)
+    (tmp_path / "split-2").rmdir()
+    with pytest.raises(ValueError):
+        receipt.trial_set(tmp_path, fresh=True)

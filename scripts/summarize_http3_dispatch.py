@@ -179,10 +179,16 @@ def verdict(trials, comparable):
     }
 
 
-def comparison(root):
-    expected = {"pilot", *DIAGNOSTICS, "rollback"}
-    require({p.name for p in root.iterdir()} == expected, "expected pilot, placement checks, fixed series and rollback")
-    old, original = historical(root.parent / ORIGINAL)
+def trial_set(root, *, fresh):
+    expected = {*DIAGNOSTICS, "rollback"} if fresh else {"pilot", *DIAGNOSTICS, "rollback"}
+    require({p.name for p in root.iterdir()} == expected, f"expected exactly {sorted(expected)}")
+    return expected
+
+
+def comparison(root, *, fresh=False):
+    expected = trial_set(root, fresh=fresh)
+    historical_dir = Path(__file__).resolve().parents[1] / "benchmarks" / "results" if fresh else root.parent
+    old, original = historical(historical_dir / ORIGINAL)
     trials = {k: read_trial(root / k) for k in sorted(expected)}
     return {
         "scope": "Managed legacy fixture only, four-vCPU networkless verifier, Linux monotonic time",
@@ -199,6 +205,8 @@ def comparison(root):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("root", type=Path)
-    result = comparison(cli.parse_args().root)
+    cli.add_argument("--fresh", action="store_true", help="new measurements without the historical pilot")
+    args = cli.parse_args()
+    result = comparison(args.root, fresh=args.fresh)
     print(json.dumps(result, sort_keys=True, indent=2))
     raise SystemExit(0 if result["experiment"] == "PASS" else 1)

@@ -230,7 +230,18 @@ def budget(workers, indices):
             "phase_ns": dict(total), "largest_phase_counts": dict(longest)}
 
 
-def worker_details(rows, op, bodies, start, end):
+def longest_workers(workers, measured, epoch):
+    # Exploratory, selected after shared-1. Do not use as a latency gate.
+    ordered_workers = sorted(measured, key=lambda i: workers[i][1] - workers[i][0], reverse=True)
+    worst = {}
+    if ordered_workers:
+        a, b, ticks = workers[ordered_workers[0]]
+        worst = {"start_ns_from_origin": a-epoch, "elapsed_ns": b-a, "phase_ns": durations(a, ticks)}
+    n = len(ordered_workers) // 100
+    return {"worst": worst, "upper_one_percent": budget(workers, ordered_workers[:n]) if n else None}
+
+
+def worker_details(rows, op, bodies, start, end, epoch):
     workers, measured, slow, details, sockets = [], [], [], [], []
     for row in rows:
         if row["outcome"] in LOCAL:
@@ -253,6 +264,7 @@ def worker_details(rows, op, bodies, start, end):
     result, seen = occupancy(full, workers, SLOTS[op])
     return {
         "occupancy": result, "in_progress_at_full": budget(workers, sorted(seen)),
+        "exploratory": longest_workers(workers, measured, epoch),
         "slow": budget(workers, slow), "total": budget(workers, measured),
         "worker_ms": stats(workers[i][1] - workers[i][0] for i in measured),
         "phase_ms": columns([durations(workers[i][0], workers[i][2]) for i in measured]),
@@ -268,7 +280,7 @@ def columns(rows):
 
 
 def group(rows, op, bodies, start, end, epoch):
-    result = worker_details(rows, op, bodies, start, end)
+    result = worker_details(rows, op, bodies, start, end, epoch)
     selected = [row for row in rows if start <= row["start_s"] < end]
     due = [r for r in rows if epoch + start * NS <= r["dispatch_ns"]["due"] < epoch + end * NS]
     stamps = [r["dispatch_ns"] for r in selected]

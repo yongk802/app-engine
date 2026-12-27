@@ -297,3 +297,24 @@ def test_uncertain_historical_occupancy_retains_adjacent_boundaries(timing):
     assert timing.missing_boundaries([0.35, 0.5], calls, 2) == [
         {"wake_s": 0.5, "last_finish_ms_before": 100., "next_start_ms_after": 100., "visible": 1}
     ]
+
+
+def test_socket_followup_accepts_only_frozen_windows_and_keeps_unpaired_outcomes(receipt):
+    import random
+
+    pair = importlib.import_module("summarize_http3_socket_pairs")
+    assert pair.interval({"warmup_s": 5, "measure_s": 120, "sample_s": 5}) == (5, 125)
+    assert pair.interval({"warmup_s": 300, "measure_s": 1800, "sample_s": 5}) == (300, 2100)
+    with pytest.raises(ValueError):
+        pair.interval({"warmup_s": 300, "measure_s": 1799, "sample_s": 5})
+    flag = random.Random(20261227).getrandbits(1)
+    assert pair.sequence([[1, 1, 1, 1, 1, 0, flag, 1]]) == 1
+    with pytest.raises(ValueError):
+        pair.sequence([[1, 1, 1, 1, 1, 0, 1-flag, 1]])
+    row = {"lane": "h2", "enabled": 0, "when": 1, "due": 1, "private_body": 5,
+           "headers": 6, "elapsed": 8}
+    other = {**row, "lane": "h3", "enabled": 1, "when": 2}
+    result = pair.effects({1: row, 2: other, 4: other})
+    assert result["paired"] == result["same_deadline"] == result["other_measured"] == 1
+    result = pair.effects({1: row, 2: {**other, "due": 2}})
+    assert result["same_deadline"] == 0 and result["paired"] == 1

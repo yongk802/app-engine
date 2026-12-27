@@ -37,7 +37,7 @@ def calibration(start, stop):
 
 
 def placed(masks, profile):
-    if masks.keys() != ROLES or profile not in ("shared", "split", "wire"):
+    if masks.keys() != ROLES or profile not in ("shared", "split", "wire", "paired"):
         return False
     for role, group in masks.items():
         expected = (8 if role == "engine" else 7) if profile == "split" else 15

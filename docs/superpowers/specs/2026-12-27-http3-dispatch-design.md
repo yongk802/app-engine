@@ -100,3 +100,22 @@ Header delivery and the first managed body chunk are separate controls.
 This diagnostic can isolate a socket contribution. It cannot establish
 the exact ACK sequence or qualify a production change. Retain the
 registered series and rollback unchanged, irrespective of this outcome.
+
+## Independent sustained follow-up
+
+The short socket diagnostic completed 1,200 measured response pairs.
+The median within-pair difference in worker duration was 39.587 ms.
+After observing that result, run **one** separate five-minute warm-up
+and 30-minute paired experiment under the identical service, placement
+(shared), admission, concurrency, loss and sampling policy. Use the
+same assignment sequence and leave every operational setting untouched.
+Keep its verdict separate. Do not use it to recast the five-run result,
+which failed on measured traffic and also had a failed H2 preflight.
+
+Report the number of complete and unmatched observations, offers by
+phase, paired timing differences, deadline coincidence, first-body
+latency, queue activity, cleanup and RSS. Verify the seeded assignment
+even when a miss leaves an odd number of eligible starts. The contrast
+is conditional on responses reaching headers and cannot recover a
+request that never acquired a slot. It is no proof of an all-enabled
+configuration or a production recommendation.

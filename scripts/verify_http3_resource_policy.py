@@ -803,7 +803,7 @@ def lab_options():
     args = parser.parse_args()
     isolated(args.hostname)
     validate_joint_options(args, parser)
-    durations = {(5, 120, 5)} if args.dispatch == "paired" else {(2, 20, 0.5), (300, 1800, 5)}
+    durations = {(300, 1800, 5), (5, 120, 5) if args.dispatch == "paired" else (2, 20, 0.5)}
     if args.dispatch and (not args.joint or args.producer_queues or args.saturate_credits
                           or args.incumbent or args.execution_capacity_only or args.capacity_only
                           or not args.live_buffers or not args.tcp_unsent

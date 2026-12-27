@@ -13,7 +13,8 @@ isolated App Engine lab result. No deployment or Atrium changes were made.
 [Machine-readable comparison](../../benchmarks/results/2026-12-27-http3-joint-memory.json) ·
 [Raw records](../../benchmarks/results/2026-12-27-http3-joint-memory/) ·
 [Offline verifier](../../scripts/summarize_http3_joint_memory.py) ·
-[Prior credit experiment](http3-backpressure.md)
+[Prior credit experiment](http3-backpressure.md) ·
+[Follow-up on the 973 misses and private TCP delay](http3-dispatch.md)
 
 ## Sustained memory
 

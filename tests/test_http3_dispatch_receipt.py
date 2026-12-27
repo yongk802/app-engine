@@ -259,3 +259,20 @@ def test_fresh_run_may_omit_only_the_nonqualifying_pilot(receipt, tmp_path):
     (tmp_path / "split-2").rmdir()
     with pytest.raises(ValueError):
         receipt.trial_set(tmp_path, fresh=True)
+
+
+def test_same_deadline_pairing_keeps_one_sided_misses_and_external_timing_separate(timing):
+    x, _, _ = trace()
+    y = {**x, "end": 8_000_072}
+    def row(lane, stamps, outcome="ok"):
+        return {"op": "short", "lane": lane, "dispatch_ns": stamps, "start_s": 0.2, "outcome": outcome}
+    samples = [row("h2", x), row("h3", y),
+               row("h2", {"due": 2_000_000}, "client_queue_full"), row("h3", {**y, "due": 2_000_000})]
+    result = timing.paired_short(samples, 0, 0, 1)
+    assert result["paired"] == 1 and result["joint_outcomes"] == {"ok/ok": 1, "client_queue_full/ok": 1}
+    assert result["h3_minus_h2_ms"]["worker"]["mean"] == 8
+    assert result["h3_minus_h2_ms"]["backhaul_tls"]["mean"] == 0
+    assert result["wake_gap_ms"]["max"] == 0
+    del x["span"]
+    del y["span"]
+    assert list(timing.paired_short(samples[:2], 0, 0, 1)["h3_minus_h2_ms"]) == ["worker"]

@@ -296,9 +296,41 @@ def group(rows, op, bodies, start, end, epoch):
     }
 
 
+def parts(t):
+    values = {"worker": t["end"] - t["start"]}
+    if "span" in t:
+        s = t["span"]
+        values.update(to_edge=s[0]-t["send"], backhaul_tls=s[3]-s[2],
+                      managed_headers=s[6]-s[5], edge_to_header=s[8]-s[0], headers_to_client=t["receive"]-s[8])
+    return values
+
+
+def paired_short(events, epoch, start, end):
+    """Match only by common target, retaining one-sided misses and signed differences."""
+    lanes = {lane: {r["dispatch_ns"]["due"]: r for r in select(events, lane, "short")
+                    if start*NS <= r["dispatch_ns"]["due"] - epoch < end*NS} for lane in LANES}
+    require(lanes["h2"].keys() == lanes["h3"].keys(), "unmatched short target")
+    outcomes, slow = Counter(), Counter()
+    deltas, gaps = [], []
+    for due, h2 in lanes["h2"].items():
+        h3 = lanes["h3"][due]
+        outcomes[h2["outcome"] + "/" + h3["outcome"]] += 1
+        if h2["outcome"] == h3["outcome"] == "ok":
+            a, b = h2["dispatch_ns"], h3["dispatch_ns"]
+            gaps.append(abs(a["wake"]-b["wake"]))
+            x, y = parts(a), parts(b)
+            deltas.append({k: y[k]-v for k, v in x.items()})
+            first, second = (is_slow("short", p["worker"]) for p in (x, y))
+            key = "both" if first and second else "h2" if first else "h3" if second else "neither"
+            slow[key] += 1
+    return {"paired": len(gaps), "joint_outcomes": dict(outcomes), "both_ok_slow": dict(slow),
+            "wake_gap_ms": stats(gaps), "h3_minus_h2_ms": columns(deltas)}
+
+
 def analyze(events, start, end, bodies):
     epoch = schedule_origin(events, end)
     groups = {f"{lane}/{op}": group(select(events, lane, op), op, bodies, start, end, epoch)
               for lane in LANES for op in STEP}
-    return epoch, {"scheduled_with_drain": sum(r["op"] in STEP for r in events), "groups": groups,
+    return epoch, {"paired_short": paired_short(events, epoch, start, end),
+                   "scheduled_with_drain": sum(r["op"] in STEP for r in events), "groups": groups,
                    "other_body_records": [len(index) for index in bodies] if bodies is not None else []}

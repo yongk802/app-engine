@@ -51,6 +51,11 @@ def cancellation(row, released, terminal):
 
 def totals(traces):
     require(traces and all(a["end"] <= b["start"] for a, b in pairwise(traces)), "overlapping serial probes")
+    return describe(traces)
+
+
+def describe(traces):
+    """Only durations may be combined between independent monotonic clocks."""
     return {"count": len(traces), "poll_counts": dict(Counter(t["polls"] for t in traces)),
             **{key + "_ms": stats(t[key] for t in traces) for key in ("edge", "producer", "poll", "confirmed")}}
 
@@ -77,7 +82,7 @@ def historical(folder, read):
     }
 
 
-def serial(path, repetitions):
+def samples(path, repetitions):
     import json
 
     import summarize_http3_backpressure as base
@@ -86,7 +91,6 @@ def serial(path, repetitions):
     app, edge = (json.loads((path / (role+"-cancel.json")).read_text()) for role in ("app", "edge"))
     n = 2 * (repetitions + 1)
     require(len(app) == len(edge) == n, "missing independent pressure traces")
-    traces = {"h2": [], "h3": []}
     sequence = []
     for index, (terminal, released) in enumerate(zip(app, edge, strict=True)):
         attempt, side = divmod(index, 2)
@@ -94,10 +98,13 @@ def serial(path, repetitions):
         require(terminal[:2] == [side+2, attempt], "unexpected producer order")
         phase = ("pressure" if not attempt else f"repeat-{attempt:02}") + "-" + lane
         row, = read(path, phase)
-        item = cancellation(row, released, terminal)
-        traces[lane].append(item)
-        sequence.append(item)
-    return {"both": totals(sequence), **{k: totals(v) for k, v in traces.items()}}
+        sequence.append(cancellation(row, released, terminal))
+    return sequence
+
+
+def serial(path, repetitions):
+    sequence = samples(path, repetitions)
+    return {"both": totals(sequence), "h2": describe(sequence[::2]), "h3": describe(sequence[1::2])}
 
 
 def backlog_counts(rows):

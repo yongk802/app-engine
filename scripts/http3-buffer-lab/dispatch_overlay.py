@@ -31,6 +31,11 @@ def client(source):
 
 
 def bridge(source):
+    source = insert_once(source, "labAttach(credit, req.ProtoMajor)", """labAttach(credit, req.ProtoMajor)
+            if measuring && strings.HasSuffix(req.URL.Path, "/proxy/events") &&
+                strings.Contains(req.URL.RawQuery, "probe=resource-pressure-h") {
+                credit.labSerial.Store(int32(req.ProtoMajor))
+            }""")
     source = insert_once(source, "return &countedConn{Conn: conn, release: release}, nil",
                          "requestTCP.observe(conn)\n\t\t\treturn &countedConn{Conn: conn, release: release}, nil")
     source = insert_once(source, "budget := budgetFor(directory)", """budget := budgetFor(directory)
@@ -43,6 +48,13 @@ def bridge(source):
 
 
 def extend(edge, overlay, dest, add):
+    credits = Path(overlay[str(edge / "credits.go")])
+    if credits.parent != dest:
+        raise ValueError("unexpected credit overlay location")
+    content = insert_once(credits.read_text(), "type exchangeCredit struct {",
+                          "type exchangeCredit struct {\n\tlabSerial atomic.Int32")
+    credits.write_text(insert_once(content, "x.closed = true",
+                                   "x.closed = true\n\tif p := x.labSerial.Load(); p != 0 { markRelease(p) }"))
     config = edge / "config.go"
     add(config, insert_once(config.read_text(), "conn := tls.Client(raw, probe)",
                             "probeTCP.observe(raw)\n\tconn := tls.Client(raw, probe)"), "dispatch_config.go")

@@ -9,6 +9,7 @@ class Audit:
     def __init__(self, required):
         self.counts = defaultdict(lambda: [0, 0])
         self.required = required
+        self.probes = None
 
     def record(self, role, sock):
         counters = self.counts[role]
@@ -21,6 +22,21 @@ class Audit:
     def write(self, path):
         with path.open("x") as output:
             json.dump(self.counts, output)
+        if self.probes is not None:
+            self.terminals(path.parent / "app-cancel.json")
+
+    def terminals(self, path):
+        """The bounded fixture dictionary survives a failed client poll."""
+        import re
+
+        rows = []
+        for name, receipt in self.probes.items():
+            match = re.fullmatch(r"resource-pressure-h([23])(?:-([1-9][0-9]?))?", name)
+            if match:
+                rows.append([int(match[1]), int(match[2] or 0), receipt.observed_ns,
+                             receipt.event_count, receipt.state == "cancelled"])
+        with path.open("x") as output:
+            json.dump(rows, output)
 
     def listener(self, base, classify):
         audit = self

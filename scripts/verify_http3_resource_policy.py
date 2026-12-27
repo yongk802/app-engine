@@ -292,6 +292,17 @@ async def saturate_credits(args, auth, pids, report, hops):
             managed.require(all(pair == (204, 404) for pair in releases), "capacity lease cleanup failed")
 
 
+async def cancellation_series(args, auth, pids, report, hops):
+    # Fresh client per probe, same signed leases and unmodified budgets.
+    for attempt in range(1, getattr(args, "cancel_repetitions", 0) + 1):
+        local = {**auth, "config": {**auth["config"], "Repetition": attempt}}
+        for protocol in ("h2", "h3"):
+            label = f"repeat-{attempt:02}-{protocol}"
+            report["elapsed"][label] = await load(
+                args, local, pids, mode="pressure-" + protocol, hops=hops, label=label,
+            )
+
+
 async def pressure_and_sustained(args, auth, pids, report, hops):
     modes = ["pressure-h2"]
     if not args.incumbent:
@@ -306,6 +317,8 @@ async def pressure_and_sustained(args, auth, pids, report, hops):
     modes.append("sustained")
     for mode in modes:
         report["elapsed"][mode] = await load(args, auth, pids, mode=mode, hops=hops)
+        if mode == "pressure-h3":
+            await cancellation_series(args, auth, pids, report, hops)
     if args.saturate_credits:
         await saturate_credits(args, auth, pids, report, hops)
 
@@ -337,6 +350,11 @@ async def resource_row(args, elapsed, mode, pids, hops, observer):
         for role, ids in pids.items()
     }
     row = {"elapsed_s": elapsed, "roles": sample}
+    if mode in ("pressure-h2", "pressure-h3") and getattr(args, "dispatch", "") in ("private", "private-control"):
+        import dispatch_vm
+
+        row["observer_ns"] = time.monotonic_ns()
+        row["activity"] = {k: dispatch_vm.activity(pids[k][0]) for k in ("engine", "app")}
     if observer is not None:
         import joint_probe
 
@@ -383,7 +401,8 @@ async def finish_load(args, mode, process, diagnostics, observer, primary):
         await finish_observer(observer, args.phases[mode], primary)
 
 
-async def load(args, auth, pids, *, mode, hops=None):
+async def load(args, auth, pids, *, mode, hops=None, label=None):
+    label = label or mode
     flags = ("-incumbent",) if args.incumbent else ()
     if args.loss_every and mode in ("sustained", "pressure-h3", "pressure-aggregate", "pressure-duplex",
                                     "pressure-saturation", "pressure-inline", "pressure-pipe"):
@@ -391,13 +410,13 @@ async def load(args, auth, pids, *, mode, hops=None):
     duration = args.warmup + args.measure if mode == "sustained" else 28
     started = time.monotonic()
     if args.live_buffers:
-        args.phases[mode] = {"start_ns": time.time_ns()}
+        args.phases[label] = {"start_ns": time.time_ns()}
     observer = None
     timing = getattr(args, "dispatch", None) and mode == "sustained"
     with (
         ExitStack() as monitoring,
-        (args.out / f"{mode}.jsonl").open("w") as events,
-        (args.out / f"{mode}-resources.jsonl").open("w", buffering=1) as samples,
+        (args.out / f"{label}.jsonl").open("w") as events,
+        (args.out / f"{label}-resources.jsonl").open("w", buffering=1) as samples,
         TemporaryFile(mode="w+t") as diagnostics,
     ):
         process = await asyncio.create_subprocess_exec(
@@ -428,7 +447,7 @@ async def load(args, auth, pids, *, mode, hops=None):
             if args.joint and hops is not None:
                 import joint_probe
 
-                observer = asyncio.create_task(joint_probe.observe(args.joint_reader, hops, waiter, started, mode, args.out))
+                observer = asyncio.create_task(joint_probe.observe(args.joint_reader, hops, waiter, started, label, args.out))
             while True:
                 elapsed = time.monotonic() - started
                 row = await resource_row(args, elapsed, mode, pids, hops, observer)
@@ -457,7 +476,7 @@ async def load(args, auth, pids, *, mode, hops=None):
                 )
         finally:
             primary = sys.exc_info()[1]
-            await finish_load(args, mode, process, diagnostics, observer, primary)
+            await finish_load(args, label, process, diagnostics, observer, primary)
     return time.monotonic() - started
 
 
@@ -825,6 +844,8 @@ def lab_options():
     parser.add_argument("--wide-receiver", action="store_true", help="1 MiB peer windows in the two eager arms only")
     parser.add_argument("--dispatch", choices=("shared", "split", "wire", "paired", "private", "private-control"),
                         help="use the scheduling observer")
+    parser.add_argument("--cancel-repetitions", type=int, default=0,
+                        help="extra paired independent pressure probes in private short diagnostics only")
     parser.add_argument("--joint", action="store_true", help="bracket socket reads with private live byte counts")
     parser.add_argument("--live-buffers", action="store_true", help="use the pinned provider-observer Go binaries")
     parser.add_argument("--tcp-unsent", action="store_true", help="record not-yet-sent TCP bytes")
@@ -842,6 +863,11 @@ def lab_options():
                           or not args.live_buffers or not args.tcp_unsent
                           or (args.warmup, args.measure, args.sample) not in durations):
         parser.error("dispatch profiles require the fixed joint experiment")
+    if args.cancel_repetitions and (
+        args.dispatch not in ("private-control", "private") or not 1 <= args.cancel_repetitions <= 64
+        or (args.warmup, args.measure, args.sample) != (2, 20, 0.5)
+    ):
+        parser.error("extra cancellations require a dedicated short profile and 1 to 64 pairs")
     if args.equal_expiry_control and not args.backpressure:
         parser.error("--equal-expiry-control requires --backpressure")
     if args.saturate_credits and not args.backpressure:
@@ -914,6 +940,8 @@ def main():
                 if args.dispatch:
                     dispatch_vm.finish(args, report)
             finally:
+                if args.dispatch and hasattr(args, "dispatch_root") and "tcp_nodelay" not in report:
+                    dispatch_vm.save_private(args, report)
                 if args.live_buffers:
                     report["provider_phase_windows"] = args.phases
                     if (root / "engine.log").is_file():

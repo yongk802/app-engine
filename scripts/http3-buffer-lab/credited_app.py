@@ -361,6 +361,7 @@ def serve(directory: Path, *, queues=None, joint=False, private=None):
         if private not in ("private", "private-control") or not joint or queues:
             raise ValueError("unexpected private TCP profile")
         audit = Audit(private == "private")
+        audit.probes = server.probes
         bound = audit.listener(PrivateListener, lambda port: "managed")(nodelay=audit.required)
     else:
         bound = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

@@ -223,3 +223,39 @@ def test_failed_pressure_client_keeps_primary_stage_and_observer(monkeypatch, tm
     phase = json.loads(json.dumps(args.phases["pressure-h2"]))
     assert phase["client_exit"] == 1 and phase["missing_sources"] == ["edge"]
     assert phase["start_ns"] <= phase["end_ns"]
+
+
+def test_cancel_series_uses_fresh_bounded_labels_and_keeps_original_phases(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+
+    verify = importlib.import_module("verify_http3_resource_policy")
+    calls = []
+
+    async def run(args, auth, pids, *, mode, hops, label=None):
+        calls.append((mode, auth["config"].get("Repetition"), label))
+        return 1
+
+    monkeypatch.setattr(verify, "load", run)
+    args = SimpleNamespace(incumbent=False, live_buffers=True, backpressure=True, producer_queues=False,
+                           saturate_credits=False, cancel_repetitions=2)
+    auth, report = {"config": {}}, {"elapsed": {}}
+    asyncio.run(verify.pressure_and_sustained(args, auth, {}, report, {}))
+    assert auth == {"config": {}}
+    assert calls[:2] == [("pressure-h2", None, None), ("pressure-h3", None, None)]
+    assert calls[2:6] == [(f"pressure-h{p}", i, f"repeat-{i:02}-h{p}") for i in [1, 2] for p in [2, 3]]
+    assert [c[0] for c in calls[-3:]] == ["pressure-aggregate", "pressure-duplex", "sustained"]
+    assert len(report["elapsed"]) == len(calls)
+
+
+def test_producer_terminal_does_not_depend_on_confirming_poll_or_store_arbitrary_names(tmp_path):
+    import json
+    from types import SimpleNamespace
+
+    audit = importlib.import_module("private_tcp").Audit(True)
+    observed = SimpleNamespace(observed_ns=321, event_count=1, state="cancelled")
+    audit.probes = {"resource-pressure-h2": observed, "unrelated": observed,
+                    "resource-pressure-h3-32": observed, "resource-pressure-h2-1-suffix": observed}
+    path = tmp_path / "app-cancel.json"
+    audit.terminals(path)
+    assert json.loads(path.read_text()) == [[2, 0, 321, 1, True], [3, 32, 321, 1, True]]

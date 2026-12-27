@@ -70,7 +70,10 @@ def main():
     parser.add_argument("name")
     parser.add_argument("mode", choices=("private", "private-control"))
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--cancel-repetitions", type=int, default=0)
     args = parser.parse_args()
+    if args.cancel_repetitions and (not args.smoke or not 1 <= args.cancel_repetitions <= 64):
+        parser.error("extra paired cancellations are available only for short diagnostics")
     group = args.group.resolve(strict=True)
     scratch = group.parent
     source = scratch / "source"
@@ -89,10 +92,12 @@ def main():
     (root / "isolation.json").write_text(json.dumps(receipt) + "\n")
     times = ("2", "20", "0.5") if args.smoke else ("300", "1800", "5")
     flags = ["--dispatch", args.mode, "--warmup", times[0], "--measure", times[1], "--sample", times[2]]
+    if args.cancel_repetitions:
+        flags.extend(("--cancel-repetitions", str(args.cancel_repetitions)))
     with tempfile.TemporaryDirectory(dir=scratch, prefix="input-") as path:
         trial = Path(path)
         inputs(trial, group, root, flags)
-        boot(scratch, trial, root, 200 if args.smoke else 2400)
+        boot(scratch, trial, root, 200 + 8 * args.cancel_repetitions if args.smoke else 2400)
 
 
 if __name__ == "__main__":

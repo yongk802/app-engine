@@ -21,6 +21,7 @@ var (
 )
 
 type producerProbe struct {
+	ObservedNS int64  `json:"observed_ns,omitempty"`
 	State      string `json:"state"`
 	EventCount int    `json:"event_count"`
 }
@@ -82,8 +83,23 @@ func (r *run) readProducerProbe(ctx context.Context, l lane, name string) (produ
 	return probe, nil
 }
 
-func (r *run) pressure(l lane) error {
-	return r.pressureStream(l, "resource-pressure-"+l.Name, 300*time.Millisecond, true)
+func pressureName(lane string, repetition int) (string, error) {
+	if repetition < 0 || repetition > 64 {
+		return "", errors.New("invalid pressure repetition")
+	}
+	name := "resource-pressure-" + lane
+	if repetition > 0 {
+		name += fmt.Sprintf("-%d", repetition)
+	}
+	return name, nil
+}
+
+func (r *run) pressure(l lane, repetition int) error {
+	name, err := pressureName(l.Name, repetition)
+	if err != nil {
+		return err
+	}
+	return r.pressureStream(l, name, 300*time.Millisecond, true)
 }
 
 func (r *run) aggregatePressure(lanes []lane) error {
@@ -152,28 +168,19 @@ func (r *run) pressureStream(l lane, name string, pause time.Duration, uploadChe
 		return errors.New("slow consumer did not bound producer progress")
 	}
 	cancellation := time.Now()
+	stats.CancelNS = pressureClock()
 	cancel()
 	_ = response.Body.Close()
 	pollCtx, stopPolling := context.WithTimeout(ctx, 2*time.Second)
 	defer stopPolling()
-	ticker := time.NewTicker(10 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		probe, err := r.readProducerProbe(pollCtx, l, name)
-		if err != nil {
-			return err
-		}
-		if probe.State == "cancelled" {
-			stats.CancelObservedMS = float64(time.Since(cancellation).Microseconds()) / 1000
-			stats.AfterCancel = probe
-			break
-		}
-		select {
-		case <-ticker.C:
-		case <-pollCtx.Done():
-			return errors.New("upstream did not observe cancellation within the pressure deadline")
-		}
+	if err := observeCancellation(pollCtx, &stats, func() (producerProbe, error) {
+		return r.readProducerProbe(pollCtx, l, name)
+	}); err != nil {
+		stats.FinishedNS = pressureClock()
+		return err
 	}
+	stats.FinishedNS = pressureClock()
+	stats.CancelObservedMS = float64(time.Since(cancellation).Microseconds()) / 1000
 
 	if !uploadCheck {
 		stats.Outcome = "ok"
@@ -200,7 +207,47 @@ func (r *run) pressureStream(l lane, name string, pause time.Duration, uploadChe
 	return nil
 }
 
+// The dispatch overlay supplies the same guest monotonic clock as the
+// producer. Plain clients do not emit a synthetic monotonic timestamp.
+var pressureClock = func() int64 { return 0 }
+
+func observeCancellation(ctx context.Context, stats *pressureObservation, read func() (producerProbe, error)) error {
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		stats.Polls++
+		probe, err := read()
+		if err != nil {
+			stats.Stage = "poll_error"
+			if ctx.Err() != nil {
+				stats.Stage = "poll_deadline"
+			}
+			return err
+		}
+		if probe.State == "cancelled" {
+			stats.AfterCancel = probe
+			stats.Stage = "confirmed"
+			return nil
+		}
+		if ctx.Err() != nil {
+			break
+		}
+		select {
+		case <-ticker.C:
+			continue
+		case <-ctx.Done():
+		}
+		break
+	}
+	stats.Stage = "producer_pending"
+	return errors.New("upstream did not observe cancellation within the pressure deadline")
+}
+
 type pressureObservation struct {
+	Stage               string        `json:"cancel_stage,omitempty"`
+	CancelNS            int64         `json:"client_cancel_ns,omitempty"`
+	FinishedNS          int64         `json:"poll_finished_ns,omitempty"`
+	Polls               int           `json:"polls,omitempty"`
 	Probe               string        `json:"probe"`
 	Protocol            int           `json:"protocol"`
 	OfferedEvents       int           `json:"offered_events"`

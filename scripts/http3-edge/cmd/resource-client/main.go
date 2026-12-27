@@ -34,6 +34,7 @@ type lane struct {
 }
 
 type config struct {
+	Repetition   int
 	WideReceiver bool
 	Origin       string
 	Lanes        []lane
@@ -436,9 +437,9 @@ func execute(mode string, duration time.Duration, incumbent bool, lossEvery uint
 	case "pressure-aggregate":
 		return r.aggregatePressure(cfg.Lanes)
 	case "pressure-h3":
-		return r.pressure(cfg.Lanes[0])
+		return r.pressure(cfg.Lanes[0], cfg.Repetition)
 	case "pressure-h2":
-		return r.pressure(cfg.Lanes[1])
+		return r.pressure(cfg.Lanes[1], cfg.Repetition)
 	default:
 		return errors.New("invalid lab mode")
 	}

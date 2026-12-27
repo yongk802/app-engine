@@ -101,12 +101,23 @@ def finish(args, report):
     for name in ("dispatch-loop.jsonl", "dispatch-engine.jsonl", "dispatch-edge.jsonl"):
         (args.dispatch_root / name).replace(args.out / name)
     if args.dispatch in DEDICATED:
+        save_private(args, report, complete=True)
+
+
+def save_private(args, report, *, complete=False):
+    if args.dispatch in DEDICATED:
+        for name in ("app-cancel.json", "edge-cancel.json"):
+            path = args.dispatch_root / name
+            if path.exists():
+                path.replace(args.out / name)
+            elif complete:
+                raise RuntimeError("missing independent cancellation record")
         counts = report["tcp_nodelay"] = {}
         for role in ("app", "engine", "edge"):
             path = args.dispatch_root / f"{role}-tcp.json"
             if path.exists():
                 counts[role] = json.loads(path.read_text())
-        if len(counts) != 3:
+        if complete and len(counts) != 3:
             raise RuntimeError("missing private TCP receipt")
 
 
@@ -178,3 +189,13 @@ class Monitor:
                 audit = next_tick(audit, now, 1_000_000_000)
             output.write(json.dumps(observed, separators=(",", ":")) + "\n")
             due = next_tick(due, now, STEP)
+
+
+def activity(pid):
+    """Classify waits in the two pressure probes without recording task names."""
+    path = Path(f"/proc/{pid}")
+    state = (path / "stat").read_text().rsplit(")", 1)[1].split()[0]
+    where = (path / "wchan").read_text().strip()
+    kind = next((part for part in ("ep_poll", "epoll", "pipe_write", "futex", "filemap", "folio", "sock", "poll")
+                 if part in where), "unknown")
+    return [state, kind, *read_pair(path / "schedstat")]

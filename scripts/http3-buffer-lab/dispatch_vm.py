@@ -44,6 +44,38 @@ def handshake(folder, stage):
     return rows
 
 
+def begin_changes(args, root, report):
+    import queue_changes as changes
+
+    if args.dispatch != "private":
+        raise ValueError("expected isolated private dispatch")
+    args.change_table = changes.Table(root, create=True)
+    report["queue_changes"] = {"version": 1, "size": changes.SIZE, "gauges": list(changes.NAMES)}
+
+
+def end_changes(args, report, *, complete):
+    import queue_changes as changes
+
+    receipt = report["queue_changes"]
+    table, args.change_table = args.change_table, None
+    try:
+        events = args.dispatch_root / "queue-kernel.jsonl"
+        probe = args.dispatch_root / "queue-probe.json"
+        if events.is_file():
+            events.replace(args.out / events.name)
+        if probe.is_file():
+            receipt["probe"] = json.loads(probe.read_text())
+        if complete and ("probe" not in receipt or not (args.out / events.name).is_file()):
+            raise RuntimeError("missing kernel checks")
+        image = table.capture()
+        if image is not None:
+            receipt["final"] = changes.describe(image)
+        elif complete:
+            raise RuntimeError("queue still publishing at teardown")
+    finally:
+        table.close()
+
+
 def prepare(args, root, report):
     if ({p.name for p in Path("/sys/class/net").iterdir()} != {"lo"}
             or not Path("/results").is_dir() or not args.joint or not args.backpressure):
@@ -55,6 +87,8 @@ def prepare(args, root, report):
         args.heartbeat = int(os.environ["LAB_HEARTBEAT"])
     args.dispatch_root = root / "dispatch"
     args.dispatch_root.mkdir(mode=0o700)
+    if getattr(args, "queue_changes", False):
+        begin_changes(args, root, report)
     args.engine_mask = engine
     os.sched_setaffinity(0, rest)
     report["dispatch"] = {
@@ -105,6 +139,8 @@ def finish(args, report):
 
 
 def save_private(args, report, *, complete=False):
+    if getattr(args, "change_table", None):
+        end_changes(args, report, complete=complete)
     if args.dispatch in DEDICATED:
         for name in ("app-cancel.json", "edge-cancel.json"):
             path = args.dispatch_root / name

@@ -193,6 +193,7 @@ class Reader:
         private(directory)
         self.seq = 0
         self.direct_scan = None
+        self.changes = None
         self.directory = directory
         self.origin = directory / "read"
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
@@ -224,6 +225,7 @@ class Reader:
 
         t0 = time.monotonic_ns()
         first = self.group()
+        image = self.changes.capture() if self.changes else None
         t1 = time.monotonic_ns()
         if self.direct_scan is None:
             sockets = http3_socket_memory.snapshot(hops, incumbent=False, tcp_unsent=True)
@@ -233,7 +235,12 @@ class Reader:
         t2 = time.monotonic_ns()
         last = self.group()
         t3 = time.monotonic_ns()
+        extra = {}
+        if self.changes:
+            from queue_changes import describe
+            extra["changes"] = describe(image) if image is not None else None
         return {
+            **extra,
             "sequence": self.seq // 2, "elapsed_s": t0 / 1e9 - started,
             "time_ns": [t0, t1, t2, t3], "first": first, "last": last,
             "stable": stable(first, last), "kernel": kernel_stats(sockets), "stack": network,

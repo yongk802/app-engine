@@ -580,7 +580,8 @@ def prepare_backpressure(root, *, queues=False, joint=False, private=None):
         if not joint or queues or private not in ("private", "private-control"):
             raise ValueError("unexpected private TCP fixture")
         helpers += (deployment.ROOT / "app_engine" / "http3_private_tcp.py",
-                    Path(__file__).with_name("http3-buffer-lab") / "private_tcp.py")
+                    Path(__file__).with_name("http3-buffer-lab") / "private_tcp.py",
+                    Path(__file__).with_name("http3-buffer-lab") / "queue_changes.py")
     manifest = folder / "app.json"
     data = json.loads(manifest.read_text())
     inputs = data["targets"]["web"]["runtime"]["start"]["inputs"]
@@ -650,6 +651,8 @@ def joint_setup(args, stack, root, report):
 
         args.joint_reader = joint_probe.Reader(root / "joint")
         stack.callback(args.joint_reader.close)
+        if getattr(args, "queue_changes", False):
+            args.joint_reader.changes = args.change_table
         if args.direct_scan:
             sys.path.insert(0, str(Path(joint_probe.__file__).parent / "isolated"))
             import live_queues
@@ -835,6 +838,11 @@ def validate_joint_options(args, parser):
 
 
 def validate_dedicated_options(args, parser):
+    if getattr(args, "queue_changes", False) and (
+        args.dispatch != "private" or args.direct_scan or args.cancel_repetitions or args.loss_every != 200
+        or not (args.joint and args.backpressure and args.live_buffers and args.tcp_unsent)
+    ):
+        parser.error("queue changes require the dedicated private profile at 1 in 200 loss")
     if args.direct_scan and (args.dispatch != "private" or args.cancel_repetitions):
         parser.error("direct scans require a separate private measurement")
     if args.cancel_repetitions and (
@@ -869,6 +877,7 @@ def lab_options():
     parser.add_argument("--wide-receiver", action="store_true", help="1 MiB peer windows in the two eager arms only")
     parser.add_argument("--dispatch", choices=("shared", "split", "wire", "paired", "private", "private-control"),
                         help="use the scheduling observer")
+    parser.add_argument("--queue-changes", action="store_true", help="record live private guest queue transitions")
     parser.add_argument("--direct-scan", action="store_true", help="diagnose joint kernel scan time in a dedicated guest")
     parser.add_argument("--cancel-repetitions", type=int, default=0,
                         help="extra paired independent pressure probes in private short diagnostics only")

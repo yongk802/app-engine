@@ -48,7 +48,8 @@ def files(path, original):
     hashes = dict(original)
     for key in RAW:
         hashes[key] = joint.digest(path/key)
-    return dispatch.raw_hashes(path, {"raw_file_sha256": hashes}, (*dispatch.PULSES, *dispatch.BODIES))
+    extra = ("queue-kernel",) if "queue_changes" in read(path/"run.json") else ()
+    return dispatch.raw_hashes(path, {"raw_file_sha256": hashes}, (*dispatch.PULSES, *dispatch.BODIES, *extra))
 
 
 def validate_repetitions(path, run, count):

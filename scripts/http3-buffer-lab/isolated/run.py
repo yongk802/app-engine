@@ -73,7 +73,10 @@ def main():
     parser.add_argument("--cancel-repetitions", type=int, default=0)
     parser.add_argument("--pause", choices=("before", "after"), help="intentional failed H2 control only")
     parser.add_argument("--direct-scan", action="store_true", help="separate enabled kernel timing diagnostic only")
+    parser.add_argument("--queue-changes", action="store_true", help="private guest queue mutation study")
     args = parser.parse_args()
+    if args.queue_changes and (args.direct_scan or args.cancel_repetitions or args.pause or args.mode != "private"):
+        parser.error("queue changes require a dedicated enabled guest")
     if args.direct_scan and (args.cancel_repetitions or args.pause or args.mode != "private"):
         parser.error("direct scans require the dedicated enabled guest in a separate test")
     if args.pause and (not args.smoke or args.cancel_repetitions or args.mode != "private-control"):
@@ -98,6 +101,8 @@ def main():
     (root / "isolation.json").write_text(json.dumps(receipt) + "\n")
     times = ("2", "20", "0.5") if args.smoke else ("300", "1800", "5")
     flags = ["--dispatch", args.mode, "--warmup", times[0], "--measure", times[1], "--sample", times[2]]
+    if args.queue_changes:
+        flags.append("--queue-changes")
     if args.direct_scan:
         flags.append("--direct-scan")
     if args.cancel_repetitions:

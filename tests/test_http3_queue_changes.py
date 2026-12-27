@@ -150,3 +150,59 @@ def test_credit_shifts_and_release_do_not_leave_a_live_slot(q, table):
     assert row["gauges"][2] == [0, 0, 4, 16393, 16393, 16384, 16384]
     assert row["versions"][1] == 2+16393+16384
     assert not row["slots"]
+
+
+def test_changes_require_the_fixed_isolated_profile(q):
+    import argparse
+
+    run = importlib.import_module("verify_http3_resource_policy")
+    parser = argparse.ArgumentParser()
+    base = {"queue_changes": True, "dispatch": "private", "direct_scan": False, "cancel_repetitions": 0,
+                "joint": True, "backpressure": True, "live_buffers": True, "tcp_unsent": True, "loss_every": 200}
+    run.validate_dedicated_options(argparse.Namespace(**base), parser)
+    for bad in ({"dispatch": "private-control"}, {"dispatch": None}, {"loss_every": 100},
+                {"direct_scan": True}, {"cancel_repetitions": 1}, {"joint": False}):
+        with pytest.raises(SystemExit):
+            run.validate_dedicated_options(argparse.Namespace(**(base | bad)), parser)
+
+
+def test_scan_captures_even_short_lived_changes_but_keeps_old_fences(q, table, tmp_path, monkeypatch):
+    joint = importlib.import_module("joint_probe")
+    monkeypatch.setattr(joint, "network_counters", dict)
+    folder = tmp_path / "joint"
+    folder.mkdir(mode=0o700)
+    # AF_UNIX path lengths vary by platform. This check doesn't need a live peer.
+    reader = joint.Reader.__new__(joint.Reader)
+    reader.seq, reader.changes = 2, table
+    other = {"adapter": {"versions": [0, 0], "slots": [], "unmatched": [0, 0]},
+             "engine": {}, "tls": {}, "quic": {}}
+    reader.group = lambda: other
+    reader.direct_scan = lambda hops: {}
+    table.engine("browser_tls_total", 0, 8, 8, 8, 1)
+    table.engine("browser_tls_total", 8, 0, 0, 0, 2)
+    assert reader.scan({}, 0)["changes"]["steps"] == 2
+    with q.Table(tmp_path) as another, another.write():
+        assert reader.scan({}, 0)["changes"] is None
+    reader.changes = None
+    assert "changes" not in reader.scan({}, 0)
+
+
+def test_finalize_saves_a_clean_anonymous_receipt(q, tmp_path):
+    import json
+    from types import SimpleNamespace
+
+    vm = importlib.import_module("dispatch_vm")
+    tmp_path.chmod(0o700)
+    (tmp_path/"dispatch").mkdir()
+    (tmp_path/"out").mkdir()
+    args = SimpleNamespace(queue_changes=True, dispatch="private", dispatch_root=tmp_path/"dispatch",
+                           out=tmp_path/"out")
+    report = {}
+    vm.begin_changes(args, tmp_path, report)
+    (args.dispatch_root/"queue-probe.json").write_text(json.dumps({"callbacks": 3}))
+    (args.dispatch_root/"queue-kernel.jsonl").write_text("{}\n")
+    vm.end_changes(args, report, complete=True)
+    assert report["queue_changes"]["final"]["steps"] == 0
+    assert report["queue_changes"]["probe"]["callbacks"] == 3
+    assert (args.out/"queue-kernel.jsonl").read_text() == "{}\n"
+    assert not (args.out/q.FILE).exists()

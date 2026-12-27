@@ -95,7 +95,7 @@ def connection_edits(text):
     ])
 
 
-def create_overlay(destination):
+def create_overlay(destination, *, queues=False):
     version = go("env", "GOVERSION")
     revision = go("list", "-m", "-f", "{{.Version}}", "github.com/quic-go/quic-go")
     if (version, revision) != ("go1.27.2", "v0.67.0"):
@@ -133,6 +133,10 @@ def create_overlay(destination):
     for source, name in ((EDGE / "main.go", "edge_main.go"), (EDGE / "cmd/resource-client/main.go", "client_main.go")):
         patched = insert_once(source.read_text(), "func main() {", "func main() {\n\tdefer tls.AppEngineLabBufferReport()\n\tdefer quic.AppEngineLabBufferReport()")
         add(source, patched, name)
+    if queues:
+        from queue_overlay import extend
+
+        extend(tls, quic, overlay, destination, add)
     path = destination / "overlay.json"
     path.write_text(json.dumps({"Replace": overlay}, indent=2) + "\n")
     print(path)
@@ -141,7 +145,9 @@ def create_overlay(destination):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path)
-    root = parser.parse_args().destination.resolve()
+    parser.add_argument("--queues", action="store_true", help="observe the additional public send queues")
+    args = parser.parse_args()
+    root = args.destination.resolve()
     root.mkdir(parents=True, exist_ok=True)
     os.environ.update(GOPROXY="off", GOSUMDB="off")
-    create_overlay(root)
+    create_overlay(root, queues=args.queues)

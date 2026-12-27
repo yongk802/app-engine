@@ -1,0 +1,41 @@
+// Added to quic-go only for the pinned queue overlay.
+package quic
+
+import "sync"
+
+// All STREAM transitions are sampled under the existing send stream
+// mutex. A pending write borrows its caller's storage and can overlap
+// the synchronous edge copy allowance.
+func (s *SendStream) labSendQueues() {
+    pending, staged, retry := len(s.dataForWriting), 0, 0
+    if s.nextFrame != nil {
+        staged = len(s.nextFrame.Data)
+    }
+    for _, f := range s.retransmissionQueue {
+        retry += len(f.Data)
+    }
+    labBufferSet("stream_write_pending", s, pending)
+    labBufferSet("stream_next_frame", s, staged)
+    labBufferSet("stream_send_total", s, pending+staged+s.labFlight+retry)
+}
+
+// The connection queue contains encrypted datagrams, including framing.
+// The counters cover queued buffers and the single in-progress UDP write.
+type labWireQueue struct {
+    sync.Mutex
+    bytes int
+}
+
+func (q *labWireQueue) add(delta int) {
+    q.Lock()
+    defer q.Unlock()
+    q.bytes += delta
+    if q.bytes < 0 {
+        panic("negative lab datagram queue")
+    }
+    labBufferSet("datagram_send_wire", q, q.bytes)
+}
+
+func AppEngineLabH3Small(owner any, size int) {
+    labBufferSet("h3_small_response", owner, size)
+}

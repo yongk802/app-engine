@@ -375,14 +375,23 @@ async def resource_row(args, elapsed, mode, pids, hops, observer):
 
 async def finish_observer(observer, phase, primary):
     """Keep a failed client as the primary cause when a final fence also fails."""
-    try:
-        await observer
-    except Exception as exc:
+    def record(exc):
         from joint_probe import SampleTimeout
 
         phase["observer_failure"] = type(exc).__name__
         if isinstance(exc, SampleTimeout):
             phase["missing_sources"] = exc.missing
+
+    # resource_row has already raised this task's error. A second await
+    # would replace its traceback before the guest can save the source line.
+    if (primary is not None and isinstance(observer, asyncio.Future) and observer.done()
+            and not observer.cancelled() and observer.exception() is primary):
+        record(primary)
+        return
+    try:
+        await observer
+    except Exception as exc:
+        record(exc)
         if primary is None:
             raise
 

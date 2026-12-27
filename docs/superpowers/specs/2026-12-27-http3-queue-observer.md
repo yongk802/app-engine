@@ -22,3 +22,14 @@ new dedicated guest. Assess it separately. Reporting this diagnostic
 cannot turn an earlier failed check into a pass. If the shorter bracket
 does not provide simultaneous evidence, keep the gap open. Do not slow
 or pause the measured requests to create a passing observation.
+
+## Interrupted reader run
+
+The first sustained diagnostic stopped during warm-up. The joint
+observer raised a ValueError and the cleanup path re-awaited the same
+exception, losing the original frame. Keep its raw files and count the
+attempt as incomplete. Fix that traceback loss and repeat the smoke
+check and full diagnostic on a clean revision. Retain the reader and
+every measurement check. Stop on incomplete observations. Report a
+repeat attempt separately and leave the first exception unattributed
+unless independent evidence identifies its source.

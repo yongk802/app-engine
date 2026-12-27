@@ -358,3 +358,28 @@ def test_negative_controls_cannot_be_silently_counted_as_matches():
     for name in ("timeout-before", "timeout-after", "direct-sustained", "other"):
         with pytest.raises(ValueError):
             summary.trial(Path(name))
+
+
+def test_primary_observer_error_keeps_its_original_sampling_frame():
+    import asyncio
+    import traceback
+
+    verifier = importlib.import_module("verify_http3_resource_policy")
+
+    async def reject_kernel_reading():
+        raise ValueError("omitted")
+
+    async def exercise():
+        task = asyncio.create_task(reject_kernel_reading())
+        await asyncio.wait({task})
+        phase = {}
+        try:
+            task.result()
+        except ValueError as exc:
+            await verifier.finish_observer(task, phase, exc)
+            assert phase == {"observer_failure": "ValueError"}
+            assert traceback.extract_tb(exc.__traceback__)[-1].name == "reject_kernel_reading"
+            return
+        pytest.fail("primary observer failure expected")
+
+    asyncio.run(exercise())

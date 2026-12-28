@@ -1,0 +1,289 @@
+{
+  "go": {
+    "arch": "arm64",
+    "benchmark": "BenchmarkLabQueueProvider",
+    "benchtime_ms": 400,
+    "binary_sha256": "0a586256fd038526b12055cd5e59793c5fe00b49e220ed3a1f8ff2ac787fae36",
+    "cgo_enabled": false,
+    "median_ns_per_pair": {
+      "change_percent": -11.159,
+      "optimized": 1230.0,
+      "original": 1384.5
+    },
+    "os": "linux",
+    "trials": [
+      {
+        "allocs": 0,
+        "bytes": 0,
+        "fast": false,
+        "ns_per_pair": 1344,
+        "runs": 348294
+      },
+      {
+        "allocs": 0,
+        "bytes": 0,
+        "fast": false,
+        "ns_per_pair": 1378,
+        "runs": 364852
+      },
+      {
+        "allocs": 0,
+        "bytes": 0,
+        "fast": false,
+        "ns_per_pair": 1404,
+        "runs": 326598
+      },
+      {
+        "allocs": 0,
+        "bytes": 0,
+        "fast": false,
+        "ns_per_pair": 1391,
+        "runs": 374426
+      },
+      {
+        "allocs": 0,
+        "bytes": 0,
+        "fast": true,
+        "ns_per_pair": 1219,
+        "runs": 399673
+      },
+      {
+        "allocs": 0,
+        "bytes": 0,
+        "fast": true,
+        "ns_per_pair": 1270,
+        "runs": 395064
+      },
+      {
+        "allocs": 0,
+        "bytes": 0,
+        "fast": true,
+        "ns_per_pair": 1238,
+        "runs": 377126
+      },
+      {
+        "allocs": 0,
+        "bytes": 0,
+        "fast": true,
+        "ns_per_pair": 1222,
+        "runs": 378790
+      }
+    ],
+    "version": "go1.27.2",
+    "workers": 4
+  },
+  "network": "none",
+  "os_image": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff",
+  "python": {
+    "arch": "aarch64",
+    "cycles": 20000,
+    "pairs": 6,
+    "python": "3.15.2",
+    "system": "Linux",
+    "trials": [
+      {
+        "changes": 160000,
+        "cpu_ns": {
+          "app": 309746415,
+          "engine": 601164831,
+          "managed": 211724541
+        },
+        "fast": false,
+        "peak": [
+          32768,
+          32768
+        ],
+        "state_sha256": "e7690618c55b9199625df7c3dc6b94b25f49bae3325ac5da14f8394cb62546d3",
+        "steps": 160032
+      },
+      {
+        "changes": 160000,
+        "cpu_ns": {
+          "app": 168650749,
+          "engine": 232756333,
+          "managed": 98124541
+        },
+        "fast": true,
+        "peak": [
+          32768,
+          32768
+        ],
+        "state_sha256": "e7690618c55b9199625df7c3dc6b94b25f49bae3325ac5da14f8394cb62546d3",
+        "steps": 160032
+      },
+      {
+        "changes": 160000,
+        "cpu_ns": {
+          "app": 170355625,
+          "engine": 234727290,
+          "managed": 96349917
+        },
+        "fast": true,
+        "peak": [
+          32768,
+          32768
+        ],
+        "state_sha256": "e7690618c55b9199625df7c3dc6b94b25f49bae3325ac5da14f8394cb62546d3",
+        "steps": 160032
+      },
+      {
+        "changes": 160000,
+        "cpu_ns": {
+          "app": 256313333,
+          "engine": 624348164,
+          "managed": 237487915
+        },
+        "fast": false,
+        "peak": [
+          32768,
+          32768
+        ],
+        "state_sha256": "e7690618c55b9199625df7c3dc6b94b25f49bae3325ac5da14f8394cb62546d3",
+        "steps": 160032
+      },
+      {
+        "changes": 160000,
+        "cpu_ns": {
+          "app": 244795123,
+          "engine": 620901415,
+          "managed": 201984333
+        },
+        "fast": false,
+        "peak": [
+          32768,
+          32768
+        ],
+        "state_sha256": "e7690618c55b9199625df7c3dc6b94b25f49bae3325ac5da14f8394cb62546d3",
+        "steps": 160032
+      },
+      {
+        "changes": 160000,
+        "cpu_ns": {
+          "app": 157815833,
+          "engine": 215094957,
+          "managed": 91378375
+        },
+        "fast": true,
+        "peak": [
+          32768,
+          32768
+        ],
+        "state_sha256": "e7690618c55b9199625df7c3dc6b94b25f49bae3325ac5da14f8394cb62546d3",
+        "steps": 160032
+      },
+      {
+        "changes": 160000,
+        "cpu_ns": {
+          "app": 155044916,
+          "engine": 215662915,
+          "managed": 90291041
+        },
+        "fast": true,
+        "peak": [
+          32768,
+          32768
+        ],
+        "state_sha256": "e7690618c55b9199625df7c3dc6b94b25f49bae3325ac5da14f8394cb62546d3",
+        "steps": 160032
+      },
+      {
+        "changes": 160000,
+        "cpu_ns": {
+          "app": 262497791,
+          "engine": 621445664,
+          "managed": 219586333
+        },
+        "fast": false,
+        "peak": [
+          32768,
+          32768
+        ],
+        "state_sha256": "e7690618c55b9199625df7c3dc6b94b25f49bae3325ac5da14f8394cb62546d3",
+        "steps": 160032
+      },
+      {
+        "changes": 160000,
+        "cpu_ns": {
+          "app": 275167832,
+          "engine": 623891830,
+          "managed": 218136791
+        },
+        "fast": false,
+        "peak": [
+          32768,
+          32768
+        ],
+        "state_sha256": "e7690618c55b9199625df7c3dc6b94b25f49bae3325ac5da14f8394cb62546d3",
+        "steps": 160032
+      },
+      {
+        "changes": 160000,
+        "cpu_ns": {
+          "app": 167858041,
+          "engine": 240219791,
+          "managed": 98380708
+        },
+        "fast": true,
+        "peak": [
+          32768,
+          32768
+        ],
+        "state_sha256": "e7690618c55b9199625df7c3dc6b94b25f49bae3325ac5da14f8394cb62546d3",
+        "steps": 160032
+      },
+      {
+        "changes": 160000,
+        "cpu_ns": {
+          "app": 183426166,
+          "engine": 232190624,
+          "managed": 98548041
+        },
+        "fast": true,
+        "peak": [
+          32768,
+          32768
+        ],
+        "state_sha256": "e7690618c55b9199625df7c3dc6b94b25f49bae3325ac5da14f8394cb62546d3",
+        "steps": 160032
+      },
+      {
+        "changes": 160000,
+        "cpu_ns": {
+          "app": 264300041,
+          "engine": 664152415,
+          "managed": 212909874
+        },
+        "fast": false,
+        "peak": [
+          32768,
+          32768
+        ],
+        "state_sha256": "e7690618c55b9199625df7c3dc6b94b25f49bae3325ac5da14f8394cb62546d3",
+        "steps": 160032
+      }
+    ]
+  },
+  "python_median_cpu_ns": {
+    "app": {
+      "change_percent": -36.122,
+      "optimized": 168254395.0,
+      "original": 263398916.0
+    },
+    "engine": {
+      "change_percent": -62.665,
+      "optimized": 232473478.5,
+      "original": 622668747.0
+    },
+    "managed": {
+      "change_percent": -54.883,
+      "optimized": 97237229.0,
+      "original": 215523332.5
+    },
+    "sum": {
+      "change_percent": -55.221,
+      "optimized": 500482227.5,
+      "original": 1117672932.5
+    }
+  },
+  "revision": "cec97f74080861470d6b31b02e16371392a8306a"
+}

@@ -168,3 +168,110 @@ def test_guest_cost_includes_the_reader_and_separates_server_processes(periods):
     pulses[2]["usage_us"] = 0
     with pytest.raises(ValueError):
         periods.cost(pulses, resources, [], 100, 2, 10, 100)
+
+
+def test_repeated_control_is_retained_in_the_match_and_cannot_erase_first_failure(periods, tmp_path):
+    report = importlib.import_module("summarize_http3_periodic")
+    for k in report.LONG:
+        (tmp_path/k).mkdir()
+        (tmp_path/(k+"-smoke")).mkdir()
+    (tmp_path/"control-2").mkdir()
+    names = report.guest_names(tmp_path)
+    assert names[-6:] == ["control", "control-2", "original", "optimized", "fixed", "original-fixed"]
+    assert report.profile_for("control-2") == ("control", True)
+    assert report.profile_for("original-fixed-smoke-2") == ("original-fixed", False)
+    assert report.profile_for("original-fixed-2") == ("original-fixed", True)
+    (tmp_path/"optimized-3").mkdir()
+    with pytest.raises(ValueError):
+        report.guest_names(tmp_path)
+
+
+def test_warmup_misses_use_actual_wake_and_include_only_pending_slots(periods):
+    def worker(lane, start, end):
+        return {"lane": lane, "op": "short", "outcome": "ok", "dispatch_ns": {"start": start, "end": end}}
+
+    missed = {"lane": "h3", "op": "short", "outcome": "client_queue_full", "dispatch_ns": {"wake": 10, "due": 9}}
+    events = [worker("h3", 2, 11), worker("h3", 8, 10), worker("h2", 10, 12), worker("h2", 11, 14), missed]
+    assert periods.open_at_miss(events, missed) == [events[0], events[2]]
+
+
+def test_miss_context_measures_vm_scheduler_wait_separately_from_timer_lateness(periods):
+    when = 2_000_000_000
+    one = [when-800_000_000, 15, 5, 7, 15, 20]
+    two = [when+100_000_000, 3_000_000, 900005, 700007, 200015, 700020]
+    timers = [[when-1, 5000], [when+2, 50000], [when+2_000_000_000, 123456789]]
+    result = periods.timer_context(when, [one, two], timers, timers)
+    assert result["max_lateness_ms"] == {"guest": 3, "host": 0.05, "engine_loop": 0.05}
+    assert result["engine_cpu_ms"] == 0.9 and result["engine_wait_ms"] == 0.7
+
+
+def test_receipt_hides_the_name_and_verifies_every_original_byte(periods):
+    import hashlib
+
+    public = importlib.import_module("http3_periodic_receipt")
+    certificate = {"hostname": "lab.localhost", "leaf": "certificate-fingerprint", "trust": "system"}
+    data = {"certificate": certificate, "samples": [{"bytes": 4532}], "status": "collected"}
+    raw = (json.dumps(data, sort_keys=True, indent=2)+"\n").encode()
+    encoded = public.export(raw)
+    assert b"lab.localhost" not in encoded
+    copy = json.loads(encoded)
+    assert copy["source_run_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert copy["samples"] == data["samples"] and copy["certificate"]["leaf"] == certificate["leaf"]
+    assert public.verified(copy, certificate) and public.verified(data, certificate)
+    assert not public.verified(copy, certificate | {"hostname": "another.localhost"})
+    assert not public.verified(copy | {"status": "modified"}, certificate)
+    assert not public.verified(copy | {"certificate": data["certificate"]}, certificate)
+    with pytest.raises(ValueError):
+        public.export(encoded)
+    with pytest.raises(ValueError):
+        public.export(raw+b" ")
+    with pytest.raises(ValueError):
+        public.export(public.encode(data | {"copy": certificate["hostname"]}))
+
+
+def test_archived_periodic_profiles_are_distinct_and_reproducible(periods):
+    import hashlib
+
+    study = importlib.import_module("summarize_http3_periodic")
+    root = Path(__file__).resolve().parents[1]/"benchmarks/results/2026-12-28-http3-periodic-p04"
+    report = json.loads(root.with_suffix(".json").read_text())
+    assert report["release"] == "BLOCKED" and report["go_enabled_by_default"] is False
+    assert report["experiment"] == report["original_periodic"] == report["sustained_other_checks"] == "FAIL"
+    assert report["fixed_periodic"] == "PASS" and all(report["matched"].values())
+    assert report["order"] == study.guest_names(root)
+    assert len(report["order"]) == 12
+    reference = study.read(root.parent/study.study.PRIOR)["trials"]["on-1"]["certificate"]
+    total = 0
+    for name in report["order"]:
+        row = report["trials"][name]
+        guest = root/name
+        record = json.loads((guest/"run.json").read_text())
+        assert "hostname" not in record["certificate"] and row["certificate"] == record["certificate"]
+        assert "hostname_sha256" in row["certificate"]
+        assert study.receipt.verified(record, reference)
+        assert row["source_run_sha256"] == record["source_run_sha256"]
+        hashes = row["raw_file_sha256"]
+        assert set(hashes) == {p.name for p in guest.iterdir()}
+        for path in guest.iterdir():
+            assert path.is_file() and not path.is_symlink()
+            assert hashlib.sha256(path.read_bytes()).hexdigest() == hashes[path.name]
+            total += 1
+    assert total == 529
+    trials = report["trials"]
+    assert trials["control"]["cost"]["misses"]["count"] == 1
+    assert trials["control-2"]["cost"]["misses"]["count"] == 0
+    assert trials["fixed"]["failed_checks"] == ["joint_measurement"]
+    assert trials["original-smoke"]["failed_checks"] == ["event_coverage"]
+    assert trials["original-smoke-2"]["failed_checks"] == []
+    last = trials["original-fixed"]
+    assert last["outcomes"]["all_unexpected"] == last["cost"]["misses"]["count"] == 17
+    assert len(last["cost"]["misses"]["examples"]) == 17
+    assert all(not item["sent"] for item in last["cost"]["misses"]["examples"])
+    assert all(not trials[key]["checks"]["joint_measurement"] for key in study.LONG)
+    for key in study.FIXED:
+        result = trials[key]["periodic"]
+        assert result["failed_checks"] == []
+        assert min(result["independent"]["witnesses"]) > 0
+        assert sum(result["independent"]["paired"]) > 0
+        assert min(result["sensitivity"]["exclude_within_5ms"]["witnesses"]) > 0
+        assert result["paired_widths"]["wide_phases_covering_every_window"] == 0

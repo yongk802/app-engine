@@ -1,0 +1,987 @@
+{
+  "alternate_lease_release_status": [
+    [
+      204,
+      404
+    ],
+    [
+      204,
+      404
+    ]
+  ],
+  "authentication": {
+    "approval": {
+      "approved_status": 204,
+      "unapproved_status": 409
+    },
+    "authorized_leases": 2,
+    "player_using_owner_lease_status": 404,
+    "shared_execution": true
+  },
+  "capacity_verdicts": {
+    "capacity-h2": "PASS",
+    "capacity-h3": "PASS",
+    "capacity-mixed": "PASS"
+  },
+  "certificate": {
+    "hostname_sha256": "0ff14feb8d582919011a2af9335fa6f23c613dbdf96e7c5e5f6205abf53dba43",
+    "leaf": [
+      "issuer=C=US, O=Let's Encrypt, CN=YE1",
+      "notAfter=Mar 25 17:03:23 2027 GMT",
+      "sha256 Fingerprint=23:00:50:08:0C:BC:80:A6:55:CD:BF:1E:E8:5A:1F:26:8B:1A:FF:02:D5:7C:BB:CC:45:D9:1E:BD:1E:C1:F8:D1"
+    ],
+    "trust": "Debian public CA bundle for launcher setup, Go platform trust for load"
+  },
+  "client_sha256": "e29f7fa3557bbd63ac2dda62aa5e8647110f7332e0330a591d7e68946a2e131f",
+  "credit_fixture_sha256": {
+    "credited_app.py": "5271e6f92b725d473aced9f2543acccf873c6bea6ff698aad7bf9e6196a4d518",
+    "http3_backpressure.py": "3be4d6a50d139b6ad76054dfc64217d4f55f2a80103828feba18225de71d7166",
+    "http3_private_tcp.py": "31e77213197177ac92c5bce7e83319ee390cfe62a3831f658512d247abb7f401",
+    "joint_probe.py": "3dd91c266d7b7e8e5a93a8154108ed85295f821c010c430376279f68abfc364d",
+    "private_tcp.py": "49257043693672f7939631f8cb9572aa4fa3a24c622eb98168269095c23ed6ed",
+    "queue_changes.py": "c36dbe443137cfa59574a7ae27b800267cf502bc94679ca73281bd01770819d7"
+  },
+  "dispatch": {
+    "app": [
+      2
+    ],
+    "clock_start": [
+      [
+        2479521792,
+        3289167725521333,
+        2482483251
+      ],
+      [
+        2483490459,
+        3289167731265625,
+        2488021459
+      ],
+      [
+        2488580459,
+        3289167735054583,
+        2492328667
+      ],
+      [
+        2492881126,
+        3289167740697416,
+        2497964834
+      ],
+      [
+        2498357667,
+        3289167746280625,
+        2502147251
+      ],
+      [
+        2502739084,
+        3289167749676833,
+        2506877292
+      ]
+    ],
+    "clock_stop": [
+      [
+        2131904503224,
+        3291297182272208,
+        2131939275266
+      ],
+      [
+        2131939724266,
+        3291297186138375,
+        2131942133099
+      ],
+      [
+        2131942534433,
+        3291297188550375,
+        2131945040641
+      ],
+      [
+        2131945602141,
+        3291297191251833,
+        2131948047058
+      ],
+      [
+        2131948543224,
+        3291297194783791,
+        2131951027099
+      ],
+      [
+        2131951457641,
+        3291297198384166,
+        2131955605224
+      ]
+    ],
+    "edge": [
+      1
+    ],
+    "engine": [
+      3
+    ],
+    "other": [
+      0
+    ],
+    "period_ns": 20000000,
+    "placement": "private",
+    "timing_header": true
+  },
+  "edge_resources": {
+    "connections": {
+      "active": 0,
+      "limit": 32,
+      "peak": 6,
+      "refused": 0
+    },
+    "credits": {
+      "active": 0,
+      "backhaul_cancel": 0,
+      "backhaul_cancelled_uploads": 2,
+      "backhaul_cancelled_uploads_wrapped": 0,
+      "backhaul_eof": 0,
+      "backhaul_no_address": 0,
+      "backhaul_other": 0,
+      "backhaul_reset": 0,
+      "backhaul_timeout": 0,
+      "cancel_callback_releases": 125,
+      "closed": 76640,
+      "download_acknowledgements": 406156,
+      "engine_502": 0,
+      "exchange_reservation_bytes": 196608,
+      "invalid": 0,
+      "opened": 76640,
+      "peak": 27,
+      "peak_upload_outstanding_bytes": 32768,
+      "private_window_bytes": 32768,
+      "provider_headroom_bytes": 98304,
+      "quantum_bytes": 16384,
+      "upload_acknowledgements": 54451,
+      "upload_waits": 54453
+    },
+    "exchanges": {
+      "active": 0,
+      "limit": 64,
+      "peak": 27,
+      "refused": 0
+    },
+    "max_request_streams_per_connection": 16,
+    "receive_window_per_connection_bytes": 131072,
+    "receive_window_per_stream_bytes": 65536,
+    "response_buffers_allocated": 19,
+    "response_buffers_idle": 19,
+    "response_copy_chunk_bytes": 16384,
+    "upload_chunk_bytes": 16384
+  },
+  "edge_sha256": "13bbc00f120c9ac61fa972a4afea000ea6e9ff6d4175a33109df6c41e79828f6",
+  "elapsed": {
+    "capacity-h2": 6.005983002999999,
+    "capacity-h3": 6.043609336,
+    "capacity-mixed": 6.021128211000001,
+    "pressure-aggregate": 1.6734899589999976,
+    "pressure-duplex": 3.559937668,
+    "pressure-h2": 0.8930701670000012,
+    "pressure-h3": 0.968175458000001,
+    "sustained": 2100.627553835
+  },
+  "environment": {
+    "cgroup": {
+      "cpu.max": "max 100000",
+      "memory.max": "max"
+    },
+    "clock_ticks_per_second": 100,
+    "cpu_model": "0x000",
+    "declared_vm": {
+      "LAB_GO_VERSION": "go version go1.27.2 darwin/arm64",
+      "LAB_HOST_HARDWARE": "Apple M4 Max",
+      "LAB_IMAGE": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff",
+      "LAB_REVISION": "cec97f74080861470d6b31b02e16371392a8306a"
+    },
+    "kernel_socket_bounds": {
+      "core/rmem_default": "212992",
+      "core/rmem_max": "4194304",
+      "core/wmem_default": "212992",
+      "core/wmem_max": "4194304",
+      "ipv4/tcp_rmem": "4096\t131072\t33554432",
+      "ipv4/tcp_wmem": "4096\t16384\t4194304"
+    },
+    "logical_cpus_in_affinity": 4,
+    "nginx": "nginx version: nginx/1.26.3",
+    "openssl": "OpenSSL 3.5.10 1 Dec 2026",
+    "platform": "Linux-6.18.60-0-virt-aarch64-with-glibc2.41",
+    "python": "3.15.2"
+  },
+  "fixture_sha256": "c8dc981d148f9bc71cdb4ebf2e893e4761f1b8373cbd83ba2beca72aeb6b0c95",
+  "joint": {
+    "pressure_interval_s": 0.041,
+    "remaining_endpoints": 0,
+    "sustained_interval_s": 0.487,
+    "version": 1
+  },
+  "managed_transport_errors": {
+    "ConnectError": 0,
+    "ConnectTimeout": 0,
+    "PoolTimeout": 0,
+    "ReadError": 0,
+    "RemoteProtocolError": 0,
+    "WriteError": 0,
+    "WriteTimeout": 0,
+    "other": 0,
+    "returned_502": 0
+  },
+  "managed_transport_policy": {
+    "connect_retries": 0,
+    "idle_expiry_s": 4.0
+  },
+  "mcp_gateway_preflight": {
+    "client_provider": "OpenSSL 3.5.10 1 Dec 2026",
+    "expected_role_and_bearer": true,
+    "protocol_versions": {
+      "2025-03-26": "HTTP/1.1",
+      "2025-06-18": "HTTP/1.1",
+      "2025-11-25": "HTTP/1.1"
+    }
+  },
+  "process_counts": {
+    "app": 1,
+    "edge": 1,
+    "engine": 1,
+    "nginx": 2
+  },
+  "processes_remaining_after_stop": 0,
+  "producer_credits": {
+    "active": 0,
+    "closed": 76631,
+    "live_bytes": 0,
+    "opened": 76631,
+    "peak_active": 19,
+    "peak_bytes": 409760,
+    "peak_owner_bytes": 32768,
+    "peak_waiting": 16,
+    "refused": 0,
+    "retired_bytes": 29543791,
+    "returned_bytes": 6654459904,
+    "sent_bytes": 6684003695,
+    "waiting": 0
+  },
+  "profile": "go-h3-h2-lab",
+  "provider_phase_windows": {
+    "capacity-h2": {
+      "end_ns": 1798425145455844924,
+      "start_ns": 1798425139450255380
+    },
+    "capacity-h3": {
+      "end_ns": 1798425139449605130,
+      "start_ns": 1798425133406435752
+    },
+    "capacity-mixed": {
+      "end_ns": 1798425151476910969,
+      "start_ns": 1798425145456446174
+    },
+    "pressure-aggregate": {
+      "end_ns": 1798425155134969721,
+      "start_ns": 1798425153462291720
+    },
+    "pressure-duplex": {
+      "end_ns": 1798425158693537722,
+      "start_ns": 1798425155135793387
+    },
+    "pressure-h2": {
+      "end_ns": 1798425152491630594,
+      "start_ns": 1798425151601009636
+    },
+    "pressure-h3": {
+      "end_ns": 1798425153461925261,
+      "start_ns": 1798425152494099386
+    },
+    "sustained": {
+      "end_ns": 1798427259104166682,
+      "start_ns": 1798425158695779514
+    }
+  },
+  "queue_changes": {
+    "calibration": {
+      "exact": {
+        "client": [
+          [
+            1,
+            0,
+            0,
+            12288,
+            12288,
+            12288
+          ],
+          [
+            1,
+            0,
+            0,
+            12288,
+            12288,
+            12288
+          ],
+          [
+            1,
+            0,
+            0,
+            12288,
+            12288,
+            12288
+          ]
+        ],
+        "edge": [
+          [
+            1,
+            4096,
+            4096,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            4096,
+            4096,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            4096,
+            4096,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "full": {
+        "public_tcp:client": [
+          {
+            "backlog_allocated_bytes": 0,
+            "forward_allocated_bytes": 2304,
+            "option_allocated_bytes": 0,
+            "receive_allocated_bytes": 0,
+            "receive_limit_bytes": 131072,
+            "receive_queue_bytes": 0,
+            "socket_drops": 0,
+            "transmit_allocated_bytes": 0,
+            "transmit_limit_bytes": 32768,
+            "transmit_queue_bytes": 12288,
+            "transmit_queued_allocated_bytes": 14080,
+            "transmit_unsent_bytes": 12288
+          }
+        ],
+        "public_tcp:edge": [
+          {
+            "backlog_allocated_bytes": 0,
+            "forward_allocated_bytes": 2304,
+            "option_allocated_bytes": 0,
+            "receive_allocated_bytes": 5888,
+            "receive_limit_bytes": 8192,
+            "receive_queue_bytes": 4096,
+            "socket_drops": 0,
+            "transmit_allocated_bytes": 0,
+            "transmit_limit_bytes": 2626560,
+            "transmit_queue_bytes": 0,
+            "transmit_queued_allocated_bytes": 0,
+            "transmit_unsent_bytes": 0
+          }
+        ],
+        "public_udp:edge": [
+          {
+            "backlog_allocated_bytes": 0,
+            "forward_allocated_bytes": 3200,
+            "option_allocated_bytes": 0,
+            "receive_allocated_bytes": 896,
+            "receive_limit_bytes": 212992,
+            "socket_drops": 0,
+            "transmit_allocated_bytes": 0,
+            "transmit_limit_bytes": 212992,
+            "transmit_queued_allocated_bytes": 0
+          }
+        ]
+      }
+    },
+    "fast": false,
+    "final": {
+      "app_steps": 1571275,
+      "gauges": [
+        [
+          0,
+          0,
+          138632,
+          906035200,
+          906035200,
+          65536,
+          32768
+        ],
+        [
+          0,
+          0,
+          1707986,
+          6683806667,
+          6683806667,
+          131659,
+          16384
+        ],
+        [
+          0,
+          0,
+          1336802,
+          6684003695,
+          6684003695,
+          409760,
+          32768
+        ],
+        [
+          0,
+          0,
+          123908,
+          906006179,
+          906006179,
+          61428,
+          32768
+        ],
+        [
+          0,
+          0,
+          55305,
+          453083136,
+          453083136,
+          65536,
+          65536
+        ],
+        [
+          0,
+          0,
+          854138,
+          3342495967,
+          3342495967,
+          65834,
+          16384
+        ],
+        [
+          0,
+          0,
+          854198,
+          3342495967,
+          3342495967,
+          65824,
+          16384
+        ],
+        [
+          0,
+          0,
+          853252,
+          459541976,
+          459541976,
+          66260,
+          65536
+        ],
+        [
+          0,
+          0,
+          3856073,
+          3366230252,
+          3366230252,
+          90541,
+          42140
+        ],
+        [
+          0,
+          0,
+          100,
+          642,
+          642,
+          93,
+          93
+        ],
+        [
+          0,
+          0,
+          968200,
+          476601256,
+          476601256,
+          40960,
+          40960
+        ],
+        [
+          0,
+          0,
+          2389141,
+          465045044,
+          465045044,
+          16384,
+          16384
+        ],
+        [
+          0,
+          0,
+          60,
+          23125,
+          23125,
+          1551,
+          1551
+        ],
+        [
+          0,
+          0,
+          2833171,
+          476601256,
+          476601256,
+          40960,
+          40960
+        ],
+        [
+          0,
+          0,
+          105,
+          73262,
+          73262,
+          4888,
+          4888
+        ],
+        [
+          0,
+          0,
+          1103060,
+          3362271724,
+          3362271724,
+          16406,
+          16406
+        ],
+        [
+          0,
+          0,
+          2654896,
+          6891489726,
+          6891489726,
+          133641,
+          24174
+        ],
+        [
+          0,
+          0,
+          3551764,
+          6714375280,
+          6714375280,
+          32768,
+          16384
+        ],
+        [
+          0,
+          0,
+          919992,
+          146354836,
+          146354836,
+          2420,
+          1210
+        ],
+        [
+          0,
+          0,
+          5700632,
+          6891489726,
+          6891489726,
+          66106,
+          24174
+        ],
+        [
+          0,
+          0,
+          383330,
+          52132581,
+          52132581,
+          2375,
+          681
+        ],
+        [
+          0,
+          0,
+          487260,
+          1066978242,
+          1066978242,
+          26718,
+          16406
+        ],
+        [
+          0,
+          0,
+          40,
+          24670,
+          24670,
+          1241,
+          1241
+        ],
+        [
+          0,
+          0,
+          48,
+          39007,
+          39007,
+          4883,
+          3705
+        ],
+        [
+          0,
+          0,
+          1947560,
+          3461850966,
+          3461850966,
+          50566,
+          50566
+        ],
+        [
+          0,
+          0,
+          1022660,
+          47764792,
+          47764792,
+          8391,
+          1449
+        ],
+        [
+          0,
+          0,
+          31894,
+          17523467,
+          17523467,
+          2611,
+          2603
+        ],
+        [
+          0,
+          0,
+          5917280,
+          3366131948,
+          3366131948,
+          65840,
+          32892
+        ],
+        [
+          0,
+          0,
+          5896616,
+          3366131174,
+          3366131174,
+          65840,
+          32768
+        ],
+        [
+          0,
+          0,
+          3845565,
+          3348706785,
+          3348706785,
+          65824,
+          16384
+        ],
+        [
+          0,
+          0,
+          707053,
+          1120950783,
+          1120950783,
+          27908,
+          27908
+        ],
+        [
+          0,
+          0,
+          2235482,
+          6893297263,
+          6893297263,
+          73379,
+          73379
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1928818,
+          6714572515,
+          6714572515,
+          73269,
+          73269
+        ],
+        [
+          0,
+          0,
+          4794687,
+          14620031507,
+          14620031507,
+          146648,
+          146648
+        ],
+        [
+          0,
+          0,
+          7,
+          65656,
+          65656,
+          53089,
+          53089
+        ],
+        [
+          0,
+          0,
+          51,
+          22489,
+          22489,
+          1807,
+          1807
+        ],
+        [
+          0,
+          0,
+          56,
+          26213,
+          26213,
+          2590,
+          2590
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          28,
+          7607,
+          7607,
+          1657,
+          1657
+        ],
+        [
+          0,
+          0,
+          128,
+          46243,
+          46243,
+          3336,
+          3336
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1714882,
+          6703193496,
+          6703193496,
+          288254,
+          24882
+        ],
+        [
+          0,
+          0,
+          3064,
+          9038619,
+          9038619,
+          24576,
+          16384
+        ]
+      ],
+      "managed": 1717946,
+      "opens": [
+        76640,
+        76640,
+        76631,
+        76631
+      ],
+      "peak": [
+        802895,
+        159779
+      ],
+      "slots": [],
+      "steps": 61187055,
+      "unmatched": [
+        0,
+        0
+      ],
+      "versions": [
+        2105184,
+        13338774701,
+        22755252,
+        23371088,
+        9666310
+      ]
+    },
+    "gauges": [
+      "upload_credit",
+      "response_copy",
+      "response_credit",
+      "upload_receiver",
+      "h2_receive_unread",
+      "h2_data_handler",
+      "h2_data_scheduled",
+      "stream_receive_unread",
+      "stream_send_total",
+      "h3_small_response",
+      "server_raw_input",
+      "server_plain_input",
+      "server_handshake_input",
+      "server_input_total",
+      "server_batched_output",
+      "server_record_write",
+      "client_raw_input",
+      "client_plain_input",
+      "client_handshake_input",
+      "client_input_total",
+      "client_batched_output",
+      "client_record_write",
+      "crypto_retransmit",
+      "crypto_write_pending",
+      "datagram_send_wire",
+      "stream_next_frame",
+      "stream_retransmit",
+      "stream_send_retained",
+      "stream_sent_awaiting_ack_or_loss",
+      "stream_write_pending",
+      "browser_bio_input",
+      "browser_bio_output",
+      "browser_plain_read_pending",
+      "browser_plain_write_backlog",
+      "browser_tls_total",
+      "browser_selector_write_buffer",
+      "mcp_bio_input",
+      "mcp_bio_output",
+      "mcp_plain_read_pending",
+      "mcp_plain_write_backlog",
+      "mcp_tls_total",
+      "mcp_selector_write_buffer",
+      "managed_read_queue",
+      "managed_selector_write"
+    ],
+    "probe": {
+      "callbacks": 857445,
+      "capped": 0,
+      "connections": 755,
+      "conservation": {
+        "after": {
+          "moving": 85,
+          "ok": 857360
+        },
+        "before": {
+          "moving": 5130,
+          "ok": 852315
+        }
+      },
+      "events": 19130,
+      "failures": {},
+      "live_owners": 0,
+      "max_unread": 24882,
+      "period_ns": 100000000,
+      "received": 6703193496,
+      "remainder": 0,
+      "removed": 6703193496,
+      "retired": 0
+    },
+    "size": 12288,
+    "version": 1
+  },
+  "release": {
+    "active_launches": 0,
+    "child_exited": true,
+    "elapsed_ms": 511.68095899993205,
+    "lease_after_release_status": [
+      404,
+      404
+    ],
+    "release_status": [
+      204,
+      204
+    ]
+  },
+  "remaining_credit_sockets": 0,
+  "service_exit_codes": {
+    "engine": 0,
+    "nginx": 0
+  },
+  "socket_memory_observer": "ss utility, iproute2-6.15.0",
+  "socket_memory_tcp_unsent": true,
+  "source_run_sha256": "5319912843bb3cdb9434f3a3f38b346fac277d0809288a126d9a37bcbb765a2e",
+  "status": "collected",
+  "tcp_nodelay": {
+    "app": {
+      "managed_listener": [
+        1,
+        1
+      ],
+      "managed_server": [
+        756,
+        756
+      ]
+    },
+    "edge": {
+      "browser_client": [
+        76665,
+        76665
+      ],
+      "probe": [
+        1,
+        1
+      ]
+    },
+    "engine": {
+      "browser_listener": [
+        1,
+        1
+      ],
+      "browser_server": [
+        76666,
+        76666
+      ],
+      "health_client": [
+        1,
+        1
+      ],
+      "managed_client": [
+        755,
+        755
+      ],
+      "mcp_listener": [
+        1,
+        1
+      ],
+      "mcp_server": [
+        7,
+        7
+      ]
+    }
+  },
+  "workload": {
+    "injected_packet_loss": 0.5,
+    "lanes": {
+      "h2": "player",
+      "h3": "owner"
+    },
+    "measure_s": 1800,
+    "sample_s": 5.0,
+    "shorts_per_lane_per_second": 10,
+    "sse_event_bytes": 8192,
+    "sse_events": 24,
+    "sse_interval_ms": 40,
+    "sse_per_lane": 8,
+    "upload_bytes": 1048576,
+    "upload_interval_s": 5,
+    "warmup_s": 300
+  }
+}

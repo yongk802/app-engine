@@ -231,3 +231,34 @@ def test_new_evidence_cannot_erase_the_original_whole_socket_failure(audit):
     trials["events"] = {"failed_checks": ["joint_measurement"],
                         "checks": {"joint_measurement": False, "event_coverage": True}}
     assert not report.qualifies(trials, {"sequential": True})
+
+
+def test_saved_trials_retain_every_artifact_and_the_original_failure(audit):
+    import hashlib
+    import json
+
+    directory = SCRIPTS.parent/"benchmarks/results"
+    total = 0
+    for study in ("queue-changes", "queue-survey"):
+        folder = directory / ("2026-12-27-http3-"+study)
+        receipt = json.loads(folder.with_suffix(".json").read_text())
+        assert receipt["release"] == "BLOCKED" and receipt["go_enabled_by_default"] is False
+        if study == "queue-changes":
+            assert receipt["experiment"] == "FAIL"
+            rows = receipt["trials"]
+        else:
+            assert receipt["independent_survey"] == "PASS" and receipt["original_experiment"] == "FAIL"
+            rows = {k: receipt[k] for k in ("smoke", "sustained")}
+            extra = rows["sustained"]["survey"]
+            assert not extra["failed_checks"] and min(extra["sensitivity"]["exclude_within_5ms"]["paired"]) > 0
+        assert {r.name for r in folder.iterdir()} == rows.keys()
+        for name, row in rows.items():
+            assert row["failed_checks"] == ([] if "smoke" in name else ["joint_measurement"])
+            hashes = row["raw_file_sha256"]
+            artifacts = list((folder/name).iterdir())
+            assert {p.name for p in artifacts} == hashes.keys()
+            for artifact in artifacts:
+                assert artifact.is_file() and not artifact.is_symlink()
+                assert hashlib.sha256(artifact.read_bytes()).hexdigest() == hashes[artifact.name]
+            total += len(artifacts)
+    assert total == 264

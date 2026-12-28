@@ -11,15 +11,19 @@ HERE = Path(__file__).resolve().parent
 def meter(text):
     return insert_once(text, "labBuffers.version++", """labBuffers.version++
     if labChange != nil {
-        largest := 0
-        for _, live := range gauge.owners { largest = max(largest, live) }
+        largest := bytes
+        // A nonzero update with one live owner is itself the maximum.
+        if !labFast || bytes == 0 || len(gauge.owners) > 1 {
+            for _, live := range gauge.owners { largest = max(largest, live) }
+        }
         labChange(name, previous, bytes, gauge.Live, largest, labBuffers.version)
     }""") + """
 var labChange func(string, int, int, int, int, uint64)
-func AppEngineLabQueueWatch(notify func(string, int, int, int, int, uint64)) {
+var labFast bool
+func AppEngineLabQueueWatch(notify func(string, int, int, int, int, uint64), fast bool) {
     labBuffers.Lock()
     defer labBuffers.Unlock()
-    labChange = notify
+    labChange, labFast = notify, fast
 }
 """
 

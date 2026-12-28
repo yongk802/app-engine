@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/binary"
 	"os"
 	"path/filepath"
@@ -60,4 +61,81 @@ func TestLabQueueRejectsInvalidReceipt(t *testing.T) {
 		}
 	}()
 	openChangeTable(root)
+}
+
+func queueTestTable(t testing.TB, mode uint64) *changeTable {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	data := make([]byte, changeTableSize)
+	binary.LittleEndian.PutUint64(data, 0x41455131)
+	binary.LittleEndian.PutUint64(data[15*8:], mode)
+	if err := os.WriteFile(filepath.Join(root, "queue-state"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	state := openChangeTable(root)
+	t.Cleanup(state.close)
+	return state
+}
+
+func TestLabQueueUnknownProfile(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("unknown publication profile accepted")
+		}
+	}()
+	queueTestTable(t, 2)
+}
+
+func TestLabQueueFastMatchesAllSteps(t *testing.T) {
+	ref, opt := queueTestTable(t, 0), queueTestTable(t, 1)
+	if ref.fast || !opt.fast {
+		t.Fatal("wrong publication profile")
+	}
+	check := func() {
+		t.Helper()
+		if !bytes.Equal(ref.raw[:15*8], opt.raw[:15*8]) || !bytes.Equal(ref.raw[16*8:], opt.raw[16*8:]) {
+			t.Fatalf("difference at publication %d", ref.get(1)/2)
+		}
+	}
+	ref.provider("stream_send_total", 0, 7000, 7000, 7000, 1)
+	opt.provider("stream_send_total", 0, 7000, 7000, 7000, 1)
+	check()
+	for _, state := range []*changeTable{ref, opt} {
+		state.provider("server_raw_input", 0, 131072, 131072, 131072, 1)
+		state.provider("h2_receive_unread", 0, 1000, 1000, 1000, 2)
+		state.provider("server_raw_input", 131072, 0, 0, 0, 3)
+	}
+	check()
+	slots := [2]labSlot{{tag: "10000000000000000000000000000000"}, {tag: "20000000000000000000000000000000"}}
+	others := slots
+	var version uint64
+	for _, size := range []int{0, 100, 200, 50, 0, -1} {
+		for i := range slots {
+			version++
+			slots[i].data = [3]int{2 + i, max(size, 0), max(size, 0) * (i + 1)}
+			others[i].data = slots[i].data
+			ref.slot(&slots[i], size >= 0, version)
+			opt.slot(&others[i], size >= 0, version)
+			check()
+		}
+	}
+	if opt.get(7) != 9000 || opt.get(8) != 7600 {
+		t.Fatal("lost peak during slot change")
+	}
+}
+
+func BenchmarkLabQueueProvider(b *testing.B) {
+	for mode, name := range []string{"original", "optimized"} {
+		b.Run(name, func(b *testing.B) {
+			state := queueTestTable(b, uint64(mode))
+			for b.Loop() {
+				version := uint64(state.get(4)) + 1
+				state.provider("server_raw_input", 0, 8192, 8192, 8192, version)
+				state.provider("server_raw_input", 8192, 0, 0, 0, version+1)
+			}
+		})
+	}
 }

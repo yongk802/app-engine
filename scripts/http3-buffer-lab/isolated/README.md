@@ -251,3 +251,114 @@ are separate fields. A failure in either returns a nonzero exit status.
 .venv/bin/python scripts/summarize_http3_queue_survey.py \
     benchmarks/results/2026-12-27-http3-queue-survey
 ```
+
+### Fixed periodic P04 measurement
+
+See the [study design](../../../docs/superpowers/specs/2026-12-28-http3-periodic-p04.md) and
+[results](../../../docs/transport/http3-periodic-p04.md). From the result revision, replay the
+archive with the pinned Python environment.
+
+```sh
+.venv/bin/python scripts/summarize_http3_periodic.py \
+    benchmarks/results/2026-12-28-http3-periodic-p04
+```
+
+The report keeps the original periodic gate, new full-namespace gate,
+all other sustained checks and every failed preflight. A failed check
+gives status 1 even when the new periodic measurement passes.
+Use an empty results directory for a fresh study. Its parent must also
+hold the referenced private TCP report, queue change and survey reports,
+and their original sustained joint observations. Preserve each run as
+above. Keep the fixed reader's `queue-survey.jsonl.gz` byte-for-byte.
+
+For each run, export the metadata to a fresh archive destination
+from the result worktree, keeping the original with the private guest
+materials. Set `raw` to that run's source directory and `archive` to
+its output directory. The command refuses to replace a file.
+
+```sh
+.venv/bin/python scripts/http3_periodic_receipt.py "$raw/run.json" "$archive/run.json"
+```
+
+This removes the literal certificate name and includes the SHA-256
+digests of that name and the complete original receipt. The replay
+checks both against the already pinned reference identity, reconstructs
+the canonical bytes in memory and verifies the original digest.
+All observed counters, times, outcomes and certificate fingerprints
+stay unchanged. A fresh run must still match the reference identity.
+
+Recollect from a clean, detached `cec97f74080861470d6b31b02e16371392a8306a`
+worktree. Use the same preparation, `--queues --joint --dispatch --changes`
+overlay, two binaries and private guest launcher as the queue mutation
+study. The original observer is available with `--queue-changes`.
+The faster path uses `--queue-fast`. The independent fixed schedule
+uses `--queue-periodic` in place of `--queue-survey`. Run one guest
+at a time, in the order shown.
+
+```sh
+run_isolated_trial control-smoke private --smoke
+run_isolated_trial original-smoke private --smoke --queue-changes
+run_isolated_trial optimized-smoke private --smoke --queue-changes --queue-fast
+run_isolated_trial fixed-smoke private --smoke --queue-changes --queue-fast --queue-periodic
+run_isolated_trial original-fixed-smoke private --smoke --queue-changes --queue-periodic
+```
+
+After each guest, run `replay(Path(...))` from
+`scripts/summarize_http3_periodic.py` in the result worktree. Inspect
+`failed_checks` and, if present, `periodic.failed_checks`. Diagnose a
+failed preflight before proceeding. Retain the original and number
+immediate repeats with a suffix starting at `-2`. The archive contains
+the unsuccessful `original-smoke` and its identical repeat. Proceed
+to the sustained series after confirming the short profiles.
+
+```sh
+run_isolated_trial control private
+run_isolated_trial original private --queue-changes
+run_isolated_trial optimized private --queue-changes --queue-fast
+run_isolated_trial fixed private --queue-changes --queue-fast --queue-periodic
+run_isolated_trial original-fixed private --queue-changes --queue-periodic
+```
+
+If a pre-dispatch failure occurs, preserve the original and repeat
+that same arm immediately with a numbered suffix. The archived
+control required `run_isolated_trial control-2 private` before the
+original tracking arm. The replay keeps the first comparisons and
+separate confirmation comparisons. It includes missed offers during
+warm-up and reports the service phase of overlapping successful calls.
+The maintenance checkpoint also retained a failed `original-fixed`.
+For its outstanding repeat, use the same measurement build and guest
+inputs. Collect `original-fixed-2` with the identical flags. Retain
+both directories for replay.
+
+Omit both new options to restore the original observer. Omit all
+queue study options to run the control. Remove the measurement overlay
+to return to the ordinary build. No lab flag changes the normal launch
+profile.
+
+#### Observer microbenchmarks
+
+Use the same clean measurement worktree and local Debian image. These
+tests require no certificates. The Python experiment alternates the
+order of the two configurations, counting a final state digest after
+each trial. The Go benchmark counts a pair of updates to a single
+provider gauge per operation, with all original samples first.
+
+```sh
+image=$(sed -n 's/^image=//p' "$lab/isolated/prepare.sh")
+docker run --pull=never --rm --network none --read-only --cap-drop ALL \
+    --tmpfs /tmp:size=16m -v "$PWD/scripts:/scripts:ro" \
+    -e PYTHONPATH=/scripts:/scripts/http3-buffer-lab:/scripts/http3-buffer-lab/isolated \
+    -e APP_ENGINE_HTTP3_MCP_BACKHAUL_PORT=7777 \
+    --entrypoint /opt/hybrid-python/bin/python "$image" -B \
+    /scripts/http3-buffer-lab/profile_queue_changes.py --cycles 20000 --pairs 6
+(
+    cd scripts/http3-edge
+    export GOPROXY=off GOSUMDB=off CGO_ENABLED=0 GOOS=linux GOARCH=arm64
+    go test -c -trimpath -mod=readonly -modfile "$group/overlay/lab.mod" \
+        -overlay "$overlay" -o "$group/bench-go" .
+)
+docker run --pull=never --rm --network none --read-only --cap-drop ALL \
+    --tmpfs /tmp:size=16m --mount "type=bind,src=$group/bench-go,dst=/bench,readonly" \
+    --entrypoint /bench "$image" -test.run '^TestLabQueue' \
+    -test.bench '^BenchmarkLabQueueProvider$' -test.benchtime=400ms -test.benchmem -test.count=4
+```

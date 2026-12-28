@@ -204,3 +204,46 @@ def cost(pulses, samples, events, origin, left, right, hz):
             "guest_cpu_cores": round((last["usage_us"]-first["usage_us"])/1e6/guest_s, 6),
             "server_cpu_cores": round((ticks(resources[-1])-ticks(resources[0]))/hz/server_s, 6),
             "vm_idle_percent": round(100*idle/total, 3), "server_window_s": round(server_s, 6)}
+
+
+def open_at_miss(events, miss):
+    wake = miss["dispatch_ns"]["wake"]
+    return [r for r in events if r["op"] == miss["op"] and r["outcome"] == "ok"
+            and r["dispatch_ns"]["start"] <= wake < r["dispatch_ns"]["end"]]
+
+
+def timer_context(wake, vm, loop, host):
+    # Timers in a fixed 1.2 s neighborhood. CPU and wait are differences
+    # across the actual guest scheduler samples inside this neighborhood.
+    left, right = wake-1_000_000_000, wake+200_000_000
+    recent = [r for r in vm if left <= r[0] <= right]
+    maxima = {}
+    for name, sample in (("guest", recent), ("engine_loop", loop), ("host", host)):
+        late = [r[1] for r in sample if left <= r[0] <= right]
+        maxima[name] = round(max(late)/1e6, 6) if late else None
+    result = {"max_lateness_ms": maxima, "guest_samples": len(recent)}
+    if len(recent) > 1:
+        for j, key in enumerate(("sample_span_ms", None, "engine_cpu_ms", "engine_wait_ms", "app_cpu_ms", "app_wait_ms")):
+            if key:
+                result[key] = round((recent[-1][j]-recent[0][j])/1e6, 6)
+    return result
+
+
+def miss_detail(miss, events, engine, edge, timers):
+    import http3_dispatch_analysis as timing
+
+    wake = miss["dispatch_ns"]["wake"]
+    current = []
+    for event in open_at_miss(events, miss):
+        d = event["dispatch_ns"]
+        s = d["span"]
+        ticks, _ = timing.timeline(d, engine[s[4]], edge[s[0], s[4]])
+        durations = timing.durations(d["start"], ticks)
+        current.append({"lane": event["lane"], "start_s": event["start_s"], "end_s": event["end_s"],
+                        "elapsed_ms": round((d["end"]-d["start"])/1e6, 6),
+                        "phase_at_wake": timing.phase_at(wake, ticks),
+                        "phase_ms": {k: round(v/1e6, 6) for k, v in durations.items()}})
+    return {"lane": miss["lane"], "op": miss["op"], "outcome": miss["outcome"], "at_s": miss["start_s"],
+            "wake_late_ms": round((wake-miss["dispatch_ns"]["due"])/1e6, 6),
+            "sent": "send" in miss["dispatch_ns"], "concurrent_successes": sorted(current, key=lambda x: x["start_s"]),
+            "timing": timer_context(wake, *timers)}

@@ -73,3 +73,17 @@ digests, reproducible replay and an explicit list of gaps. Preserve
 any failed attempts. Revert by omitting the opt-in periodic and fast
 switches. Omit all queue study switches to return to the control.
 No deployment, changes to Atrium or promotion of the Go lab.
+
+
+## Control follow-up recorded before the second full run
+
+The first control refused one short HTTP/3 offer locally at 278 s
+of warm-up. All 65,673 measured offers succeeded. Retain the failed
+control and repeat that profile with identical input and limits.
+Do the same for a pre-dispatch failure in another profile. Keep the
+first comparisons available, include separate comparisons with the
+repeats and report every failure. The original whole-socket verdict
+is unchanged. Never combine coverage between repetitions. Inspect
+the concurrent client slots and the recorded scheduling and service
+intervals at each miss. A pre-dispatch refusal fails the complete
+offer check even though it has no handshake to evaluate.

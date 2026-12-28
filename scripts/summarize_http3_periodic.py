@@ -2,10 +2,12 @@
 """Reproduce fixed periodic measurements without overwriting original results."""
 import argparse
 import json
+import re
 from itertools import pairwise
 from pathlib import Path
 
 import http3_periodic_analysis as periods
+import http3_periodic_receipt as receipt
 import joint_probe
 import summarize_http3_queue_changes as study
 import summarize_http3_queue_survey as previous
@@ -23,11 +25,18 @@ def verdict(ok):
     return "PASS" if ok else "FAIL"
 
 
+def profile_for(name):
+    found = re.fullmatch(r"(control|original|optimized|fixed|original-fixed)(-smoke)?(?:-([1-9][0-9]*))?", name)
+    require(found is not None and found[3] != "1", "unrecognized guest")
+    return found[1], found[2] is None
+
+
 def decisions(trials, checks):
-    same = bool(checks) and all(checks.values())
-    original = all(trials[k]["checks"].get("joint_measurement") is True for k in LONG)
-    independent = all(not trials[k]["periodic"]["failed_checks"] for k in FIXED)
-    other = all(not set(trials[k]["failed_checks"])-{"joint_measurement"} for k in LONG)
+    same = set(LONG) <= trials.keys() and bool(checks) and all(checks.values())
+    full = {k: t for k, t in trials.items() if profile_for(k)[1]}
+    original = all(t["checks"].get("joint_measurement") is True for t in full.values())
+    independent = all(not t["periodic"]["failed_checks"] for k, t in full.items() if profile_for(k)[0] in FIXED)
+    other = all(not set(t["failed_checks"])-{"joint_measurement"} for t in full.values())
     return {"original_periodic": verdict(original and same), "fixed_periodic": verdict(independent and same),
             "sustained_other_checks": verdict(other and same), "release": "BLOCKED", "go_enabled_by_default": False}
 
@@ -68,6 +77,25 @@ def periodic(path, run, legacy, *, full):
     }
 
 
+def local_misses(path, run, events):
+    import http3_dispatch_analysis as timing
+    import http3_dispatch_scheduling as sched
+
+    losses = [r for r in events if r["outcome"] in timing.LOCAL and r["op"] in timing.STEP]
+    if not losses:
+        return {"count": 0, "examples": []}
+    engine, edge = (buffers.load_prefixed(path, k) for k in dispatch.BODIES)
+    engines = timing.body_index(engine)
+    edges, _ = timing.edge_index(events, edge)
+    vm, loop, host = (buffers.load_prefixed(path, k) for k in dispatch.PULSES[:3])
+    clocks = run["dispatch"]
+    adjust, _ = sched.calibration(clocks["clock_start"], clocks["clock_stop"])
+    timers = vm, loop, [(adjust(t), gap) for t, gap in host]
+    return {"count": len(losses), "examples": [
+        periods.miss_detail(row, events, engines, edges, timers) for row in losses[:32]
+    ]}
+
+
 def costs(path, run, legacy):
     origin = analysis.ledger.origin(legacy)/analysis.ledger.NS
     pulses = buffers.load_prefixed(path, "observer-heartbeat")
@@ -80,19 +108,19 @@ def costs(path, run, legacy):
     def period(left, right):
         return periods.cost(pulses, resources, events, origin, left, right, hz)
 
-    return {"overall": period(start, end),
+    return {"overall": period(start, end), "misses": local_misses(path, run, events),
             "windows": [period(t, min(t+300, end)) for t in range(start, end, 300)]}
 
 
 def replay(path, *, revision=REVISION):
-    name = path.name
-    profile = name.split("-smoke")[0]
-    require(profile in LONG, "unrecognized guest")
-    full, fixed = name == profile, profile in FIXED
+    profile, full = profile_for(path.name)
+    fixed = profile in FIXED
     run = read(path/"run.json")
     if profile != "control":
         require(run["queue_changes"]["fast"] is (profile in OPTIMIZED), "incorrect observer selected")
     result = study.replay(path, changed=profile != "control", full=full, revision=revision, survey=fixed)
+    result["certificate"] = receipt.identity(result["certificate"])
+    result["source_run_sha256"] = run.get("source_run_sha256", result["raw_file_sha256"]["run.json"])
     legacy = buffers.load_prefixed(path, "sustained-joint")
     warmup, duration = (run["workload"][k] for k in ("warmup_s", "measure_s"))
     result["legacy_diagnosis"] = periods.diagnosis(legacy, warmup, duration)
@@ -130,14 +158,12 @@ def old_observations(parent):
 def guest_names(root):
     names = {p.name for p in root.iterdir()}
     order = []
-    for kind in LONG:
-        first = kind+"-smoke"
+    for first in [*(k+"-smoke" for k in LONG), *LONG]:
         order.append(first)
         number = 2
         while (name := f"{first}-{number}") in names:
             order.append(name)
             number += 1
-    order.extend(LONG)
     require(names == set(order) and all(p.is_dir() and not p.is_symlink() for p in root.iterdir()),
             "missing or unexpected trial")
     return order
@@ -146,12 +172,12 @@ def guest_names(root):
 def comparable(trials, reference):
     rows = list(trials.values())
     same = ("certificate", "gateway", "fixture_sha256", "credit_fixture_sha256", "build", "isolation")
-    short = [r for k, r in trials.items() if k not in LONG]
+    short = [r for k, r in trials.items() if not profile_for(k)[1]]
     return {
         "frozen_base": all(rows[0][key] == reference[key] for key in ("certificate", "gateway", "fixture_sha256")),
         "identical_inputs": all(r[key] == rows[0][key] for r in rows for key in same),
         "environment": all(dispatch.environment(r) == dispatch.environment(reference) for r in rows),
-        "workload": all(trials[k]["workload"] == reference["workload"] for k in LONG),
+        "workload": all(r["workload"] == reference["workload"] for k, r in trials.items() if profile_for(k)[1]),
         "short": all(r["workload"] == short[0]["workload"] for r in short),
         "sequential": all(a["interval"]["end_ns"] < b["interval"]["start_ns"] for a, b in pairwise(rows)),
     }
@@ -177,14 +203,21 @@ def study_result(root, *, revision=REVISION):
     require(joint.digest(original) == study.SHA256, "changed reference guest")
     reference = read(original)["trials"]["on-1"]
     names = guest_names(root)
+    pin = reference["certificate"]
+    require(all(receipt.verified(read(root/name/"run.json"), pin) for name in names),
+            "certificate identity or original run receipt changed")
     trials = {name: replay(root/name, revision=revision) for name in names}
-    controls = comparable(trials, reference)
+    controls = comparable(trials, {**reference, "certificate": receipt.identity(pin)})
+    latest = {profile_for(k)[0]: k for k in names if profile_for(k)[1]}
+    confirmations = {profile: trials[name] for profile, name in latest.items()}
     failed = {key: r["failed_checks"]+r.get("periodic", {}).get("failed_checks", [])
               for key, r in trials.items()}
     return {
         "measured_revision": revision, "reference_sha256": study.SHA256, "order": names,
         "historical": old_observations(root.parent), "matched": controls, "trials": trials,
         **decisions(trials, controls), "failed_checks_by_guest": failed, "observer_comparison": compare_cost(trials),
+        "confirmation": {"profiles": latest, "observer_comparison": compare_cost(confirmations),
+                         **decisions(confirmations, controls)},
         "experiment": verdict(all(controls.values()) and not any(failed.values())),
     }
 

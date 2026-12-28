@@ -163,3 +163,91 @@ results=benchmarks/results/2026-12-27-http3-private-tcp
 Both commands write JSON to stdout. A failing check returns status 1.
 Check the individual trial and timing fields, including deliberate
 failure controls, before interpreting either report.
+
+## Queue mutation study
+
+Use the [queue study](../../../docs/transport/http3-queue-changes.md) for
+the results and scope. Keep experimental Go off on ordinary installations.
+The VM has no external network interface. Follow the prerequisites and
+scratch preparation above. Collect from clean standalone worktrees.
+Use the final result revision for replay. The archived receipt covers
+the build identity and hashes of the executables, helper files and raw
+artifacts. Keep the same pinned dependencies and compare the trust
+chain, workload and placement before interpreting the results.
+
+For the matched study use `7d5a369b70bcf7a5d0e4a5119023c2b0be2587c4`.
+Build with the following overlay command in place of the earlier one.
+Run the same two Go builds and define `run_isolated_trial` as above.
+
+```sh
+overlay=$("$python" "$lab/build_overlay.py" "$group/overlay" \
+    --queues --joint --dispatch --changes)
+```
+
+For each new folder, only export the JSON and JSONL measurement
+files from that folder. Never export the guest table, input tree,
+console logs, credentials, socket paths or command environment.
+Replay both smoke runs before the sustained pair. Both arms use
+the same binaries and TCP_NODELAY policy. The missing flag in the
+control leaves the shared table absent.
+
+```sh
+run_isolated_trial events-smoke private --smoke --queue-changes
+run_isolated_trial control-smoke private --smoke
+```
+
+From the result revision, use `replay(Path(...), changed=True, full=False)`
+in `scripts/summarize_http3_queue_changes.py` for the enabled short run,
+and `changed=False` for the control. Inspect `failed_checks`. Then use
+the same clean measurement worktree and scratch group for the long pair.
+
+```sh
+run_isolated_trial control private
+run_isolated_trial events private --queue-changes
+```
+
+Put only those four folders together next to the reference
+`2026-12-27-http3-private-tcp.json`. The following command uses the
+checked-in observations. It accepts original JSONL or `gzip -n` files,
+prints the full report and returns a nonzero status on a failed gate.
+
+```sh
+.venv/bin/python scripts/summarize_http3_queue_changes.py \
+    benchmarks/results/2026-12-27-http3-queue-changes
+```
+
+For a rollback, omit `--queue-changes` and `--queue-survey` or remove
+the temporary overlay entirely. Neither option is available on the
+ordinary server. The comparison does not authorize a rollout.
+
+### Independent full kernel survey
+
+This diagnostic has its own [plan](../../../docs/superpowers/specs/2026-12-27-http3-queue-survey.md).
+Use a new group and rebuild the same overlay on
+`bab949aed9c3c6b0b1e255b96e16fb3524aa0049`. The survey reads from a separate
+file description on the sampler CPU. Its compact observations are
+written directly to `queue-survey.jsonl.gz`. Retain that gzip file
+byte-for-byte. All other trial records use the preceding archive rules.
+
+```sh
+run_isolated_trial smoke private --smoke --queue-changes --queue-survey
+```
+
+Check `check_run(Path(...), full=False)` from
+`scripts/summarize_http3_queue_survey.py` in the result revision.
+Inspect both `failed_checks` and `survey.failed_checks`.
+Collect the long run only after the short guest validates the workload,
+nonempty calibration, timing, counter comparisons and cleanup.
+
+```sh
+run_isolated_trial sustained private --queue-changes --queue-survey
+```
+
+Keep just these two result directories together. Replay with the
+following command. Independent survey coverage and the original verdict
+are separate fields. A failure in either returns a nonzero exit status.
+
+```sh
+.venv/bin/python scripts/summarize_http3_queue_survey.py \
+    benchmarks/results/2026-12-27-http3-queue-survey
+```

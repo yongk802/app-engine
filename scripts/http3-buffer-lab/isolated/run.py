@@ -73,11 +73,15 @@ def main():
     parser.add_argument("--cancel-repetitions", type=int, default=0)
     parser.add_argument("--pause", choices=("before", "after"), help="intentional failed H2 control only")
     parser.add_argument("--direct-scan", action="store_true", help="separate enabled kernel timing diagnostic only")
+    parser.add_argument("--queue-periodic", action="store_true", help="fixed-rate paired full-kernel measurements")
+    parser.add_argument("--queue-fast", action="store_true", help="optimized private queue publications")
     parser.add_argument("--queue-survey", action="store_true", help="additional full kernel diagnostic")
     parser.add_argument("--queue-changes", action="store_true", help="private guest queue mutation study")
     args = parser.parse_args()
-    if args.queue_survey and not args.queue_changes:
-        parser.error("the independent survey requires the private queue observer")
+    if args.queue_survey and args.queue_periodic:
+        parser.error("choose only one independent kernel reader")
+    if (args.queue_survey or args.queue_periodic or args.queue_fast) and not args.queue_changes:
+        parser.error("the measurement options require the private queue observer")
     if args.queue_changes and (args.direct_scan or args.cancel_repetitions or args.pause or args.mode != "private"):
         parser.error("queue changes require a dedicated enabled guest")
     if args.direct_scan and (args.cancel_repetitions or args.pause or args.mode != "private"):
@@ -108,6 +112,10 @@ def main():
         flags.append("--queue-changes")
     if args.queue_survey:
         flags.append("--queue-survey")
+    if args.queue_periodic:
+        flags.append("--queue-periodic")
+    if args.queue_fast:
+        flags.append("--queue-fast")
     if args.direct_scan:
         flags.append("--direct-scan")
     if args.cancel_repetitions:

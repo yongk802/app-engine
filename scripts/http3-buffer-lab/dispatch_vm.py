@@ -49,8 +49,9 @@ def begin_changes(args, root, report):
 
     if args.dispatch != "private":
         raise ValueError("expected isolated private dispatch")
-    args.change_table = changes.Table(root, create=True)
-    report["queue_changes"] = {"version": 1, "size": changes.SIZE, "gauges": list(changes.NAMES)}
+    args.change_table = changes.Table(root, create=True, fast=getattr(args, "queue_fast", False))
+    report["queue_changes"] = {"version": 1, "size": changes.SIZE, "gauges": list(changes.NAMES),
+                               "fast": args.change_table.fast}
 
 
 def end_changes(args, report, *, complete):

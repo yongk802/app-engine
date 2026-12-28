@@ -16,6 +16,9 @@ import queue_changes as q
 
 STEP_NS = 4_931_000
 STRIDE = 81
+PERIOD_NS = 20_291_667
+PAD_NS = 3_000_000
+PHASES = 24
 MAX_TICKS = 455_000
 MAX_DUMPS = 120_000
 MAX_OUTPUT = 64 << 20
@@ -101,14 +104,17 @@ def trigger(image):
     return sum(fields[k] for k in COLUMNS[:3]), sum(fields[k] for k in COLUMNS[3:])
 
 
-def packed(image):
+def packed(image, *, periodic=False):
     row = q.describe(image)
-    return {k: row[k] for k in ("steps", "versions", "managed", "slots", "unmatched")} | {
+    keys = ("steps", "versions", "managed", "slots", "unmatched")
+    if periodic:
+        keys += ("app_steps",)
+    return {k: row[k] for k in keys} | {
         "levels": [n for g in row["gauges"] for n in g[:2]],
     }
 
 
-def attempt(reader, source, hops, tick, t0, *, regular):
+def measure(reader, source, tick, t0, *, regular):
     left = reader.capture()
     if left is None:
         return {"tick": tick, "time": t0, "skip": "contended"}
@@ -119,19 +125,53 @@ def attempt(reader, source, hops, tick, t0, *, regular):
     t2 = time.monotonic_ns()
     right = reader.capture()
     t3 = time.monotonic_ns()
+    return {"tick": tick, "time_ns": [t0, t1, t2, t3], "regular": regular, "data": (raw, left, right)}
+
+
+def process(record, source, hops, *, periodic=False):
+    if "skip" in record:
+        return record
+    raw, left, right = record.pop("data")
     groups, stack, moved = source.decode(raw, hops)
-    return {"tick": tick, "time_ns": [t0, t1, t2, t3], "regular": regular,
-            "first": packed(left), "last": packed(right) if right is not None else None, "same": left == right,
+    return {**record, "first": packed(left, periodic=periodic),
+            "last": packed(right, periodic=periodic) if right is not None else None, "same": left == right,
             "kernel": joint_probe.kernel_stats(groups), "stack": stack, "raced": moved}
+
+
+def attempt(reader, source, hops, tick, t0, *, regular):
+    return process(measure(reader, source, tick, t0, regular=regular), source, hops)
+
+
+def revisions(image):
+    if image is None:
+        return None
+    meta = q.META.unpack_from(image)
+    return [meta[1]//2, *meta[2:7], meta[13], meta[14]]
+
+
+def periodic_attempt(reader, source, hops, tick, start):
+    # Both pads and the kernel read are outside all writer locks. The
+    # same raw dump serves both widths. Decode only after the final read.
+    before = reader.capture()
+    ready = time.monotonic_ns()
+    time.sleep(PAD_NS/1e9)
+    record = measure(reader, source, tick, time.monotonic_ns(), regular=True)
+    time.sleep(PAD_NS/1e9)
+    finish = time.monotonic_ns()
+    after = reader.capture()
+    record["outer_ns"] = [start, ready, finish, time.monotonic_ns()]
+    record["outer"] = [revisions(before), revisions(after)]
+    return process(record, source, hops, periodic=True)
 
 
 def advance(last, row):
     return row["tick"]//STRIDE if row.get("last") is not None and not row["raced"] else last
 
 
-def collect(reader, hops, started, stop, path):
+def collect(reader, hops, started, stop, path, *, periodic=False):
     if os.sched_getaffinity(0) != {0}:
         raise RuntimeError("an independent guest observer must stay on the sampler CPU")
+    step = PERIOD_NS if periodic else STEP_NS
     origin = round(started*1e9)
     last = before = -1
     count = scans = skipped = 0
@@ -139,31 +179,40 @@ def collect(reader, hops, started, stop, path):
         filename="", fileobj=output, mode="wb", compresslevel=1, mtime=0
     ) as stream:
         while not stop.is_set():
-            delay = origin + (before+1)*STEP_NS - time.monotonic_ns()
+            delay = origin + (before+1)*step - time.monotonic_ns()
             if delay > 0 and stop.wait(delay/1e9):
                 break
             t0 = time.monotonic_ns()
-            tick = (t0-origin)//STEP_NS
+            tick = (t0-origin)//step
             if tick <= before:
                 continue
             skipped += tick-before-1
             before = tick
-            record = attempt(reader, source, hops, tick, t0, regular=tick//STRIDE > last)
-            last = advance(last, record)
+            if periodic:
+                record = periodic_attempt(reader, source, hops, tick, t0)
+            else:
+                record = attempt(reader, source, hops, tick, t0, regular=tick//STRIDE > last)
+                last = advance(last, record)
             count += 1
             scans += int("skip" not in record)
             stream.write((json.dumps(record, separators=(",", ":"))+"\n").encode())
             if scans > MAX_DUMPS or count > MAX_TICKS or output.tell() > MAX_OUTPUT:
                 raise RuntimeError("independent observer budget exhausted")
-    return {"origin_ns": origin, "step_ns": STEP_NS, "stride": STRIDE, "ticks": count, "skipped": skipped,
-            "dumps": scans, "bytes": path.stat().st_size}
+    result = {"origin_ns": origin, "step_ns": step, "stride": 1 if periodic else STRIDE, "ticks": count,
+              "skipped": skipped, "dumps": scans, "bytes": path.stat().st_size}
+    if result["bytes"] > MAX_OUTPUT:
+        raise RuntimeError("closed observer stream exceeds budget")
+    if periodic:
+        result["pad_ns"] = PAD_NS
+    return result
 
 
 @contextmanager
 def observe(root, out, hops, started, receipt):
     stop = Event()
     with q.Table(root) as table, ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(collect, table, hops, started, stop, out / FILE)
+        future = pool.submit(collect, table, hops, started, stop, out / FILE,
+                             periodic=receipt.get("profile") == "periodic")
         try:
             yield
         finally:

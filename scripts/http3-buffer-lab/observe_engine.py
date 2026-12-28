@@ -120,6 +120,11 @@ class Staging:
 
 
 STAGING = Staging()
+SAMPLE_FIELDS = {
+    prefix: tuple(prefix+key for key in ("bio_input", "bio_output", "plain_write_backlog", "plain_read_pending",
+                                         "tls_total", "selector_write_buffer"))
+    for prefix in ("mcp_", "browser_")
+}
 
 
 def sample(protocol, *, staging=STAGING):
@@ -129,6 +134,13 @@ def sample(protocol, *, staging=STAGING):
         staging.clear(protocol)
         return
     prefix = "mcp_" if address[1] == MCP else "browser_"
+    if staging.changes is not None and staging.changes.fast:
+        incoming, outgoing = protocol._incoming.pending, protocol._outgoing.pending
+        backlog, pending = protocol._write_buffer_size, protocol._sslobj.pending()
+        total = incoming + outgoing + backlog + pending
+        sizes = incoming, outgoing, backlog, pending, total, transport.get_write_buffer_size()
+        staging.update(protocol, dict(zip(SAMPLE_FIELDS[prefix], sizes, strict=True)))
+        return
     values = {
         "bio_input": protocol._incoming.pending,
         "bio_output": protocol._outgoing.pending,

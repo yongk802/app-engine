@@ -53,6 +53,18 @@ def costs(data):
     return total, owner
 
 
+def fast_costs(data):
+    # Three credit columns and three columns each for HTTP/2 and HTTP/3.
+    # The receiver is already charged. A stream uses just one protocol.
+    a, h, u, w = HEADER, HEADER + 4*WIDTH, HEADER + 7*WIDTH, WIDTH
+    total = (data[a] + data[a+w] + data[a+2*w] + data[h] + data[h+w]
+             + data[h+2*w] + data[u] + data[u+w] + data[u+2*w])
+    owner = data[a+1] + data[a+w+1] + data[a+2*w+1] + max(
+        data[h+1] + data[h+w+1] + data[h+2*w+1], data[u+1] + data[u+w+1] + data[u+2*w+1]
+    )
+    return total, owner
+
+
 def capture_slots(image, side):
     start = SLOTS + side * COUNT * SLOT.size
     result = {}
@@ -103,8 +115,10 @@ def open_private(root, create):
 
 
 class Table:
-    def __init__(self, root, *, create=False):
+    def __init__(self, root, *, create=False, fast=False):
         import fcntl
+
+        check(not fast or create, "only the creator chooses the measurement profile")
 
         self.lock = fcntl
         self.fd = open_private(root, create)
@@ -112,8 +126,10 @@ class Table:
             self.area = mmap.mmap(self.fd, SIZE)
             self.words = memoryview(self.area).cast("Q")
             if create:
+                self.words[15] = int(fast)
                 self.words[0] = MAGIC
-            if self.words[0] != MAGIC:
+            self.fast = self.words[15] == 1
+            if self.words[0] != MAGIC or self.words[15] not in (0, 1):
                 self.words.release()
                 self.area.close()
                 raise ValueError("invalid queue format")
@@ -134,7 +150,7 @@ class Table:
         os.close(self.fd)
 
     @contextmanager
-    def write(self):
+    def write(self, *, charged=True, steps=1):
         f = self.lock
         f.flock(self.fd, f.LOCK_EX)
         try:
@@ -142,10 +158,11 @@ class Table:
             check(data[1] % 2 == 0, "previous mutation incomplete")
             data[1] += 1
             yield data
-            total, owner = costs(data)
-            data[7] = max(data[7], total)
-            data[8] = max(data[8], owner)
-            data[1] += 1
+            if charged or not self.fast:
+                total, owner = fast_costs(data) if self.fast else costs(data)
+                data[7] = max(data[7], total)
+                data[8] = max(data[8], owner)
+            data[1] += 2*steps - 1
         finally:
             f.flock(self.fd, f.LOCK_UN)
 
@@ -174,17 +191,38 @@ class Table:
             data[i+5] = max(data[i+5], live)
             data[i+6] = max(data[i+6], new)
 
+    def engine_batch(self, changes):
+        # One synchronous TLS snapshot may change several uncharged fields.
+        # Keep a separate step, turnover and version for every changed gauge.
+        check(self.fast and 0 < len(changes) <= len(ENGINE), "invalid engine batch")
+        with self.write(charged=False, steps=len(changes)) as data:
+            for name, old, new, live, largest, version in changes:
+                check(name in ENGINE and old != new and data[6] + 1 == version, "engine sequence")
+                self.update(INDEX[name], old, new, live, largest)
+                data[6] = version
+
     def engine(self, name, old, new, live, largest, version):
-        with self.write() as data:
+        with self.write(charged=False) as data:
             check(name in ENGINE and old != new and data[6] + 1 == version, "engine sequence")
             self.update(INDEX[name], old, new, live, largest)
             data[6] = version
 
     def managed(self, name, old, new, live, largest):
-        with self.write() as data:
+        with self.write(charged=False) as data:
             check(name in MANAGED and old != new, "invalid private queue change")
             self.update(INDEX[name], old, new, live, largest)
             data[13] += 1
+
+    def update_owner(self, key, old, new):
+        if not self.fast:
+            values = [row[key-1] for row in self.owners.values()]
+            self.update(key, old, new, sum(values), max(values, default=0))
+            return
+        i = HEADER + key * WIDTH
+        largest = self.words[i+1]
+        if old == largest and new < old:
+            largest = max((row[key-1] for row in self.owners.values()), default=0)
+        self.update(key, old, new, self.words[i]+new-old, max(new, largest))
 
     def app(self, action, tag, credit, upload, version):
         with self.write() as data:
@@ -208,7 +246,6 @@ class Table:
             SLOT.pack_into(self.area, SLOTS + (COUNT + index)*SLOT.size, tag, 0, credit, upload)
             for key, old, new in ((2, before, credit), (3, pending, upload)):
                 if new != old:
-                    values = [row[key-1] for row in self.owners.values()]
-                    self.update(key, old, new, sum(values), max(values, default=0))
+                    self.update_owner(key, old, new)
             data[3] = version
             data[14] += 1

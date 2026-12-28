@@ -26,6 +26,7 @@ class Staging:
         self.directory = None
         self.gauges = {}
         self.changes = None
+        self.largest = {}
         self.next_report = time.monotonic_ns() + REPORT_INTERVAL_NS
 
     def snapshot(self):
@@ -43,6 +44,44 @@ class Staging:
             from joint_probe import Responder
             self.endpoint = Responder(self.directory, "engine", self.snapshot)
         before = self.live.get(protocol, {})
+        if self.changes is not None and self.changes.fast:
+            if values != before:
+                self._sample(protocol, before, values)
+        else:
+            self._individual(protocol, before, values)
+        if any(values.values()):
+            self.live[protocol] = values
+        else:
+            self.live.pop(protocol, None)
+        if time.monotonic_ns() >= self.next_report:
+            self.report()
+
+    def _sample(self, protocol, before, values):
+        updates = []
+        for name, size in values.items():
+            gauge = self.gauges.get(name)
+            if gauge is None:
+                gauge = self.gauges[name] = {
+                    "live_bytes": 0, "window_peak_bytes": 0, "window_owner_peak_bytes": 0, "changes": 0,
+                }
+            old = before.get(name, 0)
+            if old == size:
+                continue
+            self.version += 1
+            gauge["changes"] += 1
+            gauge["live_bytes"] += size-old
+            gauge["window_peak_bytes"] = max(gauge["window_peak_bytes"], gauge["live_bytes"])
+            gauge["window_owner_peak_bytes"] = max(gauge["window_owner_peak_bytes"], size)
+            largest = self.largest.get(name, 0)
+            if largest == old and size < old:
+                largest = max((row.get(name, 0) for owner, row in self.live.items() if owner is not protocol),
+                              default=0)
+            self.largest[name] = max(largest, size)
+            updates.append((name, old, size, gauge["live_bytes"], self.largest[name], self.version))
+        if updates:
+            self.changes.engine_batch(updates)
+
+    def _individual(self, protocol, before, values):
         for name, size in values.items():
             gauge = self.gauges.setdefault(
                 name,
@@ -60,12 +99,6 @@ class Staging:
                                         max(largest, size), self.version)
             gauge["window_peak_bytes"] = max(gauge["window_peak_bytes"], gauge["live_bytes"])
             gauge["window_owner_peak_bytes"] = max(gauge["window_owner_peak_bytes"], size)
-        if any(values.values()):
-            self.live[protocol] = values
-        else:
-            self.live.pop(protocol, None)
-        if time.monotonic_ns() >= self.next_report:
-            self.report()
 
     def clear(self, protocol):
         self.update(protocol, dict.fromkeys(self.live.get(protocol, {}), 0))

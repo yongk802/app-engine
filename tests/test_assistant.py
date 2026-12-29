@@ -49,6 +49,26 @@ def test_mcp_initialization_and_discovery_match_on_each_supported_version(engine
     assert 'apps_list' in {tool['name'] for tool in discovered.json()['result']['tools']}
 
 
+@pytest.mark.parametrize('engine_client', [False, True], indirect=True, ids=['direct', 'adapted'])
+def test_discovery_request_limits_and_recovery(engine_client):
+    _, client, admin = engine_client
+    token = key(client, admin)
+    headers = {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json',
+               'Accept': 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25'}
+    body = b'{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+
+    def list_with_size(size):
+        return client.post('/api/mcp', headers=headers, content=body.ljust(size))
+
+    accepted = list_with_size(160 * 1024)
+    assert accepted.status_code == 200 and accepted.json()['result']['tools']
+    parser = list_with_size(160 * 1024 + 1)
+    assert parser.status_code == 413 and parser.json()['detail'] == 'Request exceeds 160 KB'
+    middleware = list_with_size(256 * 1024 + 1)
+    assert middleware.status_code == 413 and middleware.json()['detail']['code'] == 'invalid_request'
+    assert list_with_size(len(body)).status_code == 200
+
+
 def test_mcp_and_browser_share_isolated_app_saves(engine_client):
     module, client, admin = engine_client
     root = module.APPS_DIR / "players"

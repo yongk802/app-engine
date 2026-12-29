@@ -1,5 +1,6 @@
 """Adversarial replay of paired, fixed-rate P04 samples."""
 import gzip
+import hashlib
 import importlib
 import json
 from pathlib import Path
@@ -265,17 +266,48 @@ def test_receipt_hides_the_name_and_verifies_every_original_byte(periods):
         public.export(public.encode(data | {"copy": certificate["hostname"]}))
 
 
-def test_archived_periodic_profiles_are_distinct_and_reproducible(periods):
-    import hashlib
+ARCHIVE = Path(__file__).resolve().parents[1]/"benchmarks/results/2026-12-28-http3-periodic-p04"
 
+
+def test_confirmation_retains_the_complete_pre_maintenance_comparison():
+    report = json.loads(ARCHIVE.with_suffix(".json").read_bytes())
+    assert report["order"][10:] == ["fixed", "original-fixed", "original-fixed-2", "fixed-return"]
+    # Pin the first twelve replays, including every guest digest. The confirmation
+    # comparison uses the latest attempt for each arm and changes by design.
+    original = {key: report[key] for key in ("observer_comparison", "historical")}
+    original["order"] = report["order"][:12]
+    for key in ("trials", "failed_checks_by_guest"):
+        original[key] = {name: report[key][name] for name in original["order"]}
+    encoded = json.dumps(original, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    assert hashlib.sha256(encoded).hexdigest() == "211d2f0958c7f32723fb7e2d2549b4d88b4bb827666c234831ab77358e890631"
+    check = report["confirmation"]
+    assert check["profiles"] == {
+        "control": "control-2", "original": "original", "optimized": "optimized",
+        "fixed": "fixed-return", "original-fixed": "original-fixed-2",
+    }
+    assert check["release"] == "BLOCKED" and check["go_enabled_by_default"] is False
+    assert check["original_periodic"] == "FAIL"
+    assert check["fixed_periodic"] == check["sustained_other_checks"] == "PASS"
+    for guest, offered in (("original-fixed-2", 65459), ("fixed-return", 65565)):
+        trial = report["trials"][guest]
+        assert report["failed_checks_by_guest"][guest] == ["joint_measurement"]
+        assert trial["offered"]["measured"]["ok"] == trial["offered"]["measured"]["offered"] == offered
+        assert trial["outcomes"]["all_unexpected"] == trial["cost"]["misses"]["count"] == 0
+    last = report["trials"]["fixed-return"]["joint"]["sustained"]["measurement"]
+    assert last["private_backlog_per_bin"] == [0, 0, 0, 0, 0, 1]
+    assert last["fully_paired_samples"] == 0
+    assert last["witness"]["adapter"]["unmatched_edge_app"] == [4, 0]
+
+
+def test_archived_periodic_profiles_are_distinct_and_reproducible(periods):
     study = importlib.import_module("summarize_http3_periodic")
-    root = Path(__file__).resolve().parents[1]/"benchmarks/results/2026-12-28-http3-periodic-p04"
+    root = ARCHIVE
     report = json.loads(root.with_suffix(".json").read_text())
     assert report["release"] == "BLOCKED" and report["go_enabled_by_default"] is False
     assert report["experiment"] == report["original_periodic"] == report["sustained_other_checks"] == "FAIL"
     assert report["fixed_periodic"] == "PASS" and all(report["matched"].values())
     assert report["order"] == study.guest_names(root)
-    assert len(report["order"]) == 12
+    assert len(report["order"]) == 14
     reference = study.read(root.parent/study.study.PRIOR)["trials"]["on-1"]["certificate"]
     total = 0
     for name in report["order"]:
@@ -292,7 +324,7 @@ def test_archived_periodic_profiles_are_distinct_and_reproducible(periods):
             assert path.is_file() and not path.is_symlink()
             assert hashlib.sha256(path.read_bytes()).hexdigest() == hashes[path.name]
             total += 1
-    assert total == 529
+    assert total == 529 + 2*45
     trials = report["trials"]
     assert trials["control"]["cost"]["misses"]["count"] == 1
     assert trials["control-2"]["cost"]["misses"]["count"] == 0
@@ -304,7 +336,7 @@ def test_archived_periodic_profiles_are_distinct_and_reproducible(periods):
     assert len(last["cost"]["misses"]["examples"]) == 17
     assert all(not item["sent"] for item in last["cost"]["misses"]["examples"])
     assert all(not trials[key]["checks"]["joint_measurement"] for key in study.LONG)
-    for key in study.FIXED:
+    for key in (*study.FIXED, "original-fixed-2", "fixed-return"):
         result = trials[key]["periodic"]
         assert result["failed_checks"] == []
         assert min(result["independent"]["witnesses"]) > 0

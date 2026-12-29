@@ -1,12 +1,12 @@
 # Periodic P04 checks for the private HTTP/3 lab
 
-**The fixed periodic measurement passed all six windows in both runs.
-P04 remains open.** With optimized tracking and the new reader,
-65,787 of 65,787 measured requests succeeded. The original check
-continued to miss simultaneous activity. The reference run with
-original tracking and the new reader missed 17 offers before dispatch.
-Go is off by default. No public listener, deployment or change to
-Atrium is part of this experiment.
+**The fixed reader passed all six measured windows in each of four
+sustained trials. P04 remains open.** On December 29 the repeated
+reference delivered all 65,459 measured offers and the optimized return
+delivered all 65,565. The earlier 17 pre-dispatch misses did not recur.
+The original periodic check still failed on both repeats. The archive
+retains every failed attempt. Go is off by default. No public listener,
+deployment or change to Atrium is part of this experiment.
 
 The [study design](../superpowers/specs/2026-12-28-http3-periodic-p04.md)
 sets out the comparison. The [reproduction guide](../../scripts/http3-buffer-lab/isolated/README.md#fixed-periodic-p04-measurement)
@@ -153,6 +153,8 @@ gateway, engine and fixture. Latencies use completed short requests.
 | Optimized tracking | 65,605 / 65,605 | 18.665 / 19.818 | 0.428 / 0.506 | 194.750 | +912 |
 | Optimized with fixed reader | 65,787 / 65,787 | 17.252 / 18.824 | 0.435 / 0.575 | 191.488 | +718 |
 | Original with fixed reader | 65,565 / 65,582 | 23.289 / 24.583 | 0.521 / 0.661 | 194.289 | +1,928 |
+| Original with fixed reader, repeat | 65,459 / 65,459 | 21.884 / 23.325 | 0.503 / 0.640 | 191.109 | +366 |
+| Optimized with fixed reader, return | 65,565 / 65,565 | 15.091 / 16.422 | 0.377 / 0.498 | 191.938 | +292 |
 
 Without the extra reader, optimization reduced server CPU by 15.6%,
 whole-guest CPU by 14.1% and short p95 by 17.5% on H2 and 19.3% on H3.
@@ -162,16 +164,26 @@ Enabling the fixed reader on the optimized profile added 0.068 cores
 to the guest and 0.007 to the server. The resulting server CPU was
 still 41.2% above that control.
 
-With the fixed reader, the reversed-order pair showed 16.5% less
-server CPU and 13.1% less guest CPU with optimized tracking. The
-original-tracking reference missed offers. Its latency distribution
-excludes those misses. These sequential trials measure the cost of
-the lab observers on a shared host. They cannot establish a production
-speedup or attribute every latency change to the optimization.
+With the fixed reader the first pair ran optimized tracking first.
+Optimization coincided with 16.5% lower server CPU, 13.1% lower guest
+CPU and 25.9% and 23.4% lower H2 and H3 short p95 respectively.
+The original-tracking reference missed offers. Its latency distribution
+excludes those misses.
+
+The [confirmation](../superpowers/specs/2026-12-28-http3-periodic-p04.md#confirmation-after-maintenance-on-december-29)
+reversed the order after maintenance. With no misses in either arm,
+optimized tracking used **25.1% less server CPU and 22.3% less guest
+CPU** than its adjacent reference. Short p95 fell by 31.0% for H2 and
+29.6% for H3. The optimized return still used 22.3% more server CPU
+than the earlier clean control without tracking. Comparing optimized
+tracking with itself across the break shows 13.4% lower server CPU in
+the return. The shared physical host and sequential design limit causal
+attribution. These are measurements of lab overhead, with a single
+pair in each order. They cannot establish a production speedup.
 
 ### Memory and queue limits
 
-All six trials retained 360 measured resource samples. The change
+All eight sustained trials retained 360 measured resource samples each. The change
 from first to last five-minute median RSS stayed within the larger of
 10 MiB or 5% of starting RSS for each server role and their sum.
 The credit and payload screen is bounded at 262,144 bytes per stream
@@ -184,19 +196,35 @@ separate because the same bytes can cross several boundaries.
 | Optimized | 61,165,832 | 176,128 | 786,485 | 697 | 261 |
 | Optimized with fixed reader | 61,530,886 | 159,779 | 773,991 | 666 | 255 |
 | Original with fixed reader | 61,290,287 | 159,779 | 770,406 | 721 | 289 |
+| Original with fixed reader, repeat | 61,186,675 | 159,779 | 779,582 | 606 | 229 |
+| Optimized with fixed reader, return | 61,177,216 | 159,779 | 787,358 | 520 | 136 |
 
-The four tracked guests reconciled every registered provider gauge
-against independent reports and all 44 gauges drained. The optimized
-fixed reader guest closed all 76,879 edge and 76,870 fixture slots.
+The six tracked guests reconciled every registered provider gauge
+against independent reports and all 44 gauges drained. The first
+optimized fixed reader guest closed all 76,879 edge and 76,870 fixture slots.
 The managed receiver checked 862,576 callbacks. The socket interfaces
 agreed on 18,823 exact observations and moved during 109. The two
 cancellation confirmations took at most 17.711 ms. Two checks alone
 cannot establish a cancellation percentile.
 
+The repeats reconciled all 38 provider gauges. The reference returned
+6,700,423,448 managed bytes and the optimized guest 6,698,445,260.
+Every byte was removed. The three kernel reads agreed in 18,796 and
+18,572 samples respectively. There were 364 and 145 moving samples,
+with zero disagreements. Both guests released all leases, slots and
+owned processes. Maximum cancellation confirmation times across two
+probes in each guest were 15.777 ms and 20.452 ms.
+
 ## What the paired observations establish
 
-All six original periodic series earned zero witnesses. They saw
-550, 590, 919, 837, 777 and 955 private backlog scans, respectively.
+The original reader earned zero witnesses in the first seven sustained
+series. They saw 550, 590, 919, 837, 777, 955 and 839 private backlog
+scans in order. In the optimized return, one of 637 such scans
+qualified. Scan 4,369 in the final window saw 276,535 adapter bytes,
+65,845 QUIC stream send bytes and 204 unread bytes at the edge's private
+TCP socket. Four edge entries lacked a fixture match. Five windows had
+no qualifying scan and none had a fully paired example.
+
 Each new reader also ran alongside the original and exact socket
 observers. It used every eligible clock tick, including idle periods.
 
@@ -210,15 +238,23 @@ observers. It used every eligible clock tick, including idle periods.
 | Fully paired | 8 | 15 | 20 | 24 | 16 | 18 | 101 |
 | Excluding ±5 ms around exact query | 24 | 38 | 39 | 56 | 80 | 49 | 286 |
 | Stable at the wider span | 0 | 0 | 2 | 1 | 2 | 2 | 7 |
+| Original repeat, outside exact query | 19 | 23 | 30 | 52 | 69 | 80 | 273 |
+| Fully paired | 1 | 7 | 6 | 25 | 19 | 26 | 84 |
+| Excluding ±5 ms around exact query | 14 | 20 | 27 | 47 | 60 | 69 | 237 |
+| Stable at the wider span | 0 | 1 | 0 | 0 | 0 | 1 | 2 |
+| Optimized return, outside exact query | 31 | 29 | 21 | 25 | 27 | 33 | 166 |
+| Fully paired | 10 | 8 | 3 | 6 | 3 | 6 | 36 |
+| Excluding ±5 ms around exact query | 29 | 26 | 15 | 20 | 21 | 28 | 139 |
+| Stable at the wider span | 0 | 0 | 1 | 0 | 1 | 2 | 4 |
 
-In the optimized run 83,374 complete scans fell within measurement.
+In the first optimized run 83,374 complete scans fell within measurement.
 The longest gap was 102 ms rounded up. One of 251 simultaneous
 observations overlapped an exact query. Of the 250 outside that
 query, 30 lacked an outer read and 216 changed. The four remaining
 stable cases were all unpaired. The median duration of comparable
 witnesses grew from 0.510 to 7.304 ms.
 
-With original tracking there were 77,295 complete measured scans,
+With original tracking in the first pair there were 77,295 complete measured scans,
 a maximum gap of 162 ms rounded up and three overlapping exact
 queries. Among 346 independent observations, 74 lacked an outer
 read, 265 moved and seven stayed stable, including two fully paired.
@@ -226,10 +262,19 @@ The matching median durations were 0.551 and 8.180 ms. Neither
 reader reported a counterexample or a namespace queue drop. No
 missing or contended read received credit.
 
+The original repeat and optimized return had 77,868 and 83,918 complete
+measured scans. Each had a maximum inter-scan gap under 123 ms.
+The original repeat had 50 unavailable outer reads and 221 changes
+among 273 independent observations. The optimized return had 25
+unavailable and 137 changes among 166. Median comparable intervals
+grew from 0.556 to 7.897 ms and 0.442 to 7.085 ms respectively. Only
+one wide case was fully paired, in the optimized return. Each repeat
+recorded zero counterexamples and zero namespace queue drops.
+
 **Width and cadence both mattered.** A wider interval eliminated
 more than 97% of comparable witnesses in each trial. With narrow
-intervals and one tick in 24, only 7 of 24 optimized phases and
-13 of 24 original phases had a witness in every window. No wider
+intervals and one tick in 24, only 7, 13, 5 and 4 of the 24 starting
+phases respectively had a witness in every window. No wider
 phase covered all windows. Retaining the fixed schedule and narrow
 brackets covered every window even with a 5 ms exclusion. The
 previous moving scans could neither demonstrate a simultaneous
@@ -244,7 +289,7 @@ stream send bytes and the managed engine socket had 16,472 unread
 bytes. Adding that socket value to the adapter charge would risk
 double-counting.
 
-## Verification
+## Verification of the initial series
 
 The archive contains six short attempts and six sustained guests.
 All 529 guest file hashes matched. Each archived record matched the
@@ -266,9 +311,9 @@ with 1% or burst loss, disconnection or UDP blocking remained outside
 this workload. Both the empty and explicit conventional configurations
 resolved to no Go lab.
 
-## Reference failure and decision
+## Where the first reference missed 17 offers
 
-The last guest ran **original tracking with the fixed reader**.
+The last guest before maintenance ran **original tracking with the fixed reader**.
 It missed 17 short requests from 1,768.9 to 1,771.4 seconds after
 workload start. There were six H2 and nine H3 client queue refusals.
 One additional request on each lane missed its schedule by about
@@ -276,6 +321,14 @@ One additional request on each lane missed its schedule by about
 fail the full-offer TLS and clean measurement checks. All measured
 uploads and streams completed. Retaining the missed offers in the
 denominator gives 65,565 successes out of 65,582.
+
+At every queue refusal all six slots on the affected lane were busy.
+Across those 15 wakes, 32 distinct short calls held the slots. Counting
+each call once gives 24.724 seconds of summed worker time. Calls overlap,
+so this is longer than the burst. Waiting for managed response headers
+accounted for 12.943 seconds (52.35%) and private TLS handshakes for
+6.757 seconds (27.33%). These are elapsed intervals that include waiting
+for execution. They do not measure time spent doing cryptography.
 
 All 17 misses fell in seconds when both the guest timer and the
 engine loop were late by at least 20 ms. One also coincided with a
@@ -287,13 +340,65 @@ burst. Separate CPU masks allow one busy thread to delay work while
 other guest CPUs are idle. The timing evidence cannot uniquely
 attribute the burst to a particular provider or the shared host.
 
+The longest interval between engine timer callbacks spanned the
+1,769-second mark. The loop callback ran 340.898 ms late. Over the
+342.460 ms between callbacks, the guest charged 331.860 ms to the
+engine thread. This is consistent with a busy event loop. Guest thread
+time cannot distinguish the cost of the work from changes in physical
+CPU availability.
+
+Between the host samples near 1,765.9 and 1,776.0 seconds, pages occupied
+by the macOS compressor grew by 3,336 MiB without any recorded swap-outs.
+The comparison uses coarse host wall-clock samples relative to the
+guest's sustained phase start. Shifting the boundaries by one second
+in either direction still places all misses inside. Two other runs
+recorded larger increases over a single sampling interval and delivered
+every offer. Host compression alone cannot explain the failures.
+The [independent checks](../../tests/test_http3_periodic_confirmation.py)
+recount the occupied slots, thread time and host memory changes.
+
 The fixed periodic measurement provides reproducible evidence of
 simultaneous bounded occupancy for this cooperative workload. The
 original check still failed in every sustained guest. The reference
 delivery failure is separate from the periodic coverage result.
-At the maintenance checkpoint the additional repeat of the failed
-reference was outstanding. The replay accepts `original-fixed-2`
-as a separate confirmation while preserving every earlier verdict.
+
+## Confirmation after maintenance
+
+The matched repeat retained the original measured revision, binaries,
+network settings and traffic limits. The reference and optimized return
+delivered all 11,013 and 10,897 warm-up offers respectively and four
+drain requests each. Neither had any pre-dispatch misses. Maximum
+measured engine loop lateness was 35.932 ms and 30.135 ms respectively,
+well below the earlier 340.898 ms. Both guests recorded zero CPU
+throttling and zero out-of-memory kills. The observations support a
+transient burst of contention in the earlier guest. They do not identify
+a unique cause or establish that such a burst cannot recur.
+
+The complete archive covers six short and eight sustained guests.
+All 619 input file digests matched. The original twelve trial summaries,
+their failed checks and the initial comparison remain unchanged.
+The confirmation retains the last attempt per profile separately.
+The original reader still fails in this view. Every other sustained
+check in the confirmation passes. Across all attempts the original
+preflight, warm-up and delivery failures still count. The full study
+therefore returns `FAIL` with exit status 1.
+
+Two full replays reproduced the same JSON byte for byte, SHA-256
+`84126db9f62b4f8509d19ec15cffe7ac201f9ed265bda28a16e7fd579f79fc1f`.
+An independent pass over the four sets of raw observations confirmed
+delivery, latency, provider counters, socket agreement, six-window
+counts and sensitivity to excluding nearby socket reads. The macOS
+suite passed 1,196 tests with 17 skips, one excluded live public-bind
+test and the existing Starlette warning. Both conventional configurations
+again resolved to no Go lab.
+
+The first networkless Linux HTTP/3 suite passed 359 tests and failed
+both eager-writer cases. Running as root with all capabilities dropped
+prevented `os.setgroups([])` before the first write. Reproducing the
+worker launch directly confirmed the permission error. Starting the
+container as UID and GID 65534 with the same read-only mounts, no
+network and no capabilities passed all 361 tests, including both
+16 KiB pipe assertions. No worker, permission or threshold was relaxed.
 
 Keep atrium-yzhv0r.15 and P04 open. A sampled maximum cannot prove
 a hard allocation limit for opaque provider queues. These trials

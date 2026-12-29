@@ -53,6 +53,9 @@ def files(path, original):
     if "queue_survey" in run:
         require(bool(extra), "unregistered kernel survey")
         extra += ("queue-survey",)
+    if run.get("mcp_queue_profile", {}).get("observed") is True:
+        require("mcp_discovery" in run and "queue_survey" in run, "unregistered gateway observer")
+        extra += ("mcp-nginx", "mcp-engine")
     return dispatch.raw_hashes(path, {"raw_file_sha256": hashes}, (*dispatch.PULSES, *dispatch.BODIES, *extra))
 
 

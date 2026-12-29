@@ -33,6 +33,11 @@ def inputs(trial, group, root, flags, pause):
     tools.mkdir()
     for name in ("edge", "resource-client"):
         vm.link_input(group / "tools" / name, tools / name)
+    if "--mcp-queues" in flags:
+        import mcp_gateway
+
+        vm.link_input(group / "tools" / mcp_gateway.MODULE, tools / mcp_gateway.MODULE)
+        mcp_gateway.verify_module(tools / mcp_gateway.MODULE)
     stamps = {name: queue_build.inspect(tools / name, revision) for name in ("edge", "resource-client")}
     (root / "queue-build.json").write_text(json.dumps(stamps, sort_keys=True, indent=2) + "\n")
     subprocess.run(["git", "archive", "--format=tar", "-o", trial / "repo.tar", revision, *SOURCES], check=True)
@@ -67,8 +72,9 @@ def boot(scratch, trial, root, timeout):
 def guest_flags(args):
     times = ("2", "20", "0.5") if args.smoke else ("300", "1800", "5")
     flags = ["--dispatch", args.mode, "--warmup", times[0], "--measure", times[1], "--sample", times[2]]
-    for name in ("queue_changes", "queue_survey", "queue_periodic", "queue_fast", "mcp_discovery", "direct_scan"):
-        if getattr(args, name):
+    for name in ("queue_changes", "queue_survey", "queue_periodic", "queue_fast", "mcp_discovery",
+                 "mcp_queues", "mcp_padded", "direct_scan"):
+        if getattr(args, name, False):
             flags.append("--" + name.replace("_", "-"))
     if args.cancel_repetitions:
         flags.extend(("--cancel-repetitions", str(args.cancel_repetitions)))
@@ -87,9 +93,13 @@ def main():
     parser.add_argument("--queue-periodic", action="store_true", help="fixed-rate paired full-kernel measurements")
     parser.add_argument("--queue-fast", action="store_true", help="optimized private queue publications")
     parser.add_argument("--mcp-discovery", action="store_true", help="concurrent authenticated discovery")
+    parser.add_argument("--mcp-queues", action="store_true", help="record gateway and engine queue callbacks")
+    parser.add_argument("--mcp-padded", action="store_true", help="pad every fourth discovery to 144 KiB")
     parser.add_argument("--queue-survey", action="store_true", help="additional full kernel diagnostic")
     parser.add_argument("--queue-changes", action="store_true", help="private guest queue mutation study")
     args = parser.parse_args()
+    if (args.mcp_queues or args.mcp_padded) and not args.mcp_discovery:
+        parser.error("gateway trials require --mcp-discovery")
     if args.queue_survey and args.queue_periodic:
         parser.error("choose only one independent kernel reader")
     if args.mcp_discovery and not (args.queue_periodic and args.queue_fast):

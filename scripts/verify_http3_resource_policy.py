@@ -740,6 +740,10 @@ async def evaluate(args, report, root):
         strict=True,
         sustained_control=args.incumbent,
     )
+    if args.mcp_discovery:
+        from isolated import mcp_gateway
+
+        mcp_gateway.configure(args, report, nginx_config, env)
     nginx_command = [
         "nginx",
         "-p",
@@ -818,6 +822,8 @@ async def evaluate(args, report, root):
                 await pressure_and_sustained(args, auth, pids, report, hops, discovery=discovery)
         finally:
             report["release"] = await release(auth)
+    if args.mcp_queues:
+        mcp_gateway.collect(root, args.out)
     # The child writes only fixed numeric resource metrics, once on exit.
     prefix = "app-engine edge resources "
     resource_rows = [
@@ -853,6 +859,8 @@ def validate_joint_options(args, parser):
 def validate_dedicated_options(args, parser):
     periodic = getattr(args, "queue_periodic", False)
     survey = getattr(args, "queue_survey", False)
+    if (getattr(args, "mcp_queues", False) or getattr(args, "mcp_padded", False)) and not args.mcp_discovery:
+        parser.error("gateway trials require --mcp-discovery")
     if getattr(args, "mcp_discovery", False) and not (periodic and args.queue_fast):
         parser.error("MCP discovery requires optimized periodic tracking")
     if periodic and survey:
@@ -901,6 +909,8 @@ def lab_options():
     parser.add_argument("--queue-periodic", action="store_true", help="fixed-rate paired full-kernel measurements")
     parser.add_argument("--queue-fast", action="store_true", help="optimized private queue publications")
     parser.add_argument("--mcp-discovery", action="store_true", help="concurrent authenticated discovery")
+    parser.add_argument("--mcp-queues", action="store_true", help="record private gateway queues")
+    parser.add_argument("--mcp-padded", action="store_true", help="larger authenticated requests on the guest")
     parser.add_argument("--queue-survey", action="store_true", help="additional full kernel diagnostic")
     parser.add_argument("--queue-changes", action="store_true", help="record live private guest queue transitions")
     parser.add_argument("--direct-scan", action="store_true", help="diagnose joint kernel scan time in a dedicated guest")

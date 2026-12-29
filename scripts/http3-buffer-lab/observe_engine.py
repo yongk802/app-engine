@@ -26,6 +26,7 @@ class Staging:
         self.directory = None
         self.gauges = {}
         self.changes = None
+        self.mcp_probe = None
         self.largest = {}
         self.next_report = time.monotonic_ns() + REPORT_INTERVAL_NS
 
@@ -80,6 +81,8 @@ class Staging:
             updates.append((name, old, size, gauge["live_bytes"], self.largest[name], self.version))
         if updates:
             self.changes.engine_batch(updates)
+            if self.mcp_probe is not None and values.get("mcp_tls_total", 0) != before.get("mcp_tls_total", 0):
+                self.mcp_probe.observe(protocol, values)
 
     def _individual(self, protocol, before, values):
         for name, size in values.items():
@@ -256,6 +259,11 @@ def enable_credit_experiment(directory: Path):
 
             probe = queue_kernel.start(directory.parent, STAGING, sample)
             atexit.register(probe.close)
+            if os.environ.get("LAB_MCP_QUEUES") == "1":
+                import mcp_engine
+
+                STAGING.mcp_probe = mcp_engine.Probe(STAGING.changes, directory.parent / "dispatch")
+                atexit.register(STAGING.mcp_probe.close)
         audit.watch_clients(probe)
         http3_lab.PrivateListener = audit.listener(http3_lab.PrivateListener, lambda port: "mcp" if port == MCP else "browser")
         atexit.register(audit.write, directory.parent / "dispatch" / "engine-tcp.json")

@@ -15,6 +15,8 @@ import verify_http3_deployment_tls as deployment
 
 VERSIONS = deployment.MCP_VERSIONS
 MAX_BODY = 256 * 1024
+PAD_BYTES = 144 * 1024
+PAD_EVERY = 4
 NS = 1_000_000_000
 GATEWAY = re.compile(
     r"TLSv1\.3 TLS_(?:AES_256_GCM_SHA384|AES_128_GCM_SHA256|CHACHA20_POLY1305_SHA256) "
@@ -54,10 +56,15 @@ def lab_client(port, bundle, bearer):
     )
 
 
-async def discover(client, index):
+async def discover(client, index, *, padded=False):
     headers = {"MCP-Protocol-Version": VERSIONS[index % len(VERSIONS)]}
     rpc = {"jsonrpc": "2.0", "id": index + 1, "method": "tools/list", "params": {}}
-    async with client.stream("POST", "/api/mcp", headers=headers, json=rpc) as reply:
+    request = {"json": rpc}
+    if padded and index % PAD_EVERY == 0:
+        headers["Content-Type"] = "application/json"
+        body = json.dumps(rpc, separators=(",", ":")).encode()
+        request = {"content": body.ljust(PAD_BYTES)}
+    async with client.stream("POST", "/api/mcp", headers=headers, **request) as reply:
         if (reply.status_code != 200 or reply.http_version != "HTTP/1.1"
                 or reply.headers.get("content-type", "").split(";")[0].strip() != "application/json"
                 or reply.headers.get("content-encoding", "identity") != "identity"):
@@ -81,7 +88,7 @@ async def discover(client, index):
         return len(body)
 
 
-async def collect(client, rows, origin, duration):
+async def collect(client, rows, origin, duration, *, padded=False):
     for i in range(duration):
         target = origin + i * NS + NS//4
         deadline = target + 3*NS//4
@@ -91,7 +98,8 @@ async def collect(client, rows, origin, duration):
         outcome = "missed"
         if start < deadline:
             try:
-                size = await asyncio.wait_for(discover(client, i), (deadline-start)/NS)
+                work = discover(client, i, padded=True) if padded else discover(client, i)
+                size = await asyncio.wait_for(work, (deadline-start)/NS)
                 outcome = "ok"
             except (asyncio.TimeoutError, httpx.TimeoutException):
                 outcome = "timeout"
@@ -115,7 +123,8 @@ async def observe(parameters, duration, report):
         receipt = report["mcp_discovery"] = {
             "versions": list(VERSIONS), "origin_ns": monotonic_ns(), "rows": [],
         }
-        task = asyncio.create_task(collect(client, receipt["rows"], receipt["origin_ns"], duration))
+        options = {"padded": True} if report.get("mcp_queue_profile", {}).get("padded") else {}
+        task = asyncio.create_task(collect(client, receipt["rows"], receipt["origin_ns"], duration, **options))
         try:
             yield
             await task

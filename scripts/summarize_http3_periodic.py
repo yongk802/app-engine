@@ -19,6 +19,7 @@ REVISION = "cec97f74080861470d6b31b02e16371392a8306a"
 LONG = ("control", "original", "optimized", "fixed", "original-fixed")
 FIXED = ("fixed", "original-fixed")
 OPTIMIZED = ("optimized", "fixed")
+RETURN = ("fixed-return", "fixed-return-2")
 
 
 def verdict(ok):
@@ -26,6 +27,8 @@ def verdict(ok):
 
 
 def profile_for(name):
+    if name in RETURN:
+        return "fixed", True
     found = re.fullmatch(r"(control|original|optimized|fixed|original-fixed)(-smoke)?(?:-([1-9][0-9]*))?", name)
     require(found is not None and found[3] != "1", "unrecognized guest")
     return found[1], found[2] is None
@@ -164,6 +167,11 @@ def guest_names(root):
         while (name := f"{first}-{number}") in names:
             order.append(name)
             number += 1
+    # The last pair reverses the tracking order. Keep the original comparisons
+    # and validate the recorded intervals against this predeclared sequence.
+    if RETURN[0] in names:
+        require("original-fixed-2" in names, "optimized return requires a repeated reference")
+        order.extend(k for k in RETURN if k in names)
     require(names == set(order) and all(p.is_dir() and not p.is_symlink() for p in root.iterdir()),
             "missing or unexpected trial")
     return order

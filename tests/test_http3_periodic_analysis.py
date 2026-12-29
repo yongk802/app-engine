@@ -186,6 +186,42 @@ def test_repeated_control_is_retained_in_the_match_and_cannot_erase_first_failur
         report.guest_names(tmp_path)
 
 
+def test_optimized_return_follows_the_reference_repeat_and_requires_the_same_profile(periods, tmp_path):
+    report = importlib.import_module("summarize_http3_periodic")
+    for k in report.LONG:
+        (tmp_path/k).mkdir()
+        (tmp_path/(k+"-smoke")).mkdir()
+    arm = tmp_path/"fixed-return"
+    arm.mkdir()
+    with pytest.raises(ValueError):
+        report.guest_names(tmp_path)
+    (tmp_path/"original-fixed-2").mkdir()
+    assert report.guest_names(tmp_path)[-4:] == ["fixed", "original-fixed", "original-fixed-2", "fixed-return"]
+    assert report.profile_for(arm.name) == ("fixed", True)
+    (arm/"run.json").write_text('{"queue_changes": {"fast": false}}')
+    with pytest.raises(ValueError, match="incorrect observer"):
+        report.replay(arm)
+    (tmp_path/"fixed-return-2").mkdir()
+    assert report.guest_names(tmp_path)[-2:] == ["fixed-return", "fixed-return-2"]
+    assert report.profile_for("fixed-return-2") == ("fixed", True)
+    (tmp_path/"fixed-return-3").mkdir()
+    with pytest.raises(ValueError):
+        report.guest_names(tmp_path)
+
+
+def test_failed_return_cannot_be_pooled_with_the_earlier_fixed_profile(periods):
+    report = importlib.import_module("summarize_http3_periodic")
+    trials = {k: {"checks": {"joint_measurement": False}, "failed_checks": ["joint_measurement"]}
+              for k in (*report.LONG, "original-fixed-2", "fixed-return", "fixed-return-2")}
+    for k in (*report.FIXED, "original-fixed-2", "fixed-return", "fixed-return-2"):
+        trials[k]["periodic"] = {"failed_checks": []}
+    trials["fixed-return"]["periodic"]["failed_checks"] = ["all_windows"]
+    trials["fixed-return"]["failed_checks"].append("measurement_clean")
+    result = report.decisions(trials, {"matched": True})
+    assert result["fixed_periodic"] == result["sustained_other_checks"] == "FAIL"
+    assert result["release"] == "BLOCKED" and result["go_enabled_by_default"] is False
+
+
 def test_warmup_misses_use_actual_wake_and_include_only_pending_slots(periods):
     def worker(lane, start, end):
         return {"lane": lane, "op": "short", "outcome": "ok", "dispatch_ns": {"start": start, "end": end}}

@@ -170,3 +170,24 @@ def test_archived_concurrent_trial_reproduces_both_readers(cadence):
     assert sum(o["skipped"] for o in slow["offsets"]) == 11
     for recorded, actual in zip(widths["phases"], slow["offsets"], strict=True):
         assert all(actual[k] == counts for k, counts in recorded.items())
+
+
+def test_busy_legacy_intervals_only_compare_on_the_same_clock(cadence):
+    row = stable_scan(cadence)
+    row.update(elapsed_s=305, time_ns=[10, 12, 14, 20])
+    other = deepcopy(row)
+    other.update(elapsed_s=605, time_ns=[30, 31, 32, 40], stable=False)
+    other["last"]["engine"]["version"] += 1
+    other["last"]["tls"]["version"] += 1
+    startup = dict(row, elapsed_s=29)
+    empty = dict(row, elapsed_s=605, kernel={})
+    result = cadence.concurrence([startup, row, other, empty], fixed=[(20, 21)], exact=[(8, 10)],
+                                 calls=[(17, 25)])
+    assert result["touching"] == {"fixed": 1, "exact": 1, "discovery": 1, "any": 1}
+    alone = result["outside_all"]
+    assert alone["private_backlog"] == 1 and alone["stable_backlog"] == 0
+    assert alone["changed_by_role"]["tls"] == alone["changed_by_role"]["engine"] == 1
+    assert result["outside_discovery"] == alone
+    assert cadence.concurrence([row], fixed=[], exact=[], calls=[])["outside_all"]["witnesses"] == 1
+    with pytest.raises(ValueError):
+        cadence.concurrence([row], fixed=[], exact=[], calls=[(11, 31), (21, 32)])

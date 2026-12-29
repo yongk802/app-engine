@@ -139,7 +139,32 @@ def count_ticks(previous, tick, stats, phases):
             phases[(previous+1+i) % survey.PHASES]["skipped"] += cycles + int(i < extra)
 
 
-def fixed_rows(source, origin, stats, phases, probes, final):
+def concurrence(rows, *, fixed, exact, calls):
+    """Count timed intersections only. Residual CPU and scheduling effects are possible."""
+    intervals = {"fixed": fixed, "exact": exact, "discovery": calls}
+    for spans in intervals.values():
+        require(all(a < b for a, b in spans) and all(a[1] <= b[0] for a, b in pairwise(spans)),
+                "overlapping or unordered observer spans")
+    counts = dict.fromkeys((*intervals, "any"), 0)
+    outside, alone = [], []
+    for row in rows:
+        if not START <= row["elapsed_s"] < END or not periods.backlog(row):
+            continue
+        left, *_, right = row["time_ns"]
+        hits = {k for k, spans in intervals.items() if analysis.overlaps(spans, left, right)}
+        for key in hits:
+            counts[key] += 1
+        counts["any"] += bool(hits)
+        if "discovery" not in hits:
+            outside.append(row)
+        if not hits:
+            alone.append(row)
+    return {"touching": counts,
+            "outside_discovery": periods.diagnosis(outside, START, END-START),
+            "outside_all": periods.diagnosis(alone, START, END-START)}
+
+
+def fixed_rows(source, origin, stats, phases, probes, final, spans=None):
     """Stream the same timeline and queue checks as periods.decode without retaining all dumps."""
     tick = end = -1
     last = prior = None
@@ -147,6 +172,8 @@ def fixed_rows(source, origin, stats, phases, probes, final):
         entry = json.loads(line)
         previous = tick
         tick, end, last = periods.timeline(entry, origin, tick, end, last)
+        if spans is not None:
+            spans.append((entry["outer_ns"][0], end))
         count_ticks(previous, tick, stats, phases)
         stats["outer_contended"] += int(None in entry["outer"])
         phase = phases[tick % survey.PHASES]
@@ -216,13 +243,17 @@ def analyze(path: Path) -> dict:
     origin = receipt["origin_ns"]
     require(abs(origin-analysis.ledger.origin(rows)) <= 2, "different observer clocks")
     legacy = legacy_diagnostic(rows)
-    del rows
     probes = probe_times(path, changes["probe"]["events"])
     phases = [empty_phase() for _ in range(survey.PHASES)]
     stats = Counter()
+    fixed = []
     with gzip.open(archive, "rt") as source:
-        candidates = fixed_rows(source, origin, stats, phases, probes, changes["final"])
+        candidates = fixed_rows(source, origin, stats, phases, probes, changes["final"], fixed)
         widths = periods.paired(candidates, probes, START, END-START)
+    calls = [(r[2], r[3]) for r in run.get("mcp_discovery", {}).get("rows", []) if r[4] != "missed"]
+    legacy["concurrence"] = concurrence(rows, fixed=fixed, exact=probes, calls=calls)
+    require(legacy["concurrence"]["touching"]["any"] + legacy["concurrence"]["outside_all"]["private_backlog"]
+            == legacy["diagnosis"]["private_backlog"], "inconsistent legacy attribution")
     require(all(stats[k] == receipt[k] for k in ("ticks", "dumps", "skipped")), "missing periodic observations")
     for phase, hits in zip(phases, widths.pop("phases"), strict=True):
         phase.update(hits)
@@ -237,6 +268,8 @@ def analyze(path: Path) -> dict:
             "fractions": "Offsets meeting the named condition divided by all offsets at that stride.",
             "scope": "Six measured five-minute windows. Skips and whole_run include warm-up and drain.",
             "bias": "Shared observations at nominal cadences do not reproduce the legacy sleep after each scan.",
+            "concurrence": "Original backlogged scans touching fixed outer spans, managed exact reads or MCP calls. "
+                           "Groups overlap. No inference of idle CPUs outside these intervals.",
         },
         "legacy": legacy,
         "fixed": {**group(phases), **widths, "whole_run": dict(stats)},

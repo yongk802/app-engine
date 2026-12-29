@@ -97,3 +97,16 @@ def test_collection_cli_preserves_adverse_results_and_blocks_continuation(diag, 
     assert diag.read(out) == replay(tmp_path)
     with pytest.raises(FileExistsError):
         diag.main([str(tmp_path), str(out)])
+
+
+def test_json_integer_histogram_keys_verify_byte_for_byte(diag, tmp_path, monkeypatch):
+    trial = {"managed_p04": "INELIGIBLE", "diagnostic_failures": [],
+             "status": {200: 240}, "poll_counts": {2: 1, 12: 3}}
+    monkeypatch.setattr(diag, "collect", lambda raw: trial)
+    out = tmp_path/"valid.json.gz"
+    assert diag.main([str(tmp_path), str(out)]) == 0
+    assert diag.read(out)["status"] == {"200": 240}
+    original = diag.save
+    monkeypatch.setattr(diag, "save", lambda path, record: original(path, {**record, "status": {200: 239}}))
+    with pytest.raises(ValueError, match="changed"):
+        diag.main([str(tmp_path), str(tmp_path/"invalid.json.gz")])

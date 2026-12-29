@@ -44,8 +44,12 @@ def status(checks):
             "diagnostic_failures": sorted(missed-{DURATION_GATE})}
 
 
+def encode(entry):
+    return json.dumps(entry, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+
+
 def save(path, entry):
-    encoded = json.dumps(entry, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    encoded = encode(entry)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("xb") as target, gzip.GzipFile(filename="", mode="wb", fileobj=target, mtime=0) as zipped:
         zipped.write(encoded)
@@ -164,7 +168,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     entry = collect(args.archive)
     save(args.output, entry)
-    require(read(args.output) == entry, "saved diagnostic changed")
+    # JSON object names are strings, including the integer keys of HTTP status histograms.
+    # Compare all decompressed bytes to the original encoding before accepting the archive.
+    with gzip.open(args.output) as stream:
+        require(stream.read() == encode(entry), "saved diagnostic changed")
     print(json.dumps({"diagnostic_failures": entry["diagnostic_failures"], "managed_p04": entry["managed_p04"]}))
     return int(bool(entry["diagnostic_failures"]))
 

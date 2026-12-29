@@ -465,6 +465,15 @@ identical JSON with SHA-256
 `48052bf136a0b3dad0d35f656440b2cf7db0b4a7afba9b4581873f109ac2cde2`.
 Both exited 1 as expected. The report preserves every failure.
 
+At `822d4ac`, the macOS suite passed 1,314 tests with 17 skips and
+one public-listener test deliberately excluded. The unprivileged,
+networkless Linux run from a clean checkout passed all 503 HTTP/3
+and assistant tests. Both environments reported the existing
+Starlette test client deprecation warning. With either no profile
+or the explicit conventional profile the Go edge resolved to off.
+The default runtime, Go edge and frozen gate files are unchanged
+from `de8f92f`.
+
 The simultaneous ingress measurement is specific to these gateway
 callbacks and bodies. It does not bound every OpenSSL allocation, the
 entire nginx heap, the temporary filesystem, unrelated applications,

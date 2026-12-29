@@ -72,3 +72,27 @@ def test_corrected_preflights_and_earlier_errors_are_retained(lab):
     assert trial["gateway_queue"]["nginx"]["overlaps"] == [64]
     assert trial["gateway_queue"]["engine"]["paired"] == [29]
     assert len(trial["raw_file_sha256"]) == 47
+
+
+def test_pinned_build_sources_and_failure_controls_match(lab, tmp_path):
+    from shutil import copyfile
+    import json
+    receipt = ARCHIVE.with_name(ARCHIVE.name+"-inputs.json")
+    inputs = json.loads(receipt.read_bytes())
+    script = ROOT/"scripts/http3-buffer-lab/isolated/nginx"
+    for file in inputs["source_sha256"]:
+        copyfile(script/file, tmp_path/file)
+    assert lab.verify_build(receipt, tmp_path) == lab.joint.digest(receipt)
+    with (tmp_path/"config").open("a") as changed:
+        changed.write("changed")
+    with pytest.raises(ValueError, match="source"):
+        lab.verify_build(receipt, tmp_path)
+    assert len(inputs["packages"]) == 28
+    assert inputs["spool_control"]["request_sizes"][-1] == 147456
+    old, corrected = inputs["spool_control"]["attempts"]
+    assert old["permission_denied"] == 1 and old["statuses"][-1] == 500
+    assert not corrected["permission_denied"] and corrected["statuses"] == [200]*5
+    assert all(r["root_mode"] == "0o700" and r["remaining"] == 0 for r in (old, corrected))
+    graceful, closed = inputs["closing_control"]["attempts"]
+    assert graceful["after"][0] == 8 and closed["after"][0] == 7
+    assert not graceful["peername_errno"] and closed["peername_errno"] == 107

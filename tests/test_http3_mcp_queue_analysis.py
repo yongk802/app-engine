@@ -210,3 +210,74 @@ def test_large_socket_memory_is_separate_from_unread_payload(analysis):
     assert analysis.classify(row) == "overlap"
     row[8][2][6] = 1
     assert analysis.classify(row) == "moving"
+
+
+def short_records(role):
+    import gzip
+    doc = Path(__file__).resolve().parents[1]/"benchmarks/results/2026-12-29-http3-mcp-queues/observed/fixed-smoke"
+    run = json.loads((doc/"run.json").read_bytes())
+    with gzip.open(doc/f"mcp-{role}.jsonl.gz") as f:
+        return run, list(map(json.loads, f))[:-1]
+
+
+@pytest.mark.parametrize("readings", [[], [[8, 1, 0, 0, 0, 0, 0, 0, 0]]])
+def test_absent_or_entirely_closing_engine_records_cannot_pass(analysis, readings):
+    run, events = short_records("engine")
+    for row in events:
+        row[5] = readings
+    result = analysis.engine_report(run, events)
+    assert result["transitions_ok"] and not result["exact_agreement"] and not result["call_coverage"]
+    assert result["missing_exact_calls"] == [20]
+
+
+def test_a_missing_call_is_visible_even_with_otherwise_good_exact_reads(analysis):
+    run, events = short_records("engine")
+    call = run["mcp_discovery"]["rows"][11]
+    for row in events:
+        if call[2] <= row[1] < call[3]:
+            row[5] = []
+    result = analysis.engine_report(run, events)
+    assert result["exact_agreement"] and not result["call_coverage"]
+    assert result["missing_exact_calls"] == [1]
+    assert result["compared_calls"] == [19]
+
+
+def test_only_log_callback_can_finish_after_local_completion(analysis):
+    run, events = short_records("nginx")
+    calls = run["mcp_discovery"]["rows"]
+    group = [r for r in events if calls[4][2] <= r[5] < calls[5][2]]
+    final, log = group[-2:]
+    assert final[2] == 3 and log[2] == 4
+    log[5:7] = [calls[4][3]+5, calls[4][3]+6]
+    assert analysis.gateway_report(run, events)["exchanges_ok"]
+    final[5:7] = [calls[4][3]-1, calls[4][3]+1]
+    report = analysis.gateway_report(run, events)
+    assert not report["exchanges_ok"] and report["eligible_calls"] == 19
+
+
+@pytest.mark.parametrize("role", ["nginx", "engine"])
+def test_adverse_screen_keeps_notsent_on_moving_preflight_reads(analysis, role):
+    run, events = short_records(role)
+    if role == "nginx":
+        report = analysis.gateway_report
+        row = next(r for r in events if r[8])
+        row[8][0][5] = analysis.LIMIT + 1
+        assert report(run, events)["over_limit"] == 1
+    else:
+        row = next(r for r in events if len(r[5]) == 3)
+        row[5][0][5] = analysis.LIMIT + 1
+        assert analysis.engine_report(run, events)["all_events"]["over_limit"] == 1
+
+
+def test_serial_turnover_matches_short_profile_and_preserves_failed_pilot_gap(analysis):
+    import gzip
+    run, events = short_records("engine")
+    clean = analysis.engine_report(run, events)
+    assert clean["serial_deltas"]["added_residual"] == clean["serial_deltas"]["removed_residual"] == 0
+    doc = Path(__file__).resolve().parents[1]/"benchmarks/results/2026-12-29-http3-mcp-queues/pilot"
+    guest = doc/"padded-observed/fixed-smoke"
+    run = json.loads((guest/"run.json").read_bytes())
+    with gzip.open(guest/"mcp-engine.jsonl.gz") as f:
+        failed = analysis.engine_report(run, list(map(json.loads, f))[:-1])
+    assert failed["serial_deltas"]["added_residual"] == failed["serial_deltas"]["removed_residual"] == 24
+    assert not failed["transitions_ok"]

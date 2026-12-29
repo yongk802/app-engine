@@ -378,3 +378,106 @@ docker run --pull=never --rm --network none --read-only --cap-drop ALL \
     --entrypoint /bench "$image" -test.run '^TestLabQueue' \
     -test.bench '^BenchmarkLabQueueProvider$' -test.benchtime=400ms -test.benchmem -test.count=4
 ```
+
+## MCP gateway buffer measurements
+
+The [measurement design](../../../docs/superpowers/specs/2026-12-29-http3-mcp-queues.md)
+and [observations](../../../docs/transport/http3-mcp-queues.md) cover a
+separate networkless workload on the dedicated mTLS MCP gateway. These
+options apply only to the lab. Do not load the observer into a service.
+For offline replay in the results worktree run
+
+```sh
+archive=benchmarks/results/2026-12-29-http3-mcp-queues
+.venv/bin/python scripts/summarize_http3_mcp_queues.py "$archive" --smoke-only
+.venv/bin/python scripts/summarize_http3_mcp_queues.py "$archive"
+.venv/bin/python scripts/http3_periodic_cadence.py "$archive/observed/fixed"
+```
+
+Both study commands print JSON and exit 1 when a failed attempt is
+retained. The cadence diagnostic consumes a single long capture. It
+keeps every offset and reports the original and fixed readers separately.
+
+### Build the observer
+
+Use the same pinned boot inputs and a new read-only guest image export
+as [above](#recollect), or verified byte-identical inputs. For each
+measurement revision use its own private scratch, two freshly built Go
+binaries from the [queue overlay](#queue-mutation-study), and a clean
+detached checkout. Do not copy binaries from a different revision.
+
+Build the [dynamic module](nginx/ngx_http_p04_module.c) offline on
+Linux arm64 against the [pinned toolchain](../../../benchmarks/results/2026-12-29-http3-mcp-queues-inputs.json).
+The guest keeps its packaged nginx and libssl. The builder has no
+certificate or guest mount. The recorded build used a disposable
+Debian trixie-slim container, no network, all capabilities dropped,
+no new privileges and a writable temporary container layer. The input
+receipt lists the exact Debian archive packages, their SHA-256 values
+and the signed indexes used to verify them. In that container, mount
+the matching checked packages read-only at `/packages`, the current
+`isolated/nginx` directory read-only at `/p04`, and a fresh empty
+output directory at `/out`. Run the following under Bash in the
+disposable builder only.
+
+```bash
+set -euo pipefail
+for deb in /packages/*.deb; do
+    dpkg-deb --fsys-tarfile "$deb" | tar --no-same-owner -x -C /
+done
+for tool in ld as ar nm readelf strip; do
+    ln -s "/usr/bin/aarch64-linux-gnu-$tool" "/usr/local/bin/$tool"
+done
+bash /p04/build.sh /out
+```
+
+Check that the printed SHA-256 matches `MODULE_SHA256` in
+[mcp_gateway.py](mcp_gateway.py). The launcher verifies it before
+linking credentials and the guest checks it again. The recorded build
+also passed `nginx -t` against the installed guest executable. Put
+only the verified `ngx_http_p04_module.so` next to the two Go tools in
+`$group/tools`. The control guests receive only the two Go binaries.
+
+### Collect one series
+
+Set the same private environment as [above](#recollect). Use measurement
+revision `c083d3a9188dcbe2259b74eac29bfee816ea240a` for the corrected study. The first,
+failed pilot used `3bf327c4221b8ba2d12fae150680652f8e8e6ef4` and stopped after the
+third short profile. Keep its three directories under `pilot/` when
+replaying the historical series. A fresh guest can be checked separately
+with the result replayer's `check_run` before advancing.
+
+```sh
+run_mcp_queues() {
+    arm=$1
+    label=$2
+    shift 2
+    caffeinate -i "$python" "$lab/isolated/run.py" "$group" "$arm-$label" private \
+        --queue-changes --queue-fast --queue-periodic --mcp-discovery "$@"
+}
+run_mcp_queues ordinary fixed-smoke --smoke
+run_mcp_queues observed fixed-smoke --smoke --mcp-queues
+run_mcp_queues padded-observed fixed-smoke --smoke --mcp-queues --mcp-padded
+run_mcp_queues padded fixed-smoke --smoke --mcp-padded
+```
+
+After each successful collection, review the numeric records and follow
+the [same export rules](#fixed-periodic-p04-measurement). Save as
+`$archive/$arm/$label`. The observed arms also contain
+`mcp-nginx.jsonl` and `mcp-engine.jsonl`. Compress these exactly like
+the other plain JSONL files. Retain failed attempts. A missed offer
+or absent exact-sample coverage warrants one immediate identical
+repeat with a `-2` suffix on the label. Stop and diagnose any other
+unexpected failure. After all valid short profiles, the long order is
+
+```sh
+run_mcp_queues ordinary fixed
+run_mcp_queues observed fixed --mcp-queues
+run_mcp_queues padded-observed fixed --mcp-queues --mcp-padded
+run_mcp_queues padded fixed --mcp-padded
+```
+
+Omit both new flags for ordinary concurrent discovery. Omit
+`--mcp-discovery` too for the previous managed-only profile. Stopping
+the disposable VM removes the module, private tmpfs spool and all guest
+state. Verify there are no remaining credential input links or owned
+processes before removing private scratch.

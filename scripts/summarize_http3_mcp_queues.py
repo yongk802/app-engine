@@ -15,6 +15,18 @@ from summarize_http3_mcp_load import buffers, joint, periodic, read, receipt, st
 PILOT = "3bf327c4221b8ba2d12fae150680652f8e8e6ef4"
 REVISION = "c083d3a9188dcbe2259b74eac29bfee816ea240a"
 PILOTS = ["pilot/" + arm + "/fixed-smoke" for arm in audit.ARMS[:-1]]
+SOURCE = Path(__file__).resolve().parent
+BUILD = SOURCE.parent/"benchmarks/results/2026-12-29-http3-mcp-queues-inputs.json"
+BUILD_SHA = "fca44b58fab9856c19ec2b57e92994cd17b69f82a5a1982bdee86411c024bbd7"
+
+
+def verify_build(path, folder):
+    require(joint.digest(path) == BUILD_SHA, "changed module build receipt")
+    inputs = read(path)
+    expected = inputs["source_sha256"]
+    require(inputs["module_sha256"] == audit.MODULE_SHA256
+            and all(joint.digest(folder/k) == v for k, v in expected.items()), "changed nginx module source")
+    return BUILD_SHA
 
 
 def folders(path):
@@ -99,6 +111,7 @@ def queues(path, run, *, pilot, full):
         nginx_limits=g["over_limit"] == 0,
         engine_records=e["transitions_ok"] and private_end[2:] == [0, 0],
         engine_match=e["exact_agreement"],
+        engine_call_coverage=e["call_coverage"],
         engine_limits=e["all_events"]["over_limit"] == 0,
     )
     if arm in audit.PADDED and full:
@@ -149,6 +162,7 @@ def verdicts(failed, matches, *, smoke_only):
 
 
 def comparison(root, *, smoke_only=False):
+    build = verify_build(BUILD, SOURCE/"http3-buffer-lab/isolated/nginx")
     source = root.parent/study.PRIOR
     require(joint.digest(source) == study.SHA256, "different managed baseline")
     prior = read(source)["trials"]["on-1"]
@@ -164,6 +178,7 @@ def comparison(root, *, smoke_only=False):
                              for a, b in pairwise(trials.values()))
     report = {
         "measured_revision": REVISION, "pilot_revision": PILOT, "reference_sha256": study.SHA256,
+        "module_inputs_sha256": build,
         "preflight_only": smoke_only, "order": names, "trials": trials, "matched": matched,
         **verdicts({k: failures(v) for k, v in trials.items()}, matched, smoke_only=smoke_only),
     }

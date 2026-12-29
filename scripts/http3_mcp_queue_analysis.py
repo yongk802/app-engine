@@ -134,6 +134,12 @@ def tcp_state(left, right, exact=None):
     return "stable"
 
 
+def queue_excess(counters):
+    # Both not-sent samples count for adverse evidence even if the TCP
+    # queue drained between reads. Do not treat ACKs or page charges as payload.
+    return max(counters[2], counters[3], counters[5]) > LIMIT
+
+
 def classify(row):
     # Header hook observes upstream preread bytes. Input and response
     # filter chains belong to the public leg. File bytes are separate.
@@ -243,7 +249,7 @@ def gateway_report(run, events):
     peak = None
     for (slot, call), group in zip(launched, traffic):
         length = request_size(slot, padded)
-        ok = (call[4] == "ok" and call[2] <= group[0][5] < call[3]
+        ok = (call[4] == "ok" and all(call[2] <= r[5] < r[6] <= call[3] for r in group if r[2] != 4)
               and exchange_ok(group, length, call[5]))
         bad |= not ok
         matches += int(ok)
@@ -274,7 +280,7 @@ def gateway_report(run, events):
             windows[window].add(slot)
             by_leg[phase] += 1
             by_shape["large" if length == 144*1024 else "ordinary"] += 1
-            if row[2] == 1:
+            if row[2] == 1 and row[8][1][1] and row[8][0][2]:
                 # Distinct inbound ranges at one point. No socket memory charge,
                 # temp-file offset, pending ACKs, or repeated counters added.
                 tcp, tls, _ = row[8]
@@ -284,7 +290,7 @@ def gateway_report(run, events):
                             "unread": tcp[2], "slot": slot, "sample": row[0], "duration_ns": row[6]-row[5]}
     all_sides = [s for row in events for s in row[8:] if s]
     disagreements = sum(tcp_state(s[0], s[2]) == "disagree" for s in all_sides)
-    over = sum(any(max(raw[2], raw[3]) > LIMIT for raw in (s[0], s[2])) or max(s[1][:2]) > LIMIT
+    over = sum(any(queue_excess(raw) for raw in (s[0], s[2])) or max(s[1]) > LIMIT
                for s in all_sides)
     over += sum(max(row[7]) > LIMIT for row in events)
     return report | {
@@ -304,6 +310,8 @@ def engine_report(run, events):
     gauge = q["final"]["gauges"][q["gauges"].index("mcp_tls_total")]
     counts, reasons, durations = Counter(), Counter(), []
     hits, paired, windows = [0]*spans.count, [0]*spans.count, [set() for _ in range(spans.count)]
+    comparisons, positive = [Counter() for _ in hits], [set() for _ in hits]
+    previous = added = removed = other_owners = 0
     peak = None
     peak_levels = {}
     by_shape, drops = Counter(), Counter()
@@ -311,8 +319,14 @@ def engine_report(run, events):
         seq, start, end, values, left, kernel, right = row
         result = engine_class(row)
         counts[result] += 1
+        # Serial discovery is the intended workload. If an older connection
+        # is still draining, these scalar deltas need not match owner deltas.
+        added += max(0, values[4]-previous)
+        removed += max(0, previous-values[4])
+        previous = values[4]
+        other_owners += int(any(s is not None and s[6] > values[4] for s in (left, right)))
         counts["lookup_races"] += int(len(kernel) == 3 and not kernel[1])
-        counts["over_limit"] += int(max(values) > LIMIT or any(max(k[2:4]) > LIMIT for k in kernel if k))
+        counts["over_limit"] += int(max(values) > LIMIT or any(queue_excess(k) for k in kernel if k))
         for counters in kernel:
             if len(counters) == 9:
                 drops[counters[-1]] += 1
@@ -322,6 +336,10 @@ def engine_report(run, events):
         slot, i = bracket
         durations.append(end-start)
         reasons[result] += 1
+        if result not in ("absent", "moving", "disagree"):
+            comparisons[i][slot] += 1
+            if values[4]:
+                positive[i].add(slot)
         update_max(peak_levels, ENGINE_FIELDS, values)
         if result not in ("paired_overlap", "overlap"):
             continue
@@ -335,11 +353,26 @@ def engine_report(run, events):
         if peak is None or kernel[0][2]+kernel[0][3] > peak["unread"]+peak["unsent"]:
             peak = {"slot": slot, "sample": seq, "duration_ns": end-start, "fully_paired": not left[5],
                     "charged": left[2], "tls": values[4], "unread": kernel[0][2], "unsent": kernel[0][3]}
+    expected = [set() for _ in hits]
+    for call in spans.calls:
+        match = spans.find(call[2], call[3])
+        if match is not None:
+            expected[match[1]].add(match[0])
+    missing = [len(want-set(got)) for want, got in zip(expected, comparisons, strict=True)]
+    absent = [len(want-got) for want, got in zip(expected, positive, strict=True)]
     return {
         "events": len(events), "expected_events": gauge[2], "observed_peaks": peak_levels,
+        "serial_deltas": {"added": added, "removed": removed, "other_owner_seen": other_owners,
+                          "added_residual": gauge[3]-added, "removed_residual": gauge[4]-removed},
         "transitions_ok": len(events) == gauge[2] and gauge[0] == 0 and gauge[3] == gauge[4]
         and max(e[3][4] for e in events) == gauge[6],
-        "exact_agreement": not counts["disagree"], "all_events": dict(counts), "inside_call": dict(reasons),
+        "exact_agreement": not counts["disagree"] and all(comparisons),
+        "call_coverage": (sum(map(len, expected)) == run["workload"]["measure_s"]
+                          and not any(missing) and not any(absent)),
+        "exact_reads": [sum(c.values()) for c in comparisons], "compared_calls": list(map(len, comparisons)),
+        "minimum_per_compared_call": [min(c.values(), default=0) for c in comparisons],
+        "missing_exact_calls": missing, "missing_positive_tls_calls": absent,
+        "all_events": dict(counts), "inside_call": dict(reasons),
         "max_drop_counter": max(drops, default=0), "positive_drop_reads": sum(n for d, n in drops.items() if d),
         "overlaps": hits, "paired": paired, "distinct_calls": list(map(len, windows)),
         "overlap_by_shape": dict(by_shape), "example": peak, "bracket_ms": stats(durations),

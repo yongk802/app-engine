@@ -859,6 +859,11 @@ def validate_joint_options(args, parser):
 def validate_dedicated_options(args, parser):
     periodic = getattr(args, "queue_periodic", False)
     survey = getattr(args, "queue_survey", False)
+    if getattr(args, "upload_study", False) and (
+        args.dispatch != "private" or not args.queue_changes or not args.queue_fast or args.mcp_discovery
+        or survey or (args.warmup, args.measure, args.sample) != (300, 1200, 5)
+    ):
+        parser.error("upload comparison requires the dedicated 300+1200 s diagnostic profile")
     if (getattr(args, "mcp_queues", False) or getattr(args, "mcp_padded", False)) and not args.mcp_discovery:
         parser.error("gateway trials require --mcp-discovery")
     if getattr(args, "mcp_discovery", False) and not (periodic and args.queue_fast):
@@ -907,6 +912,7 @@ def lab_options():
     parser.add_argument("--dispatch", choices=("shared", "split", "wire", "paired", "private", "private-control"),
                         help="use the scheduling observer")
     parser.add_argument("--queue-periodic", action="store_true", help="fixed-rate paired full-kernel measurements")
+    parser.add_argument("--upload-study", action="store_true", help="isolated upload diagnostic only")
     parser.add_argument("--queue-fast", action="store_true", help="optimized private queue publications")
     parser.add_argument("--mcp-discovery", action="store_true", help="concurrent authenticated discovery")
     parser.add_argument("--mcp-queues", action="store_true", help="record private gateway queues")
@@ -928,6 +934,8 @@ def lab_options():
     isolated(args.hostname)
     validate_joint_options(args, parser)
     durations = {(300, 1800, 5), (5, 120, 5) if args.dispatch == "paired" else (2, 20, 0.5)}
+    if args.upload_study:
+        durations = {(300, 1200, 5)}
     if args.dispatch and (not args.joint or args.producer_queues or args.saturate_credits
                           or args.incumbent or args.execution_capacity_only or args.capacity_only
                           or not args.live_buffers or not args.tcp_unsent
@@ -993,6 +1001,8 @@ def main():
             "injected_packet_loss": 100 / args.loss_every if args.loss_every else 0,
         },
     }
+    if args.upload_study:
+        report["upload_diagnostic"] = "fixed" if args.queue_periodic else "control"
     try:
         with TemporaryDirectory(prefix="http3-resource-") as directory:
             root = Path(directory)

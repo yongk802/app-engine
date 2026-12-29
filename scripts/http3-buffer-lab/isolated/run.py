@@ -71,6 +71,8 @@ def boot(scratch, trial, root, timeout):
 
 def guest_flags(args):
     times = ("2", "20", "0.5") if args.smoke else ("300", "1800", "5")
+    if getattr(args, "upload_study", None):
+        times = ("300", "1200", "5")
     flags = ["--dispatch", args.mode, "--warmup", times[0], "--measure", times[1], "--sample", times[2]]
     for name in ("queue_changes", "queue_survey", "queue_periodic", "queue_fast", "mcp_discovery",
                  "mcp_queues", "mcp_padded", "direct_scan"):
@@ -78,10 +80,12 @@ def guest_flags(args):
             flags.append("--" + name.replace("_", "-"))
     if args.cancel_repetitions:
         flags.extend(("--cancel-repetitions", str(args.cancel_repetitions)))
+    if getattr(args, "upload_study", None):
+        flags.append("--upload-study")
     return flags
 
 
-def main():
+def options(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("group", type=Path)
     parser.add_argument("name")
@@ -97,7 +101,19 @@ def main():
     parser.add_argument("--mcp-padded", action="store_true", help="pad every fourth discovery to 144 KiB")
     parser.add_argument("--queue-survey", action="store_true", help="additional full kernel diagnostic")
     parser.add_argument("--queue-changes", action="store_true", help="private guest queue mutation study")
-    args = parser.parse_args()
+    profile = parser.add_mutually_exclusive_group()
+    profile.add_argument("--p04", action="store_true", help="qualify the fixed reader with concurrent ss control")
+    profile.add_argument("--p04-control", action="store_true", help="ss control only, cannot qualify P04")
+    profile.add_argument("--upload-study", choices=("control", "fixed"),
+                         help="separate 300+1200 second upload comparison, cannot qualify P04")
+    args = parser.parse_args(argv)
+    if args.p04 or args.p04_control or args.upload_study:
+        if args.queue_periodic or args.queue_fast or args.queue_changes or args.queue_survey:
+            parser.error("a named profile owns its queue settings")
+        if args.upload_study and (args.smoke or args.mcp_discovery):
+            parser.error("upload comparisons require the fixed diagnostic schedule without MCP")
+        args.queue_fast = args.queue_changes = True
+        args.queue_periodic = args.p04 or args.upload_study == "fixed"
     if (args.mcp_queues or args.mcp_padded) and not args.mcp_discovery:
         parser.error("gateway trials require --mcp-discovery")
     if args.queue_survey and args.queue_periodic:
@@ -114,6 +130,11 @@ def main():
         parser.error("use private-control --smoke for a separate intentional H2 failure")
     if args.cancel_repetitions and (not args.smoke or not 1 <= args.cancel_repetitions <= 64):
         parser.error("extra paired cancellations are available only for short diagnostics")
+    return args
+
+
+def main():
+    args = options()
     group = args.group.resolve(strict=True)
     scratch = group.parent
     source = scratch / "source"

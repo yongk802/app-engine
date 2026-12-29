@@ -64,6 +64,17 @@ def boot(scratch, trial, root, timeout):
         raise RuntimeError("guest rejected the trial")
 
 
+def guest_flags(args):
+    times = ("2", "20", "0.5") if args.smoke else ("300", "1800", "5")
+    flags = ["--dispatch", args.mode, "--warmup", times[0], "--measure", times[1], "--sample", times[2]]
+    for name in ("queue_changes", "queue_survey", "queue_periodic", "queue_fast", "mcp_discovery", "direct_scan"):
+        if getattr(args, name):
+            flags.append("--" + name.replace("_", "-"))
+    if args.cancel_repetitions:
+        flags.extend(("--cancel-repetitions", str(args.cancel_repetitions)))
+    return flags
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("group", type=Path)
@@ -75,11 +86,14 @@ def main():
     parser.add_argument("--direct-scan", action="store_true", help="separate enabled kernel timing diagnostic only")
     parser.add_argument("--queue-periodic", action="store_true", help="fixed-rate paired full-kernel measurements")
     parser.add_argument("--queue-fast", action="store_true", help="optimized private queue publications")
+    parser.add_argument("--mcp-discovery", action="store_true", help="concurrent authenticated discovery")
     parser.add_argument("--queue-survey", action="store_true", help="additional full kernel diagnostic")
     parser.add_argument("--queue-changes", action="store_true", help="private guest queue mutation study")
     args = parser.parse_args()
     if args.queue_survey and args.queue_periodic:
         parser.error("choose only one independent kernel reader")
+    if args.mcp_discovery and not (args.queue_periodic and args.queue_fast):
+        parser.error("MCP discovery requires optimized periodic tracking")
     if (args.queue_survey or args.queue_periodic or args.queue_fast) and not args.queue_changes:
         parser.error("the measurement options require the private queue observer")
     if args.queue_changes and (args.direct_scan or args.cancel_repetitions or args.pause or args.mode != "private"):
@@ -106,23 +120,9 @@ def main():
                    "root": hashlib.file_digest(image, "sha256").hexdigest(),
                    "profile": args.mode, "vcpus": 4, "memory_gib": 6, "network_devices": 0}
     (root / "isolation.json").write_text(json.dumps(receipt) + "\n")
-    times = ("2", "20", "0.5") if args.smoke else ("300", "1800", "5")
-    flags = ["--dispatch", args.mode, "--warmup", times[0], "--measure", times[1], "--sample", times[2]]
-    if args.queue_changes:
-        flags.append("--queue-changes")
-    if args.queue_survey:
-        flags.append("--queue-survey")
-    if args.queue_periodic:
-        flags.append("--queue-periodic")
-    if args.queue_fast:
-        flags.append("--queue-fast")
-    if args.direct_scan:
-        flags.append("--direct-scan")
-    if args.cancel_repetitions:
-        flags.extend(("--cancel-repetitions", str(args.cancel_repetitions)))
     with tempfile.TemporaryDirectory(dir=scratch, prefix="input-") as path:
         trial = Path(path)
-        inputs(trial, group, root, flags, args.pause)
+        inputs(trial, group, root, guest_flags(args), args.pause)
         boot(scratch, trial, root, 200 + 8 * args.cancel_repetitions if args.smoke else 2400)
 
 

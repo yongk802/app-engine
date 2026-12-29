@@ -303,7 +303,7 @@ async def cancellation_series(args, auth, pids, report, hops):
             )
 
 
-async def pressure_and_sustained(args, auth, pids, report, hops):
+async def pressure_and_sustained(args, auth, pids, report, hops, *, discovery=None):
     modes = ["pressure-h2"]
     if not args.incumbent:
         modes.append("pressure-h3")
@@ -316,7 +316,12 @@ async def pressure_and_sustained(args, auth, pids, report, hops):
         modes.extend(reversed(pair) if args.producer_queues == "pipe-first" else pair)
     modes.append("sustained")
     for mode in modes:
-        report["elapsed"][mode] = await load(args, auth, pids, mode=mode, hops=hops)
+        async with AsyncExitStack() as phase:
+            if mode == "sustained" and discovery is not None:
+                import mcp_discovery
+
+                await phase.enter_async_context(mcp_discovery.observe(discovery, args.warmup + args.measure, report))
+            report["elapsed"][mode] = await load(args, auth, pids, mode=mode, hops=hops)
         if mode == "pressure-h3":
             await cancellation_series(args, auth, pids, report, hops)
     if args.saturate_credits:
@@ -809,7 +814,8 @@ async def evaluate(args, report, root):
                 await verify_capacity(args, auth, pids, report) and not args.capacity_only
             ):
                 joint_setup(args, stack, root, report)
-                await pressure_and_sustained(args, auth, pids, report, hops)
+                discovery = (ports[1], bundle, bearer, root / "tls.log") if args.mcp_discovery else None
+                await pressure_and_sustained(args, auth, pids, report, hops, discovery=discovery)
         finally:
             report["release"] = await release(auth)
     # The child writes only fixed numeric resource metrics, once on exit.
@@ -847,6 +853,8 @@ def validate_joint_options(args, parser):
 def validate_dedicated_options(args, parser):
     periodic = getattr(args, "queue_periodic", False)
     survey = getattr(args, "queue_survey", False)
+    if getattr(args, "mcp_discovery", False) and not (periodic and args.queue_fast):
+        parser.error("MCP discovery requires optimized periodic tracking")
     if periodic and survey:
         parser.error("choose only one independent kernel reader")
     if (periodic or survey or getattr(args, "queue_fast", False)) and not args.queue_changes:
@@ -892,6 +900,7 @@ def lab_options():
                         help="use the scheduling observer")
     parser.add_argument("--queue-periodic", action="store_true", help="fixed-rate paired full-kernel measurements")
     parser.add_argument("--queue-fast", action="store_true", help="optimized private queue publications")
+    parser.add_argument("--mcp-discovery", action="store_true", help="concurrent authenticated discovery")
     parser.add_argument("--queue-survey", action="store_true", help="additional full kernel diagnostic")
     parser.add_argument("--queue-changes", action="store_true", help="record live private guest queue transitions")
     parser.add_argument("--direct-scan", action="store_true", help="diagnose joint kernel scan time in a dedicated guest")

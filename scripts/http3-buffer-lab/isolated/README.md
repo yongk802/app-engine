@@ -325,10 +325,26 @@ control required `run_isolated_trial control-2 private` before the
 original tracking arm. The replay keeps the first comparisons and
 separate confirmation comparisons. It includes missed offers during
 warm-up and reports the service phase of overlapping successful calls.
-The maintenance checkpoint also retained a failed `original-fixed`.
-For its outstanding repeat, use the same measurement build and guest
-inputs. Collect `original-fixed-2` with the identical flags. Retain
-both directories for replay.
+
+The [maintenance checkpoint](https://github.com/yongk802/app-engine/commit/20e672f76e2b62454ed6d019bdfa6d8ea8fb3d92)
+also retained a failed `original-fixed`. To reproduce the December 29
+confirmation, keep every earlier directory and reuse the identical
+boot inputs and measurement build. Check the image digest in
+`isolation.json` and the executable digests in `queue-build.json`
+before comparing results. Run these two guests sequentially.
+
+```sh
+run_isolated_trial original-fixed-2 private --queue-changes --queue-periodic
+run_isolated_trial fixed-return private --queue-changes --queue-fast --queue-periodic
+```
+
+The return uses the same optimized profile as `fixed`. If it has a
+pre-dispatch miss, retain it and run one identical `fixed-return-2`.
+Replay the entire archive. The top-level `observer_comparison` uses the
+first attempts. The nested `confirmation.profiles` identifies the runs
+used in `confirmation.observer_comparison`. Check the `matched` values
+before interpreting either comparison. The program checks the declared
+order against the guest intervals and gives each trial its own verdict.
 
 Omit both new options to restore the original observer. Omit all
 queue study options to run the control. Remove the measurement overlay

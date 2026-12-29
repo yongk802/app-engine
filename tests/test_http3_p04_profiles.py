@@ -47,6 +47,7 @@ def test_diagnostic_is_bounded_and_explicit(launch, mode):
 @pytest.mark.parametrize("args", [
     ["--p04", "--queue-survey"], ["--p04", "--queue-fast"], ["--p04", "--p04-control"],
     ["--p04-control", "--queue-periodic"], ["--p04", "--direct-scan"], ["--p04-control", "--mcp-discovery"],
+    ["--p04", "--mcp-discovery", "--mcp-queues"],
     ["--upload-study", "fixed", "--smoke"], ["--upload-study", "fixed", "--mcp-discovery"],
     ["--upload-study", "fixed", "--p04"], ["--upload-study", "control", "--queue-periodic"],
 ])

@@ -112,6 +112,8 @@ def options(argv=None):
             parser.error("a named profile owns its queue settings")
         if args.upload_study and (args.smoke or args.mcp_discovery):
             parser.error("upload comparisons require the fixed diagnostic schedule without MCP")
+        if args.mcp_queues:
+            parser.error("synchronous gateway observations need a separate diagnostic profile")
         args.queue_fast = args.queue_changes = True
         args.queue_periodic = args.p04 or args.upload_study == "fixed"
     if (args.mcp_queues or args.mcp_padded) and not args.mcp_discovery:

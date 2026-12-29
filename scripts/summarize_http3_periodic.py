@@ -115,10 +115,11 @@ def costs(path, run, legacy):
             "windows": [period(t, min(t+300, end)) for t in range(start, end, 300)]}
 
 
-def replay(path, *, revision=REVISION):
+def replay(path, *, revision=REVISION, with_mcp=False):
     profile, full = profile_for(path.name)
     fixed = profile in FIXED
     run = read(path/"run.json")
+    require(("mcp_discovery" in run) is with_mcp, "unexpected MCP discovery profile")
     if profile != "control":
         require(run["queue_changes"]["fast"] is (profile in OPTIMIZED), "incorrect observer selected")
     result = study.replay(path, changed=profile != "control", full=full, revision=revision, survey=fixed)
@@ -177,15 +178,15 @@ def guest_names(root):
     return order
 
 
-def comparable(trials, reference):
+def comparable(trials, reference, *, is_full=lambda key: profile_for(key)[1]):
     rows = list(trials.values())
     same = ("certificate", "gateway", "fixture_sha256", "credit_fixture_sha256", "build", "isolation")
-    short = [r for k, r in trials.items() if not profile_for(k)[1]]
+    short = [r for k, r in trials.items() if not is_full(k)]
     return {
         "frozen_base": all(rows[0][key] == reference[key] for key in ("certificate", "gateway", "fixture_sha256")),
         "identical_inputs": all(r[key] == rows[0][key] for r in rows for key in same),
         "environment": all(dispatch.environment(r) == dispatch.environment(reference) for r in rows),
-        "workload": all(r["workload"] == reference["workload"] for k, r in trials.items() if profile_for(k)[1]),
+        "workload": all(r["workload"] == reference["workload"] for k, r in trials.items() if is_full(k)),
         "short": all(r["workload"] == short[0]["workload"] for r in short),
         "sequential": all(a["interval"]["end_ns"] < b["interval"]["start_ns"] for a, b in pairwise(rows)),
     }

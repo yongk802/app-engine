@@ -87,3 +87,35 @@ is unchanged. Never combine coverage between repetitions. Inspect
 the concurrent client slots and the recorded scheduling and service
 intervals at each miss. A pre-dispatch refusal fails the complete
 offer check even though it has no handshake to evaluate.
+
+## Confirmation after maintenance on December 29
+
+The last reference missed 17 offers. Its predeclared repeat began after
+the maintenance break. Before inspecting that repeat's outcomes, record
+a return to optimized tracking immediately afterwards. This puts both
+profiles on each side of the break and reverses the order of the pair.
+One pair each way cannot establish a production effect or eliminate
+changes in the physical host.
+
+| Order | Guest | Tracking | Reader |
+| --- | --- | --- | --- |
+| 1 | `fixed` | Optimized | Fixed and original |
+| 2 | `original-fixed` | Original | Fixed and original |
+| 3 | `original-fixed-2` | Original | Fixed and original |
+| 4 | `fixed-return` | Optimized | Fixed and original |
+
+Use the same signed runner, boot inputs, clean measured revision, binaries,
+certificate, CPU assignment, warm-up, duration, limits and loss for the
+return. Add only `--queue-fast` to the repeat's flags. Preserve the
+six-window and independent socket tests for each run separately. Require
+the observed timestamps to match this order. Do not sort by timestamps,
+exclude a record for host activity or combine samples across guests.
+Retain any failure on the return arm. A local pre-dispatch miss there
+calls for one immediate `fixed-return-2` confirmation with identical flags.
+
+Pin the original twelve guest summaries, digests and comparisons. Report
+the two tracking comparisons separately with measured successes and
+offers, CPU cores, p95 short latency, memory growth and queue peaks.
+Inspect busy slots at the actual wake, guest loop thread time and nearby
+host memory samples. These are diagnostic associations. No changes to
+the original verdicts, release criteria or Go defaults are authorized.

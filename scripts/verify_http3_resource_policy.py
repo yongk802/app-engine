@@ -822,8 +822,8 @@ async def evaluate(args, report, root):
                 await pressure_and_sustained(args, auth, pids, report, hops, discovery=discovery)
         finally:
             report["release"] = await release(auth)
-    if args.mcp_queues:
-        mcp_gateway.collect(root, args.out)
+    if args.mcp_padded:
+        report["mcp_queue_profile"]["spool"] = mcp_gateway.spool_state(root)
     # The child writes only fixed numeric resource metrics, once on exit.
     prefix = "app-engine edge resources "
     resource_rows = [
@@ -1002,7 +1002,13 @@ def main():
                     import dispatch_vm
 
                     dispatch_vm.prepare(args, root, report)
-                asyncio.run(evaluate(args, report, root))
+                try:
+                    asyncio.run(evaluate(args, report, root))
+                finally:
+                    if args.mcp_queues:
+                        from isolated import mcp_gateway
+
+                        mcp_gateway.collect(root, args.out, complete=sys.exc_info()[0] is None)
                 if args.dispatch:
                     dispatch_vm.finish(args, report)
             finally:

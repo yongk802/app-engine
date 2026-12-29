@@ -54,7 +54,16 @@ def key_for(sock):
     return struct.pack("!HH4s12x4s12x", local[1], peer[1], ip, ip)
 
 
+class SocketGone(ValueError):
+    """The same local listener was found after a connected socket disappeared."""
+
+
 def exact_data(message, key):
+    if (message and len(message) >= diag.MESSAGE_SIZE and len(key) == 36
+            and message[0] == socket.AF_INET and message[1] == 10
+            and message[4:8] == key[:2] + bytes(2) and message[8:24] == key[4:20]
+            and message[24:40] == bytes(16)):
+        raise SocketGone("listener returned instead of connected socket")
     if (not message or len(message) < diag.MESSAGE_SIZE or message[0] != socket.AF_INET
             or len(key) != 36 or message[4:40] != key):
         raise ValueError("wrong socket diagnostic")

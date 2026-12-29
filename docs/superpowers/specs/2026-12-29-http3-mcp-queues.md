@@ -83,3 +83,21 @@ claim. Record missing private overlaps independently. Preserve all
 earlier blockers and distinguish live exposure from an allocation proof.
 Omitting the options restores the prior lab. The ordinary server remains
 unchanged and Go stays off by default.
+
+## Pilot amendment before any sustained run
+
+Keep the first three short guests at `3bf327c` as pilot evidence. Every
+large request returned HTTP 500 after the first 8 KiB. The installed
+nginx reproduced a permission denial when its unprivileged worker needed
+to traverse the private directory. For the two larger profiles only, move
+the body spool onto the guest's existing nginx tmpfs in its own mode 0700
+worker directory. Verify the root stays private, the worker is unprivileged
+and no files remain. Do not change the limits, buffering or chain of trust.
+
+The failed pilot also missed a transition between two 24-byte TLS states.
+A local close control reproduced ENOTCONN and a kernel lookup falling back
+to the local listener. Preserve a missing middle reading as a race only for
+these cases when the closing direct read confirms TCP left ESTABLISHED.
+Give it no simultaneous credit. Other observer errors invalidate coverage.
+Restart all four short trials on one clean revision. Keep all failed
+attempts separate from the corrected comparison.

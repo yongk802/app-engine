@@ -134,3 +134,70 @@ def test_engine_on_an_unavailable_socket_preserves_counts_and_errors(monkeypatch
     row, end = map(json.loads, (tmp_path/"mcp-engine.jsonl").read_bytes().splitlines())
     assert row[5] == [] and row[4] is None and row[6] is None
     assert end == [0, 1, 1, 0]
+
+
+def test_only_padded_body_spool_moves_and_root_stays_private(tmp_path):
+    import mcp_gateway as gateway
+    cfg = f"events {{}}\nhttp {{\n    client_body_temp_path {tmp_path}/body;\n    proxy_temp_path {tmp_path}/proxy;\n}}"
+    mode = tmp_path.stat().st_mode
+    actual = gateway.body_path(cfg, tmp_path, {"lo"}, "rdinit=/lab-init")
+    assert actual == cfg.replace(str(tmp_path)+"/body;", "/var/lib/nginx/p04-body;")
+    assert tmp_path.stat().st_mode == mode
+    for changed in ("", actual, cfg+cfg):
+        with pytest.raises(ValueError):
+            gateway.body_path(changed, tmp_path, {"lo"}, "rdinit=/lab-init")
+    with pytest.raises(ValueError):
+        gateway.body_path(cfg, tmp_path, {"lo", "eth0"}, "rdinit=/lab-init")
+
+
+@pytest.mark.parametrize("failure", ["disconnected", "listen"])
+def test_close_during_read_requires_a_new_tcp_state(monkeypatch, failure):
+    import errno
+    import mcp_engine as engine
+    from queue_kernel import SocketGone
+    live = [1, 640, 0, 0, 24, 0, 0, 128, 0]
+    closed = [7, 664, 0, 0, 24, 0, 0, 0, 0]
+
+    def failed(*args):
+        if failure == "listen":
+            raise SocketGone("listener")
+        raise OSError(errno.ENOTCONN, "closed")
+
+    monkeypatch.setattr(engine.kernel, "key_for", (lambda _: bytes(36)) if failure == "listen" else failed)
+    monkeypatch.setattr(engine.kernel, "exact", failed)
+    values = iter([live, closed, live, live])
+    monkeypatch.setattr(engine, "tcp", lambda _: next(values))
+    assert engine.series(object(), object(), 5) == [live, [], closed]
+    with pytest.raises((OSError, SocketGone)):
+        engine.series(object(), object(), 6)
+
+
+def test_bad_diagnostic_is_never_treated_as_a_close():
+    import queue_kernel as kernel
+    import socket
+    data = bytearray(kernel.diag.MESSAGE_SIZE)
+    data[0] = socket.AF_INET
+    data[1] = 10
+    key = b"\x01"*8 + bytes(12) + b"\x01"*4 + bytes(12)
+    data[4:6], data[8:12] = key[:2], key[4:8]
+    with pytest.raises(kernel.SocketGone):
+        kernel.exact_data(data, key)
+    data[1] = 1
+    with pytest.raises(ValueError) as info:
+        kernel.exact_data(data, key)
+    assert not isinstance(info.value, kernel.SocketGone)
+    with pytest.raises(ValueError) as info:
+        kernel.exact_data(data[:12], key)
+    assert not isinstance(info.value, kernel.SocketGone)
+
+
+def test_earlier_failure_keeps_the_available_trace(tmp_path):
+    import mcp_gateway as gateway
+    target = tmp_path/"output"
+    target.mkdir()
+    (tmp_path/"dispatch").mkdir()
+    (tmp_path/gateway.GATEWAY).write_bytes(b"[0,0,0,0]\n")
+    gateway.collect(tmp_path, target, complete=False)
+    assert (target/gateway.GATEWAY).read_bytes() == b"[0,0,0,0]\n"
+    with pytest.raises(ValueError):
+        gateway.collect(tmp_path, target, complete=True)

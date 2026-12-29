@@ -1,4 +1,5 @@
 """Numeric observations at private MCP TLS transitions in the disposable guest."""
+import errno
 import json
 import logging
 import socket
@@ -32,6 +33,23 @@ def ledger(raw):
             data["gauges"][table.INDEX["mcp_tls_total"]][0]]
 
 
+def series(sock, reader, number):
+    first = tcp(sock)
+    if first[0] != kernel.ESTABLISHED:
+        return [first]
+    try:
+        middle = kernel.exact(reader, kernel.key_for(sock), number)
+    except (OSError, kernel.SocketGone) as exc:
+        if isinstance(exc, OSError) and exc.errno != errno.ENOTCONN:
+            raise
+        last = tcp(sock)
+        if last[0] == kernel.ESTABLISHED:
+            raise
+        # A proven teardown race is retained and cannot earn a witness.
+        return [first, [], last]
+    return [first, middle, tcp(sock)]
+
+
 class Probe:
     def __init__(self, changes, directory):
         self.changes = changes
@@ -49,16 +67,11 @@ class Probe:
             sock = getattr(protocol._transport, "_sock", None)
             begin = monotonic_ns()
             left = self.changes.capture()
-            series = []
-            if sock is not None and sock.fileno() >= 0:
-                series.append(tcp(sock))
-                if series[0][0] == kernel.ESTABLISHED:
-                    series.append(kernel.exact(self.reader, kernel.key_for(sock), self.samples+1))
-                    series.append(tcp(sock))
+            readings = series(sock, self.reader, self.samples+1) if sock is not None and sock.fileno() >= 0 else []
             right = self.changes.capture()
             end = monotonic_ns()
             row = [self.samples+1, begin, end, [values[name] for name in NAMES],
-                   ledger(left), series, ledger(right)]
+                   ledger(left), readings, ledger(right)]
             payload = (json.dumps(row, separators=(",", ":")) + "\n").encode()
             if len(payload) > MAX_LINE:
                 self.overflow += 1

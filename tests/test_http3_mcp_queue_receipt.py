@@ -295,3 +295,22 @@ def test_gateway_counter_returns_the_same_value_across_many_scans():
                 readings.setdefault((row[5]-start)//NS, row[8][0][1])
         assert len(readings) == 2100
         assert [i for i in range(1, 2100) if readings[i] < readings[i-1]] == [1000, 2000]
+
+
+def test_all_archives_match_the_saved_decision():
+    result = json.loads(ROOT.with_suffix(".json").read_bytes())
+    order = result["order"]
+    assert len(set(order)) == len(order) == len(result["trials"])
+    assert set(order) == {p.parent.relative_to(ROOT).as_posix() for p in ROOT.rglob("run.json")}
+    assert all(result["matched"].values()) and result["release"] == "BLOCKED"
+    assert result["go_enabled_by_default"] is False and not result["preflight_only"]
+    assert result["experiment"] == result["pilot"] == result["original_periodic"] == "FAIL"
+    assert result["fixed_periodic"] == result["sustained_gateway"] == "PASS"
+    sustained = [k for k in order if result["trials"][k]["role"] == "sustained"]
+    assert sustained == ["ordinary/fixed", "observed/fixed", "padded-observed/fixed", "padded/fixed"]
+    assert all(result["failed_checks_by_guest"][k] == ["joint_measurement"] for k in sustained)
+    for key in order:
+        trial = result["trials"][key]
+        original = trial["role"] == "sustained" and not trial["checks"]["joint_measurement"]
+        assert ("joint_measurement" in result["failed_checks_by_guest"][key]) is original
+        verify_guest(ROOT/key, trial)

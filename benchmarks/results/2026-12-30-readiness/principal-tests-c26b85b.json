@@ -1,0 +1,12 @@
+{
+  "command": "nice -n 18 $SERVER_315/bin/python -B -m pytest -q -o asyncio_default_fixture_loop_scope=function --tb=short tests/test_principal_lifecycle.py",
+  "log_sha256": "21df7219ec3305243527e81fdfa73bd6ea03e5448db9f96b74de715e0e72062c",
+  "openssl": "OpenSSL 4.1.0 23 Oct 2026",
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "pytest": "9.2.0",
+  "python": "3.15.2",
+  "result": "26 passed in 0.35s",
+  "source": "c26b85b134f227959c7d827e43ff5b50e5e41544",
+  "tree": "f745bd582227cc6dc27b3d7999bc5a7d891e32bc",
+  "unchanged_source": true
+}

@@ -1,0 +1,14 @@
+{
+  "command": "nice -n 18 $SERVER_315/bin/python -B -m pytest -q -o asyncio_default_fixture_loop_scope=function --tb=short tests/test_transport_readiness.py tests/test_principal_lifecycle.py tests/test_transport_reconnect.py tests/test_mcp_revocation.py tests/test_execution_ack_receipt.py tests/test_standard_mcp_receipt.py tests/test_http3_slot_delivery.py tests/test_http3_observer_delivery.py",
+  "error": "ModuleNotFoundError in observer delivery fixture after the preceding test restored the lab module path",
+  "exit": 1,
+  "log_sha256": "3e3cb0b03b4e558b4539c2bf6497b52db4712cfec9eae31bf887c74d2634bba1",
+  "openssl": "OpenSSL 4.1.0 23 Oct 2026",
+  "passed": 144,
+  "python": "3.15.2",
+  "retest": "2e560680c20b29a36dd13990579d4aaf23d585a8",
+  "scope": "synthetic test setup",
+  "setup_errors": 14,
+  "source": "cafc84f558a64aa2494dfd08f50412465e5e0ed0",
+  "tree": "917617b78412b2ceed0b5a367b73bce9f76f8882"
+}

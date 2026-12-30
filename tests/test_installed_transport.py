@@ -65,3 +65,39 @@ def test_replaced_receipt_cannot_change_the_expected_digests(installed, tmp_path
     report.write_text("{}")
     with pytest.raises(ValueError):
         installed.validate(tmp_path, report, "0" * 64, tmp_path / "missing")
+
+
+def test_signature_is_the_ec_fixture_and_actual_policy_must_match(installed):
+    trace = b"* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / X25519MLKEM768 / id-ecPublicKey\n"
+    trace += b"* ALPN: server accepted h2\n"
+    assert installed.ec_handshake(trace, "2")["group"] == "X25519MLKEM768"
+    for old, other in ((b"h2", b"http/1.1"), (b"id-ecPublicKey", b"RSASSA-PSS"),
+                       (b"X25519MLKEM768", b"X25519"), (b"TLS_AES_128_GCM_SHA256", b"unknown")):
+        with pytest.raises(ValueError):
+            installed.ec_handshake(trace.replace(old, other), "2")
+
+
+@pytest.mark.parametrize("startup,reap,closed", [(True, False, True), (False, True, True), (False, False, False)])
+def test_error_cleanup_always_observes_owned_group_and_known_ports(
+        installed, monkeypatch, startup, reap, closed):
+    seen = []
+
+    def retire(owner):
+        if not reap:
+            raise TimeoutError()
+
+    def observe(ports):
+        seen.extend(ports)
+        if not closed:
+            raise ValueError()
+
+    monkeypatch.setattr(installed.drain, "reap_owner", retire)
+    monkeypatch.setattr(installed.drain, "join_groups", lambda *args: True)
+    monkeypatch.setattr(installed, "retired", observe)
+    from types import SimpleNamespace
+    result = {}
+    installed.cleanup(SimpleNamespace(pid=45, poll=lambda: 1 if reap else None), [5021] if startup else [5021, 5022],
+                      not startup, result)
+    assert result["group_gone"] and result["owner_reaped"] is reap
+    assert result["ports_released"] is closed and result["ports_known"] is not startup
+    assert seen == ([5021] if startup else [5021, 5022])

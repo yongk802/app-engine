@@ -9,6 +9,7 @@ import logging
 import os
 from pathlib import Path
 import platform
+import re
 import signal
 import socket
 import subprocess
@@ -22,17 +23,24 @@ import verify_transport_drain as drain
 from http3_mcp_lab import environment
 from http3_mcp_wire import LOCAL, PROTOCOLS
 from stage_http3_artifacts import require
-from verify_http3_private_policy import frontend, HYBRID
+from http3_private_observer import CIPHERS, HYBRID
+
+
+def pinned_json(path, wanted):
+    require(not path.is_symlink() and path.is_file())
+    with path.open("rb") as stream:
+        raw = stream.read(1024 * 1024)
+    require(len(raw) < 1024 * 1024 and hashlib.sha256(raw).hexdigest() == wanted)
+    return json.loads(raw)
 
 
 def validate(root, proof, wanted, curl):
-    require(stage.sha(proof) == wanted)
-    data = json.loads(proof.read_bytes())
+    data = pinned_json(proof, wanted)
     require(data["status"] == "PASS" and data["schema"] == "app-engine.artifacts.v1"
             and data["go_default"] is False and data["release"] == "BLOCKED")
     manifest = root / "manifest.json"
-    require(not root.is_symlink() and not manifest.is_symlink() and stage.sha(manifest) == data["manifest_sha256"])
-    pins = json.loads(manifest.read_bytes())
+    require(not root.is_symlink())
+    pins = pinned_json(manifest, data["manifest_sha256"])
     require(pins["schema"] == "app-engine.switch-inputs.v1"
             and data["source"] == pins["source"] == stage.identity())
     stage.inventory(root / "source", pins["files"])
@@ -40,6 +48,7 @@ def validate(root, proof, wanted, curl):
     require(not edge.is_symlink() and stage.sha(edge) == data["edges"]["darwin-arm64"]["sha256"]
             == pins["edge_sha256"] and stage.sha(curl) == pins["curl_sha256"] == data["curl_sha256"])
     require(stage.env_digest(root / "env") == data["install"]["env_sha256"])
+    require(stage.libraries(curl) == data["libraries"]["curl"])
     return {"source": data["source"], "edge_sha256": pins["edge_sha256"], "curl_sha256": pins["curl_sha256"],
             "artifact_report_sha256": wanted, "manifest_sha256": data["manifest_sha256"]}
 
@@ -50,6 +59,22 @@ def unpack(raw, protocol, port, secure):
     require(newline and body and (secure or protocol == "1.1")
             and trailer == f"200\t{protocol}\t0\t{advertisement}".encode())
     return body
+
+
+def ec_handshake(trace, protocol):
+    # The fixture uses P-256 and a locally generated EC issuer. The separate
+    # public role verifier expects RSA-PSS and must keep that expectation.
+    samples = re.findall(rb"^\* SSL connection using TLSv1.3 / (\w+) / (\w+) / id-ecPublicKey\r?$",
+                         trace, re.MULTILINE)
+    require(len(samples) == 1)
+    cipher, group = (item.decode("ascii") for item in samples[0])
+    require(group == HYBRID and cipher in CIPHERS)
+    observed = {"tls": "TLSv1.3", "group": group, "cipher": cipher, "key": "id-ecPublicKey"}
+    if protocol != "3":
+        alpn = {"1.1": "http/1.1", "2": "h2"}[protocol]
+        require(re.findall(rb"^\* ALPN: server accepted (\S+)\r?$", trace, re.MULTILINE) == [alpn.encode()])
+        observed["alpn"] = alpn
+    return observed
 
 
 def probe(curl, root, port, ca, protocol):
@@ -73,7 +98,7 @@ def probe(curl, root, port, ca, protocol):
             require(info.get("name") == "app-engine" and info.get("version") == "0.3.6")
             report["identity"] = True
             if ca:
-                report["handshake"] = frontend(operation.stderr, protocol, HYBRID)
+                report["handshake"] = ec_handshake(operation.stderr, protocol)
         elif path == "/":
             require(b"<title>app-engine</title>" in body)
             report["launcher"] = True
@@ -92,6 +117,24 @@ def retired(ports):
         udp.bind((LOCAL, ports[0]))
 
 
+def cleanup(owner, ports, known, result):
+    result.update(ports_known=known, ports_released=False, group_gone=False, owner_reaped=False)
+    try:
+        drain.reap_owner(owner)
+    except (OSError, subprocess.TimeoutExpired, TimeoutError):
+        logging.error("Could not confirm wheel owner exit")
+    finally:
+        try:
+            result["group_gone"] = drain.join_groups(owner, [owner.pid])
+            result["owner_reaped"] = owner.poll() is not None
+        finally:
+            try:
+                retired(ports)
+                result["ports_released"] = True
+            except (OSError, ValueError):
+                logging.error("Could not confirm release of the known wheel listeners")
+
+
 def exercise(options, mode, result):
     secure = mode.endswith("strict")
     binary = options.root / "env/bin"
@@ -103,14 +146,17 @@ def exercise(options, mode, result):
         port, = drain.diagnostics.deploy.free_ports(1)
         env, ca = environment(root, port, options.root / "darwin-arm64" if secure else None)
         baseline.seed_fixture(root, 1_048_576)
+        env["APP_ENGINE_TRANSPORT_DIAGNOSTICS"] = "1"
         log = root / "engine.log"
         with log.open("xb") as stream:
             owner = None
+            ports, ready = [port], False
             try:
                 with drain.defer_interrupts():
                     owner = subprocess.Popen(argv, stdin=subprocess.DEVNULL, cwd=root, env=env, stdout=stream,
                                              stderr=subprocess.STDOUT, start_new_session=True)
                 ports = drain.ready(owner, log, port, secure)
+                ready = True
                 result["stage"] = "clients"
                 if not secure:
                     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
@@ -125,13 +171,21 @@ def exercise(options, mode, result):
                 owner.terminate()
                 result["exit_ns"] = drain.await_exits(owner, [owner.pid], start, secure)
                 drain.uvicorn_exit(drain.bounded_log(log, []), owner.pid)
+                engine, report = drain.diagnostics.parse(log, edge=secure)
+                require(engine["reports"]["completed"] >= (9 if secure else 3))
+                if secure:
+                    pairs = drain.diagnostics.edge_pairs(report)
+                    require(len(pairs) == 9 and all(row["outcome"] == "ok" for row in pairs.values()))
+                    for proto in ("http/1.1", "h2", "h3"):
+                        require(sum(row["protocol"] == row["frontend"]["alpn"] == proto for row in pairs.values()) == 3)
+                    result["edge_observed"] = {"http/1.1": 3, "h2": 3, "h3": 3}
+                result["runtime_active"] = engine["reports"]["active"]
                 retired(ports)
                 result.update(tcp_refused=len(ports), udp_rebound=True)
             except BaseException:
                 if owner is not None:
                     with drain.defer_interrupts():
-                        drain.reap_owner(owner)
-                        result["group_gone"] = drain.join_groups(owner, [owner.pid])
+                        cleanup(owner, ports, ready, result)
                 raise
     result["cleanup_ns"] = time.monotonic_ns() - start
     require(result["cleanup_ns"] <= drain.CLEANUP)

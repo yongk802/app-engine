@@ -65,6 +65,28 @@ func policyTransport(t *testing.T) *quic.Transport {
 	return transport
 }
 
+func TestPolicyTLSSettingsOnBothHops(t *testing.T) {
+	cfg, _, _ := tlsFixture(t, tls.RequireAndVerifyClientCert, http.StatusOK)
+	for _, profile := range []string{"", hybridRequired} {
+		cfg.TLSProfile = profile
+		private, err := upstreamTLS(cfg)
+		if err != nil || private.InsecureSkipVerify || private.RootCAs == nil || private.ServerName != loopback {
+			t.Fatal("unverified private TLS configuration")
+		}
+		for _, settings := range []*tls.Config{cfg.tlsConfig(tls.Certificate{}), private} {
+			if settings.MinVersion != tls.VersionTLS13 || settings.MaxVersion != tls.VersionTLS13 ||
+				!settings.SessionTicketsDisabled || settings.ClientSessionCache != nil {
+				t.Fatal("unexpected TLS version or ticket policy")
+			}
+			if profile == hybridRequired && (len(settings.CurvePreferences) != 1 ||
+				settings.CurvePreferences[0] != tls.X25519MLKEM768 || settings.VerifyConnection == nil ||
+				settings.VerifyConnection(tls.ConnectionState{CurveID: tls.X25519}) == nil) {
+				t.Fatal("hybrid-required profile accepted a classical group")
+			}
+		}
+	}
+}
+
 // Count only successfully received Retry packets. Never serialize qlog data.
 type retryCounter struct{ retries atomic.Int32 }
 

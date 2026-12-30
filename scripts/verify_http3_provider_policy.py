@@ -121,9 +121,9 @@ def main():
               "-timeout=60s", "-run", f"^({tests})$", *CHECKS)
     results = summarize([json.loads(line) for line in data.splitlines()])
     results["simulated_early_data"] = {f"quic_v{version}": early_data(module, version) for version in (1, 2)}
-    sources = ("go.mod", "go.sum", "config.go", "bridge.go", "main.go", "resource_bounds.go", "main_test.go",
-               "lifecycle_test.go", "policy_evidence_test.go", "tls_policy_test.go", "tls_policy_idle_test.go",
-               "cmd/policy-client/main.go", "cmd/policy-client/main_test.go", "../verify_http3_provider_policy.py")
+    sources = ("go.mod", "go.sum", "../verify_http3_provider_policy.py",
+               *(path.name for path in sorted(EDGE.glob("*.go"))),
+               *(str(path.relative_to(EDGE)) for path in sorted((EDGE / "cmd/policy-client").glob("*.go"))))
     report = {"schema": "http3-provider-policy.v1", "host": [platform.system(), platform.machine()],
               "scope": "loopback-synthetic-and-provider-tests", "release": "BLOCKED", "go_default": False,
               "go": "1.27.2", "quic_go": module["Version"], "module_sum": module["Sum"],

@@ -13,7 +13,7 @@ type fake func(*http.Request) (*http.Response, error)
 func (f fake) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestLiveSequence(t *testing.T) {
-	for _, failure := range []string{"", "target", "inactive", "overlap", "ordering", "continuity"} {
+	for _, failure := range []string{"", "target", "inactive", "overlap", "ordering", "timeout", "continuity"} {
 		i := fixture()
 		l, err := i.open(new(link))
 		if err != nil {
@@ -38,6 +38,9 @@ func TestLiveSequence(t *testing.T) {
 					if failure == "ordering" {
 						data = `{"state":"cancelled","observed_ns":10,"event_count":2}`
 					}
+					if failure == "timeout" {
+						data = `{"state":"completed","observed_ns":14,"event_count":200}`
+					}
 				}
 			case strings.Contains(r.URL.Path, "probe/sibling"):
 				sibling++
@@ -60,6 +63,9 @@ func TestLiveSequence(t *testing.T) {
 			return &http.Response{StatusCode: 200, Header: header, ProtoMajor: 1, ProtoMinor: 1, Body: io.NopCloser(strings.NewReader(data))}, nil
 		})
 		obs, why := l.trial(context.Background(), 0)
+		if failure == "timeout" && (obs.Events != 200 || obs.UpperNS != 0) {
+			t.Fatal("missing last producer count")
+		}
 		if why != failure || (why == "" && (!obs.SiblingLater || obs.Events != 2 || obs.Polls != 1 || obs.UpperNS < 1)) {
 			t.Fatalf("%q: %v / %q", failure, obs, why)
 		}

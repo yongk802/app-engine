@@ -1,4 +1,4 @@
-"""Regression checks for the bounded observations at one pinned lab revision."""
+"""Regression checks for bounded observations at pinned lab revisions."""
 import hashlib
 import json
 import statistics
@@ -25,7 +25,19 @@ def receipt(name):
 
 def test_observed_mcp_join_and_drain():
     data = receipt("signals")
-    assert data["source"] == data["edge"]["revision"] == REV
+    verify_joins(data, REV)
+
+
+def test_join_and_drain_on_staged_go_edge():
+    raw = (BASE / "signals-e9502dd.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == "fc6ddee5f8add970e8644efeeb37ef6da06fe89544727adfb323a615de8bc3f1"
+    data = json.loads(raw)
+    assert data["edge"]["sha256"] == "091b381ef3a4af4ee60feb85c6af96c40d50033162b0bc5c473a1f49d9f016c1"
+    verify_joins(data, "e9502dd0d6167bb3336f3373a328b7415c17e69c")
+
+
+def verify_joins(data, revision):
+    assert data["source"] == data["edge"]["revision"] == revision
     assert data["status"] == "PASS" and data["go_enabled_by_default"] is False
     for role in ("direct", "asgi", "edge"):
         lane = data["profiles"][role]

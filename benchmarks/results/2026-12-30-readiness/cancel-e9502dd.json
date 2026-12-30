@@ -1,0 +1,6882 @@
+{
+  "clock": "Go monotonic cancellation to verified receipt upper bound (ns)",
+  "go_default": false,
+  "inputs": {
+    "client": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "sha256": "5c1f0cf7608070b43ba7425e9949c3d39f8004bc62ddebb565031f1a2266f75b"
+    },
+    "curl": "8.23.0",
+    "curl_sha256": "84a77ff6e42409208955f0ea5298c2c5260b71c7e1b6a9aac699f7ee926e07bb",
+    "edge": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "sha256": "091b381ef3a4af4ee60feb85c6af96c40d50033162b0bc5c473a1f49d9f016c1"
+    },
+    "frozen": {
+      "docs/transport/acceptance-gates.v1.json": "88305bdd44bf1203f89db013ebbea48ad2b1645f54d59d647cca3f9c92c9cf6e",
+      "docs/transport/qualification-matrix.v1.json": "c19162fe487ad09afc3a9e2922acdd74b28901e71b7203c22c80ffab3f3e3975",
+      "scripts/transport_benchmark_app.py": "c8dc981d148f9bc71cdb4ebf2e893e4761f1b8373cbd83ba2beca72aeb6b0c95"
+    },
+    "source": "e9502dd0d6167bb3336f3373a328b7415c17e69c"
+  },
+  "openssl": "OpenSSL 4.1.0 23 Oct 2026",
+  "platform": [
+    "Darwin",
+    "arm64"
+  ],
+  "primary_impairment": "NOT TESTED",
+  "profiles": {
+    "asgi": {
+      "all_work_ns_max": 5676305875,
+      "blocks": [
+        {
+          "all_work_ns": 5618089750,
+          "cleanup_ns": 550666541,
+          "client": {
+            "connections": 42,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2889208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2651959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2595417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2322959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2289000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2188208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2223500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2343166
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1922125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2062667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2020708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3450208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2833666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 5168000
+              },
+              {
+                "events": 2,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 10018416
+              },
+              {
+                "events": 2,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 5086625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2685333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2271916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2074167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1948708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1779875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2040959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2226667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1747208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1673791
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1735917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1646250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2083958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1881875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2006417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2082583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2095750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2313875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2192667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2317334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2636917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2147250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2079375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1900500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2052416
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 1891333,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 1,
+          "resources": {
+            "exchanges": 308,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 2,
+            "udp_rebound": 0
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 118186666,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5578759458,
+          "cleanup_ns": 567587250,
+          "client": {
+            "connections": 42,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2023417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1921125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1863416
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2028750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1853125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1894250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2099250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1852541
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1815167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2109708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2036292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2105041
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2060084
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2176208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2014708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1873833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2233250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1890417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2159000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2058291
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2207125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2098584
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2333750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2036958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2288334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2343542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2133083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2123750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3504583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2106125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2143750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2376375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2029916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2249875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2091500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2237792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 4964791
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2074833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2068458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2007458
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 1911416,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 2,
+          "resources": {
+            "exchanges": 307,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 2,
+            "udp_rebound": 0
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 159103000,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5555839834,
+          "cleanup_ns": 597312709,
+          "client": {
+            "connections": 42,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2412958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2032417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2055583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1881375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1894292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1991375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1953750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2485166
+              },
+              {
+                "events": 1,
+                "polls": 2,
+                "sibling_later": true,
+                "upper_ns": 4579083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2174209
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2238417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2326500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2215834
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3242292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2222041
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1634875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1803458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2159583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1929125
+              },
+              {
+                "events": 1,
+                "polls": 2,
+                "sibling_later": true,
+                "upper_ns": 4721334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1872500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1880667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2243542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1943791
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1695750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2050709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2413333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1929167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2019708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2124917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2146334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1873833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1989209
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1927083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2040750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2015291
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1988916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1969084
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2072333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1927500
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 2128250,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 3,
+          "resources": {
+            "exchanges": 309,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 2,
+            "udp_rebound": 0
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 190254625,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5574747250,
+          "cleanup_ns": 573845000,
+          "client": {
+            "connections": 42,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2138334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1783708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2308042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2080167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2019166
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2120750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2029708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1964291
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2104916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2057292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2287167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2164667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2190125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2052792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2152334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1805583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1844625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1802292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2001833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1839167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1962750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1894625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1765250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2123250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2468500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2250792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1797958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1928916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2037292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2022084
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2138583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2378000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2050500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2176208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2174542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2020208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2049417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2163916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2818584
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2251500
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 2491542,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 4,
+          "resources": {
+            "exchanges": 308,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 2,
+            "udp_rebound": 0
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 140178792,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5676305875,
+          "cleanup_ns": 662834500,
+          "client": {
+            "connections": 42,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1893750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2065583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1992083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2065125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2059500
+              },
+              {
+                "events": 1,
+                "polls": 2,
+                "sibling_later": true,
+                "upper_ns": 4462666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2013916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2064958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1922333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1670042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1898000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1763125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2080125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2031334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1779709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1849583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2062834
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1899250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1973041
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1879667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1893500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2004667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1878584
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1951125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1987375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2507000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1933000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2027958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2071292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1883542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2310250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2050917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2070750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2057833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1712459
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2603292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2260542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1998417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2109500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2052584
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 2113709,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 5,
+          "resources": {
+            "exchanges": 310,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 2,
+            "udp_rebound": 0
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 200105375,
+          "stage": "complete",
+          "stopped": true
+        }
+      ],
+      "count": 200,
+      "http": "1.1",
+      "p95_ns": 2889208,
+      "reason": "",
+      "reconnect_ns": 2491542,
+      "status": "PASS",
+      "unproved_overlap": 0
+    },
+    "direct": {
+      "all_work_ns_max": 5683667125,
+      "blocks": [
+        {
+          "all_work_ns": 5638593333,
+          "cleanup_ns": 650909708,
+          "client": {
+            "connections": 42,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2133208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2140125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1774667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1842709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1892042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1705458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1862875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1881750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1911833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1786709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2018208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2583417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2284125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2202709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2092250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2122000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2203500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2284583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1948209
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1921792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1942083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2165916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2310709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2269833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2086875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2204584
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2160125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1886000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2113292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2106875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2049750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1981208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2106291
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1762750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2072666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1984042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1897750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1882667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1994292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2015083
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 1944917,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 1,
+          "resources": {
+            "exchanges": 310,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 2,
+            "udp_rebound": 0
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 159444125,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5577896042,
+          "cleanup_ns": 583818292,
+          "client": {
+            "connections": 42,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2754500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1988750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1719792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1603125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1780500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2044292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1877792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1965958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2001250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1941125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2000792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1658000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2138583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1883209
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2303625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1814833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1903125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1824000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1959333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1992792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2243458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1841958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1823291
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2118750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2533042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2055958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1825166
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1804291
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2490208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1883458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2000125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2130709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2406958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2093667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2093625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1990375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1999334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1971708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1882458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1707417
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 2187667,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 2,
+          "resources": {
+            "exchanges": 308,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 2,
+            "udp_rebound": 0
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 155280166,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5683667125,
+          "cleanup_ns": 706717584,
+          "client": {
+            "connections": 42,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2122875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2096375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2110875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2166750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 4305333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2140000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1885125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1999917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1835875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2301334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2209542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2255291
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1916375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2028625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1729584
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1945166
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1983209
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1821458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1974750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1936083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1793458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1889417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1992500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1834958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2096750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2127000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2043959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1910584
+              },
+              {
+                "events": 1,
+                "polls": 2,
+                "sibling_later": true,
+                "upper_ns": 8703416
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2169209
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2055833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2239833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2093667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2127084
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1591750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1924084
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1941584
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2195000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1873875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2206833
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 1896458,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 3,
+          "resources": {
+            "exchanges": 311,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 2,
+            "udp_rebound": 0
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 211665666,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5569151292,
+          "cleanup_ns": 540442250,
+          "client": {
+            "connections": 42,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1868000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1831500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1949666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1986083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1783334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1816416
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1983083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1731083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1749833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2069708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1852583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1771125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1783875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1953750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1641500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3262292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2506250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1955000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2240125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2141208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2279375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2218000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2409125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2672750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2720500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2495208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2646833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2572875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2380875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2303792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 4390750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2049250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1834000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1812209
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1892125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3504500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1937250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1757500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2025875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1927667
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 2048583,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 4,
+          "resources": {
+            "exchanges": 307,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 2,
+            "udp_rebound": 0
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 128104791,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5564134250,
+          "cleanup_ns": 562705625,
+          "client": {
+            "connections": 42,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2123375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2023708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1745208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1926917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2060083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2668084
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1830792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1903333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1711667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1860458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2231584
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2370000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1922208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2060500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2117709
+              },
+              {
+                "events": 1,
+                "polls": 2,
+                "sibling_later": true,
+                "upper_ns": 4669084
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1903875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2084417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1829167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2075625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1899125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2113042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1779625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1814709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1765792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1992625
+              },
+              {
+                "events": 1,
+                "polls": 2,
+                "sibling_later": true,
+                "upper_ns": 7017416
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1954542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1762666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1882083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1834166
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2147250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2055541
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2115542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2910625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1909834
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1885791
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1719334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1999459
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 1854125
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 2179916,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 5,
+          "resources": {
+            "exchanges": 309,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 2,
+            "udp_rebound": 0
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 135470333,
+          "stage": "complete",
+          "stopped": true
+        }
+      ],
+      "count": 200,
+      "http": "1.1",
+      "p95_ns": 2672750,
+      "reason": "",
+      "reconnect_ns": 2187667,
+      "status": "PASS",
+      "unproved_overlap": 0
+    },
+    "edge-h1": {
+      "all_work_ns_max": 5941660500,
+      "blocks": [
+        {
+          "all_work_ns": 5925785583,
+          "cleanup_ns": 729948208,
+          "client": {
+            "connections": 42,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2996333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3084500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2747792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2671917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2756584
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2726000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2634000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2888458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2760125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2487916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2860000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2765375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2867625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2857875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2841750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3040417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2913542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2702542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2945875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2613041
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2768250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2646709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2507250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2471167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2440792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3314583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2967792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2758334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2865833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2657208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3463500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2771958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2907625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2709625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2980000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2703916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2657042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2870458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3161500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3360500
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 3509584,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 1,
+          "resources": {
+            "alpn": "http/1.1",
+            "busy_buffers": 0,
+            "edge_active": 0,
+            "edge_exchanges": 308,
+            "exchanges": 309,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 3,
+            "udp_rebound": 1
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 273039750,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5941660500,
+          "cleanup_ns": 770761917,
+          "client": {
+            "connections": 42,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2846042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2647292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2688750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2877375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2946000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2813875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2871959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3305167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2975625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2860125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3064875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2744167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2809041
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2775750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2848250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2701333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2705125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2614125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2602125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2742041
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3022083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 7604625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2598000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2722375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3058208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3457667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3065791
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3287000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2817209
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2770167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2818875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2640500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2824000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2592666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2732875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2602875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2743875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2694625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2996375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2841292
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 3181667,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 2,
+          "resources": {
+            "alpn": "http/1.1",
+            "busy_buffers": 0,
+            "edge_active": 0,
+            "edge_exchanges": 309,
+            "exchanges": 310,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 3,
+            "udp_rebound": 1
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 274781292,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5808272042,
+          "cleanup_ns": 642153208,
+          "client": {
+            "connections": 42,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2982458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3049292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2585125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2837500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2805084
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2645750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2748959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2531875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2625709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2901417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2898333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2578167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2655666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2685167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3331167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2967125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2725125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2842750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2908250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2944208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2785083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3041875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2930333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2677000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2824459
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2806125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2886875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2688167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2819625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2764916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2980459
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2740417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3029958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3054625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2866625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2905875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2784334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2943750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2927875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2729458
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 3217708,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 3,
+          "resources": {
+            "alpn": "http/1.1",
+            "busy_buffers": 0,
+            "edge_active": 0,
+            "edge_exchanges": 308,
+            "exchanges": 309,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 3,
+            "udp_rebound": 1
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 181129541,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5721548959,
+          "cleanup_ns": 595952750,
+          "client": {
+            "connections": 42,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2685125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2754708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2442334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2704000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2666833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2891708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2903958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3171666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2904334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3211791
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2994542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2946542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2514833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2704125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2785583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2824083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2716833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2804917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2969959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3008750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3498000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2757000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2966875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2951834
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2846959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3080375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2833000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2914541
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3007792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2857708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2798875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2912875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 5995917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2897583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2702208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2688708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2537375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2625667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2834750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2674125
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 3327209,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 4,
+          "resources": {
+            "alpn": "http/1.1",
+            "busy_buffers": 0,
+            "edge_active": 0,
+            "edge_exchanges": 306,
+            "exchanges": 307,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 3,
+            "udp_rebound": 1
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 176765500,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5713824084,
+          "cleanup_ns": 572047542,
+          "client": {
+            "connections": 42,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2945583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3117542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3482542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3056333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2956792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3158084
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3198792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2930125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3174375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2963250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3070666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3741000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2754541
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2617791
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2668458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2856667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2612958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2893000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2777625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2555209
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2867458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2735000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2680500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2798084
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2732666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2677833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2981667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2749916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2725125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2685083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2529541
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3100459
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2821542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2893625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2739000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2575291
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2870083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2941625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2858500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2811250
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 3340667,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 5,
+          "resources": {
+            "alpn": "http/1.1",
+            "busy_buffers": 0,
+            "edge_active": 0,
+            "edge_exchanges": 306,
+            "exchanges": 307,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 3,
+            "udp_rebound": 1
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 173336167,
+          "stage": "complete",
+          "stopped": true
+        }
+      ],
+      "count": 200,
+      "http": "1.1",
+      "p95_ns": 3305167,
+      "reason": "",
+      "reconnect_ns": 3509584,
+      "status": "PASS",
+      "unproved_overlap": 0
+    },
+    "edge-h2": {
+      "all_work_ns_max": 5921944875,
+      "blocks": [
+        {
+          "all_work_ns": 5835114250,
+          "cleanup_ns": 640775542,
+          "client": {
+            "connections": 1,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2860875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2640292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2711667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2741042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2799083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2682792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2968291
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2563625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2384708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2502500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2540708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2895667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2880375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2902167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2736167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3114750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2634458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2695042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2732542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2740833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3391834
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3294375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3105167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2612375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2777125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2854792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2757875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2638292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2930625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2784292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2926375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3010042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2927334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3061417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2776000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2971750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3131417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3132875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3285458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3187042
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 4043334,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 1,
+          "resources": {
+            "alpn": "h2",
+            "busy_buffers": 0,
+            "edge_active": 0,
+            "edge_exchanges": 307,
+            "exchanges": 308,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 3,
+            "udp_rebound": 1
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 198558958,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5880261375,
+          "cleanup_ns": 719909291,
+          "client": {
+            "connections": 1,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3023125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3441208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 4537291
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3306541
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3206625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2775875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2738917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3025291
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3106375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2990209
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2962375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2848750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2548166
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2806917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2781667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2834667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3082042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2856000
+              },
+              {
+                "events": 2,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3788959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3500625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3040334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2996625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2655250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3291083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3197084
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3213667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3850625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 4014750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3760666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3300083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2981083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3334709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3258083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3504291
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3006417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3518917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3543417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3634292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3093708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3050958
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 3550833,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 2,
+          "resources": {
+            "alpn": "h2",
+            "busy_buffers": 0,
+            "edge_active": 0,
+            "edge_exchanges": 307,
+            "exchanges": 308,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 3,
+            "udp_rebound": 1
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 286290959,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5866892375,
+          "cleanup_ns": 649410417,
+          "client": {
+            "connections": 1,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3481209
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3361875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3367709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2893333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3032583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2967708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2799417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3037625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3042125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2999917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2761125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2745750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3057750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2512625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2840209
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2469375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2723375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2648542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2822000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2951833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2788333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2741500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2728041
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3062458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2442625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2633083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2862667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2796542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2902875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2593500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3015167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2801083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2947250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3043792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2469041
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2680667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2639542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3095375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2882916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2790792
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 3147375,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 3,
+          "resources": {
+            "alpn": "h2",
+            "busy_buffers": 0,
+            "edge_active": 0,
+            "edge_exchanges": 306,
+            "exchanges": 307,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 3,
+            "udp_rebound": 1
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 234990292,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5921944875,
+          "cleanup_ns": 740932917,
+          "client": {
+            "connections": 1,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3139834
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2967041
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2766958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2597125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2597750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2733333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3014458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2614625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3012792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2936625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2972167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3014917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2547334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2449000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2810250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 4383458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2886500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3002500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2715083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2426083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2678708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3059708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2951625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2873667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2767208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2984500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2879250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2714042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2806333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2933125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3277959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2810750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2987125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2750084
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2678959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2744083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2747417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2795750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2652625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2862958
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 3716417,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 4,
+          "resources": {
+            "alpn": "h2",
+            "busy_buffers": 0,
+            "edge_active": 0,
+            "edge_exchanges": 308,
+            "exchanges": 309,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 3,
+            "udp_rebound": 1
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 275038792,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5917992917,
+          "cleanup_ns": 767723500,
+          "client": {
+            "connections": 1,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 4147208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2563625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2478959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2894500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2969083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2734083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2835541
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2934708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2686333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3000250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 5847042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3098375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3037667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2640000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2838250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2671791
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2785542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2743834
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2598583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2677291
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2755417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2749084
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2903708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2872500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2635125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2728459
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2904417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2980584
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2705958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 4101584
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3081125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3112458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2940750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2813667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2828291
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2640333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2610667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3166875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2775209
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2771958
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 3675750,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 5,
+          "resources": {
+            "alpn": "h2",
+            "busy_buffers": 0,
+            "edge_active": 0,
+            "edge_exchanges": 309,
+            "exchanges": 310,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 3,
+            "udp_rebound": 1
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 275171125,
+          "stage": "complete",
+          "stopped": true
+        }
+      ],
+      "count": 200,
+      "http": "2",
+      "p95_ns": 3543417,
+      "reason": "",
+      "reconnect_ns": 4043334,
+      "status": "PASS",
+      "unproved_overlap": 0
+    },
+    "edge-h3": {
+      "all_work_ns_max": 5963236834,
+      "blocks": [
+        {
+          "all_work_ns": 5812548875,
+          "cleanup_ns": 646301917,
+          "client": {
+            "connections": 1,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3936542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2931625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2918042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2875917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3001042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3323792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2715000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2866958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2506458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2729417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2762584
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2512000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2818625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3023000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2711167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2758500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2667750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2892959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2960625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3235583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2985667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2782542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2926750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2990625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3083292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2757208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2880875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2864584
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3136500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2574791
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2894750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2791792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2757750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2965583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3411292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2975875
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2946500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2726000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2747417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2765250
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 3858208,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 1,
+          "resources": {
+            "alpn": "h3",
+            "busy_buffers": 0,
+            "edge_active": 0,
+            "edge_exchanges": 307,
+            "exchanges": 308,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 3,
+            "udp_rebound": 1
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 204890292,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5818921250,
+          "cleanup_ns": 572814250,
+          "client": {
+            "connections": 1,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3128500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2666375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3176000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2771500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2647792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2837292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2608333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2666500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3033125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2986792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2674042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2887167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2810625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2610708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2877625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2768042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3085959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2695709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3118416
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3109000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2878917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2925583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2932333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2912583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3000833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2844625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2784125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2796208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2735709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3243666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2829958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2966541
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2924583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3020750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2926250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2707416
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3027458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 4680000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2534250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2981500
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 3921333,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 2,
+          "resources": {
+            "alpn": "h3",
+            "busy_buffers": 0,
+            "edge_active": 0,
+            "edge_exchanges": 305,
+            "exchanges": 306,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 3,
+            "udp_rebound": 1
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 201548250,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5963236834,
+          "cleanup_ns": 754323000,
+          "client": {
+            "connections": 1,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3377625
+              },
+              {
+                "events": 2,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 9226375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3020667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2942500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2673083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2585834
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2635708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2857833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2730417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2596083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2970375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2964375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2766792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2745584
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2840667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2486833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2710708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2896166
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3091084
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3387084
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2570958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2972917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3031375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3712958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3481208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3063625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2520042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2982708
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3183542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2775667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2841333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2620958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2813959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2662625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2767083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3192209
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2572750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2886125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2918042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2959292
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 4261084,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 3,
+          "resources": {
+            "alpn": "h3",
+            "busy_buffers": 0,
+            "edge_active": 0,
+            "edge_exchanges": 308,
+            "exchanges": 309,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 3,
+            "udp_rebound": 1
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 275042709,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5913610208,
+          "cleanup_ns": 665096041,
+          "client": {
+            "connections": 1,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 2,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2922792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3341792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2854834
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2685834
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3183334
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2755083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3106292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2793917
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2745833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2689000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2530292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2643083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2930417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2967041
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2587500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2514208
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2596250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3004458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3035916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3184667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2973042
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2872791
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2641292
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2795750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2969666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3035666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2562542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2533500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2425500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2609709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2786959
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3017459
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2818250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2623583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2642625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2833167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3071250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2567958
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2811541
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2825042
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 3768458,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 4,
+          "resources": {
+            "alpn": "h3",
+            "busy_buffers": 0,
+            "edge_active": 0,
+            "edge_exchanges": 305,
+            "exchanges": 306,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 3,
+            "udp_rebound": 1
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 269984584,
+          "stage": "complete",
+          "stopped": true
+        },
+        {
+          "all_work_ns": 5898799041,
+          "cleanup_ns": 718023625,
+          "client": {
+            "connections": 1,
+            "denied": 1,
+            "observations": [
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2976833
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2731417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2680000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2912916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2785791
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2576333
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2841291
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2883250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3384083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3191250
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2766375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3297375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2869666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2968666
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2957500
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2809583
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3037375
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3226625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3023916
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2799417
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3029625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2678416
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2861625
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2820792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3004791
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3014000
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3157459
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3585750
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 4171792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2902792
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3045584
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3061167
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3000458
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3339125
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2981709
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2897667
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2991542
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 3014584
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 4464083
+              },
+              {
+                "events": 1,
+                "polls": 1,
+                "sibling_later": true,
+                "upper_ns": 2937250
+              }
+            ],
+            "p95_ns": null,
+            "reason": "",
+            "reconnect_ns": 3693334,
+            "unproved_overlap": 0
+          },
+          "lease_invalidated": true,
+          "ordinal": 5,
+          "resources": {
+            "alpn": "h3",
+            "busy_buffers": 0,
+            "edge_active": 0,
+            "edge_exchanges": 308,
+            "exchanges": 309,
+            "ledger_entries": 0,
+            "live_process_groups": 0,
+            "recovery_attempts": 0,
+            "runtime_active": 0,
+            "tcp_refused": 3,
+            "udp_rebound": 1
+          },
+          "same_child_before_release": true,
+          "shutdown_ns": 244095791,
+          "stage": "complete",
+          "stopped": true
+        }
+      ],
+      "count": 200,
+      "http": "3",
+      "p95_ns": 3384083,
+      "reason": "",
+      "reconnect_ns": 4261084,
+      "status": "PASS",
+      "unproved_overlap": 0
+    }
+  },
+  "python": "3.15.2",
+  "release": "BLOCKED",
+  "samples": 200,
+  "schema": "app-engine.cancel.v1",
+  "scope": "loopback-synthetic-legacy",
+  "status": "PASS",
+  "uvicorn": "0.54.0"
+}

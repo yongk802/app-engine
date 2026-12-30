@@ -29,6 +29,17 @@ def test_frozen_mcp_transcript_covers_every_path_and_effect(source, transcript, 
     data = read(*transcript, source)
     focused = read(*suite, source)
     assert focused['unchanged_source'] and focused['result'].startswith(f'{count} passed')
+    verify_mcp(data, source)
+
+
+def test_mcp_on_staged_go_edge():
+    source = 'e9502dd0d6167bb3336f3373a328b7415c17e69c'
+    data = read('mcp-e9502dd.json', '07f0daa62e167ce57570a3547d6024ec06c87fdaefa5d18d3a38c1b8e489c513', source)
+    assert data['edge']['sha256'] == '091b381ef3a4af4ee60feb85c6af96c40d50033162b0bc5c473a1f49d9f016c1'
+    verify_mcp(data, source)
+
+
+def verify_mcp(data, source):
     assert data['edge']['revision'] == source and data['status'] == 'PASS'
     assert data['go_enabled_by_default'] is False
     cases = data['cases']

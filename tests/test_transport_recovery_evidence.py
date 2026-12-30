@@ -3,10 +3,17 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+STAGED = "e9502dd0d6167bb3336f3373a328b7415c17e69c"
 RESULTS = ROOT / "benchmarks/results/2026-12-30-readiness"
 SHA = {
+    "ack-e9502dd": "888553cec6246b7d35e7d2aef23c616e181a19088edebf7a3ae20d6ee588fbc2",
+    "cancel-smoke-e9502dd": "ffff95dec014ade29256d93baa7dcb588b32ddda381b85177d8a7dbd0f3499f5",
+    "cancel-e9502dd": "7ea71da111a3fb0ef295ed5d65726e4f81896cc3ac89954cdf0df303e1edbb13",
+    "restart-e9502dd": "4a9ee75b8edbe446a4561651a21d7f1699626500bc78d37ae0b3a0616aca10c3",
+    "restart-preflight-e9502dd": "100804a32d00d294eb9f60d3b1f7b2e74f9aab8ccef1833330ec08250515f5aa",
     "cancel-smoke-e5af2e8": "f18e935205568aab857ad86f5ea9cbcfa6ed32b0138ff060b12218cfe6dfe215",
     "cancel-e5af2e8": "d5f8f14b98b0503a779bec927ae43cb0bf6e72964273f4a233f9ddcd66884c4a",
     "ack-c6aa4b6": "32d3e3812c563cbc3312733b5fa76db5fc47bb1e5415c05049aae75116b49fb0",
@@ -31,9 +38,9 @@ def receipt(name):
     return obj
 
 
-def test_cancel_observations_match_each_predeclared_block():
-    revision = "e5af2e88d8a89a1fe824c3dbcb39d89c3627727d"
-    trial, full = receipt("cancel-smoke-e5af2e8"), receipt("cancel-e5af2e8")
+@pytest.mark.parametrize("revision", ["e5af2e88d8a89a1fe824c3dbcb39d89c3627727d", STAGED])
+def test_cancel_observations_match_each_predeclared_block(revision):
+    trial, full = receipt("cancel-smoke-" + revision[:7]), receipt("cancel-" + revision[:7])
     assert trial["status"] == "SMOKE" and trial["samples"] == 2
     assert all(p["p95_ns"] is None and p["count"] == 2 for p in trial["profiles"].values())
     assert full["status"] == "PASS" and full["samples"] == 200
@@ -74,9 +81,10 @@ def test_cancel_observations_match_each_predeclared_block():
         assert 0 < min(rows) <= sorted(rows)[189] == result["p95_ns"] <= 100_000_000
 
 
-def test_ack_is_one_write_and_a_second_distinct_race():
-    report = receipt("ack-c6aa4b6")
-    assert report["status"] == "PASS" and report["inputs"]["source"] == "c6aa4b602033405fa7aca7587cb5e037b360826e"
+@pytest.mark.parametrize("revision", ["c6aa4b602033405fa7aca7587cb5e037b360826e", STAGED])
+def test_ack_is_one_write_and_a_second_distinct_race(revision):
+    report = receipt("ack-" + revision[:7])
+    assert report["status"] == "PASS" and report["inputs"]["source"] == revision
     assert report["authority_controls"] == [400, 403, 401]
     assert report["foreign_credential_refusals"] == 3 and report["other_app_refusals"] == 1
     assert report["lost_ack"] == report["late_cancel"] == report["race"] == "committed"
@@ -90,11 +98,13 @@ def test_ack_is_one_write_and_a_second_distinct_race():
     assert report["incomplete_launches"] == report["recovery_attempts"] == report["busy_response_buffers"] == 0
 
 
-def test_restart_reports_loss_and_unknown_outcomes_and_preserved_state():
-    run = receipt("restart-bd6f64a")
-    manifest = receipt("restart-preflight-bd6f64a")
-    assert manifest["receipt_sha256"] == SHA["restart-bd6f64a"]
-    assert manifest["inputs"]["source"] == manifest["inputs"]["edge"]["revision"] == "bd6f64a420a11b22fb0537c31cb8ea70b62b0c46"
+@pytest.mark.parametrize("revision", ["bd6f64a420a11b22fb0537c31cb8ea70b62b0c46", STAGED])
+def test_restart_reports_loss_and_unknown_outcomes_and_preserved_state(revision):
+    name = "restart-" + revision[:7]
+    run = receipt(name)
+    manifest = receipt("restart-preflight-" + revision[:7])
+    assert manifest["receipt_sha256"] == SHA[name]
+    assert manifest["inputs"]["source"] == manifest["inputs"]["edge"]["revision"] == revision
     assert run["status"] == "PASS" and run["cleanup"] == "verified"
     data = run["evidence"]
     app, edge, runtime, final = (data[k] for k in ("managed_child", "go_edge", "execution", "final"))

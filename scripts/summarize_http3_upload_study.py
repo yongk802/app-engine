@@ -177,7 +177,25 @@ def verify_series(root, guests):
     require(diag.POLICY.sha_table(hashes) == ARCHIVE_SHA256, "changed upload archive")
 
 
-def diagnostic_guests(root, *, partial, archives=None):
+def correct_lab(row, *, isolate_client):
+    build = diag.placement if isolate_client else diag.qualification
+    isolation = diag.placement.ISOLATION if isolate_client else diag.POLICY.ISOLATION
+    inputs = row["inputs"]
+    if (inputs["revision"] != build.REVISION or inputs["build_sha256"] != build.BUILD
+            or inputs["isolation_sha256"] != isolation):
+        return False
+    if not isolate_client:
+        return "client_placement" not in row and "four_cpu_placement" not in row
+    current, old = row.get("client_placement", {}), row.get("four_cpu_placement", {})
+    return (inputs["environment"]["logical_cpus_in_affinity"] == 5 and current.get("passed") is True
+            and current["mismatches"] == 0 and current["startup_valid"] and current["declared"]
+            and current["thread_masks"] == diag.placement.MASKS and current["max_gap_ns"] <= 2_000_000_000
+            and current["startups"] == 8 and current["observations"] >= current["within_schedule"] >= 750
+            and not current["four_cpu_compatible"] and old["observations"] == old["mismatches"] > 0
+            and old["max_gap_ms"] <= 2000 and row["checks"]["isolated_placement"] is True)
+
+
+def diagnostic_guests(root, *, partial, archives=None, isolate_client=False):
     folder = root/"diagnostic"
     paths = {}
     for file in folder.rglob("*"):
@@ -194,10 +212,8 @@ def diagnostic_guests(root, *, partial, archives=None):
         fixed = name.endswith("/fixed")
         record = diag.status(row["checks"])
         require(all(row[k] == v for k, v in record.items()) and row["duration_check"]["status"] == "insufficient_duration"
-                and row["inputs"]["revision"] == diag.qualification.REVISION
-                and row["inputs"]["build_sha256"] == diag.qualification.BUILD
+                and correct_lab(row, isolate_client=isolate_client)
                 and row["inputs"]["workload"] == diag.expected_workload()
-                and row["inputs"]["isolation_sha256"] == diag.POLICY.ISOLATION
                 and row["trace"]["measure_s"] == 1200 and (row["observer"] is not None) == fixed
                 and len(row["files"]) == 44+int(fixed), "unverified diagnostic")
         if archives:
@@ -205,7 +221,7 @@ def diagnostic_guests(root, *, partial, archives=None):
         traces[name] = row["trace"]
         guests[name] = {**guest_summary(row, traces[name]), **record, "archive_sha256": diag.POLICY.sha_table(row["files"]),
                         "compact_sha256": p.joint.digest(paths[name])}
-    if not partial:
+    if not partial and not isolate_client:
         verify_series(root, guests)
     return plan, guests, traces
 

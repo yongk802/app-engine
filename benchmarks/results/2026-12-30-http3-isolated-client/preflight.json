@@ -1,0 +1,512 @@
+{
+  "go_enabled_by_default": false,
+  "managed_p04_credit": false,
+  "release": "BLOCKED",
+  "status": "PASS",
+  "trials": {
+    "a/optimized-smoke": {
+      "checks": {
+        "admission_limits": true,
+        "authenticated_capacity": true,
+        "clean_build": true,
+        "completed_with_verified_tls": true,
+        "delivery": true,
+        "duration": true,
+        "early_expiry": true,
+        "edge_credits": true,
+        "edge_reservation": true,
+        "event_coverage": true,
+        "fixed_workload": true,
+        "isolated_placement": true,
+        "joint_cleanup": true,
+        "joint_coverage": true,
+        "joint_phases": true,
+        "joint_queue_checks": true,
+        "kernel_agreement": true,
+        "loss_both_directions": true,
+        "managed_duplex": true,
+        "miss_agreement": true,
+        "no_private_failures": true,
+        "no_refusals": true,
+        "observed_server_provider_peaks": true,
+        "private_socket_samples": true,
+        "producer_bytes": true,
+        "profile": true,
+        "provider_coverage": true,
+        "provider_drain": true,
+        "queue_activity_and_drain": true,
+        "queue_calibration": true,
+        "queue_credits": true,
+        "queue_delivery": true,
+        "queue_drained": true,
+        "queue_fences_pressure-aggregate": true,
+        "queue_fences_pressure-duplex": true,
+        "queue_fences_pressure-h2": true,
+        "queue_fences_pressure-h3": true,
+        "queue_fences_sustained": true,
+        "queue_layout": true,
+        "queue_limits": true,
+        "queue_ordered": true,
+        "queue_providers": true,
+        "repeated_loss": true,
+        "revision": true,
+        "schedule": true,
+        "serial_cancel": true,
+        "service_and_lease_cleanup": true,
+        "socket_policy": true,
+        "ten_slow_readers": true,
+        "timer_coverage": true
+      },
+      "control": {
+        "pressure-aggregate": {
+          "final_delay_ns": 40488416,
+          "median_delay_ns": 42218812.5,
+          "minimum_delay_ns": 41503250,
+          "scans": 36
+        },
+        "pressure-duplex": {
+          "final_delay_ns": 26337000,
+          "median_delay_ns": 42247249.5,
+          "minimum_delay_ns": 41363208,
+          "scans": 68
+        },
+        "pressure-h2": {
+          "final_delay_ns": 18362875,
+          "median_delay_ns": 42486750,
+          "minimum_delay_ns": 41776250,
+          "scans": 19
+        },
+        "pressure-h3": {
+          "final_delay_ns": 19267458,
+          "median_delay_ns": 42397959,
+          "minimum_delay_ns": 41684625,
+          "scans": 19
+        },
+        "sustained": {
+          "final_delay_ns": 261899959,
+          "median_delay_ns": 488837959,
+          "minimum_delay_ns": 487568876,
+          "scans": 47
+        }
+      },
+      "failed_checks": [],
+      "files": {
+        "app-cancel.json": "ffbe18582eaf827c27848812b252f712621d79204400acd94c303cb9299b0d26",
+        "capacity-h2-provider.jsonl.gz": "da909f514865f39e1763804ab7f5baaa7ef97773bfaf5e802bdf95b75cafce8c",
+        "capacity-h2-resources.jsonl.gz": "00d431ca2a9a71410e6e2e5f67050c55b81925966e7464c795ecf1ccafa77759",
+        "capacity-h2.jsonl.gz": "1ffd7c2a8437759cd98309e1502cfc598aa0abdb558584ed23fbb7a5376a32fe",
+        "capacity-h3-provider.jsonl.gz": "10bb0615f3263ce294c4996601249e12194001903b466b695d3df88bc51835fd",
+        "capacity-h3-resources.jsonl.gz": "15199b48dc2890679e671ac41b53cdc649c64051a46d3bd1a15bff07a85b43b1",
+        "capacity-h3.jsonl.gz": "578faf97f5774175b489899243c97d0e8fa955a27d6aa2dbac4ce9f5ed82a835",
+        "capacity-mixed-provider.jsonl.gz": "91ffabd811b5d98751e2ffcd86d9acad422c7ccf44b58d31e871c02ffcbd655a",
+        "capacity-mixed-resources.jsonl.gz": "ef094738f3c6a88af6b12373870b4c89366e92a239a936a7351f1ce61d6cd383",
+        "capacity-mixed.jsonl.gz": "a36051ef7d413568421a6f57f3b6a73fde209e1c0a29d872e0682bc845b6843a",
+        "dispatch-edge.jsonl.gz": "10b31c5327193523a2ab5364b87fce5ce4155a57b6f283da0485cbabf109e43f",
+        "dispatch-engine.jsonl.gz": "3db554d989a105a246a17fd82e1d04792a4df12b5270d34b8bd9233ff9118c70",
+        "dispatch-host.jsonl.gz": "73e5b459bc84afdc29b8e843a554d422c26aad98a3d285ea5f1d8736664fe951",
+        "dispatch-loop.jsonl.gz": "228ca10cf6091de0273c318a26cdab40707a7f1a46450bbab9a9577d4ced0e31",
+        "dispatch-vm.jsonl.gz": "113770000a211f34db377e15ac0f058922fd39026dbd70463913253dbbe22cf1",
+        "edge-cancel.json": "dc927a8e505bc5f4fd9b13484f6001b02796b8055a159aede5e0541b5074cd2e",
+        "engine-provider.jsonl.gz": "a3440b1379cd0f91df1fba37c653b30fed0531d4c4e38f92b5edf1e6fa64dd1b",
+        "guest.json": "ba5906e888adc2bc8d9ff519df92c9b1416aff0db6621746f978bf45514259eb",
+        "host-context.jsonl.gz": "1549649900b008e19956c4d5e735c7d546385322524d855069838921d23ce05d",
+        "isolation.json": "050869d0cfaf1bc3ffaa5c7bb5b9ea215639650796249f58ece99770dfdf3a29",
+        "observer-heartbeat.jsonl.gz": "922f1fa6a3fef971ae1b225a230fc1d49d91cd859ba07d45370aa9142cf892d9",
+        "pressure-aggregate-joint.jsonl.gz": "9d395cb366bf0fef3f530b9c00b54901f41c18fe6debaa7d59efe652e3a0099f",
+        "pressure-aggregate-provider.jsonl.gz": "0e6a0a1f3447e8c8ea296b2dfd1f5c95ba6b5a94478918940f2495f6d28a4f28",
+        "pressure-aggregate-resources.jsonl.gz": "53e5c11110ddf35876d2628156d25b0726a19dad2b774cec162f37bcdb76f3af",
+        "pressure-aggregate.jsonl.gz": "bb66f9fda3bae92b2ad5bd88b673b11fc658124c6c8dc8456d4cea6d6502048c",
+        "pressure-duplex-joint.jsonl.gz": "c8b492ff33fe4224bfa05da3cb9e44a52bd997f60436ecd64a850b31405c743c",
+        "pressure-duplex-provider.jsonl.gz": "f72ab7ec529aca24818768dafb2fb2cc8f8d39412f22f8b94558a5782c244204",
+        "pressure-duplex-resources.jsonl.gz": "af7753fd55a439a56d2633881dd866519c0155a51911751975faabc7c109f357",
+        "pressure-duplex.jsonl.gz": "da1da9275d006c7bde7029e4f69adcbef12cb66fb6db02aed32087f397c78435",
+        "pressure-h2-joint.jsonl.gz": "a83e518b0b7b9c7f624679a95634b3b101f0a3f0d1a8be1e6275a8b76c15f584",
+        "pressure-h2-provider.jsonl.gz": "69ad3bb76de1821c6ea2436e5beb12de697f50682e10a950b0a22c85071ef082",
+        "pressure-h2-resources.jsonl.gz": "17fedbde1b720fec4d6d6f8b4d4c11b9f1341821caa87654cd14c6a71b88590a",
+        "pressure-h2.jsonl.gz": "a8db866b4661d9fdf8b82dd18decbba19a8d8f9be91aaaad7f6a9ba53b04f19d",
+        "pressure-h3-joint.jsonl.gz": "8b944c38c9a674a2caf65532332910b9ca9e0f889220ffa42b3b95873699b45e",
+        "pressure-h3-provider.jsonl.gz": "d010012962ed1e7024be0575442b136e5bbbf358e155bfddd90b7de9dd98450c",
+        "pressure-h3-resources.jsonl.gz": "951553f8e0a3e97e091709fa07a94ed00e736e9f73f7ebf9b57cd9ffd3e4afae",
+        "pressure-h3.jsonl.gz": "16260d9e1652eb8d94d55a8b9fb8e788f97d3d05da3be714292337f31bc67cba",
+        "queue-build.json": "dfc42d9a1f83f45335412fa962d66cb84e1ebb2af96705d85476d8623f7f0759",
+        "queue-kernel.jsonl.gz": "a23e6bc761ff95daee42f4c7ef5355bfe3f4d0bdc994d8c1568b3221b7ca1e85",
+        "run.json": "d6b9d308e5aa6db52c9aa70553f21d6ececb32386ccbe715ca65a6135ff21374",
+        "sustained-joint.jsonl.gz": "6a03c2c1cfcf83087370e1eeb61699e753e169a62b017c04543b43673fbaa44b",
+        "sustained-provider.jsonl.gz": "a10264b633be947e9a2e731c2398f52c06ce78aa77649a4c153a3408fc7c494f",
+        "sustained-resources.jsonl.gz": "f714e5463b2b45f2a3b3fdd25bbcbf54e355636dfe6ed7806aa2d9e81fb76d8f",
+        "sustained.jsonl.gz": "ce860f86fb6e0cdafa8d2ccca21a71667bd8860b26b6d7beddc3b63b8998f900"
+      },
+      "four_cpu_mismatches": [
+        "placement",
+        "private_guest",
+        "whole_run_masks"
+      ],
+      "inputs": {
+        "build_sha256": "dfc42d9a1f83f45335412fa962d66cb84e1ebb2af96705d85476d8623f7f0759",
+        "certificate": {
+          "hostname_sha256": "0ff14feb8d582919011a2af9335fa6f23c613dbdf96e7c5e5f6205abf53dba43",
+          "leaf": [
+            "issuer=C=US, O=Let's Encrypt, CN=YE1",
+            "notAfter=Mar 25 17:03:23 2027 GMT",
+            "sha256 Fingerprint=23:00:50:08:0C:BC:80:A6:55:CD:BF:1E:E8:5A:1F:26:8B:1A:FF:02:D5:7C:BB:CC:45:D9:1E:BD:1E:C1:F8:D1"
+          ],
+          "trust": "Debian public CA bundle for launcher setup, Go platform trust for load"
+        },
+        "credit_fixture_sha256": {
+          "credited_app.py": "5271e6f92b725d473aced9f2543acccf873c6bea6ff698aad7bf9e6196a4d518",
+          "http3_backpressure.py": "3be4d6a50d139b6ad76054dfc64217d4f55f2a80103828feba18225de71d7166",
+          "http3_private_tcp.py": "31e77213197177ac92c5bce7e83319ee390cfe62a3831f658512d247abb7f401",
+          "joint_probe.py": "3dd91c266d7b7e8e5a93a8154108ed85295f821c010c430376279f68abfc364d",
+          "private_tcp.py": "49257043693672f7939631f8cb9572aa4fa3a24c622eb98168269095c23ed6ed",
+          "queue_changes.py": "c36dbe443137cfa59574a7ae27b800267cf502bc94679ca73281bd01770819d7"
+        },
+        "environment": {
+          "cgroup": {
+            "cpu.max": "max 100000",
+            "memory.max": "max"
+          },
+          "clock_ticks_per_second": 100,
+          "cpu_model": "0x000",
+          "declared_vm": {
+            "LAB_GO_VERSION": "go version go1.27.2 darwin/arm64",
+            "LAB_HOST_HARDWARE": "Apple M4 Max",
+            "LAB_IMAGE": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff"
+          },
+          "kernel_socket_bounds": {
+            "core/rmem_default": "212992",
+            "core/rmem_max": "4194304",
+            "core/wmem_default": "212992",
+            "core/wmem_max": "4194304",
+            "ipv4/tcp_rmem": "4096\t131072\t33554432",
+            "ipv4/tcp_wmem": "4096\t16384\t4194304"
+          },
+          "logical_cpus_in_affinity": 5,
+          "nginx": "nginx version: nginx/1.26.3",
+          "openssl": "OpenSSL 3.5.10 1 Dec 2026",
+          "platform": "Linux-6.18.60-0-virt-aarch64-with-glibc2.41",
+          "python": "3.15.2"
+        },
+        "fixture_sha256": "c8dc981d148f9bc71cdb4ebf2e893e4761f1b8373cbd83ba2beca72aeb6b0c95",
+        "gateway": {
+          "client_provider": "OpenSSL 3.5.10 1 Dec 2026",
+          "expected_role_and_bearer": true,
+          "protocol_versions": {
+            "2025-03-26": "HTTP/1.1",
+            "2025-06-18": "HTTP/1.1",
+            "2025-11-25": "HTTP/1.1"
+          }
+        },
+        "isolation_sha256": "050869d0cfaf1bc3ffaa5c7bb5b9ea215639650796249f58ece99770dfdf3a29",
+        "revision": "15d3c1079f01762b3f33e60312adc65dab6760c1",
+        "workload": {
+          "injected_packet_loss": 0.5,
+          "lanes": {
+            "h2": "player",
+            "h3": "owner"
+          },
+          "measure_s": 20,
+          "sample_s": 0.5,
+          "shorts_per_lane_per_second": 10,
+          "sse_event_bytes": 8192,
+          "sse_events": 24,
+          "sse_interval_ms": 40,
+          "sse_per_lane": 8,
+          "upload_bytes": 1048576,
+          "upload_interval_s": 5,
+          "warmup_s": 2
+        }
+      },
+      "interval": {
+        "end_ns": 1798650921691744400,
+        "start_ns": 1798650899062638847
+      },
+      "managed_p04": "INELIGIBLE",
+      "outcomes": {
+        "all_502": 0,
+        "all_502_within_10ms_of_boundary": 0,
+        "all_failures": {},
+        "all_offered": 804,
+        "all_unexpected": 0,
+        "invalid_successes": 0,
+        "measured_502": 0,
+        "measured_offered": 732,
+        "measured_ok": 732
+      },
+      "placement": {
+        "client_cpu": 4,
+        "declared": true,
+        "four_cpu_compatible": false,
+        "max_gap_ns": 1002724626,
+        "mismatches": 0,
+        "observations": 23,
+        "passed": true,
+        "sampler_cpu": 0,
+        "startup_valid": true,
+        "startups": 8,
+        "thread_masks": {
+          "app": 4,
+          "client": 16,
+          "edge": 2,
+          "engine": 8,
+          "heartbeat": 1,
+          "nginx": 1,
+          "sampler": 1
+        },
+        "within_schedule": 22
+      }
+    },
+    "b/fixed-smoke": {
+      "checks": {
+        "admission_limits": true,
+        "authenticated_capacity": true,
+        "clean_build": true,
+        "completed_with_verified_tls": true,
+        "delivery": true,
+        "duration": true,
+        "early_expiry": true,
+        "edge_credits": true,
+        "edge_reservation": true,
+        "event_coverage": true,
+        "fixed_workload": true,
+        "isolated_placement": true,
+        "joint_cleanup": true,
+        "joint_coverage": true,
+        "joint_phases": true,
+        "joint_queue_checks": true,
+        "kernel_agreement": true,
+        "loss_both_directions": true,
+        "managed_duplex": true,
+        "miss_agreement": true,
+        "no_private_failures": true,
+        "no_refusals": true,
+        "observed_server_provider_peaks": true,
+        "periodic": true,
+        "private_socket_samples": true,
+        "producer_bytes": true,
+        "profile": true,
+        "provider_coverage": true,
+        "provider_drain": true,
+        "queue_activity_and_drain": true,
+        "queue_calibration": true,
+        "queue_credits": true,
+        "queue_delivery": true,
+        "queue_drained": true,
+        "queue_fences_pressure-aggregate": true,
+        "queue_fences_pressure-duplex": true,
+        "queue_fences_pressure-h2": true,
+        "queue_fences_pressure-h3": true,
+        "queue_fences_sustained": true,
+        "queue_layout": true,
+        "queue_limits": true,
+        "queue_ordered": true,
+        "queue_providers": true,
+        "repeated_loss": true,
+        "revision": true,
+        "schedule": true,
+        "serial_cancel": true,
+        "service_and_lease_cleanup": true,
+        "socket_policy": true,
+        "ten_slow_readers": true,
+        "timer_coverage": true
+      },
+      "control": {
+        "pressure-aggregate": {
+          "final_delay_ns": 25218333,
+          "median_delay_ns": 42725375,
+          "minimum_delay_ns": 41531417,
+          "scans": 33
+        },
+        "pressure-duplex": {
+          "final_delay_ns": 21040417,
+          "median_delay_ns": 42480896.0,
+          "minimum_delay_ns": 41392458,
+          "scans": 80
+        },
+        "pressure-h2": {
+          "final_delay_ns": 40082959,
+          "median_delay_ns": 42429209,
+          "minimum_delay_ns": 41544042,
+          "scans": 17
+        },
+        "pressure-h3": {
+          "final_delay_ns": 24965209,
+          "median_delay_ns": 42312375.0,
+          "minimum_delay_ns": 41567042,
+          "scans": 18
+        },
+        "sustained": {
+          "final_delay_ns": 262695125,
+          "median_delay_ns": 489147459,
+          "minimum_delay_ns": 487592750,
+          "scans": 47
+        }
+      },
+      "failed_checks": [],
+      "files": {
+        "app-cancel.json": "f069cfcef941dc2b181074813a01970b88cc67e408cbe841229279aaf32f96e7",
+        "capacity-h2-provider.jsonl.gz": "0fa8163a534f12927510f05892c995f5293ad7c12d06ae16ef59f022576da0bf",
+        "capacity-h2-resources.jsonl.gz": "765201b182fd1b46c483573dd8125f3cfa0d8e1c40e0fdcb6e93e17c6306e67e",
+        "capacity-h2.jsonl.gz": "fdc9e703ed1e04f589f599c63e3d0eee4f6d3b4a86fdf8019098dd9dc9004937",
+        "capacity-h3-provider.jsonl.gz": "9a61b0310305fc09eab26d97151b6230f86c9c2bd94c1f30351253f8d36ecd2b",
+        "capacity-h3-resources.jsonl.gz": "34bb8dc80802193c3551072b17c54a3c1b348f0a4170ae1e6688b49be13c4744",
+        "capacity-h3.jsonl.gz": "ef045eac15a3624fa52bf7f75235b6c305ec339292ada6f34a7a5120da5f83fe",
+        "capacity-mixed-provider.jsonl.gz": "2de50811867efbe479cfb12e4a2f32a601529e48755daf1f7ba311c7d987048c",
+        "capacity-mixed-resources.jsonl.gz": "bc67bcea0e23760d1111b8bca880f3648ee02ae9e77bdf16a297aaaf6bc72e85",
+        "capacity-mixed.jsonl.gz": "eb6c3cdbacc3522f071f4840ff40a576063f4f4d67c6aea89c499a046342f382",
+        "dispatch-edge.jsonl.gz": "0760865a720e37fe3ed0a7566100a595eba07cd2aefb9e9e6cdce68e7c3d244a",
+        "dispatch-engine.jsonl.gz": "25677bea764014164752c5e9e5a24f7c6889e3dc114c4257507894bc182a7b40",
+        "dispatch-host.jsonl.gz": "0bc4c0497b4cba103e66c33d9081f365069ac0e5c900c6ae389fe6361b49b6cb",
+        "dispatch-loop.jsonl.gz": "98cb043cb5cc6e2a40c7d46654f28c755c310f9ca3984046ad0db8e79d3f5fa4",
+        "dispatch-vm.jsonl.gz": "d8fd6515058d48016f4449e8e984e960d20333c5f3ce88cf4b88ae3afad016be",
+        "edge-cancel.json": "9f196d59c9e7f29626879e9c75f2e18e16f96faaf9294b60f98994d0a58cfd97",
+        "engine-provider.jsonl.gz": "8bfa2230cd7386860cabfe6181a877aeb6deba8a1037ea82871e52328851394f",
+        "guest.json": "ba5906e888adc2bc8d9ff519df92c9b1416aff0db6621746f978bf45514259eb",
+        "host-context.jsonl.gz": "2a714a6b10e945cef714b80c52295592874aa965ef1ce87cb69de53b454880e1",
+        "isolation.json": "050869d0cfaf1bc3ffaa5c7bb5b9ea215639650796249f58ece99770dfdf3a29",
+        "observer-heartbeat.jsonl.gz": "e119cd4cceef3bf8235d266f9c0e0231f5354f8525c525927fb250871d07a018",
+        "pressure-aggregate-joint.jsonl.gz": "988d38832a40ee55aa8170280a0aa5cafcd6ed2daa22dea310be8e5350049b15",
+        "pressure-aggregate-provider.jsonl.gz": "6d814fed430b88caabc24bb2350e2dcc60790055fdef91b2bdb28f1ca8fadd60",
+        "pressure-aggregate-resources.jsonl.gz": "e142ec55a27f438c27f847d6eeaa1176332582296b6cd6dba1c76ad3c4b565e2",
+        "pressure-aggregate.jsonl.gz": "1bbda86d0a54bf1f37066eac0ea9c9b6e3e3957317c50501f3c4bc0aa81457eb",
+        "pressure-duplex-joint.jsonl.gz": "2443f4a073c35cc788595d840c6c0beaaec61ebda520479c44fbf5f62d2cc28b",
+        "pressure-duplex-provider.jsonl.gz": "962b2cf8694c674da5abb690dd38d6c75f4daa2fdba93f65fe0363fcd0c30375",
+        "pressure-duplex-resources.jsonl.gz": "6d41e9a87fe75526386a73815c847fc92706166cbae164c6e4746b467e6432ec",
+        "pressure-duplex.jsonl.gz": "5d0bf27f902a92fa6d0575ce82a4160ed7ba0a5f3c35a2b951c1c85f2975f4cb",
+        "pressure-h2-joint.jsonl.gz": "68e685de952c116169e14bdb076234943eae3d801fa11812e39f28baf6556551",
+        "pressure-h2-provider.jsonl.gz": "4687f9649abf9659a8658c5cf809aa38aa073a61a2a901fee8f43ae2ebe7d5c3",
+        "pressure-h2-resources.jsonl.gz": "73da2d00b30bbbbd5d351f0ad617e7be8ddca26c097ce5df55909152d7cd0e0f",
+        "pressure-h2.jsonl.gz": "8c2762cccd05469ccd17c6177bd8aee04cb99095ddbe7e14dafcfe95613f7206",
+        "pressure-h3-joint.jsonl.gz": "91a87b8b9a7604073c9c6f35f8167360e44a4a438154b31c3bba0b2cb3969bd5",
+        "pressure-h3-provider.jsonl.gz": "75d6c3fa2e7e6a02ee67991b0ddc1b4a746f569d17442174f96ab27863140c00",
+        "pressure-h3-resources.jsonl.gz": "9daa8f641bc13359dfa3d5552b98db73f3ac7dd883573841506aea1fb302ccb5",
+        "pressure-h3.jsonl.gz": "dedd81ac8e014bdd3c75626857a02d0dd30d93095272d14873b1ad9d6d3fde8d",
+        "queue-build.json": "dfc42d9a1f83f45335412fa962d66cb84e1ebb2af96705d85476d8623f7f0759",
+        "queue-kernel.jsonl.gz": "e692908ff0152d12bd2eb831284a5f5953d5a70122ceba25a721eb5e5570ae77",
+        "queue-survey.jsonl.gz": "0cbf156a49919eeb93923d9f62ec35ba1a60d0169a55905f71e3d4ddb7fe8488",
+        "run.json": "f3b6c6fd3f59ce371464763d05574b4a5c621e144183ac0da9c0c9461b0bb50a",
+        "sustained-joint.jsonl.gz": "a2e88802fd199f79f872b5ff6c4e2ad45d589cd81d6bfdb0d4ea285b38f6c13a",
+        "sustained-provider.jsonl.gz": "a752665ae2b66af147170206ad32384a75861c4c39e17cf83b48859dd8c20675",
+        "sustained-resources.jsonl.gz": "d09bba71b7859ca52840eb4e91dd0a3a8dfc1500a4b49410134f80393f1f3534",
+        "sustained.jsonl.gz": "d343be4face956426c679cbb32ac516e37b51a318099dae21b010d911acde926"
+      },
+      "four_cpu_mismatches": [
+        "placement",
+        "private_guest",
+        "whole_run_masks"
+      ],
+      "inputs": {
+        "build_sha256": "dfc42d9a1f83f45335412fa962d66cb84e1ebb2af96705d85476d8623f7f0759",
+        "certificate": {
+          "hostname_sha256": "0ff14feb8d582919011a2af9335fa6f23c613dbdf96e7c5e5f6205abf53dba43",
+          "leaf": [
+            "issuer=C=US, O=Let's Encrypt, CN=YE1",
+            "notAfter=Mar 25 17:03:23 2027 GMT",
+            "sha256 Fingerprint=23:00:50:08:0C:BC:80:A6:55:CD:BF:1E:E8:5A:1F:26:8B:1A:FF:02:D5:7C:BB:CC:45:D9:1E:BD:1E:C1:F8:D1"
+          ],
+          "trust": "Debian public CA bundle for launcher setup, Go platform trust for load"
+        },
+        "credit_fixture_sha256": {
+          "credited_app.py": "5271e6f92b725d473aced9f2543acccf873c6bea6ff698aad7bf9e6196a4d518",
+          "http3_backpressure.py": "3be4d6a50d139b6ad76054dfc64217d4f55f2a80103828feba18225de71d7166",
+          "http3_private_tcp.py": "31e77213197177ac92c5bce7e83319ee390cfe62a3831f658512d247abb7f401",
+          "joint_probe.py": "3dd91c266d7b7e8e5a93a8154108ed85295f821c010c430376279f68abfc364d",
+          "private_tcp.py": "49257043693672f7939631f8cb9572aa4fa3a24c622eb98168269095c23ed6ed",
+          "queue_changes.py": "c36dbe443137cfa59574a7ae27b800267cf502bc94679ca73281bd01770819d7"
+        },
+        "environment": {
+          "cgroup": {
+            "cpu.max": "max 100000",
+            "memory.max": "max"
+          },
+          "clock_ticks_per_second": 100,
+          "cpu_model": "0x000",
+          "declared_vm": {
+            "LAB_GO_VERSION": "go version go1.27.2 darwin/arm64",
+            "LAB_HOST_HARDWARE": "Apple M4 Max",
+            "LAB_IMAGE": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff"
+          },
+          "kernel_socket_bounds": {
+            "core/rmem_default": "212992",
+            "core/rmem_max": "4194304",
+            "core/wmem_default": "212992",
+            "core/wmem_max": "4194304",
+            "ipv4/tcp_rmem": "4096\t131072\t33554432",
+            "ipv4/tcp_wmem": "4096\t16384\t4194304"
+          },
+          "logical_cpus_in_affinity": 5,
+          "nginx": "nginx version: nginx/1.26.3",
+          "openssl": "OpenSSL 3.5.10 1 Dec 2026",
+          "platform": "Linux-6.18.60-0-virt-aarch64-with-glibc2.41",
+          "python": "3.15.2"
+        },
+        "fixture_sha256": "c8dc981d148f9bc71cdb4ebf2e893e4761f1b8373cbd83ba2beca72aeb6b0c95",
+        "gateway": {
+          "client_provider": "OpenSSL 3.5.10 1 Dec 2026",
+          "expected_role_and_bearer": true,
+          "protocol_versions": {
+            "2025-03-26": "HTTP/1.1",
+            "2025-06-18": "HTTP/1.1",
+            "2025-11-25": "HTTP/1.1"
+          }
+        },
+        "isolation_sha256": "050869d0cfaf1bc3ffaa5c7bb5b9ea215639650796249f58ece99770dfdf3a29",
+        "revision": "15d3c1079f01762b3f33e60312adc65dab6760c1",
+        "workload": {
+          "injected_packet_loss": 0.5,
+          "lanes": {
+            "h2": "player",
+            "h3": "owner"
+          },
+          "measure_s": 20,
+          "sample_s": 0.5,
+          "shorts_per_lane_per_second": 10,
+          "sse_event_bytes": 8192,
+          "sse_events": 24,
+          "sse_interval_ms": 40,
+          "sse_per_lane": 8,
+          "upload_bytes": 1048576,
+          "upload_interval_s": 5,
+          "warmup_s": 2
+        }
+      },
+      "interval": {
+        "end_ns": 1798651004246915567,
+        "start_ns": 1798650981298321139
+      },
+      "managed_p04": "INELIGIBLE",
+      "outcomes": {
+        "all_502": 0,
+        "all_502_within_10ms_of_boundary": 0,
+        "all_failures": {},
+        "all_offered": 802,
+        "all_unexpected": 0,
+        "invalid_successes": 0,
+        "measured_502": 0,
+        "measured_offered": 728,
+        "measured_ok": 728
+      },
+      "placement": {
+        "client_cpu": 4,
+        "declared": true,
+        "four_cpu_compatible": false,
+        "max_gap_ns": 1003756542,
+        "mismatches": 0,
+        "observations": 23,
+        "passed": true,
+        "sampler_cpu": 0,
+        "startup_valid": true,
+        "startups": 8,
+        "thread_masks": {
+          "app": 4,
+          "client": 16,
+          "edge": 2,
+          "engine": 8,
+          "heartbeat": 1,
+          "nginx": 1,
+          "sampler": 1
+        },
+        "within_schedule": 22
+      }
+    }
+  }
+}

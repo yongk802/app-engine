@@ -251,6 +251,49 @@ async def test_watch_enforces_one_deadline_across_an_approved_restart(lab):
     assert not lab.manager.active_launch_ids() and lab.units[1].returncode is not None
 
 
+@pytest.mark.parametrize("cause", ["exit", "deadline"])
+async def test_dispatch_readiness_withdrawn_before_and_during_watcher_cleanup(lab, monkeypatch, cause):
+    handle = await lab.manager.launch(lab.request, None)
+    record = lab.manager._records[handle.launch_id]
+    watcher = record.watcher
+    child = lab.units[0]
+    stop, stopping, resume = child.stop, asyncio.Event(), asyncio.Event()
+
+    async def paused_stop():
+        stopping.set()
+        await resume.wait()
+        await stop()
+
+    monkeypatch.setattr(child, "stop", paused_stop)
+    try:
+        # No yield between launch and the status check. The newly scheduled
+        # watcher has not had an opportunity to update the stored state yet.
+        if cause == "exit":
+            child.exit(70)
+        else:
+            record.execution_deadline = asyncio.get_running_loop().time()
+        assert record.state is RuntimeState.READY
+        before = await lab.manager.status(handle.launch_id)
+        assert before.state is RuntimeState.STOPPING and before.endpoint is None
+        with pytest.raises(LaunchError, match="ready"):
+            await lab.manager.retain(handle.launch_id)
+        await asyncio.wait_for(stopping.wait(), 2)
+        assert record.state is RuntimeState.STOPPING
+        during = await lab.manager.status(handle.launch_id)
+        assert during.state is RuntimeState.STOPPING and during.endpoint is None
+        assert record.execution_reserved and lab.manager.active_launch_ids() == (handle.launch_id,)
+    finally:
+        resume.set()
+        await asyncio.wait_for(watcher, 3)
+    final = await lab.manager.status(handle.launch_id)
+    if cause == "exit":
+        assert final.state is RuntimeState.READY and final.endpoint is not None
+        assert len(lab.units) == 2
+    else:
+        assert final.state is RuntimeState.FAILED and final.failure.code == "execution_deadline"
+        assert not lab.manager.active_launch_ids() and child.returncode is not None
+
+
 async def test_revoke_during_second_preview_blocks_warm_reuse(lab, monkeypatch):
     await lab.manager.launch(lab.request, None)
     original = lab.host.authorize

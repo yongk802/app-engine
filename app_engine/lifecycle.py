@@ -467,13 +467,11 @@ class ProcessLifecycleManager(LifecycleManager):
     async def _reuse(self, existing: _LaunchRecord, plan: LaunchPlan,
                      configuration: ResolvedConfiguration) -> LaunchHandle | None:
         async with existing.stop_lock:
-            if (existing.state is not RuntimeState.READY or existing.process is None
-                    or existing.process.returncode is not None or existing.fingerprint != plan.fingerprint
+            if (self._observed_state(existing) is not RuntimeState.READY or existing.fingerprint != plan.fingerprint
                     or existing.configuration != configuration or plan.request.force_rebuild):
                 return None
             await self._recheck_grant(plan)
-            deadline = existing.execution_deadline
-            if deadline is not None and asyncio.get_running_loop().time() >= deadline:
+            if self._observed_state(existing) is not RuntimeState.READY:
                 return None
             self._disarm_idle(existing)
             return LaunchHandle(existing.launch_id, existing.scope_key, existing.state)
@@ -595,7 +593,7 @@ class ProcessLifecycleManager(LifecycleManager):
         """Acquire a lease that suppresses idling for one exact launch."""
         record = self._record(launch_id)
         async with record.stop_lock:
-            if record.state is not RuntimeState.READY:
+            if self._observed_state(record) is not RuntimeState.READY:
                 raise LaunchError(
                     "launch_not_ready",
                     "Only a ready launch can be retained.",
@@ -661,12 +659,24 @@ class ProcessLifecycleManager(LifecycleManager):
             exit_code=process.returncode if process else None,
         )
 
+    @staticmethod
+    def _observed_state(record: _LaunchRecord) -> RuntimeState:
+        # Dispatch can run before the watcher gets scheduled or takes its
+        # stop lock. Never hand out an endpoint from that window.
+        if record.state is RuntimeState.READY:
+            deadline = record.execution_deadline
+            if (record.process is None or record.process.returncode is not None
+                    or (deadline is not None and asyncio.get_running_loop().time() >= deadline)):
+                return RuntimeState.STOPPING
+        return record.state
+
     async def status(self, launch_id: LaunchId) -> LaunchStatus:
         record = self._record(launch_id)
+        state = self._observed_state(record)
         return LaunchStatus(
             launch_id=record.launch_id,
-            state=record.state,
-            endpoint=record.endpoint,
+            state=state,
+            endpoint=record.endpoint if state is RuntimeState.READY else None,
             started_at=record.started_at,
             failure=record.failure,
         )
@@ -1417,10 +1427,11 @@ class ProcessLifecycleManager(LifecycleManager):
             except asyncio.TimeoutError:
                 return_code = None
         async with record.stop_lock:
-            await self._terminate_process(record)
-            await self._drain_streams(record)
             if record.state in {RuntimeState.STOPPING, RuntimeState.STOPPED}:
                 return
+            await self._transition(record, RuntimeState.STOPPING, "Cleaning up the supervised process")
+            await self._terminate_process(record)
+            await self._drain_streams(record)
             idle_task = record.idle_task
             if idle_task is not None and idle_task is not asyncio.current_task():
                 idle_task.cancel()

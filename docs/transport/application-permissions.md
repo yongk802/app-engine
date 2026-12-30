@@ -58,7 +58,9 @@ The v3 package has no static file fallback, even if it contains `index.html`.
 * CPU percentage, memory in 64 KiB multiples and task count are per-unit
   ceilings inside the existing aggregate per-app slice. Requested values
   above root policy fail. The monotonic execution deadline spans readiness,
-  reuse and automatic restart. The unit has a separate `RuntimeMaxSec` bound.
+  reuse and automatic restart. Lifecycle status withholds the endpoint as
+  soon as the child exits or its deadline expires, including during cleanup.
+  The unit has a separate `RuntimeMaxSec` bound.
   Shutdown grants 1–5 seconds before control-group termination. These limits
   bound a service lifetime, not each proxied request or an external side effect.
 

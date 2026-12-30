@@ -13,6 +13,8 @@ from types import SimpleNamespace
 
 import pytest
 import pytest_asyncio
+import httpx
+from fastapi import FastAPI
 
 from app_engine import execution_grants
 from app_engine.code_approval import tree_digest
@@ -24,6 +26,7 @@ from app_engine.isolated_units import UnitBoundary
 from app_engine.isolation_broker import decode_request
 from app_engine.isolation_client import IsolatedProcess
 from app_engine.process_isolation import ProcessIsolationPolicy
+from app_engine.routes import create_app_engine_router
 from app_engine.runtime import DefaultAppEngineRuntime, LocalHostAdapter
 
 
@@ -298,3 +301,50 @@ async def test_scope_symlink_does_not_change_permissions_or_open_a_process(lab, 
         await lab.manager.launch(lab.request, None)
     assert victim.stat().st_mode & 0o777 == 0o700
     assert not lab.units and not lab.manager.active_launch_ids()
+
+
+def _api(lab, **options):
+    app = FastAPI()
+    app.include_router(create_app_engine_router(lab.runtime, authenticate=lambda: lab.request.subject,
+                                                 **options))
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                             base_url="http://testserver/api/app-engine/")
+
+
+async def test_v3_http_preview_and_open_show_permissions_without_secret_values(lab, monkeypatch):
+    monkeypatch.setattr(lab.host, "_trusted_roots", ())
+    async with _api(lab) as client:
+        plan = await client.post("apps/demo/preview", json={})
+        assert plan.status_code == 200
+        assert plan.json()["execution"]["secrets"] == ["TOKEN"]
+        assert "canary" not in plan.text
+        pending = await client.post("apps/demo/open", json={})
+        assert pending.status_code == 409
+        assert pending.json()["detail"]["execution"] == plan.json()["execution"]
+        approved = await client.post(f"plans/{plan.json()['fingerprint']}/approve")
+        assert approved.status_code == 204
+        opened = await client.post("apps/demo/open", json={})
+        assert opened.status_code == 200 and opened.json()["launch_id"]
+        lab.grants.clear()
+        denied = await client.post("apps/demo/open", json={})
+        assert denied.status_code == 400 and denied.json()["detail"]["code"] == "execution_denied"
+        assert len(lab.units) == 1
+
+
+async def test_http_approval_rechecks_grant_before_recording_trust(lab, monkeypatch):
+    monkeypatch.setattr(lab.host, "_trusted_roots", ())
+    recorded = []
+    async with _api(lab, record_app_approval=recorded.append) as client:
+        plan = (await client.post("apps/demo/preview", json={})).json()
+        lab.grants.clear()
+        stale = await client.post(f"plans/{plan['fingerprint']}/approve")
+        assert stale.status_code == 409
+        assert not recorded and not lab.units
+
+
+async def test_http_profile_cannot_override_host_app_visibility(lab):
+    async with _api(lab, authorize_app=lambda *_: False) as client:
+        assert (await client.post("apps/demo/preview", json={})).status_code == 404
+        assert (await client.get("apps/demo/configuration")).status_code == 404
+        assert (await client.post("apps/demo/open", json={})).status_code == 404
+        assert not lab.units

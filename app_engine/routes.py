@@ -32,6 +32,7 @@ from .contracts import (
     TargetId,
 )
 from .lifecycle import AppCapacityError
+from .managed_execution import GrantedPlan
 from .public_origin import http_origin
 from .request_limits import MANAGED_PROXY_ADMISSION
 from .response_headers import nonce_page, proxied_defaults
@@ -142,10 +143,31 @@ class _SessionAccess:
         return owned.session
 
 
-async def _approve_current_plan(runtime, launch, fingerprint) -> None:
-    fresh = await runtime.lifecycle.preview(launch)
+async def _approve_current_plan(runtime, launch, fingerprint, scoped: bool = False) -> None:
+    try:
+        fresh = await runtime.lifecycle.preview(launch)
+    except AppEngineError as exc:
+        if not scoped:
+            raise
+        raise HTTPException(409, "previewed plan is stale") from exc
     if fresh.fingerprint != fingerprint:
         raise HTTPException(409, "previewed plan is stale")
+
+
+def _require_profile_access(runtime: DefaultAppEngineRuntime, authorize_app: AuthorizeApp | None,
+                            subject: HostSubject, app_id: str) -> None:
+    if authorize_app is None:
+        return
+    apps = runtime.catalog.snapshot(runtime.catalog_key).apps
+    if (any(a.manifest.app_id == app_id and a.manifest.manifest_version == 3 for a in apps)
+            and not authorize_app(subject, app_id)):
+        raise HTTPException(404, "app not found")
+
+
+def _execution_declaration(plan) -> dict:
+    if isinstance(plan, GrantedPlan):
+        return {"execution": asdict(plan.grant.execution)}
+    return {}
 
 
 def _record_app_approval(callback, app_id: str) -> None:
@@ -264,7 +286,7 @@ def create_app_engine_router(
     access = _SessionAccess(session_principal, session_origin, authorize_session)
     sessions = access.sessions
     launch_owners: dict[LaunchId, str] = {}
-    previewed: dict[PlanFingerprint, tuple[str, LaunchRequest]] = {}
+    previewed: dict[PlanFingerprint, tuple[str, LaunchRequest, bool]] = {}
     approved: set[tuple[str, PlanFingerprint]] = set()
 
     def _launch_request(app_id: str, subject: HostSubject, payload: dict) -> LaunchRequest:
@@ -328,14 +350,16 @@ def create_app_engine_router(
 
     @router.post("/apps/{app_id}/preview")
     async def preview(app_id: str, request: Request, subject: HostSubject = Depends(authenticate)):
+        _require_profile_access(runtime, authorize_app, subject, app_id)
         payload = await _json_object(request) if await request.body() else {}
         launch = _launch_request(app_id, subject, payload)
         try:
             plan = await runtime.lifecycle.preview(launch)
         except AppEngineError as exc:
             raise HTTPException(400, detail={"code": exc.code, "message": str(exc)}) from exc
-        previewed[plan.fingerprint] = (subject.subject_id, launch)
+        previewed[plan.fingerprint] = (subject.subject_id, launch, isinstance(plan, GrantedPlan))
         return {
+            **_execution_declaration(plan),
             "fingerprint": str(plan.fingerprint),
             "approval_required": plan.approval_required,
             "cache_status": plan.cache_status.value,
@@ -352,7 +376,8 @@ def create_app_engine_router(
         owner = previewed.get(typed)
         if owner is None or owner[0] != subject.subject_id:
             raise HTTPException(404, "previewed plan not found")
-        await _approve_current_plan(runtime, owner[1], typed)
+        _require_profile_access(runtime, authorize_app, subject, owner[1].app_id)
+        await _approve_current_plan(runtime, owner[1], typed, owner[2])
         approved.add((subject.subject_id, typed))
         _record_app_approval(record_app_approval, str(owner[1].app_id))
         if record_approval is not None:
@@ -375,12 +400,13 @@ def create_app_engine_router(
                 key = (subject.subject_id, plan.fingerprint)
                 standing = standing_approval is not None and standing_approval(str(plan.fingerprint))
                 if key not in approved and not standing:
-                    previewed[plan.fingerprint] = (subject.subject_id, launch)
+                    previewed[plan.fingerprint] = (subject.subject_id, launch, isinstance(plan, GrantedPlan))
                     raise HTTPException(
                         409,
                         detail={
                             "code": "approval_required",
                             "fingerprint": str(plan.fingerprint),
+                            **_execution_declaration(plan),
                         },
                     )
                 approved.discard(key)
@@ -582,6 +608,7 @@ def create_app_engine_router(
 
     @router.get("/apps/{app_id}/configuration")
     async def configuration_form(app_id: str, subject: HostSubject = Depends(authenticate)):
+        _require_profile_access(runtime, authorize_app, subject, app_id)
         form = await _configuration_form(runtime, subject, app_id)
         return {
             "app_id": str(form.app_id),
@@ -601,6 +628,7 @@ def create_app_engine_router(
 
     @router.put("/apps/{app_id}/configuration")
     async def save_configuration(app_id: str, request: Request, subject: HostSubject = Depends(authenticate)):
+        _require_profile_access(runtime, authorize_app, subject, app_id)
         await _configuration_form(runtime, subject, app_id)
         values = _configuration_values(await _json_object(request))
         result = await _studio(runtime.studio.save_configuration(subject, AppId(app_id), values))

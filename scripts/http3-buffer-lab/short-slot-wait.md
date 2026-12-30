@@ -1,0 +1,51 @@
+# Short slot wait v1
+
+This client is a separate offline diagnostic. It never qualifies the original
+series. From a clean standalone checkout, use a fresh private scratch directory
+with cached Go 1.27.2 dependencies.
+
+```sh
+set -eu
+umask 077
+export GOMAXPROCS=1 GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOWORK=off CGO_ENABLED=0
+scratch=$(mktemp -d /private/tmp/app-engine-slot.XXXXXXXX)
+dest="$scratch/build"
+variant=$(nice -n 18 .venv/bin/python -B scripts/http3-buffer-lab/build_short_slot_wait.py "$dest")
+(
+  cd scripts/http3-edge
+  SHORT_SLOT_BLOCK_NS='[[0,50000000],[10000000,90000000],[100000000,0]]' \
+    nice -n 18 go test -mod=readonly -p 1 -count=1 -timeout=15s -run '^TestShortSlot' -v \
+    -modfile "$dest/lab.mod" -overlay "$variant" ./cmd/resource-client
+)
+```
+
+The optional replay accepts 1–1024 integer pairs of wake lag and remaining slot
+hold in ns, each from zero to 60 seconds. Supply only synthetic durations.
+The example admits one, expires one and skips one late wake. The replay uses
+independent full windows. Earlier response completion provides an optimistic
+lower bound on a slot hold because the worker must also emit its result.
+Synthetic admissions cannot establish recovered deliveries or model feedback
+from new work. The series tests separately exercise overlapping workers.
+
+For a dedicated diagnostic build, use the existing isolated build recipe with
+`$dest/lab.mod` for both tools. Use `$dest/overlay.json` for the edge and
+`$variant` only for the resource client. Retain both digests and use a fresh
+output group. Roll back by building the client with `$dest/overlay.json`.
+The standard builder, client flags, six slots per lane and 12 s request timeout
+are unchanged. Sustained mode requires the dispatch harness's `LAB_SCHEDULE=1`.
+
+Short rows use `short_slot_wait_v1_ns` in place of `dispatch_ns` so registered
+dispatch readers reject them. Keep one row per original `due` in each lane,
+including all local and transport failures. Report elapsed time as `end - due`,
+which includes scheduling and slot wait. Worker-only times still use `start`
+and `end`. All stamps are integer monotonic ns. The independent `wake`, optional
+`wait` on observing a full lane, `admission` on taking a worker and `timeout`
+on a local cutoff distinguish the outcomes. A late wake or pre-send expiry
+is a `schedule_miss`. An expired full wait is `client_queue_full`. A network
+timeout retains the HTTP outcome `timeout` without a local cutoff stamp.
+
+Both admission and the last check before `client.Do` must precede
+`due + 100000000` on the recorded timeline and the original Go deadline.
+A pre-send miss may therefore have an admission but no `send`. The latter
+stamp describes a client attempt, never proof of delivery on the wire.
+`end` precedes emission. A blocked emitter can still delay later offers.

@@ -1,0 +1,80 @@
+// Only the private short-slot-wait-v1 resource client includes this scheduler.
+package main
+
+import (
+	"sync"
+	"time"
+)
+
+const shortPeriod = 100 * time.Millisecond
+
+type shortWindow struct {
+	deadline  time.Time
+	Wait      int64 `json:"wait,omitempty"`
+	Admission int64 `json:"admission,omitempty"`
+	Timeout   int64 `json:"timeout,omitempty"`
+}
+
+// Require both the original Go target and the recorded monotonic timeline
+// to show time left. Never round a near-boundary observation into acceptance.
+func (d *dispatchTrace) beforeCutoff(ns int64) bool {
+	return ns < d.Due+int64(shortPeriod) && time.Now().Before(d.deadline)
+}
+
+// The scheduler owns the sole pending offer. Acquire exactly one worker
+// token, or return it if descheduled across the cutoff, even when both
+// channels were ready. Timeout is never a new interval starting at wake.
+func (d *dispatchTrace) take(slots chan struct{}) bool {
+	select {
+	case slots <- struct{}{}:
+	default:
+		d.Wait = stampNS()
+		if !d.beforeCutoff(d.Wait) {
+			return false
+		}
+		timer := time.NewTimer(time.Until(d.deadline))
+		defer timer.Stop()
+		if !time.Now().Before(d.deadline) {
+			return false
+		}
+		select {
+		case slots <- struct{}{}:
+		case <-timer.C:
+			return false
+		}
+	}
+	admitted := stampNS()
+	if !d.beforeCutoff(admitted) {
+		<-slots
+		return false
+	}
+	d.Admission = admitted
+	return true
+}
+
+func (r *run) scheduleShorts(l lane, duration time.Duration) {
+	var running sync.WaitGroup
+	defer running.Wait()
+	slots := make(chan struct{}, 6)
+	for offset := shortPeriod; offset <= duration; offset += shortPeriod {
+		target := r.start.Add(offset)
+		time.Sleep(time.Until(target))
+		point := r.wake(offset)
+		late := time.Since(target) >= shortPeriod
+		point.deadline = target.Add(shortPeriod)
+		if !late && point.take(slots) {
+			running.Go(func() {
+				defer func() { <-slots }()
+				r.perform(tracedContext(point), l, "short", nil)
+			})
+			continue
+		}
+		outcome := "schedule_miss"
+		if point.Wait != 0 {
+			outcome = "client_queue_full"
+		}
+		point.Timeout = stampNS()
+		point.End = stampNS()
+		r.emit(event{Lane: l.Name, Operation: "short", Start: offset.Seconds(), End: r.seconds(), Outcome: outcome, Dispatch: point})
+	}
+}

@@ -90,6 +90,8 @@ def guest_flags(args):
         flags.append("--upload-study")
     if getattr(args, "isolate_client", False):
         flags.append("--isolate-client")
+    if variant := getattr(args, "instrument_cost", None):
+        flags.extend(("--instrument-cost", variant))
     return flags
 
 
@@ -116,7 +118,11 @@ def options(argv=None):
                          help="separate 300+1200 second upload comparison, cannot qualify P04")
     parser.add_argument("--isolate-client", action="store_true",
                         help="give only the upload diagnostic generator a separate fifth vCPU")
+    parser.add_argument("--instrument-cost", choices=("control", "stream", "tls", "both"),
+                        help="separate observer diagnostic, excluded from the upload study and P04")
     args = parser.parse_args(argv)
+    if args.instrument_cost and not args.isolate_client:
+        parser.error("observer comparisons require the isolated upload workload")
     if args.isolate_client and not args.upload_study:
         parser.error("client isolation is exclusive to --upload-study")
     if args.p04 or args.p04_control or args.upload_study:
@@ -165,6 +171,8 @@ def main():
         receipt = {"kernel": vm.KERNEL, "initrd": vm.INITRD, "modules": vm.MODULES,
                    "root": hashlib.file_digest(image, "sha256").hexdigest(),
                    "profile": args.mode, "vcpus": cpu_count(flags), "memory_gib": 6, "network_devices": 0}
+    if args.instrument_cost:
+        receipt["instrument_cost"] = {"variant": args.instrument_cost, "reader": args.upload_study}
     (root / "isolation.json").write_text(json.dumps(receipt) + "\n")
     with tempfile.TemporaryDirectory(dir=scratch, prefix="input-") as path:
         trial = Path(path)

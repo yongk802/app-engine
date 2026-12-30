@@ -427,6 +427,33 @@ docker run --pull=never --rm --network none --read-only --cap-drop ALL \
     -test.bench '^BenchmarkLabQueueProvider$' -test.benchtime=400ms -test.benchmem -test.count=4
 ```
 
+## Independent observer cost diagnostic
+
+From the standalone repository, run the offline profile with the lab dependencies.
+
+```sh
+.venv/bin/python -B scripts/http3-buffer-lab/profile_instrument_cost.py --cycles 5 --pairs 2
+```
+
+The profiler alternates order and checks state digests for each case. Compare
+`cpu_ns` within pairs. Allocation measurements use one separate cycle with
+cyclic collection deferred. They report traced peak and retained memory.
+The endpoint replies come from the benchmark app in memory. TLS samples are
+synthetic and use the fast ledger. The measurements cannot establish latency,
+real callback frequency, GC pauses or sustained delivery.
+
+For a separate five-CPU guest diagnostic, add `--instrument-cost control`,
+`--instrument-cost stream`, `--instrument-cost tls` or `--instrument-cost both`
+to the private `--upload-study control --isolate-client` workload. The same
+choices work with the fixed reader. Keep the reader constant within a pair.
+The stream option reuses the timing class. The TLS option avoids rebuilding
+an already empty gauge row after checking all provider fields.
+
+Check `instrument_cost` in both `isolation.json` and `run.json`, including
+the latter's engine confirmation. Even the explicit control belongs to this
+separate comparison. It cannot count toward the registered upload study
+or P04. Omit the flag to restore the original observers and receipts.
+
 ## MCP gateway buffer measurements
 
 The [measurement design](../../../docs/superpowers/specs/2026-12-29-http3-mcp-queues.md)

@@ -683,6 +683,28 @@ def joint_setup(args, stack, root, report):
             args.joint_reader.direct_scan = live_queues.snapshot
 
 
+def record_upload_profile(args, report):
+    # A distinct diagnostic even for the explicit control. The registered
+    # upload scorer requires upload_diagnostic and cannot consume these runs.
+    if args.upload_study:
+        reader = "fixed" if args.queue_periodic else "control"
+        if args.instrument_cost:
+            report["instrument_cost"] = {"variant": args.instrument_cost, "reader": reader}
+        else:
+            report["upload_diagnostic"] = reader
+
+
+def check_instrument_receipt(root, report):
+    settings = report["instrument_cost"]
+    variant = settings["variant"]
+    expected = {"version": 1, "variant": variant, "stream": variant in ("stream", "both"),
+                "tls": variant in ("tls", "both")}
+    actual = json.loads((root / "instrument-cost.json").read_text())
+    if json.dumps(actual, sort_keys=True) != json.dumps(expected, sort_keys=True):
+        raise RuntimeError("wrong engine observer selection")
+    settings["engine"] = actual
+
+
 def configure_lab(env, args, root, report):
     env.update(
         {
@@ -707,6 +729,8 @@ def configure_lab(env, args, root, report):
         report["joint"] = {"version": 1, "sustained_interval_s": 0.487, "pressure_interval_s": 0.041}
     if args.dispatch:
         env["LAB_SCHEDULE"] = args.dispatch
+    if variant := getattr(args, "instrument_cost", None):
+        env["LAB_INSTRUMENT_COST"] = variant
     if args.backpressure:
         env["LAB_PRIVATE_CREDITS"] = str(root / "credits")
 
@@ -774,6 +798,8 @@ async def evaluate(args, report, root):
             deployment.service(nginx_command, root / "nginx.log")
         )
         await wait_ready(args.hostname, engine, nginx)
+        if args.instrument_cost:
+            check_instrument_receipt(root, report)
         report["mcp_gateway_preflight"] = deployment.check_gateway(
             ports[1], bundle, bearer
         )
@@ -877,6 +903,8 @@ def validate_dedicated_options(args, parser):
     periodic = getattr(args, "queue_periodic", False)
     survey = getattr(args, "queue_survey", False)
     isolated = getattr(args, "isolate_client", False)
+    if getattr(args, "instrument_cost", None) and not isolated:
+        parser.error("observer comparisons require the isolated upload workload")
     if isolated and not getattr(args, "upload_study", False):
         parser.error("the fifth CPU requires an upload diagnostic")
     if getattr(args, "upload_study", False) and (
@@ -934,6 +962,8 @@ def lab_options():
     parser.add_argument("--queue-periodic", action="store_true", help="fixed-rate paired full-kernel measurements")
     parser.add_argument("--upload-study", action="store_true", help="isolated upload diagnostic only")
     parser.add_argument("--isolate-client", action="store_true", help="dedicated upload generator CPU")
+    parser.add_argument("--instrument-cost", choices=("control", "stream", "tls", "both"),
+                        help="disjoint private observer comparison only")
     parser.add_argument("--queue-fast", action="store_true", help="optimized private queue publications")
     parser.add_argument("--mcp-discovery", action="store_true", help="concurrent authenticated discovery")
     parser.add_argument("--mcp-queues", action="store_true", help="record private gateway queues")
@@ -1022,8 +1052,7 @@ def main():
             "injected_packet_loss": 100 / args.loss_every if args.loss_every else 0,
         },
     }
-    if args.upload_study:
-        report["upload_diagnostic"] = "fixed" if args.queue_periodic else "control"
+    record_upload_profile(args, report)
     try:
         with TemporaryDirectory(prefix="http3-resource-") as directory:
             root = Path(directory)

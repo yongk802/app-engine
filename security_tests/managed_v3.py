@@ -7,6 +7,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 import os
 from pathlib import Path
+import stat
 import sys
 
 from fastapi import FastAPI
@@ -47,6 +48,10 @@ async def exercise(runtime: DefaultAppEngineRuntime,
         _check(preview.status_code == 200 and preview.json()["approval_required"],
                "expected a separate code approval")
         fingerprint = preview.json()["fingerprint"]
+        blocked = await client.post("apps/demo/open", json={})
+        _check(blocked.status_code == 409 and blocked.json()["detail"]["code"] == "approval_required"
+               and blocked.json()["detail"]["fingerprint"] == fingerprint
+               and not runtime.lifecycle.active_launch_ids(), "unapproved open was not refused")
         approved = await client.post(f"plans/{fingerprint}/approve")
         _check(approved.status_code == 204, "could not approve the fixture")
         opened = await client.post("apps/demo/open", json={})
@@ -63,9 +68,9 @@ async def exercise(runtime: DefaultAppEngineRuntime,
             _check(prior.status_code == 200 and prior.content == b"managed demo\n",
                    "existing session policy changed, review the revocation contract")
         finally:
-            await client.delete(session)
+            closed = await client.delete(session)
             stopped = await runtime.lifecycle.stop(launch, StopReason.USER)
-            _check(stopped.stopped, "explicit stop did not finish")
+            _check(closed.status_code == 204 and stopped.stopped, "explicit stop did not finish")
         _check(not runtime.lifecycle.active_launch_ids(), "execution slot still occupied")
 
 
@@ -92,15 +97,27 @@ async def _run(granted: bool) -> None:
           if granted else "PASS refused without a grant")
 
 
+def _check_guest(boot: str, interfaces: set[str], marker: os.stat_result) -> None:
+    selected = [arg for arg in boot.split() if arg.startswith(("rdinit=", "ae_disposable="))]
+    _check(sorted(selected) == ["ae_disposable=permissions", "rdinit=/lab-init"]
+           and interfaces == {"lo"}
+           and stat.S_ISREG(marker.st_mode) and stat.S_IMODE(marker.st_mode) == 0o600
+           and marker.st_uid == marker.st_gid == marker.st_size == 0 and marker.st_nlink == 1,
+           "requires a marked disposable guest with loopback only")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=["denied", "granted"])
     args = parser.parse_args()
     marker = Path("/run/app-engine-v3-disposable")
     _check(sys.platform == "linux" and os.geteuid() != 0 and marker.is_file()
-           and not marker.is_symlink() and marker.stat().st_uid == 0
            and os.environ.get("APP_ENGINE_PROCESS_ISOLATION") == "enforce",
            "requires an unprivileged account in a marked disposable Linux guest")
+    import pwd
+    _check(os.geteuid() == pwd.getpwnam("appengine").pw_uid, "requires the appengine user")
+    _check_guest(Path("/proc/cmdline").read_text(), {p.name for p in Path("/sys/class/net").iterdir()},
+                 marker.lstat())
     _check(tree_digest(LAB / "apps/demo") == FIXTURE_DIGEST, "unexpected fixture package")
     asyncio.run(_run(args.phase == "granted"))
 

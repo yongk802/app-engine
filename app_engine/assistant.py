@@ -17,13 +17,13 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from . import __version__
 from .app_tools import AppTools
+from .mcp_messages import MarchBatchResponse, NO_STORE, requests_in
 from .scoped_keys import ScopedKeys
 from .contracts import AppEngineError
 
 log = logging.getLogger(__name__)
 VERSIONS = ('2025-11-25', '2025-06-18', '2025-03-26')
 MAX_REQUEST = 160 * 1024
-NO_STORE = {'Cache-Control': 'no-store'}
 
 
 def chat_url(value: object) -> str:
@@ -211,89 +211,95 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
         return Response(status_code=405, headers={'Allow': 'POST', **NO_STORE})
 
     @router.post('/api/mcp')
-    async def mcp(request: Request):  # noqa: C901 — protocol dispatch branches remain explicit
+    async def mcp(request: Request):
         authenticate(request)
         protocol = request.headers.get('mcp-protocol-version', '2025-03-26')
         if protocol not in VERSIONS:
             raise HTTPException(400, 'Unsupported MCP protocol version')
         data = await payload(request)
-        # Reading a streamed body can outlive key rotation or revocation.
-        # Recheck before dispatching any operation under the old credential.
+        # A streamed body and each pending batch item can outlive revocation.
         grant = authenticate(request)
-        if not isinstance(data, dict) or data.get('jsonrpc') != '2.0' or not isinstance(data.get('method'), str) or not isinstance(data.get('params', {}), dict):
-            return JSONResponse({'jsonrpc': '2.0', 'id': None, 'error': {'code': -32600, 'message': 'Invalid JSON-RPC request'}}, status_code=400, headers=NO_STORE)
-        method, params = data['method'], data.get('params', {})
-        request_id = data.get('id')
-        if 'id' not in data:
-            if not method.startswith('notifications/'):
-                raise HTTPException(400, 'Requests require an id')
+        try:
+            calls = requests_in(data, protocol)
+        except ValueError:
+            return JSONResponse({'jsonrpc': '2.0', 'id': None, 'error': {
+                'code': -32600, 'message': 'Invalid JSON-RPC request'}}, status_code=400, headers=NO_STORE)
+        if not calls:
             return Response(status_code=202, headers=NO_STORE)
-        if type(request_id) not in (str, int):
-            raise HTTPException(400, 'Invalid request id')
+        if isinstance(data, list):
+            async def dispatch(item):
+                return await respond(request, item, authenticate(request))
+            return MarchBatchResponse(calls, dispatch, slots)
         if slots.locked():
             raise HTTPException(429, 'Too many concurrent MCP requests')
         async with slots:
-            settings.last_connected_at = datetime.now(timezone.utc).isoformat()
-            reply = {'jsonrpc': '2.0', 'id': request_id}
-            if method == 'initialize':
-                requested = params.get('protocolVersion')
-                reply['result'] = {'protocolVersion': requested if requested in VERSIONS else VERSIONS[0], 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'app-engine', 'version': __version__}, 'instructions': 'Use apps_list to discover installed apps. App-specific actions are declared by each app. apps_open queues a request to connected launcher panels; it does not confirm completion. Process launch approvals remain in the launcher.'}
-            elif method == 'ping':
-                reply['result'] = {}
-            elif method == 'tools/list':
-                tools = await app_tools.list_tools()
-                if grant is not None:
-                    discover = grant.get('discover_tools', grant['tools'])
-                    tools = [tool for tool in tools if tool['name'] in discover and
-                             (not tool['name'].startswith('app__') or tool['name'].split('__')[1] in grant['apps'])]
-                cursor = params.get('cursor', '0')
-                if not isinstance(cursor, str) or not cursor.isascii() or not cursor.isdigit() or len(cursor) > 8:
-                    reply['error'] = {'code': -32602, 'message': 'Invalid cursor'}
-                else:
-                    start = int(cursor)
-                    reply['result'] = {'tools': tools[start:start + 100]}
-                    if start + 100 < len(tools):
-                        reply['result']['nextCursor'] = str(start + 100)
-            elif method == 'tools/call':
-                name, arguments = params.get('name'), params.get('arguments', {})
-                if not isinstance(name, str) or not isinstance(arguments, dict):
-                    reply['error'] = {'code': -32602, 'message': 'Tool name and object arguments required'}
-                else:
-                    try:
-                        if grant is not None:
-                            allowed_app = (arguments.get('app_id') if name.startswith('apps_') and name != 'apps_list'
-                                           else name.split('__')[1] if name.startswith('app__') else None)
-                            if name not in grant['tools'] or (allowed_app is not None and allowed_app not in grant['apps']):
-                                raise ValueError('Tool is outside this key grant')
-                        write_owner = None
-                        if ((name == 'apps_read_state' and arguments.get('prepare_write')) or
-                                (name == 'apps_write_state' and 'execution_id' in arguments)):
-                            if grant is not None and 'apps_write_state' not in grant['tools']:
-                                raise ValueError('Write preparation is outside this key grant')
-                            # Keep a generation-specific alias, never the bearer or its verifier.
-                            verifier = settings.key_hash if grant is None else grant['hash']
-                            write_owner = hashlib.sha256(('prepared-write:' + verifier).encode()).digest()
-                        result = await app_tools.call(name, arguments, owner=write_owner,
-                                                      authorize=lambda: authenticate(request))
-                        if grant is not None and name == 'apps_list':
-                            result['apps'] = [item for item in result['apps'] if item['id'] in grant['apps']]
-                            for item in result['apps']:
-                                discover = grant.get('discover_tools', grant['tools'])
-                                item['tools'] = [tool for tool in item['tools'] if tool in discover]
-                        content = json.dumps(result, ensure_ascii=False, allow_nan=False)
-                        if len(content.encode()) > 512 * 1024:
-                            raise ValueError('Result is too large; narrow the request')
-                        reply['result'] = {'content': [{'type': 'text', 'text': content}], 'structuredContent': result, 'isError': False}
-                    except HTTPException:
-                        raise
-                    except (ValueError, AppEngineError) as exc:
-                        reply['result'] = {'isError': True, 'content': [{'type': 'text', 'text': str(exc) if isinstance(exc, ValueError) else 'The app runtime could not complete this tool. Open the app in the launcher to inspect its status.'}]}
-                    except asyncio.TimeoutError:
-                        reply['result'] = {'isError': True, 'content': [{'type': 'text', 'text': 'App tool timed out. Check the app before retrying a write; it may have completed.'}]}
-                    except Exception:
-                        log.error('App MCP tool failed')
-                        reply['result'] = {'isError': True, 'content': [{'type': 'text', 'text': 'App tool failed; inspect engine logs. A write may have completed; check before retrying.'}]}
+            return JSONResponse(await respond(request, data, grant), headers=NO_STORE)
+
+    async def respond(request, data, grant):  # noqa: C901 — explicit MCP dispatch
+        method, params, request_id = data['method'], data.get('params', {}), data['id']
+        settings.last_connected_at = datetime.now(timezone.utc).isoformat()
+        reply = {'jsonrpc': '2.0', 'id': request_id}
+        if method == 'initialize':
+            requested = params.get('protocolVersion')
+            reply['result'] = {'protocolVersion': requested if requested in VERSIONS else VERSIONS[0], 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'app-engine', 'version': __version__}, 'instructions': 'Use apps_list to discover installed apps. App-specific actions are declared by each app. apps_open queues a request to connected launcher panels; it does not confirm completion. Process launch approvals remain in the launcher.'}
+        elif method == 'ping':
+            reply['result'] = {}
+        elif method == 'tools/list':
+            tools = await app_tools.list_tools()
+            authenticate(request)
+            if grant is not None:
+                discover = grant.get('discover_tools', grant['tools'])
+                tools = [tool for tool in tools if tool['name'] in discover and
+                         (not tool['name'].startswith('app__') or tool['name'].split('__')[1] in grant['apps'])]
+            cursor = params.get('cursor', '0')
+            if not isinstance(cursor, str) or not cursor.isascii() or not cursor.isdigit() or len(cursor) > 8:
+                reply['error'] = {'code': -32602, 'message': 'Invalid cursor'}
             else:
-                reply['error'] = {'code': -32601, 'message': 'Method not found'}
-            return JSONResponse(reply, headers=NO_STORE)
+                start = int(cursor)
+                reply['result'] = {'tools': tools[start:start + 100]}
+                if start + 100 < len(tools):
+                    reply['result']['nextCursor'] = str(start + 100)
+        elif method == 'tools/call':
+            name, arguments = params.get('name'), params.get('arguments', {})
+            if not isinstance(name, str) or not isinstance(arguments, dict):
+                reply['error'] = {'code': -32602, 'message': 'Tool name and object arguments required'}
+            else:
+                try:
+                    if grant is not None:
+                        allowed_app = (arguments.get('app_id') if name.startswith('apps_') and name != 'apps_list'
+                                       else name.split('__')[1] if name.startswith('app__') else None)
+                        if name not in grant['tools'] or (allowed_app is not None and allowed_app not in grant['apps']):
+                            raise ValueError('Tool is outside this key grant')
+                    write_owner = None
+                    if ((name == 'apps_read_state' and arguments.get('prepare_write')) or
+                            (name == 'apps_write_state' and 'execution_id' in arguments)):
+                        if grant is not None and 'apps_write_state' not in grant['tools']:
+                            raise ValueError('Write preparation is outside this key grant')
+                        # Keep a generation-specific alias, never the bearer or its verifier.
+                        verifier = settings.key_hash if grant is None else grant['hash']
+                        write_owner = hashlib.sha256(('prepared-write:' + verifier).encode()).digest()
+                    result = await app_tools.call(name, arguments, owner=write_owner,
+                                                  authorize=lambda: authenticate(request))
+                    if grant is not None and name == 'apps_list':
+                        authenticate(request)
+                        result['apps'] = [item for item in result['apps'] if item['id'] in grant['apps']]
+                        discover = grant.get('discover_tools', grant['tools'])
+                        for item in result['apps']:
+                            item['tools'] = [tool for tool in item['tools'] if tool in discover]
+                    content = json.dumps(result, ensure_ascii=False, allow_nan=False)
+                    if len(content.encode()) > 512 * 1024:
+                        raise ValueError('Result is too large; narrow the request')
+                    reply['result'] = {'content': [{'type': 'text', 'text': content}], 'structuredContent': result, 'isError': False}
+                except HTTPException:
+                    raise
+                except (ValueError, AppEngineError) as exc:
+                    reply['result'] = {'isError': True, 'content': [{'type': 'text', 'text': str(exc) if isinstance(exc, ValueError) else 'The app runtime could not complete this tool. Open the app in the launcher to inspect its status.'}]}
+                except asyncio.TimeoutError:
+                    reply['result'] = {'isError': True, 'content': [{'type': 'text', 'text': 'App tool timed out. Check the app before retrying a write; it may have completed.'}]}
+                except Exception:
+                    log.error('App MCP tool failed')
+                    reply['result'] = {'isError': True, 'content': [{'type': 'text', 'text': 'App tool failed; inspect engine logs. A write may have completed; check before retrying.'}]}
+        else:
+            reply['error'] = {'code': -32601, 'message': 'Method not found'}
+        return reply
     return router

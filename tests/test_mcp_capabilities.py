@@ -131,3 +131,42 @@ def test_ambiguous_authorization_or_version_refused(engine_client, field):
     auth = {**headers(key(client, admin)), VERSION: MARCH, 'Origin': 'http://localhost'}
     fields = [*auth.items(), (field, auth[field])]
     assert client.post('/api/mcp', headers=fields, json=PING).status_code in {400, 403}
+
+
+@pytest.mark.parametrize('engine_client', [False, True], indirect=True, ids=['direct', 'adapted'])
+@pytest.mark.parametrize('version', [None, MARCH])
+def test_march_batch_returns_one_correlated_event_per_request(engine_client, version):
+    _, client, admin = engine_client
+    auth = headers(issue(client, admin, [], ['apps_read_state']))
+    if version:
+        auth[VERSION] = version
+    batch = [INIT, PING, dict(PING, id='0', method='tools/list'),
+             dict(PING, id=2, method='tools/call', params={'name': 'apps_read_state',
+                                                          'arguments': {'app_id': 'notes'}})]
+    response = client.post('/api/mcp', headers=auth, json=batch)
+    assert response.status_code == 200
+    assert response.headers['content-type'].startswith('text/event-stream')
+    events = [json.loads(line[6:]) for line in response.iter_lines() if line.startswith('data: ')]
+    assert [row['id'] for row in events] == [0, '0', 2]
+    assert events[0]['result'] == {}
+    assert [tool['name'] for tool in events[1]['result']['tools']] == ['apps_read_state']
+    assert events[2]['result']['isError']
+    accepted = client.post('/api/mcp', headers=auth, json=[INIT])
+    assert accepted.status_code == 202 and not accepted.content
+
+
+@pytest.mark.parametrize('version,batch', [
+    ('2025-06-18', [PING]), ('2025-11-25', [PING]), (MARCH, [dict(PING, method='initialize')]),
+    (MARCH, [PING, PING]), (MARCH, [PING, dict(PING, id=True)]), (MARCH, [PING, None]),
+    (MARCH, [dict(PING, id=i) for i in range(9)]), (MARCH, [dict(PING, result={})]),
+])
+def test_batch_rejected_before_any_call(engine_client, version, batch, monkeypatch):
+    _, client, admin = engine_client
+    auth = {**headers(key(client, admin)), VERSION: version}
+
+    async def forbidden(*args, **kwargs):
+        pytest.fail('dispatched part of an invalid batch')
+    monkeypatch.setattr(AppTools, 'call', forbidden)
+    if len(batch) > 1:
+        batch = [dict(batch[0], method='tools/call', params={'name': 'apps_list'}), *batch[1:]]
+    assert client.post('/api/mcp', headers=auth, json=batch).status_code == 400

@@ -258,7 +258,7 @@ def fixture(root):
     return browser_identity(root)
 
 
-def browser_identity(root):
+def browser_identity(root, *, hosts=(HOST, "legacy." + HOST, APP + "." + HOST)):
     issuer = ec.generate_private_key(ec.SECP256R1())
     leaf = ec.generate_private_key(ec.SECP256R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Private launcher CA")])
@@ -270,9 +270,9 @@ def browser_identity(root):
           .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
           .add_extension(x509.KeyUsage(False, False, False, False, False, True, True, None, None), critical=True)
           .add_extension(key_id, critical=False).sign(issuer, hashes.SHA256()))
-    names = [x509.DNSName(host) for host in (HOST, "legacy." + HOST, APP + "." + HOST)]
+    names = [x509.DNSName(host) for host in hosts]
     names.append(x509.IPAddress(ipaddress.IPv4Address(LOCAL)))
-    server = (base.subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, HOST)]))
+    server = (base.subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, hosts[0])]))
               .public_key(leaf.public_key()).serial_number(x509.random_serial_number())
               .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
               .add_extension(x509.SubjectAlternativeName(names), critical=False)
@@ -282,8 +282,8 @@ def browser_identity(root):
     pem = serialization.Encoding.PEM
     (root / "ca.pem").write_bytes(ca.public_bytes(pem))
     (root / "server.pem").write_bytes(server.public_bytes(pem))
-    (root / "server.key").write_bytes(leaf.private_bytes(
-        pem, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    with os.fdopen(os.open(root / "server.key", os.O_EXCL | os.O_CREAT | os.O_WRONLY, 0o600), "wb") as key:
+        key.write(leaf.private_bytes(pem, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.load_verify_locations(cafile=str(root / "ca.pem"))
     context.set_alpn_protocols(["http/1.1"])

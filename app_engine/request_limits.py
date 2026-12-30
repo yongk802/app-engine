@@ -55,17 +55,23 @@ class RequestLimits:
         consumed = 0
         complete = False
         started = False
+        length_checked = False
+        length_error = None
 
         async def limited_receive():
-            nonlocal consumed, complete
+            nonlocal consumed, complete, length_checked, length_error
             # Streaming responses also use receive to wait for disconnects.
             # Once the final body chunk has arrived, the body budget is done;
             # applying its deadline to that wait would truncate valid streams.
             if complete:
                 return await receive()
-            # Delayed until the first read: unauthorised requests are rejected
-            # by the normal gates, even with an oversized Content-Length.
-            _check_length(Headers(scope=scope), maximum)
+            # Validate the fixed headers only when the authorized reader asks.
+            # A retry after a refusal must never reach the underlying stream.
+            if not length_checked:
+                length_error = _check_length(Headers(scope=scope), maximum)
+                length_checked = True
+            if length_error is not None:
+                raise _BudgetExceeded(*length_error)
             remaining = deadline - asyncio.get_running_loop().time()
             if remaining <= 0:
                 raise _BudgetExceeded(408, 'request body deadline exceeded')
@@ -97,11 +103,12 @@ class RequestLimits:
                                headers={'Connection': 'close'})(scope, receive, send)
 
 
-def _check_length(headers: Headers, maximum: int) -> None:
+def _check_length(headers: Headers, maximum: int) -> tuple[int, str] | None:
     values = headers.getlist('content-length')
     if not values:
-        return
+        return None
     if len(values) != 1 or not values[0].isascii() or not values[0].isdecimal() or len(values[0]) > 20:
-        raise _BudgetExceeded(400, 'invalid Content-Length')
+        return 400, 'invalid Content-Length'
     if int(values[0]) > maximum:
-        raise _BudgetExceeded(413, 'request body exceeds its byte budget')
+        return 413, 'request body exceeds its byte budget'
+    return None

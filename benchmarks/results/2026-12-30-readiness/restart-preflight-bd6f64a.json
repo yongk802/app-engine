@@ -1,0 +1,25 @@
+{
+  "inputs": {
+    "curl": "8.23.0",
+    "curl_sha256": "84a77ff6e42409208955f0ea5298c2c5260b71c7e1b6a9aac699f7ee926e07bb",
+    "edge": {
+      "revision": "bd6f64a420a11b22fb0537c31cb8ea70b62b0c46",
+      "sha256": "c09a15966dd599beb2c15864e9e824fe78c302bdf96d1225d329919251eb205f"
+    },
+    "frozen": {
+      "docs/transport/acceptance-gates.v1.json": "88305bdd44bf1203f89db013ebbea48ad2b1645f54d59d647cca3f9c92c9cf6e",
+      "docs/transport/qualification-matrix.v1.json": "c19162fe487ad09afc3a9e2922acdd74b28901e71b7203c22c80ffab3f3e3975",
+      "scripts/transport_benchmark_app.py": "c8dc981d148f9bc71cdb4ebf2e893e4761f1b8373cbd83ba2beca72aeb6b0c95"
+    },
+    "source": "bd6f64a420a11b22fb0537c31cb8ea70b62b0c46"
+  },
+  "openssl": "OpenSSL 4.1.0 23 Oct 2026",
+  "platform": [
+    "Darwin",
+    "arm64"
+  ],
+  "python": "3.15.2",
+  "receipt_sha256": "26a951fd25f0db0af4af1a7c98335867d5303437c4926e5de83ca23f9f195df6",
+  "schema": "app-engine.restart-preflight-replay.v1",
+  "scope": "post-run input recheck from same clean checkout and retained edge binary"
+}

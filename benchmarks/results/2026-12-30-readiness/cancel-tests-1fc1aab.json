@@ -1,0 +1,12 @@
+{
+  "command": "nice -n 18 $SERVER_315/bin/python -B -m pytest -q -o asyncio_default_fixture_loop_scope=function --tb=short tests/test_transport_cancel.py tests/test_transport_drain.py",
+  "log_sha256": "57569a910006f88c8ae1e0153d3131e3f84799c20fa184bd175e481f961f25fa",
+  "openssl": "OpenSSL 4.1.0 23 Oct 2026",
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "pytest": "9.2.0",
+  "python": "3.15.2",
+  "result": "64 passed in 1.10s",
+  "source": "1fc1aabc4c765635bbf619745d0075076ba6c5d7",
+  "tree": "4f746442413c74765e2b22a1a1d4171ef905324b",
+  "unchanged_source": true
+}

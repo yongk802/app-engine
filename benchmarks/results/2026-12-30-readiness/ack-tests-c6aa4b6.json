@@ -1,0 +1,12 @@
+{
+  "command": "nice -n 18 $SERVER_315/bin/python -B -m pytest -q -o asyncio_default_fixture_loop_scope=function --tb=short tests/test_execution_ack_receipt.py",
+  "log_sha256": "b84a5f56832006ce4e2bf9f759666949900308668a781b362e5aab41c6c2b8e8",
+  "openssl": "OpenSSL 4.1.0 23 Oct 2026",
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "pytest": "9.2.0",
+  "python": "3.15.2",
+  "result": "19 passed in 0.40s",
+  "source": "c6aa4b602033405fa7aca7587cb5e037b360826e",
+  "tree": "22de5f1c2f1c7ac2339253e3aaa1e6327f25cb6d",
+  "unchanged_source": true
+}

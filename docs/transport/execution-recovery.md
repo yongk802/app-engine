@@ -8,6 +8,10 @@ There is no exactly-once guarantee across processes or external effects.
 The conventional path and the optional ASGI adapter share this behavior.
 The Go lab stays off by default.
 
+See the [December 30 recovery evidence](http3-recovery-evidence.md) for
+lost acknowledgements, concurrent cancellation, child and edge failures,
+engine restart, measured deadlines and the remaining qualification gaps.
+
 ## Preparing, committing and cancelling a write
 
 1. Authenticate on each MCP request. Use `tools/call` with

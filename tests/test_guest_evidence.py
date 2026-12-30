@@ -9,6 +9,8 @@ FILES = {
     "linux-inventory-1": "f2a5e622da5e204d4d36cb9b7c0217eac3eb1a1f164ec3679eebd31a908bec99",
     "linux-inventory-2": "02a8334dcd81a9657b09d792c20737d5b3ef3e6132bd8feab052cb84826b47b0",
     "linux-permissions-1": "04c26ec1a2fbd8f563c76a7cc2dfb7ae72ca52266fc061a1fb8aaf87379e2359",
+    "linux-separation-1": "8d6e266dcd393bbf873508d46a08d035b45169fa10ebb7bf59fd4d9331253887",
+    "separation-tests-8f91e7c": "f62169900f30872394f08822dd71edaf884e2e5a483bb6610f632fa2dcb405c4",
     "guest-tests-3a40993": "f1a1ef8c57eab2522ded6c85e156828413ed9fd8e32e3a95e217117603067441",
     "manifest-tests-7234bec": "70e1a82a5457127ab4b81f96508630b7dd581034b65936d19d8b3bd38891e7e4",
 }
@@ -52,3 +54,27 @@ def test_synthetic_linux_permissions_receipt():
     tests, suite = read("guest-tests-3a40993"), read("manifest-tests-7234bec")
     assert tests["source"] == PIN and tests["result"].startswith("16 passed")
     assert suite["source"].startswith("7234bec") and suite["result"].startswith("255 passed")
+
+
+def test_separation_guest_preserves_roles_grants_and_release():
+    data, tests = read("linux-separation-1"), read("separation-tests-8f91e7c")
+    assert tests["source"] == data["source"] == "8f91e7cd1dbc488d8334170792d3eb776d558594"
+    assert tests["result"].startswith("39 passed")
+    assert data["role"] == "separation" and data["host_exit"] == 0
+    assert (data["stage"], data["status"], data["disks"]) == ("complete", "PASS", "two read-only")
+    assert data["markers"][-4:] == ["provision", "separation", "AE_V3_RESULT", "AE_GUEST_EXIT"]
+    assert data["network_devices"] == data["directory_shares"] == 0
+    assert data["environment"] == read("linux-permissions-1")["environment"]
+    for name in ("kernel", "initrd", "root"):
+        assert data["inputs"][name] == read("linux-permissions-1")["inputs"][name]
+    row = data["separation"]
+    assert (row["status"], row["phase"], row["mode"]) == ("PASS", "complete", "enforce")
+    assert row["apps"] == row["principals"] == row["quota_snapshots"] == row["grant_refusals"] == 2
+    assert row["approval_required"] == row["cross_approval_refused"] == 5
+    assert row["granted_scopes"] == row["distinct_live_owners"] == row["state_scopes"] == 3
+    assert row["starts"] == row["cross_session_refused"] == 4 and row["rotations"] == 1
+    assert row["service_allowed"] == row["service_denied"] == 6
+    assert row["unavailable_starts"] == row["remaining_units"] == 0
+    for key in ("read_only_source", "other_state_denied", "outside_file_link_denied", "scoped_secrets",
+                "same_app_other_principal_denied", "stale_session_refused", "unavailable_refused"):
+        assert row[key] is True

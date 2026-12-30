@@ -235,3 +235,29 @@ nice -n 17 .venv/bin/python -B scripts/transport-guest/run.py "$SCRATCH" permiss
 The guest launcher creates the account and marker inside each disposable
 permissions guest, discards writable state and reports only approved fields.
 Do not run the guest provisioning scripts directly on an installed host.
+
+## Separation between applications and principals
+
+The [Q-S04 receipt](../../benchmarks/results/2026-12-30-readiness/linux-separation-1.json)
+uses standalone revision `8f91e7cd1dbc488d8334170792d3eb776d558594` and the
+same Linux ARM64 image, kernel and initial ramdisk as the permissions
+trial. The [offline checks](../../benchmarks/results/2026-12-30-readiness/separation-tests-8f91e7c.json)
+passed 39 cases. In a clean checkout of that revision, repeat the guest
+with the same inputs and a fresh output file.
+
+```sh
+nice -n 17 .venv/bin/python -B scripts/transport-guest/run.py "$SCRATCH" separation > "$OUT/separation.json"
+```
+
+Two synthetic apps and two principals held three distinct live execution
+identities and three separate state scopes. Five cross-scope approvals
+and four cross-session attempts were refused. The fixtures verified
+read-only source, scoped secrets, separation of state even for the same
+app with a different principal, and six allowed and six denied service
+requests. Quotas were checked twice. Rotating the grant invalidated the
+old session. The unavailable broker refused launch before starting any
+unit. No managed units remained after cleanup.
+
+This evidence applies to the enforced Linux broker in a disposable guest
+without external network access or host shares. It does not qualify
+arbitrary code in legacy mode or cover other kernels and architectures.

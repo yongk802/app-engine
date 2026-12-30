@@ -7,6 +7,7 @@ RESULTS = Path(__file__).resolve().parents[1] / "benchmarks/results/2026-12-30-r
 ORIGINAL = "e4a02c941691fa23bb18ebb50bf748781cbc67dc"
 CORRECTION = "24c4f0bd7e05464ef115c05f4d069c0867787ed3"
 PINS = {
+    "updated-redaction-tests-b7d1761.json": "01eae8abd4bb25658a00e5f0735b31a977b2f03aca0b421a569e0c59dbc013f8",
     "redaction-24c4f0b-inventory-failed.json": "b63511ac2cbd06483542798370c7f376f891dc124514a94b6a2cd83df7314b54",
     "redaction-location-24c4f0b.json": "3298409eaaeb1581363ce2d2690b62ca7b4b3d53b1ff25a0764c4e20e0bc582a",
     "redaction-e4a02c9-failed.json": "b63511ac2cbd06483542798370c7f376f891dc124514a94b6a2cd83df7314b54",
@@ -49,6 +50,7 @@ def test_local_checks_are_distinct_from_live_results():
     for name, revision, count in (
         ("redaction-tests-e4a02c9.json", ORIGINAL, 38),
         ("redaction-startup-tests-24c4f0b.json", CORRECTION, 87),
+        ("updated-redaction-tests-b7d1761.json", "b7d1761f04cecdb2d4a5aed4380f4981327a569e", 69),
     ):
         unit = kept(name)
         assert unit["source"] == revision and unit["unchanged_source"]

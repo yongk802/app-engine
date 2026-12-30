@@ -132,3 +132,7 @@ startup records, aliases, unexpected files, public permissions on the
 live platforms and marker matches even in escaped JSON. It leaves the
 runtime audit policy intact. Run `tests/test_transport_redaction.py`
 alongside the receipt checks above.
+
+The [Python 3.15 check](../../benchmarks/results/2026-12-30-readiness/updated-redaction-tests-b7d1761.json)
+at `b7d1761` passed 69 tests across the redaction verifier, saved
+receipts and compiler checks. Keep these separate from live observations.

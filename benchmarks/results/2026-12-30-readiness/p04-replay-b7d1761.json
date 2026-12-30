@@ -1,0 +1,16 @@
+{
+  "archived_bytes": 784291,
+  "archived_sha256": "5925ddd3c92b8f4cd20135f59240cdf8fb2ef22f38527aa3332d539418b3de21",
+  "command": "nice -n18 .venv/bin/python -B scripts/summarize_http3_p04.py --series benchmarks/results/2026-12-29-http3-p04-upload/qualification",
+  "exact_replay": true,
+  "exit": 0,
+  "go_default": false,
+  "historical_file": "benchmarks/results/2026-12-29-http3-p04-upload/p04.json",
+  "observed_bytes": 784291,
+  "observed_sha256": "5925ddd3c92b8f4cd20135f59240cdf8fb2ef22f38527aa3332d539418b3de21",
+  "python": "3.12.15",
+  "release": "BLOCKED",
+  "scope": "offline historical replay only",
+  "source": "b7d1761f04cecdb2d4a5aed4380f4981327a569e",
+  "status": "PASS"
+}

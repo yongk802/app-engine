@@ -61,3 +61,11 @@ Historical series retain their original labels for exact replay. Their
 ss-only smoke rows had a misleading fixed reader label. The absence of
 periodic measurements identifies those controls. Fresh control smoke
 results report a null fixed reader.
+
+## Historical replay
+
+The [offline replay](../../../benchmarks/results/2026-12-30-readiness/p04-replay-b7d1761.json)
+at `b7d1761` reproduced all 784,291 bytes of the original result. To
+verify this separately, run the recorded command and compare its standard
+output to the recorded historical file with `cmp`. This checks for a
+change in the original verdict. It gives no new compiler or release credit.

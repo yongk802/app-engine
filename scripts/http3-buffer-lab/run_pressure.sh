@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run from the clean standalone checkout on an Apple Silicon lab host.
-# Build the pinned linux/arm64 overlay binaries in $scratch/tools first.
+# Export LAB_EDGE_SHA256 and LAB_RESOURCE_CLIENT_SHA256 from the trusted build.
 set -eu
 umask 077
 
@@ -49,7 +49,19 @@ revision=$(git rev-parse HEAD)
 observer=$(cd "$(dirname "$0")" && pwd)/pressure_heartbeat.py
 mkdir "$scratch/$name"
 compiler=$(python3 scripts/http3-buffer-lab/queue_build.py "$scratch/tools" "$revision" \
-    --receipt "$scratch/$name/queue-build.json")
+    --receipt "$scratch/$name/queue-build.pending.json")
+readonly LAB_EDGE_SHA256 LAB_RESOURCE_CLIENT_SHA256 compiler revision
+export LAB_EDGE_SHA256 LAB_RESOURCE_CLIENT_SHA256
+verify_pressure_collection() {
+    status=$?
+    trap - EXIT
+    if ! python3 scripts/http3-buffer-lab/queue_build.py "$scratch/tools" "$revision" \
+        --recheck "$scratch/$name" --compiler "$compiler" --collector-status "$status"; then
+        if [ "$status" -eq 0 ]; then status=1; fi
+    fi
+    exit "$status"
+}
+trap verify_pressure_collection EXIT
 image=app-engine-http3-debian-deployment:local
 # The observer variables and command arguments expand inside the container.
 # shellcheck disable=SC2016

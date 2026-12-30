@@ -25,7 +25,7 @@ def capture(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
-def inputs(trial, group, root, flags, pause):
+def inputs(trial, group, root, flags, pause, pins):
     if capture("git", "status", "--porcelain"):
         raise ValueError("use a clean standalone worktree")
     revision = capture("git", "rev-parse", "HEAD")
@@ -38,8 +38,8 @@ def inputs(trial, group, root, flags, pause):
 
         vm.link_input(group / "tools" / mcp_gateway.MODULE, tools / mcp_gateway.MODULE)
         mcp_gateway.verify_module(tools / mcp_gateway.MODULE)
-    stamps, compiler = queue_build.inspect_pair(tools, revision)
-    (root / "queue-build.json").write_text(json.dumps(stamps, sort_keys=True, indent=2) + "\n")
+    stamps, compiler = queue_build.inspect_pair(tools, revision, pins=pins)
+    queue_build.write_receipt(root / queue_build.PENDING, stamps)
     subprocess.run(["git", "archive", "--format=tar", "-o", trial / "repo.tar", revision, *SOURCES], check=True)
     host = os.environ["lab_host"]
     if not re.fullmatch("[a-zA-Z0-9.-]{1,253}", host):
@@ -52,6 +52,7 @@ def inputs(trial, group, root, flags, pause):
     (trial / "lab-cert").mkdir()
     for name in ("fullchain.pem", "privkey.pem"):
         vm.link_input(certs / name, trial / "lab-cert" / name, secret=name == "privkey.pem")
+    return revision, compiler
 
 
 def cpu_count(flags):
@@ -155,6 +156,7 @@ def options(argv=None):
 
 def main():
     args = options()
+    pins = queue_build.required_pins()
     group = args.group.resolve(strict=True)
     scratch = group.parent
     source = scratch / "source"
@@ -176,8 +178,18 @@ def main():
     (root / "isolation.json").write_text(json.dumps(receipt) + "\n")
     with tempfile.TemporaryDirectory(dir=scratch, prefix="input-") as path:
         trial = Path(path)
-        inputs(trial, group, root, flags, args.pause)
-        boot(scratch, trial, root, 200 + 8 * args.cancel_repetitions if args.smoke else 2400, flags)
+        revision, compiler = inputs(trial, group, root, flags, args.pause, pins)
+        instrument = (args.instrument_cost, args.upload_study) if args.instrument_cost else None
+        queue_build.verify_files(group / "tools", pins)
+        success = False
+        try:
+            boot(scratch, trial, root, 200 + 8 * args.cancel_repetitions if args.smoke else 2400, flags)
+            success = True
+        finally:
+            # Either name of a hard-linked input can be replaced independently.
+            queue_build.verify_files(group / "tools", pins)
+            queue_build.recheck(root, trial / "tools", revision, compiler, pins,
+                                success=success, instrument=instrument)
 
 
 if __name__ == "__main__":

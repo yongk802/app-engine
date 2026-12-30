@@ -99,3 +99,27 @@ declared host and lane in the qualification manifest. Only the designated
 reference lane can establish reference timing. This covers one synthetic
 managed fixture. Link restoration, child or transport failure, execution
 restart, other platforms and full R03 remain separate checks.
+
+## Active drain on macOS ARM64
+
+The [live run](../../benchmarks/results/2026-12-30-readiness/drain-macos-d7abe45.json) at
+`d7abe4573decf9252bfbd5136d10b9a64a609834` completed the declared five
+profiles in order. Each delivered the same 197,462 bytes, with one complete
+event before the signal and 23 afterwards. The managed process and engine
+exited. All ledgers and owned process groups were empty. All three Go runs
+released both transports and their private backhaul. See also the
+[34 offline regression checks](../../benchmarks/results/2026-12-30-readiness/drain-tests-d7abe45.json).
+
+| Profile | Drain, seconds | Cleanup, seconds | Launcher exit |
+|---|---:|---:|---:|
+| Direct | 1.181 | 1.184 | −15 |
+| ASGI | 1.241 | 1.243 | −15 |
+| Edge H1 | 1.507 | 1.511 | 0 |
+| Edge H2 | 1.552 | 1.560 | 0 |
+| Edge H3 | 1.352 | 1.355 | 0 |
+
+Both Uvicorn profiles re-raised SIGTERM after completing lifespan shutdown
+as allowed in the frozen procedure. The supervisor returned zero for each
+edge trial. Times include overlapping work and share the same start.
+The host was shared with an independent lab workload. This is one
+functional smoke per profile, with observed times below both limits.

@@ -41,6 +41,11 @@ APP_ENGINE_APPS_DIR=/path/to/apps python engine.py
 On Windows PowerShell, set the apps directory with
 `$env:APP_ENGINE_APPS_DIR = "C:\path\to\apps"` before starting the engine.
 
+The normal launcher uses Uvicorn. The optional Go HTTP/3 lab and its
+advertisement are disabled by default. See the
+[transport operator guide](docs/transport/operator-guide.md) for verified
+platforms, private test profiles and rollback.
+
 ### Getting apps to run
 
 `APP_ENGINE_APPS_DIR` can point at any directory whose subfolders are apps (see

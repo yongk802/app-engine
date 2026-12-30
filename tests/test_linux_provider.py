@@ -29,6 +29,17 @@ def test_sealed_container_arguments(linux, tmp_path):
         linux.container("other", cid, "/bin/sh")
 
 
+def test_local_pins_and_complete_engine_input(linux):
+    assert {"model-registry.json", "knowledge", "launcher.html", "app.schema.json"} <= set(linux.SOURCES)
+    assert all((linux.ROOT / name).exists() for name in linux.SOURCES)
+    assert linux.ENV["GONOPROXY"] == "none" and not linux.ENV["GOPRIVATE"]
+    assert linux.ENV["GOVCS"] == "*:off"
+    assert linux.local_docker("unix:///public/example.sock") == ("docker", "--host", "unix:///public/example.sock")
+    for url in ("unix://relative", "tcp://127.0.0.1", "ssh://host", "unix:///tmp/path\nextra"):
+        with pytest.raises(ValueError):
+            linux.local_docker(url)
+
+
 def test_exclusive_files_and_pinned_modules(linux):
     modules = linux.modules()
     assert len(modules) == 10
@@ -93,6 +104,19 @@ def test_parser_accepts_known_shape_but_rejects_unmatched_sources(linux, mode, m
     hashes = {key: versions[key]["sha256"] for key in ("edge", "h3_probe") if key in versions}
     rev = "60731af230feb3bcbc82aa1994a3aac3d877a509"
     assert linux.parse(json.dumps(sample).encode(), mode, rev, hashes)["release"] == "BLOCKED"
+    bad = json.loads(json.dumps(sample))
+    bad["results"]["extra"] = "unused"
+    with pytest.raises(ValueError):
+        linux.parse(json.dumps(bad).encode(), mode, rev, hashes)
+    bad = json.loads(json.dumps(sample))
+    if mode == "policy":
+        bad["results"]["renewed_strict"] = {}
+    else:
+        bad["results"]["scope"]["active_connections"] = 1
+    with pytest.raises(ValueError):
+        linux.parse(json.dumps(bad).encode(), mode, rev, hashes)
+    with pytest.raises(ValueError):
+        linux.parse(json.dumps(sample).encode().replace(b'"BLOCKED"', b'"Bea\\u0072er secret"'), mode, rev, hashes)
     sample["source_sha256"][next(iter(sample["source_sha256"]))] = "0" * 64
     with pytest.raises(ValueError):
         linux.parse(json.dumps(sample).encode(), mode, rev, hashes)

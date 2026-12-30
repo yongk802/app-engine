@@ -12,6 +12,7 @@ mkdir /tmp/{scratch,owner,cache,tool}
 export HOME=/tmp/owner TMPDIR=/tmp/scratch GOROOT=/tmp/usr/local/go
 export PATH=/tmp/tool:$GOROOT/bin:/opt/hybrid-python/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export GOTOOLCHAIN=local GOWORK=off GOPROXY=off GOENV=off GOMAXPROCS=1 GOFLAGS=
+export GONOPROXY=none GOPRIVATE='' GOVCS='*:off'
 export GOMODCACHE=/tmp/gomod GOCACHE=/tmp/cache CGO_ENABLED=0 PYTHONNOUSERSITE=1
 export LC_ALL=C PYTHONDONTWRITEBYTECODE=1
 unset SSLKEYLOGFILE

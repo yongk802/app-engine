@@ -1,5 +1,8 @@
 # Managed command isolation status
 
+For opt-in v3 apps, see [managed application permissions](transport/application-permissions.md).
+They require enforcement and a separate operator grant for each app, target and user.
+
 Set `APP_ENGINE_PROCESS_ISOLATION` before starting app-engine:
 
 | Mode | Managed install, build, and start commands |

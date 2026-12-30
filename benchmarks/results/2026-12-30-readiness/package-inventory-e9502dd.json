@@ -1,0 +1,75 @@
+{
+  "go": {
+    "github.com/quic-go/qpack": {
+      "advisories": 0,
+      "entries": 0,
+      "review": [],
+      "version": "v0.6.0"
+    },
+    "github.com/quic-go/quic-go": {
+      "advisories": 8,
+      "entries": 8,
+      "review": [],
+      "version": "v0.67.0"
+    },
+    "golang.org/x/crypto": {
+      "advisories": 32,
+      "entries": 32,
+      "review": [],
+      "version": "v0.60.0"
+    },
+    "golang.org/x/net": {
+      "advisories": 39,
+      "entries": 39,
+      "review": [],
+      "version": "v0.64.0"
+    },
+    "golang.org/x/sys": {
+      "advisories": 2,
+      "entries": 2,
+      "review": [],
+      "version": "v0.50.0"
+    },
+    "golang.org/x/text": {
+      "advisories": 5,
+      "entries": 5,
+      "review": [],
+      "version": "v0.44.0"
+    },
+    "stdlib": {
+      "advisories": 188,
+      "entries": 197,
+      "review": [],
+      "version": "1.27.5"
+    },
+    "toolchain": {
+      "advisories": 45,
+      "entries": 45,
+      "review": [],
+      "version": "1.27.5"
+    }
+  },
+  "go_default": false,
+  "index_modified": "2026-12-16T21:59:06Z",
+  "python": {
+    "dependencies": 20,
+    "review": []
+  },
+  "release": "BLOCKED",
+  "schema": "app-engine.package-inventory.v1",
+  "scope": "version screening only",
+  "sha256": {
+    "audit": "2f4c6d4d0b0ba2fdced38507af53ae13e302deb67f12f3c69528a7c4e599b433",
+    "db": "bba6ff411070a204c4c4a999f34194c578c0678013d44191c4225173ae52692c",
+    "modules": "f642f3ab40aa590da6a2013f0e97766ae62e7d6b7fcf54db515817e91fb4cb2b",
+    "proof": "c0264b129478d3f3d9aac6a111c76617f5b4342b5dfafa61179bbbc4619a2adc"
+  },
+  "source": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+  "status": "MEASURED",
+  "targets": {
+    "darwin-arm64": "091b381ef3a4af4ee60feb85c6af96c40d50033162b0bc5c473a1f49d9f016c1",
+    "linux-amd64": "3c47881e2490bbba62bb55a2546e24cd79c4c9cd2786a258c2eb0a0ac6abb9c0",
+    "linux-arm64": "d5cd76da11cf304666b30072177b111b4977159e95cbacf69714d5cfde5b7aab",
+    "windows-amd64": "38a3c1041ecf8c3d937642d4bcdd9be8e8748e1fa90b18b7e6d076c35e2030bb"
+  }
+}

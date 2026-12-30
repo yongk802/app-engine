@@ -10,6 +10,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "benchmarks/results/2026-12-30-readiness"
 PINS = {
+    "package-inventory-e9502dd.json": "c22d9e3c024a82d97e5448aa1d0e3326070d09a6dc8dfcdf801fc6885df510cf",
+    "python-advisories-e9502dd.json": "2f4c6d4d0b0ba2fdced38507af53ae13e302deb67f12f3c69528a7c4e599b433",
+    "replay-tests-a139dae.json": "2482f09f4a960f6f82791b901e6a3e2dc38fa9f85f2f9daabed61dab215f07c9",
     "linux-policy-e9502dd.json": "d9cf189c5bdbad6b5abe49651c4a3deee37b2897b339e52785e7b1f2dd845a0d",
     "linux-provider-e9502dd.json": "aa1545733077523cc02ac14c910f4ae14da480f01edde175a1d31d71f3b89cd4",
     "policy-e9502dd.json": "c562d5c486d48860a211f1cd0186a7255d997cb5cbb1b6995cedd17a28bde947",
@@ -251,7 +254,33 @@ def test_focused_checks():
     for key, count in (("switch-tests-04606fe", 50), ("switch-tests-773840f", 118),
                        ("linux-switch-tests-e2ce496", 54), ("compiler-tests-e691a0d", 96),
                        ("terminal-tests-de585eb", 103), ("package-tests-afb1578", 260),
-                       ("compiler-tests-e9502dd", 271)):
+                       ("compiler-tests-e9502dd", 271), ("replay-tests-a139dae", 305)):
         suite = read(key)
         assert suite["source"].startswith(key[-7:]) and suite["unchanged_source"]
         assert suite["result"].startswith(f"{count} passed") and suite["python"] == "3.15.2"
+
+
+def test_package_version_screening(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import verify_transport_package_inventory as inventory
+
+    report = read("package-inventory-e9502dd")
+    stage = read("package-e9502dd")
+    assert report["status"] == "MEASURED" and report["release"] == "BLOCKED" and report["go_default"] is False
+    assert report["source"] == stage["source"]
+    assert report["sha256"] == {
+        "proof": PINS["package-e9502dd.json"], "audit": PINS["python-advisories-e9502dd.json"],
+        "db": "bba6ff411070a204c4c4a999f34194c578c0678013d44191c4225173ae52692c",
+        "modules": "f642f3ab40aa590da6a2013f0e97766ae62e7d6b7fcf54db515817e91fb4cb2b",
+    }
+    assert report["targets"] == {target: data["sha256"] for target, data in stage["edges"].items()}
+    assert report["index_modified"] == "2026-12-16T21:59:06Z"
+    versions = {name: inventory.linux.modules()[name][0] for name in inventory.LINKED}
+    versions.update(stdlib="1.27.5", toolchain="1.27.5")
+    assert {k: row["version"] for k, row in report["go"].items()} == versions
+    assert sum(row["entries"] for row in report["go"].values()) == 328
+    assert report["go"]["stdlib"]["advisories"] == 188
+    assert report["go"]["github.com/quic-go/qpack"]["entries"] == 0
+    assert not any(row["review"] for row in report["go"].values())
+    python = inventory.python_audit(stage["install"]["distributions"], read("python-advisories-e9502dd"))
+    assert python == report["python"] == {"dependencies": 20, "review": []}

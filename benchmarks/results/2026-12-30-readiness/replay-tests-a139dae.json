@@ -1,0 +1,12 @@
+{
+  "command": "nice -n 18 $SERVER_315/bin/python -B -m pytest -q -o asyncio_default_fixture_loop_scope=function --tb=short tests/test_http3_compiler.py tests/test_http3_queue_overlay.py tests/test_http3_artifacts.py tests/test_linux_provider.py tests/test_linux_provider_evidence.py tests/test_http3_provider_policy.py tests/test_http3_private_policy.py tests/test_execution_ack_receipt.py tests/test_linux_switch.py tests/test_installed_transport.py tests/test_transport_drain.py tests/test_transport_legacy.py tests/test_transport_switch.py tests/test_transport_diagnostics.py tests/test_transport_observation_evidence.py tests/test_guest_switch.py tests/test_guest_separation.py tests/test_http3_packaged_evidence.py tests/test_active_drain_evidence.py tests/test_transport_recovery_evidence.py tests/test_http3_short_slot_wait.py tests/test_http3_wait_replay_evidence.py tests/test_http3_mixed_short_slots.py tests/test_http3_periodic.py tests/test_http3_queue_overlay.py tests/test_request_cost_evidence.py",
+  "log_sha256": "ce2faa36121608bded403f4e4c5fb5cd6d7183ca4437d5caf7a919e215c0a5b7",
+  "openssl": "OpenSSL 4.1.0 23 Oct 2026",
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "pytest": "9.2.0",
+  "python": "3.15.2",
+  "result": "305 passed in 2.01s",
+  "source": "a139dae6825cffdad92dbc826885fb8d30cf0853",
+  "tree": "0696a815b9b71e4576c79d7b147a855581344780",
+  "unchanged_source": true
+}

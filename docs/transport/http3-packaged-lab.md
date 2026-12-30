@@ -162,3 +162,54 @@ in the offline tests. Leave a failure visible if the configured client,
 image, compiler or digest differs. To disable, remove the lab profile and
 use the conventional launcher. Follow the cached-client retirement steps
 in [the lab guide](http3-go-lab.md).
+
+## Version screening at e9502dd
+
+The [inventory](../../benchmarks/results/2026-12-30-readiness/package-inventory-e9502dd.json)
+binds each staged binary to the package report. All four linked exactly the
+same six module versions and checksums. The compiler and standard library
+were both 1.27.5. On 30 December the [official Go index](https://go.dev/doc/security/vuln/database)
+reported its last change as 16 December 2026 at 21:59:06 UTC. Across these
+eight version pins, all 328 applicable index rows had a fix version at or
+below the pin. This count includes multiple branch fixes under one advisory
+ID. qpack had no index entries. The [PyPI audit](../../benchmarks/results/2026-12-30-readiness/python-advisories-e9502dd.json)
+with pip-audit 2.10.1 found no reported advisories among the exact 20
+third-party Python dependencies. It skipped none. An initial parser rejected
+repeated Go IDs. The verifier now retains every row and flags an ID if any
+row lacks a fix or exceeds the pin.
+
+This is an advisory snapshot. It cannot establish code reachability,
+future coverage or approval. No new package signatures were issued.
+System images, native libraries, test clients and deployment-specific
+packages require their own release reviews. Refresh the inputs when pins
+change and before a release decision. Keep the gate blocked for unresolved
+high or critical findings pending explicit owner disposition.
+
+The [Docker builder tag](https://hub.docker.com/v2/repositories/library/golang/tags/1.27.5-alpine)
+reported index digest `sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa`.
+The registry listed Linux ARM64
+`sha256:03a6877afd64ab8dc5732dacba689a6a696f7463a1a71efee71fec74084025d1`
+and amd64 `sha256:bb0124fdd77229d64a02467c0767f5b4f5909e3a16698c50044e5c9c972eddc5`.
+The qualification builds above use the verified archives. No new builder
+image was pulled or qualified by resolving this tag.
+
+Use a checkout containing the verifier (`12ce0e158d22d767bfab6e7a655565df90e24d06`)
+and the original package paths. The public metadata queries use no
+application input. Verify that requirements.txt, uv.lock, go.mod and go.sum
+still match the independently pinned package. The integrated package digest
+was `c0264b129478d3f3d9aac6a111c76617f5b4342b5dfafa61179bbbc4619a2adc`.
+
+```sh
+"$curl" -q --fail --proto '=https' https://vuln.go.dev/index/db.json -o "$work/db.json"
+"$curl" -q --fail --proto '=https' https://vuln.go.dev/index/modules.json -o "$work/modules.json"
+"$py" -I -B -m pip_audit --disable-pip --no-deps --strict --timeout 10 \
+  --cache-dir "$work/audit-cache" --vulnerability-service pypi -r requirements.txt \
+  --format json --output "$work/runtime.json"
+"$py" -B scripts/verify_transport_package_inventory.py --root "$out" \
+  --proof "$work/package.json" --sha256 "$sum" --db "$work/db.json" \
+  --modules "$work/modules.json" --audit "$work/runtime.json"
+```
+
+A nonzero audit exit needs investigation. Preserve all evidence, including
+skipped packages and failed runs. For offline replay of the pinned snapshot,
+use the recorded package test above. Online results may change over time.

@@ -4,6 +4,19 @@ import time
 import httpx
 
 
+def install(variant, observer, dispatch):
+    """Select once, before installing the per-operation and HTTPX hooks."""
+    if variant not in ("control", "stream", "tls", "both"):
+        raise ValueError("unknown instrumentation diagnostic")
+    original = observer.sample
+    if variant in ("stream", "both"):
+        dispatch.timed_stream = TimedStream
+    if variant in ("tls", "both"):
+        observer.sample = idle_sampler(observer)
+    return {"version": 1, "variant": variant, "stream": dispatch.timed_stream is TimedStream,
+            "tls": observer.sample is not original}
+
+
 class TimedStream(httpx.AsyncByteStream):
     """One class with per-response state. Never capture a source in a class closure."""
 
@@ -42,6 +55,7 @@ def idle_sampler(observer):
         prefix = "mcp_" if address[1] == observer.MCP else "browser_"
         incoming, outgoing = protocol._incoming.pending, protocol._outgoing.pending
         backlog, pending = protocol._write_buffer_size, protocol._sslobj.pending()
+        total = incoming + outgoing + backlog + pending
         selector = transport.get_write_buffer_size()
         if (not (incoming or outgoing or backlog or pending or selector)
                 and protocol not in staging.live
@@ -52,7 +66,6 @@ def idle_sampler(observer):
             if observer.time.monotonic_ns() >= staging.next_report:
                 staging.report()
             return
-        total = incoming + outgoing + backlog + pending
         sizes = incoming, outgoing, backlog, pending, total, selector
         staging.update(protocol, dict(zip(fields[prefix], sizes, strict=True)))
 

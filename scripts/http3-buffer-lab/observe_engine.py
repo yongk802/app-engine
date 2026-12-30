@@ -248,6 +248,15 @@ def enable_credit_experiment(directory: Path):
         raise SystemExit("the private credit experiment requires the isolated cooperative lab")
     mode = os.environ.get("LAB_SCHEDULE")
     nodelay = mode == "private"
+    receipt = None
+    if variant := os.environ.get("LAB_INSTRUMENT_COST"):
+        if (not nodelay or os.environ.get("LAB_JOINT") != "1" or os.environ.get("LAB_MCP_QUEUES")
+                or not (directory.parent / "queue-state").is_file()):
+            raise SystemExit("observer comparison requires the isolated private queue diagnostic")
+        import dispatch_engine
+        import instrument_cost
+
+        receipt = instrument_cost.install(variant, sys.modules[__name__], dispatch_engine)
     if mode in ("private", "private-control"):
         from private_tcp import Audit
 
@@ -259,6 +268,11 @@ def enable_credit_experiment(directory: Path):
 
             probe = queue_kernel.start(directory.parent, STAGING, sample)
             atexit.register(probe.close)
+            if receipt is not None:
+                if not STAGING.changes.fast:
+                    raise SystemExit("observer comparison requires the fast queue ledger")
+                with (directory.parent / "instrument-cost.json").open("x") as output:
+                    json.dump(receipt, output)
             if os.environ.get("LAB_MCP_QUEUES") == "1":
                 import mcp_engine
 

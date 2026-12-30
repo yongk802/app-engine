@@ -1,7 +1,9 @@
 """Separate lab-only instrumentation comparison. No live sockets or guests."""
+import argparse
 import asyncio
 import gc
 import importlib
+import importlib.util
 import io
 import json
 import weakref
@@ -187,3 +189,165 @@ async def test_microprofile_checks_each_arm_separately(lab):
             assert all(row["observations"] == 102 for row in rows)
     with pytest.raises(ValueError):
         await profile.compare(cycles=0, pairs=1)
+
+
+@pytest.fixture
+def launcher(lab):
+    spec = importlib.util.spec_from_file_location("cost_launcher", LAB / "isolated" / "run.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("reader", ["fixed", "control"])
+@pytest.mark.parametrize("variant", ["control", "stream", "tls", "both"])
+def test_distinct_cost_cohort_requires_explicit_flag_and_engine_confirmation(
+        lab, launcher, tmp_path, reader, variant):
+    import http3_upload_diagnostic as registered
+    import verify_http3_resource_policy as verify
+
+    cli = ["group", "trial", "private", "--upload-study", reader, "--isolate-client"]
+    original = launcher.guest_flags(launcher.options(cli))
+    option = ["--instrument-cost", variant]
+    assert launcher.guest_flags(launcher.options(cli + option)) == original + option
+    flags = launcher.guest_flags(launcher.options(cli + option + ["--smoke"]))
+    assert flags[3:8] == ["2", "--measure", "20", "--sample", "0.5"]
+    assert launcher.cpu_count(flags) == 5
+    args = argparse.Namespace(
+        instrument_cost=variant, upload_study=True, isolate_client=True, dispatch="private",
+        queue_periodic=reader == "fixed", queue_changes=True, queue_fast=True, mcp_discovery=False,
+        warmup=300, measure=1200, sample=5, joint=True, live_buffers=True, backpressure=True,
+        direct_scan=False, cancel_repetitions=0, tcp_unsent=True, loss_every=200,
+        execution_capacity_only=False, equal_expiry_control=False,
+    )
+    verify.validate_dedicated_options(args, argparse.ArgumentParser())
+    env, report = {}, {}
+    verify.record_upload_profile(args, report)
+    verify.configure_lab(env, args, tmp_path, report)
+    assert env["LAB_INSTRUMENT_COST"] == variant
+    assert report["instrument_cost"] == {"reader": reader, "variant": variant}
+    assert "upload_diagnostic" not in report
+    with pytest.raises(ValueError, match="wrong upload diagnostic"):
+        registered.identify(report)
+
+    observer = SimpleNamespace(**vars(lab.observe_engine))
+    trace = SimpleNamespace(**vars(lab.dispatch_engine))
+    receipt = lab.instrument_cost.install(variant, observer, trace)
+    assert (trace.timed_stream is not lab.dispatch_engine.timed_stream) == (variant in ("stream", "both"))
+    assert (observer.sample is not lab.observe_engine.sample) == (variant in ("tls", "both"))
+    with pytest.raises(FileNotFoundError):
+        verify.check_instrument_receipt(tmp_path, report)
+    path = tmp_path / "instrument-cost.json"
+    path.write_text(json.dumps(dict(receipt, stream=not receipt["stream"])))
+    with pytest.raises(RuntimeError, match="observer"):
+        verify.check_instrument_receipt(tmp_path, report)
+    path.write_text(json.dumps(receipt))
+    verify.check_instrument_receipt(tmp_path, report)
+    assert report["instrument_cost"]["engine"] == receipt
+
+    args.instrument_cost = None
+    env, report = {}, {}
+    verify.record_upload_profile(args, report)
+    verify.configure_lab(env, args, tmp_path, report)
+    assert report["upload_diagnostic"] == reader and "instrument_cost" not in report
+    assert "LAB_INSTRUMENT_COST" not in env
+
+
+def test_illegal_observer_cohorts_fail_before_startup(lab, launcher):
+    import verify_http3_resource_policy as verify
+
+    for flags in ([], ["--p04"], ["--p04-control"], ["--upload-study", "fixed"],
+                  ["--upload-study", "control", "--isolate-client", "--mcp-discovery"]):
+        with pytest.raises(SystemExit):
+            launcher.options(["group", "trial", "private", "--instrument-cost", "tls", *flags])
+    for switches in ({"isolate_client": False, "upload_study": True},
+                     {"isolate_client": True, "upload_study": False}):
+        with pytest.raises(SystemExit):
+            verify.validate_dedicated_options(
+                argparse.Namespace(instrument_cost="tls", **switches), argparse.ArgumentParser())
+    with pytest.raises(ValueError):
+        lab.instrument_cost.install("unknown", lab.observe_engine, lab.dispatch_engine)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["short", "upload", "events"])
+async def test_real_timing_hooks_preserve_pulses_headers_and_socket_policy(lab, monkeypatch, path):
+    trace, observer, cost = lab.dispatch_engine, lab.observe_engine, lab.instrument_cost
+    monkeypatch.setenv("LAB_SCHEDULE", "private")
+
+    async def fake_exchange(self, request):
+        return httpx.Response(200, request=request, stream=httpx.ByteStream(b"response"))
+
+    # Stub only the network transport. The dispatch hooks, header scrubber,
+    # stream wrapper, pulse and the gate for measured paths stay in the loop.
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", fake_exchange)
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "__init__", lambda obj, **kw: setattr(obj, "settings", kw))
+
+    async def exchange(variant):
+        stamps = iter(range(100, 120))
+        clock = SimpleNamespace(monotonic_ns=lambda: next(stamps))
+        events = []
+        pulse = SimpleNamespace(
+            start=lambda: events.append("start"),
+            before_headers=lambda scope: events.append("headers"),
+            write_body=lambda scope, span, start, end, pos: events.append((span, start, end, pos)),
+        )
+        with monkeypatch.context() as local:
+            local.setattr(trace, "time", clock)
+            local.setattr(cost, "time", clock)
+            local.setattr(trace, "timed_stream", trace.timed_stream)
+            local.setattr(observer, "sample", observer.sample)
+            cost.install(variant, observer, trace)
+            hooks = []
+            adapter = observer.observed_transport(register=hooks.append, nodelay=True)
+            assert len(hooks) == 1 and adapter.settings["retries"] == 0
+            assert adapter.settings["limits"].keepalive_expiry == 4.0
+
+            async def app(scope, receive, send):
+                request = httpx.Request("GET", "https://fixture.invalid/")
+                response = await adapter.handle_async_request(request)
+                await send({"type": "http.response.start", "status": 200, "headers": [(trace.HEADER, b"spoof")]})
+                async for chunk in response.aiter_raw():
+                    await send({"type": "http.response.body", "body": chunk})
+
+            async def send(message):
+                events.append(message)
+
+            scope = {"type": "http", "path": "/api/app-engine/sessions/lab/proxy/" + path}
+            await trace.instrument(app, pulse)(scope, None, send)
+            assert trace.CURRENT.get() is None
+            return events, adapter.settings
+
+    result, policy = await exchange("control")
+    assert result[0] == "start"
+    if path == "events":
+        assert result[1]["headers"] == [] and len(result) == 3
+    else:
+        assert result[-1] == ([100, 101, 102, 104, 105], 106, 107, None)
+        assert result[-3]["headers"] == [(trace.HEADER, b"100,101,102,103")]
+    assert await exchange("both") == (result, policy)
+
+
+def test_idle_still_sets_up_the_responder_and_reads_each_field(lab, monkeypatch):
+    import joint_probe
+    from profile_instrument_cost import Protocol
+
+    observer = lab.observe_engine
+    sample = lab.instrument_cost.idle_sampler(observer)
+    stage = observer.Staging(io.StringIO())
+    stage.changes = SimpleNamespace(fast=True)
+    owner = Protocol(observer.MCP)
+    owner.set((0, 0, 0, 0, 0))
+    sample(owner, staging=stage)
+    stage.directory = object()
+    responder = object()
+    monkeypatch.setattr(joint_probe, "Responder", lambda directory, role, snapshot: responder)
+    sample(owner, staging=stage)
+    assert stage.endpoint is responder
+
+    def failed_read():
+        raise OSError("provider unavailable")
+
+    owner._sslobj.pending = failed_read
+    with pytest.raises(OSError, match="provider unavailable"):
+        sample(owner, staging=stage)

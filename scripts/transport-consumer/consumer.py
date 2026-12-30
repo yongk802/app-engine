@@ -7,6 +7,7 @@ from hashlib import sha256
 from importlib.metadata import version
 import json
 import logging
+import os
 from pathlib import Path
 import platform
 import secrets
@@ -42,8 +43,6 @@ def only_local_ipc(event: str, args: tuple) -> None:
 
 
 async def preflight() -> dict:
-    require(transport.VERSION == "1.0" and transport.EXTENSION == "app_engine.transport.context", "version")
-
     def scope(value: str) -> dict:
         return {"type": "http", "extensions": {transport.EXTENSION: {"version": value, "request_id": "probe"}}}
 
@@ -196,11 +195,13 @@ async def run() -> dict:
 
 def main() -> None:
     logging.disable(logging.CRITICAL)
-    sys.addaudithook(only_local_ipc)
     artifact = Path(sys.argv[0]).resolve()
     result = {"test_id": "Q-L02", "artifact_sha256": sha256(artifact.read_bytes()).hexdigest()}
     try:
         require(Path(transport.__file__).resolve() == artifact / "app_engine/transport.py", "import_source")
+        require(transport.VERSION == "1.0" and transport.EXTENSION == "app_engine.transport.context", "version")
+        require(os.name == "posix" and hasattr(socket, "AF_UNIX"), "requires_unix_ipc")
+        sys.addaudithook(only_local_ipc)
         details = asyncio.run(asyncio.wait_for(run(), 15))
         require({n for n in sys.modules if n.startswith("app_engine.")} == {"app_engine.transport"}, "imports")
     except Exception as error:

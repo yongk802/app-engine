@@ -54,11 +54,32 @@ def test_build_is_byte_reproducible_from_only_public_helper(standalone, tmp_path
 
 def test_incompatible_producer_is_refused_at_startup(standalone, tmp_path):
     with (standalone / HELPER).open("ab") as helper:
-        helper.write(b'\nVERSION = "2.0"\n')
+        # Even an unavailable platform event loop cannot obscure a version refusal.
+        helper.write(b'\nVERSION = "2.0"\nimport asyncio\nasyncio.run = None\n')
     built = invoke(tmp_path, standalone / SOURCES / "build.py", "incompatible.pyz")
     result = invoke(tmp_path, "incompatible.pyz", expected=1)
     assert result == {"status": "FAIL", "check": "version", "test_id": "Q-L02",
                       "artifact_sha256": built["artifact_sha256"]}
+
+
+def test_build_failure_leaves_no_archive_and_never_replaces_an_existing_one(standalone, tmp_path):
+    target = tmp_path / "consumer.pyz"
+    builder = standalone / SOURCES / "build.py"
+    script = standalone / SOURCES / "consumer.py"
+    good = script.read_bytes()
+    script.write_text("def incomplete(")
+
+    def fail_build():
+        done = subprocess.run([sys.executable, "-I", "-B", builder, target], timeout=10, capture_output=True)
+        assert done.returncode != 0
+
+    fail_build()
+    assert not target.exists()
+    script.write_bytes(good)
+    invoke(tmp_path, builder, target)
+    previous = target.read_bytes()
+    fail_build()
+    assert target.read_bytes() == previous
 
 
 @pytest.mark.skipif(os.name != "posix" or not hasattr(socket, "AF_UNIX"), reason="private Unix IPC required")

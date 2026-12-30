@@ -34,7 +34,7 @@ from the archive and that no other App Engine modules were imported.
 
 ## Reproduction
 
-Use a POSIX checkout with LF sources, private Unix socket support and a
+Use a POSIX checkout with LF sources, local hard links, Unix sockets and a
 preprovisioned `.venv` matching [the dependency lock](../../uv.lock). Run
 from the repository root. The client uses HTTPX over private Unix IPC
 with a real Uvicorn HTTP/1.1 server. No IP listener, DNS, package fetch,
@@ -54,16 +54,19 @@ nice -n 18 .venv/bin/python -B -m pytest -q -p no:cacheprovider -o asyncio_defau
 ```
 
 Require successful exits, `BUILT` and `PASS` JSON records with the same
-artifact digest, and three passing [tests](../../tests/test_transport_consumer.py).
+artifact digest, and four passing [tests](../../tests/test_transport_consumer.py).
 The tests compare two builds byte for byte, check the archive contents,
-exercise startup refusal for a deliberately incompatible fixture copy and
-run the consumer from a long path after removing its isolated input tree.
+exercise startup refusal before event loop creation, verify safe failure
+and retry of an incomplete build, and run the consumer from a long path
+after removing its isolated input tree. The builder links only a complete
+archive to an unused target name. No existing file is replaced.
 
 ## Observed fixture evidence
 
 The candidate helper came from `60731af230feb3bcbc82aa1994a3aac3d877a509`.
-The content hashes below identify the exact fixture revision for this
-local run. Both commands exited zero. The focused suite reported
+The content hashes below identify the initial fixture at
+`2a227bf86fb0c5961949ec80070102843de3324a`. Both commands exited
+zero. The initial focused suite reported
 `3 passed in 1.64s`.
 
 | Input or output | SHA-256 |

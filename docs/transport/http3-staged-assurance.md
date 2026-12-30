@@ -92,3 +92,66 @@ containing these receipts.
 .venv/bin/python -B -m pytest -q tests/test_transport_recovery_evidence.py \
   tests/test_transport_observation_evidence.py tests/test_standard_mcp_receipt.py
 ```
+
+## Additional grant, request and recovery checks
+
+These runs used separate fixture revisions on macOS ARM64. For each
+revision below, the engine, Python runtime sources and Go edge sources
+match `e9502dd` with the benchmark-only cell client excluded. The binaries
+were built from their respective clean revisions and have distinct hashes.
+Treat each receipt as evidence for the stated case. None transfers its
+verdict to another artifact.
+
+| Fixture | Observed behavior | Unverified |
+| --- | --- | --- |
+| [Player grant](../../benchmarks/results/2026-12-30-readiness/principal-c26b85b.json) | A player upload paused at the first 4,096-byte chunk. The owner removed access before releasing it. That request and the next returned 404 with no revoked dispatch or effect. The owner still had access. Restoring the grant allowed a health check on the same lease. | Browser cookies on the wire, another host and revocation after an irreversible effect |
+| [MCP grant](../../benchmarks/results/2026-12-30-readiness/mcp-revocation-305f5ad.json) | Ten owner HTTP/3 requests and eight machine HTTP/1.1 exchanges used the dedicated mTLS topology. Grant deletion returned 204. The next affected call returned 401 with zero dispatches or effects. A sibling still returned 200. Two discovery-only calls were refused. | Already executing tools, new client stacks, expired and rotated identities |
+| [Interrupted H2 stream](../../benchmarks/results/2026-12-30-readiness/reconnect-0d73380.json) | The old response remained incomplete and the producer cancelled. The closed relay refused a handshake. Fresh authorized traffic on the same child succeeded 20.018 ms from restoration and 40.036 ms from the cut. Zero automatic replays. Cleanup finished by 770.714 ms from the cut. | HTTP/3 link loss, migration, a routed network and general durable recovery |
+
+The [ASGI case manifest](../../benchmarks/results/2026-12-30-readiness/asgi-manifest-af6cfad.json) specifies
+32 cases for each of three profiles. The [first](../../benchmarks/results/2026-12-30-readiness/asgi-first-af6cfad.json)
+and [second](../../benchmarks/results/2026-12-30-readiness/asgi-second-af6cfad.json) runs were byte-identical.
+Each returned 69 successes, 21 body-limit refusals, three deadline
+refusals and three cancellations. Each case cleaned up once. The refused
+and cancelled cases had zero fixture effects. This is in-process ASGI
+coverage. Provider parsing, protocol conformance and production traffic
+remain outside its scope.
+
+### Reproduce supplemental checks
+
+Use a fresh private directory for each clean checkout. For the player
+test and ASGI contract use the locked CPython 3.12.15 environment. The
+player test uses HTTPX in-process and a managed child. The ASGI checks
+use synthetic requests.
+
+```sh
+# c26b85b134f227959c7d827e43ff5b50e5e41544
+nice -n18 .venv/bin/python -B scripts/verify_principal_lifecycle.py --live > "$out/principal.json"
+
+# af6cfadca069ccb6ae11a1e613685375a1bd5a8b
+nice -n18 .venv/bin/python -B scripts/verify_asgi_request_contract.py --manifest > "$out/manifest.json"
+for name in first second; do
+  nice -n18 .venv/bin/python -B scripts/verify_asgi_request_contract.py > "$out/$name.json"
+done
+cmp "$out/first.json" "$out/second.json"
+```
+
+For each network fixture, use the Go and CPython 3.15.2 environment above
+and the private TLS inputs of the [machine topology](http3-private-policy.md).
+Prepare `edge=$out/edge` in each new directory. Keep the owner and
+machine roles on distinct listeners.
+
+```sh
+# 305f5ade48ddfc1c0f62eb28df91c4e105803bc6
+(cd scripts/http3-edge && nice -n18 go build -mod=readonly -trimpath -p 1 -o "$edge" .)
+nice -n18 "$py" -B scripts/verify_mcp_revocation.py --edge "$edge" --curl "$curl" > "$out/mcp-revocation.json"
+
+# 0d73380739bc2321676b67fea5dd4ee53fc2db48
+(cd scripts/http3-edge && nice -n18 go build -mod=readonly -trimpath -p 1 -o "$edge" .)
+nice -n18 "$py" -B scripts/verify_transport_reconnect.py --edge "$edge" --curl "$curl" > "$out/reconnect.json"
+```
+
+On the evidence checkout, run
+`.venv/bin/python -B -m pytest -q tests/test_transport_supplemental_evidence.py`.
+The [diagnostic canary result](diagnostic-redaction.md) is a separate
+release condition.

@@ -1,0 +1,12 @@
+{
+  "command": "nice -n 18 $SERVER_315/bin/python -B -m pytest -q -o asyncio_default_fixture_loop_scope=function --tb=short tests/test_asgi_request_contract.py",
+  "log_sha256": "1d4a967e99132fbcd2482f66d3283a827653f80cb000f49956a5b5ff1408d39c",
+  "openssl": "OpenSSL 4.1.0 23 Oct 2026",
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "pytest": "9.2.0",
+  "python": "3.15.2",
+  "result": "10 passed in 0.42s",
+  "source": "af6cfadca069ccb6ae11a1e613685375a1bd5a8b",
+  "tree": "affbd703352eaa0dc81da69755f5acad0460a975",
+  "unchanged_source": true
+}

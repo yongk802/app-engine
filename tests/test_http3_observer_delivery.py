@@ -9,7 +9,12 @@ EDGE, CLIENT = "e"*64, "a"*64
 
 @pytest.fixture
 def pilot(monkeypatch):
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]/"scripts"))
+    # Another fixture may have imported the accounting module and then
+    # restored sys.path. Resolve the lab modules independently of that cache.
+    scripts = Path(__file__).resolve().parents[1] / "scripts"
+    lab = scripts / "http3-buffer-lab"
+    for path in (scripts, lab, lab / "isolated"):
+        monkeypatch.syspath_prepend(str(path))
     import http3_observer_delivery as pilot
 
     return pilot

@@ -12,6 +12,7 @@ idle-only case isolates the redundant-sample cost. There are no periodic
 reports in the microprofile. The timed pass uses thread CPU with normal GC.
 One separate allocation cycle defers cyclic GC to measure peak traced bytes
 and surviving blocks, not cumulative allocations, RSS or production latency.
+Compare final states separately for each pass, outside timing and tracing.
 """
 import argparse
 import asyncio
@@ -133,6 +134,11 @@ class TLS:
                 "version": self.stage.version}
 
 
+def state_digest(subject):
+    state = json.dumps(subject.state(), sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(state).hexdigest()
+
+
 async def trial(case, variant, cycles, bodies):
     def fixture_for(stack):
         if case == "stream":
@@ -145,7 +151,7 @@ async def trial(case, variant, cycles, bodies):
         start = time.thread_time_ns()
         count = await subject.measure(cycles)
         elapsed = time.thread_time_ns() - start
-        state = json.dumps(subject.state(), sort_keys=True, separators=(",", ":")).encode()
+        timed_state = state_digest(subject)
     with ExitStack() as stack:
         subject = fixture_for(stack)
         gc.collect()
@@ -160,10 +166,11 @@ async def trial(case, variant, cycles, bodies):
             gc.enable()
         if observations * cycles != count:
             raise ValueError("observer count changed")
+        allocation_state = state_digest(subject)
     return {"case": case, "variant": variant, "cpu_ns": elapsed, "observations": count,
             "allocation_observations": observations, "traced_peak_bytes": peak,
             "traced_live_bytes": live, "traced_live_blocks": blocks,
-            "state_sha256": hashlib.sha256(state).hexdigest()}
+            "state_sha256": timed_state, "allocation_state_sha256": allocation_state}
 
 
 async def compare(*, cycles, pairs):
@@ -179,8 +186,11 @@ async def compare(*, cycles, pairs):
             order = ("control", candidate) if pair % 2 == 0 else (candidate, "control")
             for variant in order:
                 rows.append({"pair": pair+1, **await trial(case, variant, cycles, bodies)})
-        if len({(r["state_sha256"], r["observations"]) for r in rows if r["case"] == case}) != 1:
+        trials = [r for r in rows if r["case"] == case]
+        if len({(r["state_sha256"], r["observations"]) for r in trials}) != 1:
             raise ValueError("control and candidate observations differ")
+        if len({(r["allocation_state_sha256"], r["allocation_observations"]) for r in trials}) != 1:
+            raise ValueError("control and candidate allocation observations differ")
     return {"schema": "app-engine.instrument-cost.v1", "cycles": cycles, "pairs": pairs,
             "python": platform.python_version(), "arch": platform.machine(), "httpx": httpx.__version__,
             "fixture": {"short_bytes": len(bodies[0]), "upload_bytes": 1 << 20, "receipt_bytes": len(bodies[1])},

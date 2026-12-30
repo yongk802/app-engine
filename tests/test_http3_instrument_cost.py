@@ -6,6 +6,8 @@ import importlib
 import importlib.util
 import io
 import json
+import os
+import tracemalloc
 import weakref
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,6 +17,7 @@ import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 LAB = SCRIPTS / "http3-buffer-lab"
+posix_only = pytest.mark.skipif(os.name != "posix", reason="Lab ledger and verifier use fcntl and resource")
 
 
 @pytest.fixture
@@ -118,6 +121,7 @@ async def test_one_stream_type_does_not_retain_the_previous_source(lab):
     assert ref() is None
 
 
+@posix_only
 @pytest.mark.parametrize("fast", [False, True])
 def test_every_tls_observation_matches_control(lab, monkeypatch, tmp_path, fast):
     observer, q = lab.observe_engine, lab.queue_changes
@@ -169,9 +173,37 @@ def test_every_tls_observation_matches_control(lab, monkeypatch, tmp_path, fast)
 
 
 @pytest.mark.asyncio
-async def test_microprofile_checks_each_arm_separately(lab):
-    import tracemalloc
+async def test_stream_allocation_state_is_taken_after_tracing(lab, monkeypatch):
+    profile = importlib.import_module("profile_instrument_cost")
+    original = profile.Streams.state
+    states = []
 
+    def record(subject):
+        states.append((subject.size, gc.isenabled(), tracemalloc.is_tracing()))
+        return original(subject)
+
+    monkeypatch.setattr(profile.Streams, "state", record)
+    row = await profile.trial("stream", "stream", 2, (b"a", b"bc"))
+    assert states == [(208, True, False), (104, True, False)]
+    assert row["allocation_state_sha256"] != row["state_sha256"]
+
+
+@pytest.mark.asyncio
+async def test_microprofile_rejects_allocation_only_drift(lab, monkeypatch):
+    profile = importlib.import_module("profile_instrument_cost")
+
+    async def drift(case, variant, cycles, bodies):
+        return {"case": case, "variant": variant, "observations": cycles,
+                "allocation_observations": 1, "state_sha256": "same", "allocation_state_sha256": variant}
+
+    monkeypatch.setattr(profile, "trial", drift)
+    with pytest.raises(ValueError, match="allocation"):
+        await profile.compare(cycles=2, pairs=1)
+
+
+@posix_only
+@pytest.mark.asyncio
+async def test_microprofile_checks_each_arm_separately(lab):
     profile = importlib.import_module("profile_instrument_cost")
     prior = gc.isenabled(), tracemalloc.is_tracing()
     result = await profile.compare(cycles=1, pairs=2)
@@ -179,10 +211,12 @@ async def test_microprofile_checks_each_arm_separately(lab):
     assert result["schema"] == "app-engine.instrument-cost.v1"
     assert result["fixture"]["short_bytes"] == len(b'{"ok":true}')
     assert result["fixture"]["upload_bytes"] == 1 << 20
-    for case in ("stream", "tls"):
+    for case in ("stream", "tls", "tls_idle"):
         rows = [row for row in result["trials"] if row["case"] == case]
-        assert [row["variant"] for row in rows] == ["control", case, case, "control"]
+        candidate = "stream" if case == "stream" else "tls"
+        assert [row["variant"] for row in rows] == ["control", candidate, candidate, "control"]
         assert len({row["state_sha256"] for row in rows}) == 1
+        assert all(row["allocation_state_sha256"] == row["state_sha256"] for row in rows)
         assert all(row["cpu_ns"] > 0 and row["traced_peak_bytes"] > 0 for row in rows)
         assert all(row["traced_live_blocks"] >= 0 for row in rows)
         if case == "stream":
@@ -199,20 +233,37 @@ def launcher(lab):
     return module
 
 
-@pytest.mark.parametrize("reader", ["fixed", "control"])
-@pytest.mark.parametrize("variant", ["control", "stream", "tls", "both"])
-def test_distinct_cost_cohort_requires_explicit_flag_and_engine_confirmation(
-        lab, launcher, tmp_path, reader, variant):
-    import http3_upload_diagnostic as registered
-    import verify_http3_resource_policy as verify
+@pytest.fixture(params=["control", "stream", "tls", "both"])
+def installed_receipt(lab, request):
+    variant = request.param
+    observer = SimpleNamespace(**vars(lab.observe_engine))
+    trace = SimpleNamespace(**vars(lab.dispatch_engine))
+    receipt = lab.instrument_cost.install(variant, observer, trace)
+    assert receipt["variant"] == variant
+    assert (trace.timed_stream is not lab.dispatch_engine.timed_stream) == (variant in ("stream", "both"))
+    assert (observer.sample is not lab.observe_engine.sample) == (variant in ("tls", "both"))
+    return receipt
 
+
+@pytest.mark.parametrize("reader", ["fixed", "control"])
+def test_distinct_cost_cohort_requires_explicit_flag(launcher, reader, installed_receipt):
     cli = ["group", "trial", "private", "--upload-study", reader, "--isolate-client"]
     original = launcher.guest_flags(launcher.options(cli))
-    option = ["--instrument-cost", variant]
+    option = ["--instrument-cost", installed_receipt["variant"]]
     assert launcher.guest_flags(launcher.options(cli + option)) == original + option
     flags = launcher.guest_flags(launcher.options(cli + option + ["--smoke"]))
     assert flags[3:8] == ["2", "--measure", "20", "--sample", "0.5"]
     assert launcher.cpu_count(flags) == 5
+
+
+@posix_only
+@pytest.mark.parametrize("reader", ["fixed", "control"])
+def test_distinct_cost_cohort_requires_engine_confirmation(tmp_path, reader, installed_receipt):
+    import http3_upload_diagnostic as registered
+    import verify_http3_resource_policy as verify
+
+    receipt = installed_receipt
+    variant = receipt["variant"]
     args = argparse.Namespace(
         instrument_cost=variant, upload_study=True, isolate_client=True, dispatch="private",
         queue_periodic=reader == "fixed", queue_changes=True, queue_fast=True, mcp_discovery=False,
@@ -230,11 +281,6 @@ def test_distinct_cost_cohort_requires_explicit_flag_and_engine_confirmation(
     with pytest.raises(ValueError, match="wrong upload diagnostic"):
         registered.identify(report)
 
-    observer = SimpleNamespace(**vars(lab.observe_engine))
-    trace = SimpleNamespace(**vars(lab.dispatch_engine))
-    receipt = lab.instrument_cost.install(variant, observer, trace)
-    assert (trace.timed_stream is not lab.dispatch_engine.timed_stream) == (variant in ("stream", "both"))
-    assert (observer.sample is not lab.observe_engine.sample) == (variant in ("tls", "both"))
     with pytest.raises(FileNotFoundError):
         verify.check_instrument_receipt(tmp_path, report)
     path = tmp_path / "instrument-cost.json"
@@ -254,19 +300,23 @@ def test_distinct_cost_cohort_requires_explicit_flag_and_engine_confirmation(
 
 
 def test_illegal_observer_cohorts_fail_before_startup(lab, launcher):
-    import verify_http3_resource_policy as verify
-
     for flags in ([], ["--p04"], ["--p04-control"], ["--upload-study", "fixed"],
                   ["--upload-study", "control", "--isolate-client", "--mcp-discovery"]):
         with pytest.raises(SystemExit):
             launcher.options(["group", "trial", "private", "--instrument-cost", "tls", *flags])
+    with pytest.raises(ValueError):
+        lab.instrument_cost.install("unknown", lab.observe_engine, lab.dispatch_engine)
+
+
+@posix_only
+def test_verifier_rejects_illegal_observer_cohorts(lab):
+    import verify_http3_resource_policy as verify
+
     for switches in ({"isolate_client": False, "upload_study": True},
                      {"isolate_client": True, "upload_study": False}):
         with pytest.raises(SystemExit):
             verify.validate_dedicated_options(
                 argparse.Namespace(instrument_cost="tls", **switches), argparse.ArgumentParser())
-    with pytest.raises(ValueError):
-        lab.instrument_cost.install("unknown", lab.observe_engine, lab.dispatch_engine)
 
 
 @pytest.mark.asyncio

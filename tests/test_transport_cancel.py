@@ -153,3 +153,37 @@ def test_postflight_drift_blocks_an_otherwise_successful_run(lab, monkeypatch):
     monkeypatch.setattr(lab, "run_profile", completed)
     result = lab.measure(lab.argparse.Namespace(n=200, client=None))
     assert result["status"] == "BLOCKED" and result["error"] == "CheckFailed"
+
+
+@pytest.mark.parametrize("mode", ["lease", "shutdown", "audit", "late", "overlap", "tail"])
+def test_later_setup_block_does_not_hide_observed_failure(lab, monkeypatch, mode):
+    def fail(name, options, block):
+        if block["ordinal"] == 2:
+            raise lab.drain.CheckFailed("later setup")
+        completed(name, options, block)
+        if mode in {"lease", "shutdown", "audit"}:
+            block["stage"] = mode
+            raise lab.drain.CheckFailed("release or drain")
+        if mode == "late":
+            block["all_work_ns"] = 10_000_000_001
+        elif mode == "overlap":
+            block["client"]["observations"][0]["sibling_later"] = False
+        elif mode == "tail":
+            for row in block["client"]["observations"][:11]:
+                row["upper_ns"] += 1
+
+    monkeypatch.setattr(lab, "host", lambda: ["Darwin", "arm64"])
+    monkeypatch.setattr(lab, "checked_inputs", lambda _: {})
+    monkeypatch.setattr(lab, "run_profile", fail)
+    result = lab.measure(lab.argparse.Namespace(n=200))
+    assert result["status"] == result["profiles"]["direct"]["status"] == "FAIL"
+
+
+def test_timeout_keeps_observed_progress_outside_the_quantile(lab):
+    row = {"events": 8, "upper_ns": 0, "polls": 32, "sibling_later": False, "poll_elapsed_ns": 1234}
+    data = fresh(1) | {"failed": row, "reason": "timeout", "connections": 3, "reconnect_ns": 0, "denied": 0}
+    report = lab.decode(data, "direct", 40)
+    assert report["p95_ns"] is None and report["failed"] == row
+    data["reason"] = "setup"
+    with pytest.raises(lab.drain.CheckFailed):
+        lab.decode(data, "direct", 40)

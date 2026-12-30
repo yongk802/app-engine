@@ -200,10 +200,11 @@ func (r *lane) start(ctx context.Context, name string, n, interval int) (io.Read
 }
 
 type observation struct {
-	UpperNS      int64 `json:"upper_ns"`
-	Polls        int   `json:"polls"`
-	Events       int   `json:"events"`
-	SiblingLater bool  `json:"sibling_later"`
+	PollElapsedNS int64 `json:"poll_elapsed_ns,omitempty"`
+	UpperNS       int64 `json:"upper_ns"`
+	Polls         int   `json:"polls"`
+	Events        int   `json:"events"`
+	SiblingLater  bool  `json:"sibling_later"`
 }
 
 func (r *lane) trial(ctx context.Context, j int) (o observation, reason string) {
@@ -241,6 +242,8 @@ func (r *lane) trial(ctx context.Context, j int) (o observation, reason string) 
 			break
 		}
 		if p.State != "streaming" || o.Polls >= 500 || time.Since(begin) > 5*time.Second {
+			o.PollElapsedNS = time.Since(begin).Nanoseconds()
+			o.Events = p.Count
 			return o, "timeout"
 		}
 		time.Sleep(time.Millisecond)

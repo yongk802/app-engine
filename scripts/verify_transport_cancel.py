@@ -41,9 +41,13 @@ def decode(data, profile, n):
     extra = {}
     if "failed" in data:
         partial = data["failed"]
-        require(data["reason"] and len(rows) < n and type(partial) is dict
-                and set(partial) == {"upper_ns", "polls", "events", "sibling_later"}
-                and number(partial["upper_ns"], 0, 75 * drain.SECOND) and number(partial["events"], 0, 199)
+        fields = {"upper_ns", "polls", "events", "sibling_later"}
+        if data["reason"] == "timeout" and type(partial) is dict:
+            fields.add("poll_elapsed_ns")
+            require(number(partial.get("poll_elapsed_ns"), 1, 75 * drain.SECOND)
+                    and partial.get("upper_ns") == 0, "unobserved cancellation")
+        require(data["reason"] and len(rows) < n and type(partial) is dict and set(partial) == fields
+                and number(partial["upper_ns"], 0, 75 * drain.SECOND) and number(partial["events"], 0, 200)
                 and number(partial["polls"], 0, 500) and type(partial["sibling_later"]) is bool, "partial schema")
         extra["failed_ordinal"] = len(rows) + 1
     for row in rows:
@@ -237,6 +241,23 @@ def checked_inputs(options):
     return inputs
 
 
+def observed_failure(blocks):
+    """Keep a witnessed miss even if a subsequent block could not start."""
+    over_limit = 0
+    for block in blocks:
+        data = block.get("client", {})
+        if (block["stage"] in {"lease", "shutdown", "audit"} or block.get("all_work_ns", 0) > drain.CLEANUP
+                or data.get("reason") in CODES - {"", "setup", "input"} or data.get("reconnect_ns", 0) > FRESH):
+            return True
+        for row in data.get("observations", []):
+            if not row["sibling_later"]:
+                return True
+            over_limit += row["upper_ns"] > UPPER
+    # Even if every remaining observation met the budget, eleven late
+    # observations already put the 190th of 200 above the limit.
+    return over_limit > N - 190
+
+
 def measure(options):
     report = {"schema": "app-engine.cancel.v1", "status": "BLOCKED", "scope": "loopback-synthetic-legacy",
               "go_default": False, "release": "BLOCKED", "primary_impairment": "NOT TESTED",
@@ -260,7 +281,7 @@ def measure(options):
         report["status"] = "FAIL" if "FAIL" in statuses else "PASS" if options.n == N else "SMOKE"
     except (Exception, SystemExit, KeyboardInterrupt, asyncio.CancelledError) as exc:
         report["error"] = type(exc).__name__
-        if current and block and block.get("client", {}).get("reason") in CODES - {"", "setup", "input"}:
+        if current and block and observed_failure(current["blocks"]):
             current["status"] = "FAIL"
         if any(p["status"] == "FAIL" for p in report["profiles"].values()):
             report["status"] = "FAIL"

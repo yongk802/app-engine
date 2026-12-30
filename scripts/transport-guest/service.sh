@@ -9,7 +9,8 @@ role=$(sed -nE 's/.* ae_disposable=(inventory|permissions)( |$).*/\1/p' /proc/cm
 if grep -Eq ' (virtiofs|9p) ' /proc/mounts; then exit 2; fi
 [[ $(findmnt -no FSTYPE /) == tmpfs ]]
 exec 3>/dev/hvc0
-echo 'AE_GUEST_STAGE services' >&3
+# systemd can leave terminal escape sequences without a terminating LF.
+printf '\nAE_GUEST_STAGE services\n' >&3
 trap 'echo "AE_GUEST_EXIT $?" >&3' EXIT
 umask 077
 cd /opt/ae-v3

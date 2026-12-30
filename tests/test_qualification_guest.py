@@ -41,6 +41,11 @@ def test_markers_require_exact_order_unique_fields_and_matching_role(vm):
     raw = output()
     inv = raw.partition(b"AE_GUEST_STAGE provision")[0] + b"AE_GUEST_EXIT 0\n"
     assert vm.parse(inv, "inventory")["status"] == "PASS"
+    prefixed = inv.replace(b"AE_GUEST_STAGE services", b"bannerAE_GUEST_STAGE services")
+    blocked = vm.parse(prefixed, "inventory")
+    assert blocked["status"] == "BLOCKED" and "services" not in blocked["markers"]
+    assert "AE_GUEST_META" in blocked["markers"] and "banner" not in json.dumps(blocked)
+    assert vm.parse(prefixed.replace(b"bannerAE_", b"banner\nAE_"), "inventory")["status"] == "PASS"
     assert vm.parse(raw, "inventory")["status"] == "BLOCKED"
     assert vm.parse(inv, "permissions")["status"] == "BLOCKED"
     for invalid in (

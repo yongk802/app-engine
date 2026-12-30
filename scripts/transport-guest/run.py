@@ -147,22 +147,31 @@ def _permissions(lines):
     raise ValueError
 
 
-def parse(console: bytes, role: str) -> dict:
-    report = {"status": "BLOCKED", "stage": "boot"}
-    if len(console) > 262144:
-        return report
-    lines = [line for line in console.splitlines() if line.startswith((b"AE_GUEST_", b"AE_V3_"))]
+def _markers(lines, report):
     labels = []
     for row in lines:
         if row.startswith(b"AE_GUEST_STAGE "):
             value = row.split(b" ", 1)[1].decode("ascii", errors="replace")
             if value not in BOOT + GRANTS:
-                return report
+                raise ValueError
             report["stage"] = value
             labels.append(value)
         else:
-            labels.append(row.partition(b" ")[0].decode("ascii", errors="replace"))
+            kind = row.partition(b" ")[0]
+            if kind not in (b"AE_GUEST_META", b"AE_V3_RESULT", b"AE_GUEST_EXIT"):
+                raise ValueError
+            labels.append(kind.decode("ascii"))
+    report["markers"] = labels[:12]
+    return labels
+
+
+def parse(console: bytes, role: str) -> dict:
+    report = {"status": "BLOCKED", "stage": "boot"}
+    if len(console) > 262144:
+        return report
+    lines = [line for line in console.splitlines() if line.startswith((b"AE_GUEST_", b"AE_V3_"))]
     try:
+        labels = _markers(lines, report)
         meta = report["environment"] = _facts(_one(lines, b"AE_GUEST_META "))
         if role not in ("inventory", "permissions"):
             raise ValueError

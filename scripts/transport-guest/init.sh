@@ -10,7 +10,7 @@ fail() {
 }
 phase=init
 trap fail EXIT
-echo "AE_GUEST_STAGE $phase"
+printf '\nAE_GUEST_STAGE %s\n' "$phase"
 mount -t devtmpfs devtmpfs /dev
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys

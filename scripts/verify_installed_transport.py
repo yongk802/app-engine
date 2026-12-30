@@ -131,6 +131,11 @@ def cleanup(owner, ports, known, result):
 
 
 def exercise(options, mode, result):
+    exercise_edge(options, mode, result, options.root / "darwin-arm64")
+
+
+def exercise_edge(options, mode, result, edge):
+    """Run the same installed-client fixture with the caller's verified platform edge."""
     secure = mode.endswith("strict")
     binary = options.root / "env/bin"
     argv = ([binary / "app-engine"] if mode.startswith("console") else
@@ -139,7 +144,7 @@ def exercise(options, mode, result):
         root = Path(temp).resolve()
         require(not root.is_relative_to(stage.ROOT) and not root.is_relative_to(options.root / "source"))
         port, = drain.diagnostics.deploy.free_ports(1)
-        env, ca = environment(root, port, options.root / "darwin-arm64" if secure else None)
+        env, ca = environment(root, port, edge if secure else None)
         baseline.seed_fixture(root, 1_048_576)
         env["APP_ENGINE_TRANSPORT_DIAGNOSTICS"] = "1"
         log = root / "engine.log"

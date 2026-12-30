@@ -19,6 +19,8 @@ from types import SimpleNamespace
 
 IMAGE = Path("/opt/hybrid-python")
 SITE = Path("lib/python3.15/site-packages")
+PIP_VERSION = "26.2.2"
+COMMANDS = {"cffi": "cffi-gen-src", "idna": "idna", "fastapi": "fastapi", "httpx": "httpx", "uvicorn": "uvicorn"}
 SCRIPTS = Path(__file__).resolve().parent
 MODES = ("console_default", "module_default", "console_strict", "module_strict")
 WHEEL = "app_engine-0.3.6-py3-none-any.whl"
@@ -37,8 +39,8 @@ def dependency_path(name, row):
     path = PurePosixPath(row)
     require(path.parts and str(path) == row and not path.is_absolute() and "\\" not in row)
     if ".." in path.parts:
-        require(name in {"fastapi", "httpx", "uvicorn"} and row == "../../../bin/" + name)
-        return Path("bin") / name
+        require(name in COMMANDS and row == "../../../bin/" + COMMANDS[name])
+        return Path("bin") / COMMANDS[name]
     return SITE / path
 
 
@@ -166,6 +168,7 @@ def launch(options, installed, result):
 def exercise(result):
     require(sys.platform == "linux" and platform.machine() == "aarch64" and os.getuid() == 65534
             and sys.flags.isolated and Path(sys.prefix) == IMAGE and sys.version_info[:3] == (3, 15, 2)
+            and metadata.version("pip") == PIP_VERSION
             and ssl.OPENSSL_VERSION_INFO == (3, 5, 0, 10, 0) and Path("/.dockerenv").is_file()
             and SCRIPTS == Path("/tmp/support/scripts") and Path.cwd() == Path("/tmp/work")
             and {p.name for p in Path("/sys/class/net").iterdir()} == {"lo"})

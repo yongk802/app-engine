@@ -57,6 +57,18 @@ def write_rows(record, rows):
         csv.writer(out).writerows(rows)
 
 
+@pytest.mark.parametrize("name,command", [("cffi", "cffi-gen-src"), ("idna", "idna"),
+                                          ("httpx", "httpx"), ("uvicorn", "uvicorn"), ("fastapi", "fastapi")])
+def test_only_the_image_owner_can_install_each_helper(guest, name, command):
+    row = "../../../bin/" + command
+    assert guest.dependency_path(name, row) == Path("bin") / command
+    for wrong in ("pip", "app-engine", "httpx" if name != "httpx" else "idna"):
+        with pytest.raises(ValueError):
+            guest.dependency_path(wrong, row)
+    with pytest.raises(ValueError):
+        guest.dependency_path(name, row + "-other")
+
+
 def test_copy_verified_dependencies_excludes_only_generated_cache(guest, tmp_path):
     import transport_install_records as records
 
@@ -376,7 +388,7 @@ def success(lab):
     tools = {"installed_sha256": "b" * 64}
     result = {"status": "PASS", "stage": "complete", "python": "3.15.2", "platform": ["Linux", "aarch64"],
               "edge_sha256": proof["edges"]["linux-arm64"]["sha256"], "wheel_sha256": proof["wheel"]["sha256"],
-              "pip": "26.3", "openssl": [3, 5, 0, 10, 0], "curl": "8.23.0", "modes": data["modes"],
+              "pip": "26.2.2", "openssl": [3, 5, 0, 10, 0], "curl": "8.23.0", "modes": data["modes"],
               "install": {"env_sha256": "c" * 64, "image_records_sha256": "d" * 64,
                           "installed_sha256": tools["installed_sha256"], "omitted_bytecode": 42, "files": 107,
                           "distributions": proof["install"]["distributions"]}}
@@ -394,6 +406,8 @@ def test_receipt_checks_real_launchers_and_approved_ciphers(lab):
     mode["responses"]["3"]["handshake"]["cipher"] = "TLS_AES_256_GCM_SHA384"
     mode["exit_ns"] = 1
     assert lab.accepted(done(data), proof, tools, {}) == data
+    with pytest.raises(ValueError):
+        lab.accepted(done({**data, "pip": "26.3"}), proof, tools, {})
 
 
 def damage_mode(data, bad):

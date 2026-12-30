@@ -174,11 +174,11 @@ def accepted(done, proof, tools, report):
         require(type(count) is int and 0 < count < 4096)
         distributions[name] = {"hashed_files": count, "version": spec["version"]}
     omitted = install["omitted_bytecode"]
-    require(type(omitted) is int and 0 <= omitted < 4096 and re.fullmatch(r"\d{1,3}\.\d{1,3}(\.\d{1,3})?", data["pip"]))
+    require(type(omitted) is int and 0 <= omitted < 4096)
     for key in ("env_sha256", "image_records_sha256"):
         require(re.fullmatch("[a-f0-9]{64}", install[key]))
     expected = {"stage": "complete", "status": "PASS", "platform": ["Linux", "aarch64"], "python": "3.15.2",
-                "pip": data["pip"], "openssl": [3, 5, 0, 10, 0], "curl": "8.23.0", "modes": modes(data["modes"]),
+                "pip": guest.PIP_VERSION, "openssl": [3, 5, 0, 10, 0], "curl": "8.23.0", "modes": modes(data["modes"]),
                 "edge_sha256": proof["edges"]["linux-arm64"]["sha256"], "wheel_sha256": proof["wheel"]["sha256"],
                 "install": {"files": proof["install"]["installed_files_verified"], "distributions": distributions,
                             "installed_sha256": tools["installed_sha256"], "omitted_bytecode": omitted,

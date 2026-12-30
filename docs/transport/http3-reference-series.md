@@ -10,6 +10,37 @@ The [comparison design](../superpowers/specs/2026-12-30-http3-conventional-refer
 specifies the workload, estimators and missing configurations. Go remains
 off by default.
 
+## Same-source repeatability
+
+[Block 1](../../benchmarks/results/2026-12-30-readiness/static-control-01.json.gz)
+and [block 2](../../benchmarks/results/2026-12-30-readiness/static-control-02.json.gz)
+used the registered order and finished in 266.389 and 264.667 seconds.
+Both contained 108 runs of 1,024 requests. All 221,184 measured requests
+were successful with no priming errors and valid CPU samples. Inputs,
+per-request measurements, CPU bracket data and cleanup are retained.
+Each cell has enough observations for p99. A p99.9 is unavailable.
+
+The [54 matched cells](../../benchmarks/results/2026-12-30-readiness/static-repeatability.json.gz)
+compare two executions of the same direct or nginx stack. Each number
+below is the median across 18 cells of their two-block B/A ratios.
+The ranges show the smallest and largest cell ratios. CPU measures
+whole-stack CPU per response.
+
+| Same-source lane | Throughput | p99 latency | CPU |
+| --- | ---: | ---: | ---: |
+| Direct H1 | 0.940 (0.874–1.153) | 1.074 (0.452–1.490) | 1.071 (0.976–1.182) |
+| nginx H1 | 1.015 (0.801–1.205) | 1.047 (0.561–2.948) | 0.987 (0.802–1.166) |
+| nginx H2 | 1.085 (0.841–1.380) | 0.804 (0.376–2.331) | 0.929 (0.822–1.065) |
+
+Variation in identical stacks can exceed the margins, especially for
+p99. These controls establish that the collection and CPU checks worked.
+Keep both results. Apply the paired confidence intervals to each
+comparison cell, with no correction for the observed noise and no
+threshold changes. The control digest is
+`f34e8b0ba077d69201b30e42d8af286f1c59b4ae9755d263b19d705f19318d78`.
+To replay the registration, request statistics and ratios, run
+`python -m pytest -q tests/test_static_reference_evidence.py`.
+
 ## Reproduction
 
 Use private clean worktrees at the two revisions below, the offline

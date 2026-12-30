@@ -45,6 +45,9 @@ key_public="$(openssl pkey -in "$cert_bundle/package-tracker-client.key" -pubout
 for source in \
   "$engine_source/app_engine/package_tracker_egress.py" \
   "$engine_source/app_engine/isolation_broker.py" \
+  "$engine_source/app_engine/execution_profile.py" \
+  "$engine_source/app_engine/execution_grants.py" \
+  "$engine_source/app_engine/resource_limits.py" \
   "$engine_source/app_engine/isolated_units.py" \
   "$engine_source/deploy/package-tracker/app-engine-package-proxy.service" \
   "$engine_source/deploy/package-tracker/app-engine-package-browser.service" \
@@ -75,7 +78,9 @@ install -d -m 0700 -o root -g root "$backup_dir"
 cp -p "$policy_file" "$backup_dir/app-engine-runner.json"
 [[ ! -e "$proxy_unit" ]] || cp -p "$proxy_unit" "$backup_dir/app-engine-package-proxy.service"
 [[ ! -e "$browser_unit" ]] || cp -p "$browser_unit" "$backup_dir/app-engine-package-browser.service"
-for name in isolation_broker.py isolated_units.py package_tracker_egress.py; do
+broker_modules=(isolation_broker.py isolated_units.py package_tracker_egress.py
+                execution_profile.py execution_grants.py resource_limits.py)
+for name in "${broker_modules[@]}"; do
   [[ ! -e "$broker_dir/$name" ]] || cp -p "$broker_dir/$name" "$backup_dir/$name"
 done
 
@@ -95,7 +100,7 @@ rollback() {
   else
     [[ ! -e "$browser_unit" ]] || unlink "$browser_unit"
   fi
-  for name in isolation_broker.py isolated_units.py package_tracker_egress.py; do
+  for name in "${broker_modules[@]}"; do
     if [[ -f "$backup_dir/$name" ]]; then
       cp -p "$backup_dir/$name" "$broker_dir/$name"
     else
@@ -121,7 +126,7 @@ for name in ca.crt package-tracker-client.crt package-tracker-client.key; do
 done
 install -d -m 0755 -o root -g root "$browser_dir" "$broker_dir" /opt/package-tracker
 install -m 0644 -o root -g root "$engine_source/app_engine/package_tracker_egress.py" "$proxy_file"
-for name in isolation_broker.py isolated_units.py package_tracker_egress.py; do
+for name in "${broker_modules[@]}"; do
   install -m 0644 -o root -g root "$engine_source/app_engine/$name" "$broker_dir/$name"
 done
 PYTHONPATH=/usr/local/libexec/app-engine /usr/bin/python3 -B -c 'import app_engine.isolation_broker'

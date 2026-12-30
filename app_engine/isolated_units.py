@@ -7,6 +7,8 @@ import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from .execution_grants import ExecutionGrant
+from .execution_profile import ManagedDeclaration, decode_manifest
 from .package_tracker_egress import read_token_file
 from .resource_limits import ResourceLimits
 
@@ -23,6 +25,7 @@ class UnitRequest:
     data_dir: Path
     build_dir: Path
     payload: str
+    grant: ExecutionGrant | None = None
 
 
 @dataclass(frozen=True)
@@ -47,6 +50,10 @@ class UnitBoundary:
 
     def prepare_request(self, request: UnitRequest) -> UnitRequest:
         """Give only Package Tracker's start command its scoped capabilities."""
+        if request.grant is not None:
+            # Exact v3 plans are checked in command(). Never augment them with
+            # legacy service ports, credentials, or per-app special cases.
+            return request
         plan = json.loads(request.payload)
         if not isinstance(plan, dict) or not isinstance(plan.get("env"), dict):
             raise ValueError("invalid command plan")
@@ -108,17 +115,20 @@ class UnitBoundary:
 
         room_bind = (("--property=BindReadOnlyPaths=/usr/local/libexec/app-engine/multiplayer:/room-server",)
                      if request.phase == "multiplayer" else ())
-        build_bind = (() if request.phase == "multiplayer" else
+        profile = request.grant.execution if request.grant else None
+        data_bind = (() if profile and profile.data == "none" else
+                     (f"--property=BindPaths={request.data_dir}:/app-data",))
+        build_bind = (() if profile or request.phase == "multiplayer" else
                       (f"--property=BindPaths={request.build_dir}:/app-build",))
         tracker_bind = (
             (f"--property=BindReadOnlyPaths={self.package_tracker.mtls_dir}:/run/package-tracker/mtls",)
-            if (self.package_tracker is not None and request.app_id == "package-tracker"
+            if (profile is None and self.package_tracker is not None and request.app_id == "package-tracker"
                 and request.phase == "start") else ()
         )
         return (
             "systemd-run", "--quiet", "--collect", "--wait", "--pipe",
             f"--unit={unit_name}",
-            *self.resource_limits.unit_properties(request.app_id, request.phase),
+            *self.resource_limits.unit_properties(request.app_id, request.phase, profile),
             f"--property=BindsTo={broker_unit_name}",
             f"--property=After={broker_unit_name}",
             "--property=DynamicUser=yes",
@@ -150,7 +160,7 @@ class UnitBoundary:
             f"--property=BindReadOnlyPaths={request.app_root}:/workspace",
             *room_bind,
             *tracker_bind,
-            f"--property=BindPaths={request.data_dir}:/app-data",
+            *data_bind,
             *build_bind,
             "--property=WorkingDirectory=/workspace",
             "/usr/bin/python3", "/usr/local/libexec/app-engine/isolated_exec.py",
@@ -170,11 +180,40 @@ class UnitBoundary:
         if manifest.is_symlink() or not manifest.is_file() or manifest.stat().st_size > 65536:
             raise ValueError("invalid app root manifest")
         try:
-            declared = json.loads(manifest.read_text(encoding="utf-8"))
+            declared = decode_manifest(manifest.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise ValueError("invalid app root manifest") from exc
         if not isinstance(declared, dict) or declared.get("id", app_root.name) != request.app_id:
             raise ValueError("app root manifest does not match app ID")
+        if (declared.get("manifest_version") == 3) != (request.grant is not None):
+            raise ValueError("broker wire version does not match manifest version")
+        if request.grant is not None:
+            self._validate_grant(request, ManagedDeclaration.parse(declared))
+        self._validate_state(request, state)
+
+    def _validate_grant(self, request: UnitRequest, declaration: ManagedDeclaration) -> None:
+        grant = request.grant
+        assert grant is not None
+        if (request.phase != "start" or grant.app_id != declaration.app_id
+                or grant.target_id != declaration.target_id or grant.execution != declaration.profile
+                or not set(grant.execution.loopback_tcp) <= set(dict(self.service_ports).get(request.app_id, ()))):
+            raise ValueError("managed command exceeds its scope")
+        grant.require_current()
+        plan = json.loads(request.payload)
+        if not isinstance(plan, dict) or not isinstance(plan.get("env"), dict):
+            raise ValueError("invalid managed command plan")
+        env = plan["env"]
+        try:
+            expected = grant.command_plan(
+                declaration.argv, int(env["PORT"]), env["APP_PROXY_TOKEN"],
+                {key: env[f"APP_SECRET_{key}"] for key in grant.execution.secrets},
+            )
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("invalid managed command environment") from None
+        if plan != expected:
+            raise ValueError("managed command differs from grant")
+
+    def _validate_state(self, request: UnitRequest, state: Path) -> None:
         if request.phase == "multiplayer":
             if self.multiplayer_root is None:
                 raise ValueError("multiplayer root is not configured")
@@ -182,7 +221,10 @@ class UnitBoundary:
             expected_data = multiplayer / request.app_id
         else:
             scope_digest = request.data_dir.name
-            if not re.fullmatch(r"[a-f0-9]{16}", scope_digest):
+            if request.grant is not None:
+                if scope_digest != request.grant.scope_digest:
+                    raise ValueError("invalid managed scope directory")
+            elif not re.fullmatch(r"[a-f0-9]{16}", scope_digest):
                 raise ValueError("invalid data directory")
             expected_data = state / "data" / request.app_id / scope_digest
         required = (
@@ -192,11 +234,13 @@ class UnitBoundary:
         )
         for supplied, expected, label in required:
             if (not supplied.is_absolute() or supplied.is_symlink()
+                    or (request.grant is not None and supplied != expected)
                     or supplied.resolve(strict=True) != expected):
                 raise ValueError(f"invalid {label}")
             allowed_owners = {0, self.engine_uid} if request.phase == 'multiplayer' else {self.engine_uid}
             if supplied.stat().st_uid not in allowed_owners:
                 raise ValueError(f"invalid {label} owner")
-        for path in (app_root, request.data_dir, request.build_dir):
-            if any(char in ":\x00" or char.isspace() for char in str(path)):
+        for path in (request.app_root, request.data_dir, request.build_dir):
+            if (any(char in ":\x00" or char.isspace() for char in str(path))
+                    or (request.grant is not None and not re.fullmatch(r"/[a-zA-Z0-9_./-]+", str(path)))):
                 raise ValueError("unsupported path character")

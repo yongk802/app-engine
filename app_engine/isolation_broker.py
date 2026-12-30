@@ -19,6 +19,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from .execution_grants import ExecutionGrant
 from .isolated_units import PackageTrackerCapability, UnitBoundary, UnitRequest
 from .isolation_wire import MAX_REQUEST_BYTES, recv_request, send_event
 from .package_tracker_egress import read_token_file
@@ -57,8 +58,9 @@ def decode_request(raw: bytes) -> BrokerRequest:
         value = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError("invalid broker request JSON") from exc
-    if (not isinstance(value, dict) or set(value) != _REQUEST_FIELDS
-            or type(value["version"]) is not int or value["version"] != 1
+    version = value.get("version") if isinstance(value, dict) else None
+    expected = _REQUEST_FIELDS | {"grant"} if version == 2 else _REQUEST_FIELDS
+    if (type(version) is not int or version not in (1, 2) or set(value) != expected
             or not isinstance(value["app_id"], str)
             or not isinstance(value["phase"], str)
             or not isinstance(value["plan"], dict)):
@@ -84,6 +86,7 @@ def decode_request(raw: bytes) -> BrokerRequest:
     return BrokerRequest(UnitRequest(
         app_id=value["app_id"], phase=value["phase"], app_root=paths[0],
         data_dir=paths[1], build_dir=paths[2], payload=plan,
+        grant=ExecutionGrant.parse(value["grant"]) if version == 2 else None,
     ))
 
 

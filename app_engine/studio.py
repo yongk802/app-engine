@@ -790,7 +790,8 @@ class PortableStudioService(StudioService):
         manifest = self._catalog_manifest(app_id)
         declared = frozenset(field.key for field in manifest.configuration)
         resolved = await self._host.configuration(subject, app_id)
-        values = tuple(value for value in resolved.values if value.key in declared)
+        values = tuple(value for value in resolved.values if value.key in declared
+                       and (manifest.manifest_version != 3 or value.secret is True))
         self._inspection_subject_hint = subject
         return ConfigurationForm(
             app_id=app_id, fields=manifest.configuration, values=values

@@ -12,6 +12,7 @@ Atrium-specific manifests keep working.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -31,6 +32,7 @@ from .contracts import (
     EnvironmentBinding,
     EnvironmentSource,
     HealthSpec,
+    ManagedTargetSpec,
     ManifestInspection,
     MultiplayerSpec,
     ProcessScope,
@@ -39,6 +41,7 @@ from .contracts import (
     TargetSpec,
     ValidationIssue,
 )
+from .execution_profile import ManagedDeclaration, ProfileError, decode_manifest
 from .search import CATEGORY_IDS
 
 # Bump when the host<->app contract changes in a way apps can depend on.
@@ -170,6 +173,21 @@ def validate_manifest(m: dict, *, has_index: bool, dir_name: str = "") -> tuple[
     if not isinstance(m, dict):
         return (["app.json must be a JSON object"], warnings)
 
+    if m.get("manifest_version") == 3:
+        try:
+            ManagedDeclaration.parse(m)
+        except ValueError as exc:
+            return ([str(exc)], warnings)
+        m = {key: value for key, value in m.items() if key in KNOWN_FIELDS}
+        has_index = True  # The one managed web target is the launch surface.
+
+    _validate_identity_and_endpoint(m, dir_name, has_index, errors)
+    _validate_listing(m, errors, warnings)
+    _validate_browser_and_multiplayer(m, errors, warnings)
+    return (errors, warnings)
+
+
+def _validate_identity_and_endpoint(m: dict, dir_name: str, has_index: bool, errors: list[str]) -> None:
     app_id = m.get("id", dir_name)
     if not isinstance(app_id, str) or not APP_ID_RE.match(app_id):
         errors.append(f"id {app_id!r} must match [a-z0-9][a-z0-9-]* (or omit it to use the folder name)")
@@ -195,6 +213,8 @@ def validate_manifest(m: dict, *, has_index: bool, dir_name: str = "") -> tuple[
     if not has_index and not entry_point and not _declares_runtime_target(m):
         errors.append("app has neither an index.html, an entry_point, nor a target with a runtime")
 
+
+def _validate_listing(m: dict, errors: list[str], warnings: list[str]) -> None:
     version = m.get("version", "")
     if version and not _SEMVER_RE.match(str(version)):
         errors.append(f"version {version!r} is not a valid semver (e.g. \"1.0.0\")")
@@ -221,6 +241,8 @@ def validate_manifest(m: dict, *, has_index: bool, dir_name: str = "") -> tuple[
             errors.append(f"{key} must be a string")
     warnings.extend(listing_problems(m.get("description"), cats))
 
+
+def _validate_browser_and_multiplayer(m: dict, errors: list[str], warnings: list[str]) -> None:
     perms = m.get("permissions")
     if perms is not None:
         if not (isinstance(perms, list) and all(isinstance(p, str) for p in perms)):
@@ -241,8 +263,6 @@ def validate_manifest(m: dict, *, has_index: bool, dir_name: str = "") -> tuple[
     for key in m:
         if key not in KNOWN_FIELDS:
             warnings.append(f"unknown manifest field {key!r} (ignored — check for a typo)")
-
-    return (errors, warnings)
 
 
 def _features_from_allow(raw: object) -> list[str]:
@@ -846,8 +866,46 @@ def _target_entries(
     return []
 
 
+def _v3_manifest(root: Path, content: str, raw: dict) -> ManifestInspection:
+    try:
+        declaration = ManagedDeclaration.parse(raw)
+    except ValueError as exc:
+        return ManifestInspection(root, None, errors=(
+            _issue("invalid_execution_profile", str(exc), "app.json"),
+        ))
+    listing = {k: v for k, v in raw.items() if k in KNOWN_FIELDS}
+    errors, warnings = validate_manifest(listing, has_index=True, dir_name=root.name)
+    if errors:
+        return ManifestInspection(root, None, errors=tuple(_issue("invalid_manifest", e) for e in errors))
+    profile = declaration.profile
+    target = ManagedTargetSpec(
+        TargetId(declaration.target_id), "web",
+        RuntimeSpec(
+            driver="process", scope=ProcessScope.PER_USER, install=(), build=(),
+            start=CommandStep(declaration.argv),
+            health=HealthSpec(path=declaration.health_path, timeout_seconds=declaration.health_seconds),
+            idle_timeout_seconds=0, autostart=False,
+        ),
+        execution=profile,
+        manifest_sha256=hashlib.sha256(content.encode("utf-8")).hexdigest(),
+    )
+    manifest = AppManifest(
+        manifest_version=3, app_id=AppId(declaration.app_id), root=root,
+        label=raw["label"], icon=raw["icon"], default_target=target.target_id,
+        targets=(target,), browser=BrowserPolicy(),
+        configuration=tuple(
+            ConfigurationField(key, ConfigurationType.SECRET, key, required=True,
+                               environment_name=f"APP_SECRET_{key}")
+            for key in profile.secrets
+        ),
+        metadata=AppMetadata(version=raw["version"], description=raw.get("description", ""),
+                             categories=tuple(raw.get("categories", ())), author=raw.get("author", "")),
+    )
+    return ManifestInspection(root, manifest, warnings=tuple(_issue("manifest_warning", w) for w in warnings))
+
+
 def parse_manifest(app_root: Path) -> ManifestInspection:
-    """Read and normalize a v1 or v2 app manifest without raising on user data.
+    """Read and normalize an app manifest without raising on user data.
 
     The returned ``ManifestInspection`` is deliberately the boundary for
     untrusted app files: callers can display its typed issues directly and
@@ -859,7 +917,9 @@ def parse_manifest(app_root: Path) -> ManifestInspection:
     try:
         root = root.resolve(strict=False)
         content = (root / "app.json").read_text(encoding="utf-8")
-        raw = json.loads(content)
+        raw = decode_manifest(content)
+    except ProfileError as exc:
+        return ManifestInspection(root, None, errors=(_issue("invalid_execution_profile", str(exc), "app.json"),))
     except FileNotFoundError:
         return ManifestInspection(root=root, manifest=None, errors=(_issue("manifest_not_found", "app.json was not found", "app.json"),))
     except json.JSONDecodeError:
@@ -871,8 +931,10 @@ def parse_manifest(app_root: Path) -> ManifestInspection:
         return ManifestInspection(root=root, manifest=None, errors=(_issue("invalid_manifest", "app.json must be a JSON object", "app.json"),))
 
     version = raw.get("manifest_version", 1)
-    if isinstance(version, bool) or not isinstance(version, int) or version not in (1, 2):
-        return ManifestInspection(root=root, manifest=None, errors=(_issue("unsupported_manifest_version", "manifest_version must be 1 or 2", "manifest_version"),))
+    if isinstance(version, bool) or not isinstance(version, int) or version not in (1, 2, 3):
+        return ManifestInspection(root=root, manifest=None, errors=(_issue("unsupported_manifest_version", "manifest_version must be 1, 2 or 3", "manifest_version"),))
+    if version == 3:
+        return _v3_manifest(root, content, raw)
     has_index = (root / "index.html").is_file()
 
     if version == 1:
@@ -888,6 +950,12 @@ def parse_manifest(app_root: Path) -> ManifestInspection:
             return ManifestInspection(root=root, manifest=None, errors=tuple(errors), warnings=tuple(warnings))
         return ManifestInspection(root=root, manifest=_v1_manifest(raw, root, normalize(raw, root.name)), warnings=tuple(warnings))
 
+    return _v2_manifest(root, raw, has_index)
+
+
+def _v2_manifest(root: Path, raw: dict, has_index: bool) -> ManifestInspection:
+    errors: list[ValidationIssue] = []
+    warnings: list[ValidationIssue] = []
     _unknown_fields(raw, _V2_TOP_LEVEL_FIELDS, "", warnings)
     effective_raw = _v2_listing_values(raw, errors, warnings)
     target_entries = _target_entries(raw.get("targets"), errors)
@@ -906,6 +974,14 @@ def parse_manifest(app_root: Path) -> ManifestInspection:
         if name in effective_raw and not isinstance(effective_raw[name], str):
             errors.append(_issue("invalid_metadata", f"{name} must be a string", name))
 
+    targets, selected_target = _v2_targets(root, raw, target_entries, has_index, errors, warnings)
+    return _v2_inspection(root, raw, effective_raw, targets, selected_target, errors, warnings)
+
+
+def _v2_targets(
+    root: Path, raw: dict, target_entries: list[tuple[str, object, str]], has_index: bool,
+    errors: list[ValidationIssue], warnings: list[ValidationIssue],
+) -> tuple[list[TargetSpec], str]:
     targets: list[TargetSpec] = []
     explicit_ids: set[str] = set()
     for target_name, target_value, target_path in target_entries:
@@ -956,6 +1032,13 @@ def parse_manifest(app_root: Path) -> ManifestInspection:
     if selected_target not in {str(target.target_id) for target in targets}:
         errors.append(_issue("unknown_default_target", "default_target must name a declared or implicit target", "default_target"))
 
+    return targets, selected_target
+
+
+def _v2_inspection(
+    root: Path, raw: dict, effective_raw: dict, targets: list[TargetSpec],
+    selected_target: str, errors: list[ValidationIssue], warnings: list[ValidationIssue],
+) -> ManifestInspection:
     configuration = _parse_configuration(raw.get("configuration"), errors, warnings)
     normalized = normalize(effective_raw, root.name)
     metadata = AppMetadata(

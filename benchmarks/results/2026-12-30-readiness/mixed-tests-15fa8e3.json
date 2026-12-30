@@ -1,0 +1,12 @@
+{
+  "command": "nice -n 18 $SERVER_315/bin/python -B -m pytest -q -o asyncio_default_fixture_loop_scope=function --tb=short tests/test_http3_mixed_diagnostic.py tests/test_http3_mixed_server.py tests/test_http3_mixed_shape.py tests/test_http3_mixed_guest.py tests/test_http3_mixed_containers.py tests/test_run_http3_mixed_diagnostic.py",
+  "log_sha256": "40f7ebd9a5782a79274c78ecf030f51864e32fbc7d77b6211dd684f5afd217d5",
+  "openssl": "OpenSSL 4.1.0 23 Oct 2026",
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "pytest": "9.2.0",
+  "python": "3.15.2",
+  "result": "79 passed in 0.76s",
+  "source": "15fa8e353da3904f8cde76ffe92914128a7392d4",
+  "tree": "081dc047b4ae2b3d572e4f6da479e6820088045a",
+  "unchanged_source": true
+}

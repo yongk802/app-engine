@@ -68,6 +68,9 @@ def verify_manifest(options):
         require(binary.is_absolute() and binary.is_file() and os.access(binary, os.X_OK)
                 and digest(binary) == data[name + "_sha256"])
     # Enumerate trusted roots. Never open a path provided by an input JSON field.
+    for entry in source.iterdir():
+        require(entry.name in FILES or entry.name in TREES
+                or (entry.name == ".venv" and entry.is_dir() and not entry.is_symlink()))
     files = [source / name for name in FILES]
     for tree in TREES:
         folder = source / tree
@@ -109,6 +112,9 @@ def environment(root, edge, mode):
     env = engine_environment(root)
     env.update(APP_ENGINE_PROCESS_ISOLATION="legacy", APP_ENGINE_TRANSPORT_DIAGNOSTICS="1",
                PYTHONNOUSERSITE="1", PYTHONDONTWRITEBYTECODE="1")
+    if mode == "rollback":
+        # Only this conventional backend sits behind the private HTTPS proxy.
+        env["APP_ENGINE_TRUST_PROXY"] = "1"
     if mode not in ("default", "rollback"):
         env.update(APP_ENGINE_TRANSPORT_PROFILE="go-lab", APP_ENGINE_HTTP3_TLS_PROFILE="hybrid-required",
                    APP_ENGINE_HTTP3_EDGE_BINARY=str(edge), APP_ENGINE_HTTP3_CERT_FILE=str(root / "server.pem"),
@@ -228,6 +234,96 @@ def owned(argv, env, log, hidden):
                     drain.bounded_log(log, hidden)
 
 
+class ChildWitness:
+    """Observe the separately supervised, single-process managed fixture without signalling it."""
+
+    def __init__(self, gate, owner, cell):
+        self.gate, self.owner, self.cell = gate, owner, cell
+        self.root = Path(gate.name).parent
+        self.ledger = self.observed = None
+
+    def identity(self):
+        raw = os.pread(self.gate.fileno(), 32, 0)
+        if not raw:
+            return None
+        require(re.fullmatch(rb"[1-9][0-9]{0,9}", raw) and int(raw) > 1 and int(raw) != self.owner.pid)
+        return int(raw)
+
+    def free(self):
+        import fcntl
+
+        try:
+            # Once acquired, keep the lock through retirement to exclude a late launch.
+            fcntl.flock(self.gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        return True
+
+    def active(self, pid):
+        import verify_transport_drain as drain
+
+        self.ledger = drain.diagnostics.owned_ledger(self.root, self.owner.pid)
+        if self.ledger is not None:
+            require(set(json.loads(self.ledger[1])["groups"]) == {str(pid)})
+        require(self.identity() == pid and not self.free() and os.getpgid(pid) == pid)
+        self.observed = pid
+
+    def join(self, deadline):
+        while True:
+            if self.free():
+                pid = self.identity()
+                require(self.observed is None or pid == self.observed)
+                if pid is None:
+                    return
+                try:
+                    os.getpgid(pid)
+                except ProcessLookupError:
+                    self.cell["managed_child_released"] = True
+                    return
+            require(time.monotonic_ns() < deadline)
+            time.sleep(.01)
+
+    def retire(self):
+        import verify_transport_drain as drain
+
+        remaining = None
+        confirmed = False
+        try:
+            try:
+                remaining = drain.diagnostics.owned_ledger(self.root, self.owner.pid)
+            finally:
+                self.join(time.monotonic_ns() + 4 * SECOND)
+            require(self.owner.poll() is not None and remaining is None)
+            confirmed = True
+        finally:
+            if not confirmed:
+                self.cell.setdefault("managed_child_released", False)
+                if remaining or self.ledger:
+                    path, content = remaining or self.ledger
+                    hold = Path(tempfile.mkdtemp(prefix="app-engine-incomplete-"))
+                    with (hold / path.name).open("xb") as sink:
+                        sink.write(content)
+                    self.cell["ledger_preserved"] = True
+
+
+@contextmanager
+def watched_engine(root, env, log, hidden, cell):
+    import verify_transport_drain as drain
+
+    path = root / "child.live"
+    with path.open("x+b") as gate:
+        watch = None
+        try:
+            with owned([sys.executable, "-B", "-m", "app_engine"], env, log, hidden) as engine:
+                watch = ChildWitness(gate, engine, cell)
+                yield engine, watch
+        finally:
+            with drain.defer_interrupts():
+                if watch is not None:
+                    watch.retire()
+                path.unlink()
+
+
 def wait_ready(owner, log, go):
     import verify_transport_drain as drain
 
@@ -254,8 +350,13 @@ def seed(root):
     script = root / "apps" / managed.APP / "start.sh"
     launcher = script.read_text()
     require(launcher.endswith(" server.py\n"))
-    guard = """import os, runpy, threading, time
+    guard = """import fcntl, os, runpy, threading, time
 owner = os.getppid()
+gate = os.open("../../child.live", os.O_RDWR | os.O_NOFOLLOW)
+fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+if os.fstat(gate).st_nlink != 1 or os.fstat(gate).st_size:
+    os._exit(71)
+os.write(gate, str(os.getpid()).encode("ascii"))
 def watch():
     until = time.monotonic() + 60
     while owner > 1 and os.getppid() == owner and time.monotonic() < until:
@@ -275,23 +376,49 @@ runpy.run_path("server.py", run_name="__main__")
     return tls
 
 
-async def applications(root, port, tls, mode, options, owner, key, hidden, stream):
+def app_token(rows, scheme, port):
+    import benchmark_managed_transport as managed
+
+    tokens = {}
+    for app in ("legacy", managed.APP):
+        urls = [row["url"] for row in rows if row["id"] == app]
+        require(len(urls) == 1)
+        prefix = f"{scheme}://{app}.localhost:{port}/apps/{app}/#atrium_state_token="
+        require(urls[0].startswith(prefix) and re.fullmatch("[A-Za-z0-9_-]+", urls[0][len(prefix):]))
+        tokens[app] = urls[0][len(prefix):]
+    return tokens[managed.APP]
+
+
+async def browser_headers(suite, scheme, port):
+    origin = f"{scheme}://{LOCAL}:{port}"
+    wrong = "http" if scheme == "https" else "https"
+    for denied in (f"{wrong}://{LOCAL}:{port}", f"{scheme}://{LOCAL}:{port - 1}"):
+        suite.checked(await suite.client.get("/api/apps", headers={"Origin": denied}), 403, "launcher origin")
+    listing = await suite.client.get("/api/apps", headers={"Origin": origin})
+    token = app_token(suite.checked(listing, 200, "launcher listing").json(), scheme, port)
+    suite.app_headers["Origin"] = f"{scheme}://{suite.app_headers['Host']}"
+    return {**suite.app_headers, "X-App-State-Token": token}
+
+
+async def applications(root, port, tls, mode, options, owner, key, hidden, stream, witness):
     import benchmark_managed_transport as managed
     import httpx
     import verify_transport_drain as drain
-    from verify_http3_lab import SAVE_PATH, app_state_headers
+    from verify_http3_lab import SAVE_PATH
 
-    base = f"{'https' if tls else 'http'}://{LOCAL}:{port}"
+    scheme = "https" if tls else "http"
+    base = f"{scheme}://{LOCAL}:{port}"
     async with httpx.AsyncClient(base_url=base, verify=tls or True, trust_env=False, timeout=8) as client:
         suite = managed.ManagedBenchmark(client, port, argparse.Namespace())
         response = suite.checked(await client.get("/api/engine"), 200, "identity")
         require(response.json()["name"] == "app-engine" and (mode != "default" or "alt-svc" not in response.headers))
-        legacy = await client.get("/apps/legacy/", headers={"Host": f"legacy.localhost:{port}"})
+        host = f"legacy.localhost:{port}"
+        legacy = await client.get("/apps/legacy/", headers={"Host": host, "Origin": f"{scheme}://{host}"})
         require(suite.checked(legacy, 200, "legacy").content == STATIC)
         suite.checked(await client.get("/apps/legacy/"), 403, "legacy origin")
         await suite.setup_approval()
         hidden.extend(suite.admin_headers.values())
-        headers = await app_state_headers(suite)
+        headers = await browser_headers(suite, scheme, port)
         hidden.append(headers["X-App-State-Token"])
         suite.checked(await client.get(SAVE_PATH, headers=suite.app_headers), 403, "missing capability")
         state = suite.checked(await client.get(SAVE_PATH, headers=headers), 200, "read state")
@@ -311,12 +438,11 @@ async def applications(root, port, tls, mode, options, owner, key, hidden, strea
         trigger = None
         try:
             pid = await suite.child_pid(session)
-            ledger = drain.diagnostics.owned_ledger(root, owner.pid)
-            # A minimal Linux installation can lack ps, so its lifecycle manager
-            # skips its optional start-time ledger. Always check the actual child log.
-            if ledger is not None:
-                require(set(json.loads(ledger[1])["groups"]) == {str(pid)})
+            witness.active(pid)
             require(f"Started server process [{pid}]".encode() in drain.bounded_log(root / "child.log", hidden))
+            wrong_origin = {**suite.app_headers, "Origin": base}
+            denied = await client.get(managed.session_path(session, "health"), headers=wrong_origin)
+            suite.checked(denied, 403, "managed browser origin")
             await suite.short_request(session)
             await suite.mcp_invocation()
             if mode == "advertised":
@@ -422,6 +548,8 @@ def restored(options, root, backend, port, tls, hidden, cell, mark):
     config = _nginx_config(port, backend).replace(
         "        location / {", "        http2 on;\n        add_header Alt-Svc clear always;\n        location / {")
     require(re.findall(r"\blisten\s+([^;]+);", config) == [f"{LOCAL}:{port} ssl"])
+    require("proxy_set_header Host $http_host;" in config and "proxy_set_header X-Forwarded-Proto $scheme;" in config
+            and "proxy_set_header X-Forwarded-For $remote_addr;" in config)
     (root / "nginx.conf").write_text(config)
     argv = [options.nginx, "-p", f"{root}/", "-c", "nginx.conf", "-e", "stderr"]
     log = root / "nginx.log"
@@ -451,6 +579,7 @@ def finish_mode(mode, cell, ports, stop, active, mark):
 
     elapsed = time.monotonic_ns() - stop
     require(0 < elapsed <= drain.CLEANUP)
+    require((cell.get("managed_child_released") is True) == (mode in ("default", "advertised", "rollback")))
     if mode == "occupied":
         cell["bind_failed_closed"] = True
     else:
@@ -495,7 +624,7 @@ def exercise(options, report):
                     ports = [reserved.getsockname()[1]]
                     env["APP_ENGINE_PORT"] = str(ports[0])
                     stop = time.monotonic_ns()
-                with owned([sys.executable, "-B", "-m", "app_engine"], env, log, hidden) as engine:
+                with watched_engine(root, env, log, hidden, cell) as (engine, witness):
                     if reserved:
                         engine.wait(timeout=10)
                     else:
@@ -519,9 +648,10 @@ def exercise(options, report):
                             if mode in ("default", "advertised", "rollback"):
                                 cell["checkpoint"] = "applications"
                                 work = applications(root, port, None if mode == "default" else tls,
-                                                    mode, options, engine, key, hidden, active)
+                                                    mode, options, engine, key, hidden, active, witness)
                                 key, child, trigger = asyncio.run(asyncio.wait_for(work, timeout=35))
-                                cell.update(legacy_static=True, origin_denied=True, managed_echo=True,
+                                cell.update(legacy_static=True, origin_denied=True, browser_origin_verified=True,
+                                            managed_echo=True,
                                             scoped_grant=True, capability_checked=True, approved_after_preview=True)
                                 if mode == "default":
                                     cell.update(http="1.1", advertisement="none", save_written=True)
@@ -533,7 +663,9 @@ def exercise(options, report):
                                 mark("trigger", trigger)
                                 mark("sent", trigger + active["sent_ns"])
                                 mark("eof", trigger + active["client_eof_ns"])
-                                active["drain_ns"] = drain.await_exits(engine, [engine.pid], trigger, True)
+                                drain.await_exits(engine, [engine.pid], trigger, True)
+                                witness.join(trigger + drain.DRAIN)
+                                active["drain_ns"] = time.monotonic_ns() - trigger
                                 mark("stopped", trigger + active["drain_ns"])
                                 stop = trigger
                             else:

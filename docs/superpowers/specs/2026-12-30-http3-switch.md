@@ -34,9 +34,11 @@ exactly these fields and lowercase hexadecimal digests.
 The file map covers every file below `app_engine/`, `knowledge/` and
 `scripts/`, plus `engine.py`, `launcher.html`, `model-registry.json`,
 `app.schema.json`, `pyproject.toml`, `requirements.txt` and `uv.lock`.
-Keep those trees free of links, bytecode and generated output. An adjacent
-`.venv` is outside this map. Keep the manifest, separate tools and captured
-stdout outside the measured trees. The runner checks these bytes twice and
+Keep those trees free of links, bytecode and generated output. The only
+optional entry at the archive root is a real `.venv` directory, whose contents
+are outside this map. Extra root modules could shadow imports during
+`python -m` and fail preflight. Keep the manifest, separate tools and captured
+stdout outside the archive. The runner checks these bytes twice and
 records the manifest digest, executable hashes, nginx identity and platform.
 The staging operator establishes the manifest's authenticity, commit binding,
 linked library identities, wheel installation and dependency provenance. A
@@ -62,12 +64,27 @@ The default, advertised and restored profiles each verify exact legacy static
 bytes and origin denial, state capability denial, fresh process-plan approval,
 scoped discovery, denial of an ungranted tool, a real managed echo and a
 healthy managed session. The latter two profiles verify the original save and
-use the original grant. The launch script records the unchanged child server's
-stderr privately. A watchdog exits only that Python child if orphaned or after
-60 seconds. The runner checks the health PID against its fresh startup and
-shutdown log, cross-checks the active ledger when available, and requires
-a matched launch lifecycle and empty ledger after exit. It never signals a
-PID from a response or ledger.
+use the original grant. Only the restored conventional backend sets
+`APP_ENGINE_TRUST_PROXY=1`. Its loopback nginx replaces forwarded scheme and
+client address and preserves the original Host. The launcher must accept
+the actual browser origin, reject a changed scheme and a changed port, and
+publish both app URLs with the exact external scheme, app host, port and
+path. The managed session must accept its app origin and reject the launcher
+origin on the same resource.
+
+The launch script records the unchanged child server's stderr privately.
+A watchdog exits only that Python child if orphaned or after 60 seconds.
+The single-process child holds an exclusive file lock from startup through
+exit and writes its own PID under that lock. Check the live lock and process
+group leader against health, startup and the optional active owner ledger.
+Require a matched lifecycle, shutdown log and empty ledger on success. On
+every exit path, including interruption before health, the runner separately
+checks lock release and disappearance of any recorded PID with a read-only
+process query. Allow four seconds for this check after supervisor cleanup.
+For active drain include the child in the original five-second deadline.
+On uncertainty fail the attempt and retain a validated ledger if available
+in a private temporary directory under the `app-engine-incomplete-` prefix.
+The runner never signals a PID from a response, lock file or ledger.
 
 ## Time and cleanup
 

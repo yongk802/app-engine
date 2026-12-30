@@ -1,6 +1,8 @@
 """Offline packaging, client and clock checks. Never launch the rehearsal here."""
 import hashlib
 import json
+import os
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -39,7 +41,10 @@ def staged(switch, tmp_path):
     return options
 
 
-@pytest.mark.parametrize("change", ["edge", "curl", "changed", "extra", "missing", "symlink", "alias", "duplicate"])
+@pytest.mark.parametrize("change", ["edge", "curl", "changed", "extra", "missing", "alias", "duplicate",
+                                    "root_module", "root_folder", "venv_file",
+                                    pytest.param("symlink", marks=pytest.mark.skipif(
+                                        os.name == "nt", reason="Windows symlink privileges vary"))])
 def test_exact_offline_archive_and_artifact_binding(switch, staged, change):
     info = switch.verify_manifest(staged)
     assert info["source"] == "a" * 40 and info["manifest_sha256"] == hashlib.sha256(staged.manifest.read_bytes()).hexdigest()
@@ -51,6 +56,15 @@ def test_exact_offline_archive_and_artifact_binding(switch, staged, change):
         path.write_bytes(b"different")
     elif change == "extra":
         (path.parent / "extra.py").write_bytes(b"")
+    elif change == "root_module":
+        (staged.source / "httpx.py").write_bytes(b"")
+    elif change == "root_folder":
+        (staged.source / "app_engine_extra").mkdir()
+    elif change == "venv_file":
+        (staged.source / ".venv/ignored").unlink()
+        (staged.source / ".venv").rmdir()
+        switch.verify_manifest(staged)
+        (staged.source / ".venv").touch()
     elif change == "missing":
         path.unlink()
     elif change == "symlink":
@@ -70,15 +84,141 @@ def test_conventional_and_go_flags_are_independent_and_ambient_settings_excluded
     monkeypatch.setenv("APP_ENGINE_NATIVE_HTTP3", "1")
     monkeypatch.setenv("APP_ENGINE_HTTP3_ADVERTISE", "1")
     monkeypatch.setenv("APP_ENGINE_TRANSPORT_PROFILE", "go-lab")
+    monkeypatch.setenv("APP_ENGINE_TRUST_PROXY", "1")
     for mode in switch.MODES:
         env = switch.environment(staged.source, staged.edge, mode)
         assert env["APP_ENGINE_HOST"] == "127.0.0.1"
+        assert env.get("APP_ENGINE_TRUST_PROXY") == ("1" if mode == "rollback" else None)
         if mode in ("default", "rollback"):
             assert not any("HTTP3" in k or k == "APP_ENGINE_TRANSPORT_PROFILE" for k in env)
         else:
             assert env["APP_ENGINE_HTTP3_TLS_PROFILE"] == "hybrid-required"
             assert env.get("APP_ENGINE_NATIVE_HTTP3", "0") == str(int(mode != "tcp_only"))
             assert env.get("APP_ENGINE_HTTP3_ADVERTISE", "0") == str(int(mode == "advertised"))
+
+
+def test_browser_listing_requires_real_scheme_authority_path_and_capability(switch):
+    import benchmark_managed_transport as managed
+
+    def listing(name):
+        return {"id": name, "url": f"https://{name}.localhost:4567/apps/{name}/#atrium_state_token=synthetic"}
+
+    legacy, app = listing("legacy"), listing(managed.APP)
+    assert switch.app_token([legacy, app], "https", 4567) == "synthetic"
+    for original in (legacy, app):
+        for fragment, substitute in (("https:", "http:"), (":4567", ":4545"), (".localhost", ".other"),
+                                     ("/apps/", "/app/"), ("synthetic", ""), ("synthetic", "a&atrium_state_token=b")):
+            rows = [row if row != original else {**row, "url": row["url"].replace(fragment, substitute)}
+                    for row in (legacy, app)]
+            with pytest.raises(switch.CheckFailed):
+                switch.app_token(rows, "https", 4567)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX child lifetime witness")
+def test_child_witness_needs_matching_locked_leader_then_disappearance(switch, tmp_path, monkeypatch):
+    import fcntl
+
+    owner = SimpleNamespace(pid=55, poll=lambda: 0)
+    cell = {}
+    with (tmp_path / "child.live").open("x+b") as gate:
+        watch = switch.ChildWitness(gate, owner, cell)
+        monkeypatch.setattr(switch.os, "getpgid", lambda pid: pid)
+        with (tmp_path / "child.live").open("r+b") as child:
+            fcntl.flock(child, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            child.write(b"66")
+            child.flush()
+            with pytest.raises(switch.CheckFailed):
+                watch.active(67)
+            monkeypatch.setattr(switch.os, "getpgid", lambda pid: 55)
+            with pytest.raises(switch.CheckFailed):
+                watch.active(66)
+            monkeypatch.setattr(switch.os, "getpgid", lambda pid: pid)
+            watch.active(66)
+            with pytest.raises(switch.CheckFailed):
+                watch.join(0)
+        # Closing the lock alone does not establish process exit.
+        with pytest.raises(switch.CheckFailed):
+            watch.join(0)
+
+        def gone(pid):
+            assert pid == 66
+            raise ProcessLookupError
+
+        monkeypatch.setattr(switch.os, "getpgid", gone)
+        watch.retire()
+        assert cell["managed_child_released"] is True
+        assert "66" not in json.dumps(cell)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX child lifetime witness")
+def test_failure_before_health_checks_lingering_child_and_preserves_ledger(switch, tmp_path, monkeypatch):
+    import verify_transport_drain as drain
+
+    owner = SimpleNamespace(pid=55, poll=lambda: 0)
+    cell = {}
+    ledger = tmp_path / "state/runtime/processes" / ("a" * 32 + ".json")
+    ledger.parent.mkdir(parents=True)
+    ledger.write_text(json.dumps({"engine": {"pid": 55}, "groups": {"66": "synthetic"}}))
+    hold = tmp_path / "preserved"
+    hold.mkdir()
+    monkeypatch.setattr(switch.tempfile, "mkdtemp", lambda **kw: str(hold))
+    monkeypatch.setattr(switch, "owned", lambda *_: nullcontext(owner))
+    monkeypatch.setattr(drain, "defer_interrupts", nullcontext)
+    seen = []
+    monkeypatch.setattr(switch.os, "getpgid", lambda pid: seen.append(pid) or pid)
+    ticks = iter((0, 15 * switch.SECOND))
+    monkeypatch.setattr(switch, "time", SimpleNamespace(monotonic_ns=lambda: next(ticks)))
+    with pytest.raises(switch.CheckFailed):
+        with switch.watched_engine(tmp_path, {}, None, [], cell):
+            (tmp_path / "child.live").write_bytes(b"66")
+            raise KeyboardInterrupt
+    assert seen == [66] and cell["managed_child_released"] is False
+    assert cell["ledger_preserved"] is True and (hold / ledger.name).read_bytes() == ledger.read_bytes()
+    assert "synthetic" not in json.dumps(cell)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX child lifetime witness")
+def test_failed_ledger_check_cannot_skip_child_join(switch, tmp_path, monkeypatch):
+    import verify_transport_drain as drain
+
+    cell = {}
+    owner = SimpleNamespace(pid=55, poll=lambda: 0)
+    with (tmp_path / "child.live").open("x+b") as gate:
+        watch = switch.ChildWitness(gate, owner, cell)
+        joined = []
+        monkeypatch.setattr(watch, "join", joined.append)
+
+        def invalid(*args):
+            raise ValueError
+
+        monkeypatch.setattr(drain.diagnostics, "owned_ledger", invalid)
+        with pytest.raises(ValueError):
+            watch.retire()
+        assert len(joined) == 1
+
+
+def test_launcher_origin_checks_include_both_negatives_and_forward_verified_app_origin(switch):
+    import benchmark_managed_transport as managed
+
+    launcher = "https://127.0.0.1:4567"
+    host = f"{managed.APP}.localhost:4567"
+    calls = []
+    listing = [{"id": name, "url": f"https://{name}.localhost:4567/apps/{name}/#atrium_state_token=synthetic"}
+               for name in ("legacy", managed.APP)]
+
+    async def get(path, headers):
+        assert path == "/api/apps"
+        calls.append(headers["Origin"])
+        return SimpleNamespace(status_code=200 if calls[-1] == launcher else 403, http_version="HTTP/1.1",
+                               json=lambda: listing)
+
+    suite = managed.ManagedBenchmark(SimpleNamespace(get=get), 4567, None)
+    # Synchronous mocks complete in one turn, without opening an event loop.
+    with pytest.raises(StopIteration) as finished:
+        switch.browser_headers(suite, "https", 4567).send(None)
+    assert calls == ["http://127.0.0.1:4567", "https://127.0.0.1:4566", launcher]
+    assert suite.app_headers["Origin"] == f"https://{host}" and "X-App-State-Token" not in suite.app_headers
+    assert finished.value.value == {**suite.app_headers, "X-App-State-Token": "synthetic"}
 
 
 def test_cache_has_exact_origin_and_expires_within_lab_cap(switch, tmp_path):
@@ -193,7 +333,7 @@ def test_interrupted_rehearsal_preserves_prior_modes_and_omits_error_text(switch
 
 
 def test_mocked_sequence_reuses_the_origin_and_waits_for_verified_release(switch, monkeypatch, tmp_path):
-    from contextlib import contextmanager, nullcontext
+    from contextlib import contextmanager
     import itertools
     import verify_transport_drain as drain
 
@@ -203,7 +343,13 @@ def test_mocked_sequence_reuses_the_origin_and_waits_for_verified_release(switch
     monkeypatch.setattr(switch, "seed", lambda *_: "disposable")
     monkeypatch.setattr(switch, "environment", lambda *_: {})
     mock = SimpleNamespace(pid=3, poll=lambda: None, wait=lambda **_: 1)
-    monkeypatch.setattr(switch, "owned", lambda *_: nullcontext(mock))
+    watch = SimpleNamespace(join=lambda *_: None)
+    def watched(root, env, log, hidden, cell):
+        if log.stem in ("default", "advertised", "rollback"):
+            cell["managed_child_released"] = True
+        return nullcontext((mock, watch))
+
+    monkeypatch.setattr(switch, "watched_engine", watched)
     monkeypatch.setattr(switch, "wait_ready", lambda engine, log, go: [4444, 5555] if go else [6666])
     monkeypatch.setattr(switch, "udp_reservation",
                         lambda *_: nullcontext(SimpleNamespace(getsockname=lambda: (switch.LOCAL, 7777))))
@@ -220,7 +366,8 @@ def test_mocked_sequence_reuses_the_origin_and_waits_for_verified_release(switch
             mark(step)
         yield
 
-    def apps(root, port, tls, mode, options, engine, key, hidden, stream):
+    def apps(root, port, tls, mode, options, engine, key, hidden, stream, witness):
+        assert witness == watch
         assert (key is None) == (mode == "default")
         assert port == (6666 if mode == "default" else 4444)
         stream.update(events=24, bytes=100, sent_ns=1, later_events_ns=list(range(2, 25)), client_eof_ns=50,

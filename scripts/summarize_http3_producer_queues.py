@@ -5,6 +5,7 @@ import json
 import re
 from pathlib import Path
 
+import http3_pressure_compiler as upgraded
 import summarize_http3_backpressure as control
 import summarize_http3_live_buffers as buffers
 
@@ -90,6 +91,8 @@ def exchange_ok(mode, sample, *, wide):
 
 def build_ok(run, metadata):
     revision = run["environment"]["declared_vm"]["LAB_REVISION"]
+    if revision == upgraded.REVISION:
+        return upgraded.matches(run, metadata)
     if not re.fullmatch(r"[a-f0-9]{40}", revision) or set(metadata) != {"edge", "resource-client"}:
         return False
     for binary, digest in (("edge", "edge_sha256"), ("resource-client", "client_sha256")):

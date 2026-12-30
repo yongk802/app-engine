@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import http3_periodic_proof as proof
+import http3_pressure_compiler as upgraded
 import summarize_http3_periodic_proof as study
 from http3_dispatch_analysis import require
 from http3_periodic_proof import p
@@ -72,7 +73,8 @@ def evaluate(row):
     result = {"release": "BLOCKED", "go_enabled_by_default": False, "reader": "fixed"}
     require(row["role"] in {"smoke", "sustained"}, "unexpected trial type")
     if row["role"] == "smoke":
-        return {**result, "managed_p04": "PREFLIGHT_ONLY", "blocking": study.failures(row)}
+        return {**result, "reader": "fixed" if "periodic" in row else None,
+                "managed_p04": "PREFLIGHT_ONLY", "blocking": study.failures(row)}
     checks = row["checks"]
     require(study.sha_table(sorted(checks)) == COMMON_SCHEMA
             and all(type(v) is bool for v in checks.values())
@@ -127,7 +129,18 @@ def build_revision(path, trusted):
     require(set(expected) == {"edge", "resource-client"}, "wrong lab executables")
     revision = expected["edge"]["vcs.revision"]
     require(revision == expected["resource-client"]["vcs.revision"], "mixed build revisions")
+    if revision == upgraded.REVISION:
+        require(p.joint.digest(trusted) == upgraded.RECEIPT_SHA256, "unregistered pressure build")
     return revision
+
+
+def comparison_reference(prior, revision):
+    """Derive the expected environment without changing the stored 1.27.2 comparison."""
+    if revision != upgraded.REVISION:
+        return prior
+    environment = prior["environment"]
+    declared = dict(environment["declared_vm"], LAB_GO_VERSION=upgraded.COMPILER)
+    return dict(prior, environment=dict(environment, declared_vm=declared))
 
 
 def check_helpers(run):
@@ -191,6 +204,8 @@ def replay(path, trusted=None):
     mcp = "mcp_discovery" in run
     require(mcp == ("mcp_queue_profile" in run) and (not mcp or fixed), "inconsistent MCP evidence")
     revision = build_revision(path, trusted)
+    if revision == upgraded.REVISION:
+        require(upgraded.matches(run, p.read(path/"queue-build.json")), "wrong compiler or binaries")
     capture = _Capture(path, fixed, full)
     result = p.replay(capture, revision=revision, with_mcp=mcp)
     result["control_cadence"] = proof.control(path, run)
@@ -199,9 +214,11 @@ def replay(path, trusted=None):
     if mcp:
         result.update(mcp_evidence(path, run))
     require(result["raw_file_sha256"].keys() == {f.name for f in files}, "unverified guest file")
-    ref = dict(prior, certificate=p.receipt.identity(prior["certificate"]))
+    ref = dict(comparison_reference(prior, revision), certificate=p.receipt.identity(prior["certificate"]))
     require(all(p.comparable({path.name: result}, ref, is_full=lambda _: full).values()),
             "incompatible baseline inputs")
+    if revision == upgraded.REVISION:
+        result["pressure_build_sha256"] = upgraded.RECEIPT_SHA256
     return result
 
 

@@ -1175,6 +1175,9 @@ class ProcessLifecycleManager(LifecycleManager):
             ) from None
         await self._wait_for_health(record, record.target)
         await self._recheck_grant(record.plan)
+        await self._check_startup_process(record)
+        if record.execution_deadline is not None and asyncio.get_running_loop().time() >= record.execution_deadline:
+            raise LaunchError("execution_deadline", "The managed execution deadline expired.")
 
     def _check_isolation(self, plan: LaunchPlan, phase: str) -> None:
         decision = self._isolation_policy.decide(phase, str(plan.scope_key.app_id))
@@ -1253,6 +1256,16 @@ class ProcessLifecycleManager(LifecycleManager):
         environment.update(reserved)
         return environment
 
+    async def _check_startup_process(self, record: _LaunchRecord) -> None:
+        process = record.process
+        if process is not None and process.returncode is not None:
+            await self._drain_streams(record)
+            raise LaunchError(
+                "process_exited_during_startup",
+                f"The app process exited with code {process.returncode} before readiness.",
+                remediation="Check the app logs and start command.",
+            )
+
     async def _wait_for_health(
         self, record: _LaunchRecord, target: TargetSpec
     ) -> None:
@@ -1265,29 +1278,31 @@ class ProcessLifecycleManager(LifecycleManager):
                 f"Health check kind {health.kind!r} is unsupported.",
                 remediation="Use an HTTP health check for a web target.",
             )
-        deadline = asyncio.get_running_loop().time() + health.timeout_seconds
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + health.timeout_seconds
+        if record.execution_deadline is not None:
+            deadline = min(deadline, record.execution_deadline)
         path = health.path if health.path.startswith("/") else f"/{health.path}"
         url = f"http://127.0.0.1:{record.endpoint.port}{path}"
         last_result = "no response"
-        while asyncio.get_running_loop().time() < deadline:
-            process = record.process
-            if process is not None and process.returncode is not None:
-                await self._drain_streams(record)
-                raise LaunchError(
-                    "process_exited_during_startup",
-                    f"The app process exited with code {process.returncode} before health succeeded.",
-                    remediation="Check the app logs and start command.",
-                )
+        while (remaining := deadline - loop.time()) > 0:
+            await self._check_startup_process(record)
             try:
-                status = await asyncio.to_thread(
-                    self._health_status, url, record.endpoint.proxy_token
+                status = await asyncio.wait_for(
+                    asyncio.to_thread(self._health_status, url, record.endpoint.proxy_token, min(0.2, remaining)),
+                    timeout=remaining,
                 )
                 last_result = f"HTTP {status}"
-                if 200 <= status < 300:
+                if 200 <= status < 300 and loop.time() < deadline:
                     return
-            except (OSError, http.client.HTTPException) as exc:
-                last_result = f"{type(exc).__name__}: {exc}"
-            await asyncio.sleep(max(0.001, health.interval_seconds))
+            except (asyncio.TimeoutError, OSError, http.client.HTTPException) as exc:
+                # A malformed HTTP status line may contain untrusted secrets.
+                last_result = type(exc).__name__
+            remaining = deadline - loop.time()
+            if remaining > 0:
+                await asyncio.sleep(min(remaining, max(0.001, health.interval_seconds)))
+        if record.execution_deadline is not None and loop.time() >= record.execution_deadline:
+            raise LaunchError("execution_deadline", "The managed execution deadline expired.")
         logging.getLogger(__name__).warning(
             "managed health timeout: pid=%s returncode=%s last_result=%s",
             getattr(record.process, "pid", None),
@@ -1301,7 +1316,7 @@ class ProcessLifecycleManager(LifecycleManager):
         )
 
     @staticmethod
-    def _health_status(url: str, proxy_token: str | None = None) -> int:
+    def _health_status(url: str, proxy_token: str | None = None, timeout: float = 0.2) -> int:
         # Use a direct socket so OS proxy discovery cannot redirect or stall
         # an engine-managed loopback health probe.
         parsed = urlsplit(url)
@@ -1310,7 +1325,7 @@ class ProcessLifecycleManager(LifecycleManager):
         path = parsed.path or "/"
         if parsed.query:
             path += f"?{parsed.query}"
-        connection = http.client.HTTPConnection("127.0.0.1", parsed.port, timeout=0.2)
+        connection = http.client.HTTPConnection("127.0.0.1", parsed.port, timeout=timeout)
         try:
             headers = {PROXY_TOKEN_HEADER: proxy_token} if proxy_token else {}
             connection.request("GET", path, headers=headers)

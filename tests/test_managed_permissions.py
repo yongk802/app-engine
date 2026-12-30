@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -22,7 +23,7 @@ from app_engine import execution_grants
 from app_engine.code_approval import tree_digest
 from app_engine.contracts import (
     AppId, ApprovalReceipt, AuthorizationError, ConfigurationError, ConfigurationValue,
-    HostSubject, LaunchError, LaunchRequest, OpenAppRequest, RuntimeState, StopReason,
+    HealthCheckError, HostSubject, LaunchError, LaunchRequest, OpenAppRequest, RuntimeState, StopReason,
 )
 from app_engine.isolated_units import UnitBoundary
 from app_engine.isolation_broker import decode_request
@@ -101,7 +102,7 @@ async def lab(tmp_path, monkeypatch):
         units.append(process)
         return process
 
-    def health(url, token):
+    def health(url, token, timeout=0.2):
         probes.append((url, token))
         return 200
 
@@ -337,6 +338,96 @@ async def test_pre_spawn_failure_reclaims_capacity_and_credentials(lab, monkeypa
     assert not lab.manager._active_executions and not lab.manager.active_launch_ids()
     assert "canary" not in repr(lab.host.recorded_events)
     assert (await lab.manager.launch(lab.request, None)).initial_state is RuntimeState.READY
+
+
+def _short_probe(lab):
+    _, target = lab.manager._resolve_target(lab.request)
+    health = replace(target.runtime.health, timeout_seconds=0.08, interval_seconds=10)
+    target = replace(target, runtime=replace(target.runtime, health=health))
+    endpoint = SimpleNamespace(port=12000, proxy_token="fixture-token")
+    return SimpleNamespace(process=None, endpoint=endpoint, execution_deadline=None), target
+
+
+async def test_stalled_probe_does_not_hold_readiness_past_its_budget(lab, monkeypatch):
+    record, target = _short_probe(lab)
+    release = threading.Event()
+
+    def stalled(*args):
+        release.wait(2)
+        return 200
+
+    monkeypatch.setattr(lab.manager, "_health_status", stalled)
+    try:
+        with pytest.raises(HealthCheckError, match="timeout"):
+            await asyncio.wait_for(lab.manager._wait_for_health(record, target), timeout=1)
+    finally:
+        release.set()
+
+
+@pytest.mark.parametrize("status", [200, 503])
+async def test_probe_budget_limits_socket_retry_and_late_success(lab, monkeypatch, status):
+    record, target = _short_probe(lab)
+    now, timeouts, sleeps = [0.0], [], []
+
+    class LocalProbe:
+        def __init__(self, host, port, timeout):
+            timeouts.append(timeout)
+
+        def request(self, *args, **kwargs):
+            pass
+
+        def getresponse(self):
+            now[0] += 0.08 if status == 200 else 0.04
+            return SimpleNamespace(status=status)
+
+        def close(self):
+            pass
+
+    async def sleep(delay):
+        sleeps.append(delay)
+        now[0] += delay
+
+    # Advance only the lifecycle's observed clock, leaving the event loop
+    # running normally. A delayed 2xx must fail even if its callback wins.
+    loop = SimpleNamespace(time=lambda: now[0])
+    clock = SimpleNamespace(get_running_loop=lambda: loop, sleep=sleep, wait_for=asyncio.wait_for,
+                            to_thread=asyncio.to_thread, TimeoutError=asyncio.TimeoutError)
+    with monkeypatch.context() as probe:
+        probe.setattr("app_engine.lifecycle.asyncio", clock)
+        probe.setattr("app_engine.lifecycle.http.client.HTTPConnection", LocalProbe)
+        probe.setattr(lab.manager, "_health_status", type(lab.manager)._health_status)
+        with pytest.raises(HealthCheckError, match="timeout"):
+            await lab.manager._wait_for_health(record, target)
+    assert timeouts == [0.08]
+    assert sum(sleeps) <= 0.04
+
+
+async def test_probe_fault_context_is_not_logged(lab, monkeypatch, caplog):
+    record, target = _short_probe(lab)
+    health = replace(target.runtime.health, interval_seconds=0.01)
+    target = replace(target, runtime=replace(target.runtime, health=health))
+
+    def failure(*args):
+        raise OSError("probe-canary")
+
+    monkeypatch.setattr(lab.manager, "_health_status", failure)
+    with pytest.raises(HealthCheckError):
+        await lab.manager._wait_for_health(record, target)
+    assert "probe-canary" not in caplog.text
+
+
+async def test_child_exiting_during_successful_probe_cannot_become_ready(lab, monkeypatch):
+    loop = asyncio.get_running_loop()
+
+    def exited(*args):
+        loop.call_soon_threadsafe(lab.units[0].exit, 70)
+        return 200
+
+    monkeypatch.setattr(lab.manager, "_health_status", exited)
+    with pytest.raises(LaunchError, match="exited"):
+        await lab.manager.launch(lab.request, None)
+    assert not lab.manager.active_launch_ids()
+    assert not any(event.state is RuntimeState.READY for event in lab.host.recorded_events)
 
 
 def _api(lab, **options):

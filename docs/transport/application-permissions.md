@@ -28,6 +28,8 @@ The v3 package has no static file fallback, even if it contains `index.html`.
   Unsupported fields and duplicate v3 keys fail validation.
 * A loopback HTTP 2xx on the declared health path is startup readiness.
   Its timeout is 1–120 seconds and strictly below the launch deadline.
+  Each probe and retry uses the remaining budget. A response at or after
+  expiry or an exited service cannot satisfy readiness.
   `streaming: http` describes the existing HTTP proxy's streaming response
   support. It grants no additional protocol. There is no ongoing health poll.
 * `workspace: read-only` mounts the package at `/workspace`. `data: none`

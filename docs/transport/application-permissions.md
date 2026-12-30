@@ -261,3 +261,20 @@ unit. No managed units remained after cleanup.
 This evidence applies to the enforced Linux broker in a disposable guest
 without external network access or host shares. It does not qualify
 arbitrary code in legacy mode or cover other kernels and architectures.
+
+### Staged transport revision
+
+Fresh [permissions](../../benchmarks/results/2026-12-30-readiness/linux-permissions-e9502dd.json)
+and [separation](../../benchmarks/results/2026-12-30-readiness/linux-separation-e9502dd.json)
+guests at `e9502dd0d6167bb3336f3373a328b7415c17e69c` reproduced
+the entire original assertion sets. Each used the same kernel, initial
+ramdisk and root image, no network device and no directory shares.
+All five cross-approval and four cross-session attempts were refused.
+Missing broker support permitted zero starts. No execution units remained.
+
+Run the two guest commands above sequentially with fresh output paths
+at this revision. The repeat used nice level 18 for both. Compare the
+measured outcomes, environment, boot digests and stage markers with
+`python -m pytest -q tests/test_guest_evidence.py`. These isolated
+enforcement results apply to Q-S04. The transport performance and
+execution recovery scenarios use separate fixtures.

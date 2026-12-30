@@ -6,6 +6,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1] / "benchmarks/results/2026-12-30-readiness"
 PIN = "3a409935113338d6bea64b7758a81449bfe4e351"
 FILES = {
+    "linux-permissions-e9502dd": "4e3058535e07112e507076b955ff894d00263acceb668288313bb57f75cc04a1",
+    "linux-separation-e9502dd": "d9a92ea493635f649f7b2c5a2e6f6ec3b92a276c2a3e501ac443836d68fe0652",
     "linux-inventory-1": "f2a5e622da5e204d4d36cb9b7c0217eac3eb1a1f164ec3679eebd31a908bec99",
     "linux-inventory-2": "02a8334dcd81a9657b09d792c20737d5b3ef3e6132bd8feab052cb84826b47b0",
     "linux-permissions-1": "04c26ec1a2fbd8f563c76a7cc2dfb7ae72ca52266fc061a1fb8aaf87379e2359",
@@ -78,3 +80,18 @@ def test_separation_guest_preserves_roles_grants_and_release():
     for key in ("read_only_source", "other_state_denied", "outside_file_link_denied", "scoped_secrets",
                 "same_app_other_principal_denied", "stale_session_refused", "unavailable_refused"):
         assert row[key] is True
+
+
+def test_repeated_enforcement_on_the_staged_transport_revision():
+    for role in ("permissions", "separation"):
+        old = read(f"linux-{role}-1")
+        new = read(f"linux-{role}-e9502dd")
+        assert new["source"] == "e9502dd0d6167bb3336f3373a328b7415c17e69c"
+        assert new["role"] == role and new["host_exit"] == 0
+        assert new["status"] == "PASS" and new["stage"] == "complete"
+        assert new["network_devices"] == new["directory_shares"] == 0
+        assert new["disks"] == "two read-only"
+        for group in ("markers", "environment", role):
+            assert old[group] == new[group]
+        for name in ("kernel", "initrd", "root"):
+            assert old["inputs"][name] == new["inputs"][name]

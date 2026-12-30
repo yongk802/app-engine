@@ -76,7 +76,7 @@ func buildBridge(target *url.URL, generation string, advertise bool, port int,
 				req.Out.Header.Set(creditHeader, credit.name)
 			}
 			clientIP, _, _ := net.SplitHostPort(req.In.RemoteAddr)
-			req.Out.Header.Set(contextHeader, encodeBridgeContext(generation, req.In.Host, clientIP))
+			req.Out.Header.Set(contextHeader, encodeBridgeContext(generation, req.In.Host, clientIP, observationFor(req.In)))
 		},
 		ModifyResponse: func(resp *http.Response) error {
 			if stats != nil && resp.StatusCode == http.StatusBadGateway {
@@ -86,12 +86,19 @@ func buildBridge(target *url.URL, generation string, advertise bool, port int,
 			resp.Header.Del(creditHeader)
 			resp.Trailer.Del(creditHeader)
 			if resp.Request != nil {
+				obs := observationFor(resp.Request)
+				if obs != nil {
+					obs.Backhaul = negotiatedTLS(resp.TLS)
+				}
 				if credit, ok := resp.Request.Context().Value(creditKey{}).(*exchangeCredit); ok {
 					if enrolled {
 						resp.Body = &creditDownload{ReadCloser: resp.Body, exchange: credit}
 					} else if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 						return errors.New("managed response missing receiver contract")
 					}
+				}
+				if obs != nil {
+					resp.Body = observedBody{resp.Body, obs, resp.StatusCode}
 				}
 			}
 			resp.Header.Del(altSvcHeader)
@@ -111,16 +118,29 @@ func buildBridge(target *url.URL, generation string, advertise bool, port int,
 	}
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		req, obs := beginObservation(req)
+		if obs != nil {
+			defer obs.finish(req.Context())
+		}
 		if req.Method == http.MethodConnect || req.Header.Get("Upgrade") != "" {
+			if obs != nil {
+				obs.Outcome = "rejected"
+			}
 			http.Error(w, "protocol upgrade unavailable", http.StatusNotImplemented)
 			return
 		}
 		ip, _, err := net.SplitHostPort(req.RemoteAddr)
 		if err != nil || !net.ParseIP(ip).IsLoopback() || req.Host == "" || len(req.Host) > 255 {
+			if obs != nil {
+				obs.Outcome = "rejected"
+			}
 			http.Error(w, "invalid request metadata", http.StatusBadRequest)
 			return
 		}
 		if !exchanges.acquire() {
+			if obs != nil {
+				obs.Outcome = "busy"
+			}
 			http.Error(w, "edge busy", http.StatusServiceUnavailable)
 			return
 		}
@@ -143,15 +163,27 @@ func buildBridge(target *url.URL, generation string, advertise bool, port int,
 		} else if req.Body != nil && req.Body != http.NoBody {
 			req.Body = chunkedRequestBody{req.Body, budget.chunk}
 		}
-		proxy.ServeHTTP(edgeResponse{ResponseWriter: w}, req)
+		response := edgeResponse{ResponseWriter: w}
+		if obs == nil {
+			proxy.ServeHTTP(response, req)
+			return
+		}
+		proxy.ServeHTTP(observedResponse{response, obs}, req)
+		if obs.result != "" {
+			obs.Outcome = obs.result
+		}
 	})
 	return &bridgeHandler{Handler: handler, exchanges: exchanges, buffers: buffers}
 }
 
-func encodeBridgeContext(generation, authority, clientIP string) string {
+func encodeBridgeContext(generation, authority, clientIP string, obs *observation) string {
 	context := bridgeContext{
 		Version: "1.0", Generation: generation, RequestID: requestID(),
 		Scheme: "https", Authority: authority, ClientIP: clientIP,
+	}
+	if obs != nil {
+		// Retain only the generated ID, never a pointer into the envelope.
+		obs.RequestID = new(context.RequestID)
 	}
 	// Every field is a JSON string, so encoding cannot fail.
 	envelope, _ := json.Marshal(context)

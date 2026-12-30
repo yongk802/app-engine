@@ -64,6 +64,10 @@ func serveStdio() error {
 }
 
 func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) error {
+	return runWithReports(ctx, cfg, target, ready, os.Stderr)
+}
+
+func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, reports io.Writer) error {
 	backend, err := newBackendTransports(cfg, target)
 	if err != nil {
 		return err
@@ -94,6 +98,8 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 	credits := &creditCounters{}
 	handler := buildBridge(target, cfg.Generation, cfg.Advertise, port, backend, cfg.CreditDir, credits)
 	connections := &resourceGate{limit: maxFrontendConnections}
+	var diagnostics *edgeDiagnostics
+	var normalShutdown bool
 	defer func() {
 		report := struct {
 			Credits          map[string]any   `json:"credits,omitempty"`
@@ -117,7 +123,10 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 		}
 		data, err := json.Marshal(report)
 		if err == nil {
-			fmt.Fprintf(os.Stderr, "app-engine edge resources %s\n", data)
+			fmt.Fprintf(reports, "app-engine edge resources %s\n", data)
+		}
+		if normalShutdown && diagnostics != nil {
+			diagnostics.write(reports, connections, handler.exchanges, credits)
 		}
 	}()
 	protocols := new(http.Protocols)
@@ -137,6 +146,12 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 			MaxReceiveBufferPerStream:     budget.stream,
 			MaxReceiveBufferPerConnection: budget.connection,
 		},
+	}
+	if cfg.Diagnostics {
+		diagnostics = newEdgeDiagnostics()
+		tcp.ConnContext = func(ctx context.Context, _ net.Conn) context.Context {
+			return diagnostics.connection(ctx)
+		}
 	}
 	serveErrors := make(chan error, 2)
 
@@ -173,6 +188,11 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 			IdleTimeout:    idleTimeout,
 			MaxHeaderBytes: 64 * 1024,
 		}
+		if diagnostics != nil {
+			h3.ConnContext = func(ctx context.Context, _ *quic.Conn) context.Context {
+				return diagnostics.connection(ctx)
+			}
+		}
 		go func() { serveErrors <- h3.ServeListener(h3Listener) }()
 	}
 	go func() {
@@ -188,6 +208,7 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 	select {
 	case <-ctx.Done():
 		shutdown(tcp, h3)
+		normalShutdown = true
 		return nil
 	case <-serveErrors:
 		shutdown(tcp, h3)

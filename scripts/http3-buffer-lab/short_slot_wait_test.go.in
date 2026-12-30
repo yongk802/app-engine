@@ -1,0 +1,295 @@
+// Synthetic time, byte buffers and in-process RoundTripper only.
+package main
+
+import (
+	"bytes"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"io"
+	"net/http"
+	"os"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+const tick = 100 * time.Millisecond
+
+func slotBubble(t *testing.T, test func(*testing.T)) {
+	t.Helper()
+	saved := stampNS
+	defer func() { stampNS = saved }()
+	synctest.Test(t, func(t *testing.T) {
+		stampNS = func() int64 { return time.Now().UnixNano() }
+		test(t)
+	})
+}
+
+type slotTransport func(*http.Request) (*http.Response, error)
+
+func (f slotTransport) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+type slotSink struct {
+	bytes.Buffer
+	until time.Time
+}
+
+func (out *slotSink) Write(p []byte) (int, error) {
+	time.Sleep(time.Until(out.until))
+	return out.Buffer.Write(p)
+}
+
+func TestShortSlotSeries(t *testing.T) {
+	// Worker hold times are relative to the HTTP attempt. A delayed sink
+	// deliberately keeps completed workers occupying their original slots.
+	const ms = time.Millisecond
+	for _, tc := range []struct {
+		name               string
+		n                  int
+		service, sink, lag time.Duration
+		control            bool
+		full, late, waited []int
+	}{
+		{"idle", 12, ms, 0, 0, false, nil, nil, nil},
+		{"control", 7, 650 * ms, 0, 0, true, []int{7}, nil, nil},
+		{"transient", 7, 650 * ms, 0, 0, false, nil, nil, []int{7}},
+		{"rolling", 12, 650 * ms, 0, 0, false, nil, nil, []int{7, 8, 9, 10, 11, 12}},
+		{"exact", 7, 700 * ms, 0, 0, false, []int{7}, nil, nil},
+		{"prolonged", 10, 925 * ms, 0, 0, false, []int{7, 8, 9}, nil, []int{10}},
+		{"late", 3, ms, 0, 250 * ms, false, nil, []int{1}, nil},
+		{"join emitter", 1, ms, 1050 * ms, 0, false, nil, nil, nil},
+		{"held through emit", 7, 550 * ms, 725 * ms, 0, false, nil, nil, []int{7}},
+		{"several late", 10, ms, 0, 1050 * ms, false, nil, []int{1, 2, 3, 4, 5, 6, 7, 8, 9}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			slotBubble(t, func(t *testing.T) {
+				start := time.Now()
+				sink := &slotSink{until: start.Add(tc.sink)}
+				r := &run{start: start, epoch: stampNS(), origin: "https://unused.invalid", out: json.NewEncoder(sink)}
+				var active, calls atomic.Int32
+				rt := slotTransport(func(req *http.Request) (*http.Response, error) {
+					calls.Add(1)
+					if active.Add(1) > 6 {
+						t.Error("exceeded six workers")
+					}
+					defer active.Add(-1)
+					deadline, ok := req.Context().Deadline()
+					if !ok || time.Until(deadline) != 12*time.Second {
+						t.Error("request timeout changed")
+					}
+					time.Sleep(tc.service)
+					return &http.Response{StatusCode: 200, ProtoMajor: 3, Body: io.NopCloser(strings.NewReader(`{"ok":true}`)),
+						TLS: &tls.ConnectionState{Version: tls.VersionTLS13, CurveID: tls.X25519MLKEM768,
+							VerifiedChains: [][]*x509.Certificate{{}}}}, nil
+				})
+				l := lane{Name: "h3", Protocol: 3, Path: "/private/", Cookie: "secret", client: &http.Client{Transport: rt}}
+				time.Sleep(tc.lag)
+				if tc.control {
+					r.schedule(l, time.Duration(tc.n)*tick, tick, "short", 6)
+				} else {
+					r.scheduleShorts(l, time.Duration(tc.n)*tick)
+				}
+				if time.Since(start) < tc.sink || active.Load() != 0 || int(calls.Load()) != tc.n-len(tc.full)-len(tc.late) ||
+					strings.Contains(sink.String(), "private") || strings.Contains(sink.String(), "secret") {
+					t.Fatalf("leaked data, worker or unexpected calls: %d", calls.Load())
+				}
+				rows := map[int64]event{}
+				decoder := json.NewDecoder(sink)
+				for decoder.More() {
+					var row event
+					if err := decoder.Decode(&row); err != nil {
+						t.Fatal(err)
+					}
+					d := row.ShortSlot
+					if tc.control {
+						d = row.Dispatch
+					}
+					if d == nil || (row.Dispatch != nil) != tc.control || (row.ShortSlot == nil) != tc.control ||
+						row.Operation != "short" || row.Lane != "h3" || rows[d.Due].Outcome != "" {
+						t.Fatalf("ambiguous or duplicate evidence: %+v", row)
+					}
+					rows[d.Due] = row
+				}
+				if len(rows) != tc.n {
+					t.Fatalf("lost outcomes: %d", len(rows))
+				}
+				for k := 1; k <= tc.n; k++ {
+					due := r.epoch + int64(k)*int64(tick)
+					row := rows[due]
+					outcome := "ok"
+					if slices.Contains(tc.full, k) {
+						outcome = "client_queue_full"
+					}
+					if slices.Contains(tc.late, k) {
+						outcome = "schedule_miss"
+					}
+					if row.Outcome != outcome {
+						t.Fatalf("offer %d: got %q want %q", k, row.Outcome, outcome)
+					}
+					if tc.control {
+						continue
+					}
+					d := row.ShortSlot
+					if d.Wake < due || d.End < d.Wake || d.End > stampNS() {
+						t.Fatalf("shifted timing %+v", d)
+					}
+					if outcome == "ok" {
+						if d.Timeout != 0 || d.Admission < d.Wake || d.Start < d.Admission || d.Send < d.Start ||
+							d.Send >= due+int64(tick) || d.End != d.Send+int64(tc.service) || (d.Wait != 0) != slices.Contains(tc.waited, k) {
+							t.Fatalf("bad admitted row %+v", d)
+						}
+						if d.Wait != 0 && (d.Wait != d.Wake || d.Admission-d.Wait != int64(max(tc.service, tc.sink)%tick)) {
+							t.Fatalf("wrong simulated wait %+v", d)
+						}
+					} else if d.Send != 0 || d.Admission != 0 || d.Timeout < due+int64(tick) || d.End < d.Timeout ||
+						(d.Wait != 0) != (outcome == "client_queue_full") {
+						t.Fatalf("bad local outcome %+v", d)
+					}
+				}
+			})
+		})
+	}
+}
+
+func TestShortSlotOvershoot(t *testing.T) {
+	// A token becomes available 1ns before the boundary. Independently
+	// cross the cutoff on the recorded clock or between the two reads.
+	for _, skew := range []bool{false, true} {
+		slotBubble(t, func(t *testing.T) {
+			start := time.Now()
+			d := dispatchTrace{Due: stampNS(), Wake: stampNS()}
+			d.deadline = start.Add(tick)
+			stampNS = func() int64 {
+				ns := time.Now().UnixNano()
+				if time.Since(start) == tick-1 {
+					if skew {
+						return ns + 1
+					}
+					time.Sleep(2)
+				}
+				return ns
+			}
+			slots := make(chan struct{}, 6)
+			for range cap(slots) {
+				slots <- struct{}{}
+			}
+			go func() { time.Sleep(tick - 1); <-slots }()
+			if d.take(slots) || d.Admission != 0 || d.Wait == 0 || len(slots) != 5 {
+				t.Fatalf("late slot credited or leaked: %+v", d)
+			}
+		})
+	}
+}
+
+func TestShortSlotRequestTimeout(t *testing.T) {
+	slotBubble(t, func(t *testing.T) {
+		var sink bytes.Buffer
+		r := run{start: time.Now(), epoch: stampNS(), origin: "https://unused.invalid", out: json.NewEncoder(&sink)}
+		rt := slotTransport(func(req *http.Request) (*http.Response, error) {
+			<-req.Context().Done()
+			return nil, req.Context().Err()
+		})
+		l := lane{Path: "/", client: &http.Client{Transport: rt}}
+		r.scheduleShorts(l, tick)
+		r.schedule(l, 5*time.Second, 5*time.Second, "upload", 1)
+		var lost, upload event
+		dec := json.NewDecoder(&sink)
+		if dec.Decode(&lost) != nil || dec.Decode(&upload) != nil || dec.More() {
+			t.Fatal("lost or duplicate timeout")
+		}
+		d := lost.ShortSlot
+		if lost.Outcome != "timeout" || d == nil || d.Timeout != 0 || d.Send == 0 || d.End-d.Send != int64(12*time.Second) {
+			t.Fatalf("HTTP timeout hidden or retried: %+v", lost)
+		}
+		if upload.Outcome != "schedule_miss" || upload.ShortSlot != nil || upload.Dispatch == nil ||
+			upload.Dispatch.Due != r.epoch+int64(5*time.Second) || upload.Dispatch.Timeout != 0 {
+			t.Fatalf("upload trace changed: %+v", upload)
+		}
+	})
+}
+
+func TestShortSlotDeadlineRaces(t *testing.T) {
+	slotBubble(t, func(t *testing.T) {
+		for _, delay := range []time.Duration{tick - 1, tick, tick + 1} {
+			now := time.Now()
+			d := dispatchTrace{Due: stampNS(), Wake: stampNS()}
+			d.deadline = now.Add(tick)
+			time.Sleep(delay)
+			slots := make(chan struct{}, 6)
+			if got := d.take(slots); got != (delay < tick) || (len(slots) == 1) != got {
+				t.Fatalf("deadline race leaked a slot or admitted late: %+v", d)
+			}
+			if delay < tick {
+				time.Sleep(1)
+				var buf bytes.Buffer
+				r := run{origin: "https://unused.invalid", start: now.Add(-tick), epoch: d.Due - int64(tick), out: json.NewEncoder(&buf)}
+				rt := slotTransport(func(*http.Request) (*http.Response, error) { t.Fatal("post-deadline Do"); return nil, nil })
+				row := r.perform(tracedContext(&d), lane{Path: "/", client: &http.Client{Transport: rt}}, "short", nil)
+				if row.Outcome != "schedule_miss" || d.Timeout != d.Due+int64(tick) || d.Send != 0 || d.End < d.Timeout {
+					t.Fatalf("late worker mislabeled %+v %+v", row, d)
+				}
+				<-slots
+			}
+		}
+	})
+}
+
+// Optional paired [wake lag, remaining slot hold] in ns. Independent blocked
+// windows only, no claim of completion or recovery of an observed request.
+func TestShortSlotReplay(t *testing.T) {
+	raw := os.Getenv("SHORT_SLOT_BLOCK_NS")
+	if raw == "" {
+		t.Skip("no synthetic blocked intervals")
+	}
+	var intervals [][]*int64
+	if len(raw) > 64000 || json.Unmarshal([]byte(raw), &intervals) != nil || len(intervals) < 1 || len(intervals) > 1024 {
+		t.Fatal("expected 1..1024 synthetic windows")
+	}
+	slotBubble(t, func(t *testing.T) {
+		var waits []int64
+		var late, expired int
+		for _, pair := range intervals {
+			if len(pair) != 2 || pair[0] == nil || pair[1] == nil {
+				t.Fatal("expected integer pair")
+			}
+			row := [2]int64{*pair[0], *pair[1]}
+			if row[0] < 0 || row[1] < 0 || row[0] > int64(time.Minute) || row[1] > int64(time.Minute) {
+				t.Fatal("invalid synthetic window")
+			}
+			start := time.Now()
+			time.Sleep(time.Duration(row[0]))
+			if time.Since(start) >= tick {
+				late++
+				continue
+			}
+			d := dispatchTrace{Due: start.UnixNano(), Wake: stampNS()}
+			d.deadline = start.Add(tick)
+			slots := make(chan struct{}, 6)
+			for range cap(slots) {
+				slots <- struct{}{}
+			}
+			done := make(chan struct{})
+			go func() { time.Sleep(time.Duration(row[1])); <-slots; close(done) }()
+			got := d.take(slots)
+			if got != (row[0]+row[1] < int64(tick)) {
+				t.Fatal("synthetic deadline mismatch")
+			}
+			if got {
+				waits = append(waits, d.Admission-d.Wake)
+				<-slots
+			} else {
+				expired++
+			}
+			<-done
+			if len(slots) != 5 {
+				t.Fatal("leaked token")
+			}
+		}
+		slices.Sort(waits)
+		t.Logf("synthetic windows=%d admitted=%d expired=%d late=%d admitted_wait_ns=%v", len(intervals), len(waits), expired, late, waits)
+	})
+}

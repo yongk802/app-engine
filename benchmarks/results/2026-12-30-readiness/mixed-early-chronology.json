@@ -1,0 +1,109 @@
+{
+  "attempts": [
+    {
+      "libraries": {
+        "GnuTLS": "3.8.14",
+        "libcurl": "8.23.0",
+        "nghttp2": "1.69.0",
+        "nghttp3": "1.15.0",
+        "ngtcp2": "1.22.1",
+        "pycurl": "7.45.7"
+      },
+      "original_sha256": "337ddb6466c8aadb8835960849a7fcbe38708ca586b2a2fdb57a2069f0520f58",
+      "probes": [
+        {
+          "arm": "nginx_h2",
+          "handshake": {
+            "alpn": "h2",
+            "http_version": "HTTP/2",
+            "status": 200,
+            "tls": "TLSv1.3",
+            "verified": true
+          },
+          "released": true
+        },
+        {
+          "arm": "caddy_h3",
+          "error": "RuntimeError",
+          "handshake": {
+            "alpn": "h3",
+            "http_version": "HTTP/3",
+            "status": 200,
+            "tls": "TLSv1.3",
+            "verified": true
+          },
+          "released": false,
+          "stage": "shutdown"
+        },
+        {
+          "arm": "go_h3",
+          "handshake": {
+            "alpn": "h3",
+            "http_version": "HTTP/3",
+            "status": 200,
+            "tls": "TLSv1.3",
+            "verified": true
+          },
+          "released": true
+        }
+      ],
+      "revision": "d2d3b4f371d6bf12123642cad459c630e639488b"
+    },
+    {
+      "libraries": {
+        "GnuTLS": "3.8.14",
+        "libcurl": "8.23.0",
+        "nghttp2": "1.69.0",
+        "nghttp3": "1.15.0",
+        "ngtcp2": "1.22.1",
+        "pycurl": "7.45.7"
+      },
+      "original_sha256": "2716ce199ad99784a7df86eb9ea80fd4f9b348054458a654fb466f1639fec658",
+      "probes": [
+        {
+          "arm": "caddy_h3",
+          "diagnostic_wait_seconds": 29.917,
+          "exit": 0,
+          "handshake": {
+            "alpn": "h3",
+            "http_version": "HTTP/3",
+            "status": 200,
+            "tls": "TLSv1.3",
+            "verified": true
+          },
+          "released": true
+        }
+      ],
+      "revision": "d2d3b4f371d6bf12123642cad459c630e639488b"
+    },
+    {
+      "libraries": {
+        "GnuTLS": "3.8.14",
+        "libcurl": "8.23.0",
+        "nghttp2": "1.69.0",
+        "nghttp3": "1.15.0",
+        "ngtcp2": "1.22.1",
+        "pycurl": "7.45.7"
+      },
+      "original_sha256": "c7c3202de4fd65e4fd8eb050bdd728aa190ae5e199353977bb58b7187ee7575c",
+      "probes": [
+        {
+          "arm": "caddy_h3",
+          "handshake": {
+            "alpn": "h3",
+            "http_version": "HTTP/3",
+            "status": 200,
+            "tls": "TLSv1.3",
+            "verified": true
+          },
+          "released": true
+        }
+      ],
+      "revision": "9b2c6932771e6b2d90be55675247ca73f48966ba"
+    }
+  ],
+  "go_default": false,
+  "release": "BLOCKED",
+  "schema": "app-engine.mixed-early.v1",
+  "scope": "private development handshake and teardown checks only"
+}

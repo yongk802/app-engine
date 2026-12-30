@@ -13,7 +13,7 @@ type fake func(*http.Request) (*http.Response, error)
 func (f fake) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestLiveSequence(t *testing.T) {
-	for _, failure := range []string{"", "inactive", "overlap", "ordering", "continuity"} {
+	for _, failure := range []string{"", "target", "inactive", "overlap", "ordering", "continuity"} {
 		i := fixture()
 		l, err := i.open(new(link))
 		if err != nil {
@@ -53,7 +53,11 @@ func TestLiveSequence(t *testing.T) {
 			default:
 				t.Fatal("unknown request")
 			}
-			return &http.Response{StatusCode: 200, ProtoMajor: 1, ProtoMinor: 1, Body: io.NopCloser(strings.NewReader(data))}, nil
+			header := make(http.Header)
+			if failure != "target" {
+				header.Set("Content-Type", "text/event-stream; charset=utf-8")
+			}
+			return &http.Response{StatusCode: 200, Header: header, ProtoMajor: 1, ProtoMinor: 1, Body: io.NopCloser(strings.NewReader(data))}, nil
 		})
 		obs, why := l.trial(context.Background(), 0)
 		if why != failure || (why == "" && (!obs.SiblingLater || obs.Events != 2 || obs.Polls != 1 || obs.UpperNS < 1)) {

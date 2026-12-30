@@ -9,7 +9,9 @@ outside the temporary lab.
 
 Use a clean macOS ARM64 checkout, verified Go 1.27.2 binaries built from that
 revision and the strict hybrid lab environment. Start one owner, one approved
-synthetic managed child and one lease per profile. Test Uvicorn H1, the
+synthetic managed child and one lease per block. Collect five consecutive
+blocks of 40 trials per profile. This pre-measurement refinement gives
+every stream an upper bound on its cleanup time. Test Uvicorn H1, the
 optional ASGI adapter over H1, and Go with H1, H2 and H3. H1 overlaps on
 separate connections. The multiplexed cases must share one live transport
 connection. Each client verifies response protocol and, on HTTPS, verifies
@@ -27,7 +29,10 @@ the test CA, TLS 1.3, negotiated ALPN and hybrid group.
    completion after cancellation. Do not subtract overhead or subtract
    clocks on different machines.
 3. Require all eight sibling events in sequence, exact bytes, EOF and
-   upstream completion. Require the same child on the same lease after
+   upstream completion. Require the upstream completion timestamp to follow
+   the cancellation observation on the same child clock. Earlier or tied
+   completion leaves overlap unproved. Retain the rows and block the run.
+   Require the same child on the same lease after
    every trial. Finish all observations before requesting lease release.
    Report nearest-rank P95 of all 200 upper bounds against 100 ms.
 4. Exercise a client-side interruption by closing the old connection
@@ -36,9 +41,11 @@ the test CA, TLS 1.3, negotiated ALPN and hybrid group.
    connection, current authorization and the original child within two
    seconds. This tests client loss and restoration on loopback. It makes
    no claim about a real carrier or preserved QUIC connection.
-5. Time release through invalidation, stopped launch, engine shutdown,
+5. For each block, start a second clock before starting the client.
+   Time release through invalidation, stopped launch, engine shutdown,
    process exits, final active counters and listener cleanup. Allow at
-   most ten seconds for owned work. Persist no tokens, paths, raw probe
+   most ten seconds from before the client starts through final cleanup.
+   Preserve the release-only duration separately. Persist no tokens, paths, raw probe
    names or process identifiers. Require no leaked lease or live resource.
 
 No impairment is applied here. The frozen primary-loss experiment is

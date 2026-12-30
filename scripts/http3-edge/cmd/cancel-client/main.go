@@ -11,10 +11,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"os"
 	"regexp"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -34,7 +36,7 @@ var invalid = errors.New("invalid synthetic fixture")
 func (i input) check() error {
 	alpn, known := protocols[i.Profile]
 	if !known || (alpn == "") != (i.Root == "") || i.Child <= 1 || !session.MatchString(i.Session) ||
-		i.Port < 1024 || i.Port > 65535 || (i.Samples != 2 && i.Samples != 200) {
+		i.Port < 1024 || i.Port > 65535 || (i.Samples != 2 && i.Samples != 40) {
 		return invalid
 	}
 	return nil
@@ -129,6 +131,10 @@ func (r *lane) get(ctx context.Context, suffix string) (io.ReadCloser, error) {
 			s.NegotiatedProtocol == r.alpn && s.CurveID == tls.X25519MLKEM768 && s.Version == tls.VersionTLS13
 	}
 	major := map[string]int{"": 1, "http/1.1": 1, "h2": 2, "h3": 3}[r.alpn]
+	if strings.HasPrefix(suffix, "events?") {
+		media, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
+		verified = verified && err == nil && media == "text/event-stream"
+	}
 	if response.StatusCode != 200 || response.ProtoMajor != major || (major == 1 && response.ProtoMinor != 1) || !verified {
 		response.Body.Close()
 		return nil, invalid
@@ -240,10 +246,10 @@ func (r *lane) trial(ctx context.Context, j int) (o observation, reason string) 
 		time.Sleep(time.Millisecond)
 	}
 	o.UpperNS = time.Since(begin).Nanoseconds()
+	o.Events = p.Count
 	if p.Observed <= s.Observed || p.Observed <= previous.Observed || p.Count < previous.Count {
 		return o, "ordering"
 	}
-	o.Events = p.Count
 	if !intact(b) {
 		return o, "integrity"
 	}
@@ -262,6 +268,7 @@ func (r *lane) trial(ctx context.Context, j int) (o observation, reason string) 
 }
 
 type report struct {
+	Failed       *observation  `json:"failed,omitempty"`
 	Reason       string        `json:"reason"`
 	Observations []observation `json:"observations"`
 	Connections  int64         `json:"connections"`
@@ -282,6 +289,8 @@ func (i input) run(ctx context.Context, result *report) string {
 	for j := 0; j < i.Samples; j++ {
 		row, reason := r.trial(ctx, j)
 		if reason != "" {
+			result.Failed = &row
+			result.Connections = l.attempts.Load()
 			return reason
 		}
 		result.Observations = append(result.Observations, row)

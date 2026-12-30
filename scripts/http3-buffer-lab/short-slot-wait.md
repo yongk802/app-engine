@@ -54,3 +54,31 @@ Both admission and the last check before `client.Do` must precede
 A pre-send miss may therefore have an admission but no `send`. The latter
 stamp describes a client attempt, never proof of delivery on the wire.
 `end` precedes emission. A blocked emitter can still delay later offers.
+
+## First replay on Go 1.27.5
+
+At `9589f65c40949a3ed2d305f96f1dba2dc4c067bd` the Linux ARM64 builds
+used a single byte-identical edge and distinct client binaries. The
+[Go synthetic clock results](../../benchmarks/results/2026-12-30-readiness/slot-replay-9589f65.json)
+were collected on Darwin ARM64. Each group used the 15 passing checks
+above, including subtests. The original guest series stays unchanged.
+
+| Independent simulated windows | Offers | Slot before cutoff | Full to cutoff | Already late |
+|---|---:|---:|---:|---:|
+| Shared CPU, all original misses | 36 | 16 | 12 | 8 |
+| Dedicated client CPU, first control pair 01 | 47 | 33 | 12 | 2 |
+
+Use [the recorded intervals](../../benchmarks/results/2026-12-30-readiness/slot-opportunities.json)
+with `jq -c '.shared'` or `jq -c '.["isolated-pair-01-control"]'` as
+`SHORT_SLOT_BLOCK_NS` above. Each first value is the measured wake lag in
+ns. For a full lane the second value is the earliest same-lane completion
+among six active workers minus the scheduled time and wake lag, rounded
+to ns. Already-late windows use zero for the second value. No session
+identifiers, requests or response contents are needed.
+
+The replay lets a worker go at response completion. Real emission takes
+additional time, and a newly admitted request can occupy a later slot.
+This experiment therefore cannot establish a delivery gain, and it cannot
+resolve cases where all workers remain busy or the scheduler wakes late.
+Keep every miss in the original denominator. The ordinary summary rejects
+the variant. Count any real improvement in a separate matched diagnostic.

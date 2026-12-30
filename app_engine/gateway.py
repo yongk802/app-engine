@@ -71,6 +71,8 @@ class _SessionRecord:
 # How long a proxied application may take to start its response. The body that
 # follows is not timed: it may be a long-lived stream.
 PROXY_RESPONSE_START_TIMEOUT = 30.0
+# Match the existing provider I/O timeout, only once disposal has begun.
+PROXY_CLOSE_TIMEOUT = 5.0
 
 
 async def _proxy_request_content(chunks):
@@ -134,11 +136,11 @@ class _SessionWork:
         self.idle.clear()
         try:
             response = await client.send(request, stream=True)
-            if self.closing:
-                await _finish_cleanup(response.aclose())
-                raise asyncio.CancelledError()
             body = _ProxyBody(response, self)
             self.bodies.add(body)
+            if self.closing:
+                await body.aclose()
+                raise asyncio.CancelledError()
             headers = _strip_hop_headers(response.headers.multi_items())
             return ProxyResponse(response.status_code, headers, body)
         finally:
@@ -162,11 +164,27 @@ class _SessionWork:
                     cleanup.push_async_callback(body.aclose)
 
 
+class _ProviderStream(httpx.AsyncByteStream):
+    """Join both explicit disposal and HTTPX's automatic close at EOF."""
+
+    def __init__(self, stream: httpx.AsyncByteStream):
+        self._stream = stream
+
+    def __aiter__(self):
+        return self._stream.__aiter__()
+
+    async def aclose(self) -> None:
+        # HTTPX marks its Response closed *before* awaiting the inner stream.
+        # Retrying Response.aclose() after cancellation cannot finish that work.
+        await _finish_cleanup(asyncio.wait_for(self._stream.aclose(), PROXY_CLOSE_TIMEOUT))
+
+
 class _ProxyBody:
     """A response that can be closed even before the first body read."""
 
     def __init__(self, upstream: httpx.Response, work: _SessionWork) -> None:
         self._upstream = upstream
+        upstream.stream = _ProviderStream(upstream.stream)
         self._chunks = upstream.aiter_raw()
         self._closed = False
         self._work = work
@@ -211,7 +229,7 @@ class _ProxyBody:
             self._closed = True
             self.interrupted = True
             try:
-                await _finish_cleanup(self._upstream.aclose())
+                await self._upstream.aclose()
             finally:
                 self._finished()
 

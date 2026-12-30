@@ -82,6 +82,7 @@ async def test_failed_send_or_cancel_always_disposes_the_owned_upstream(tmp_path
 async def test_cancel_one_while_sibling_finishes_on_the_same_lease(tmp_path):
     events = []
     sibling_started, cancelled = asyncio.Event(), asyncio.Event()
+    first_waiting = asyncio.Event()
 
     class Stream(httpx.AsyncByteStream):
         def __init__(self, path):
@@ -91,6 +92,7 @@ async def test_cancel_one_while_sibling_finishes_on_the_same_lease(tmp_path):
             yield b"first"
             if self.path == "/cancel":
                 try:
+                    first_waiting.set()
                     await asyncio.Event().wait()
                 except asyncio.CancelledError:
                     events.append("upstream_cancelled")
@@ -108,6 +110,7 @@ async def test_cancel_one_while_sibling_finishes_on_the_same_lease(tmp_path):
         return httpx.Response(200, stream=Stream(req.url.path))
 
     async def receive():
+        await first_waiting.wait()
         await sibling_started.wait()
         return {"type": "http.disconnect"}
 
@@ -375,4 +378,67 @@ async def test_close_failure_is_reported_after_remaining_work_is_reclaimed(tmp_p
     assert len(events) == 2
     assert lifecycle.release_calls == [session.launch_id] * 2
     assert len(lifecycle.stop_calls) == 1
+    assert not gateway._sessions and gateway._client.is_closed
+
+
+@pytest.mark.asyncio
+async def test_cancellation_during_automatic_end_of_body_close_waits_for_provider(tmp_path):
+    closing, finish = asyncio.Event(), asyncio.Event()
+    events = []
+
+    class Finite(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"complete"
+
+        async def aclose(self):
+            closing.set()
+            await finish.wait()
+            events.append("closed")
+
+    lifecycle = _Lifecycle()
+    gateway = gateway_for(tmp_path, lambda req: httpx.Response(200, stream=Finite()), lifecycle)
+    session = await gateway.open(_open_request())
+    try:
+        result = await gateway.proxy(session, request())
+        assert await anext(result.body) == b"complete"
+        pending = asyncio.create_task(anext(result.body))
+        await asyncio.wait_for(closing.wait(), 2)
+        pending.cancel()
+        await asyncio.sleep(0)
+        finish.set()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(pending, 2)
+        assert events == ["closed"]
+        assert result.body.interrupted
+        assert not lifecycle.release_calls
+    finally:
+        finish.set()
+        await gateway.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_stalled_close_reports_timeout_and_still_releases_lease(tmp_path, monkeypatch):
+    from app_engine import gateway as implementation
+
+    stopped = asyncio.Event()
+
+    class Stalled(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"pending"
+
+        async def aclose(self):
+            try:
+                await asyncio.Event().wait()
+            finally:
+                stopped.set()
+
+    monkeypatch.setattr(implementation, "PROXY_CLOSE_TIMEOUT", 0.01)
+    lifecycle = _Lifecycle()
+    gateway = gateway_for(tmp_path, lambda req: httpx.Response(200, stream=Stalled()), lifecycle)
+    session = await gateway.open(_open_request())
+    await gateway.proxy(session, request())
+    with pytest.raises(asyncio.TimeoutError):
+        await gateway.shutdown()
+    assert stopped.is_set()
+    assert lifecycle.release_calls == [session.launch_id]
     assert not gateway._sessions and gateway._client.is_closed

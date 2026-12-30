@@ -174,7 +174,39 @@ async def test_registered_owner_grant_revocation_rotation_and_restart(tmp_path, 
         for token, original in ((rotated, unstarted), (other["key"], outstanding)):
             reply = await call(client, token, original)
             assert reply["isError"] and "unknown" in reply["content"][0]["text"].lower()
+        read = (await call(client, rotated, {"app_id": "notes"}, tool="apps_read_state"))["structuredContent"]
+        assert set(read) == {"state", "revision"}
+        assert read["state"] == outstanding["state"]
         assert len(effects) == 2
+
+
+@pytest.mark.asyncio
+async def test_panel_cursor_and_mcp_notification_cannot_resume_or_reverse_a_write(tmp_path, effects):
+    server = Harness(tmp_path)
+    async with server.client() as client:
+        key = (await client.post("/api/assistant/key")).json()["key"]
+        headers = {"Authorization": "Bearer " + key}
+        events = "/api/assistant/events"
+        assert (await client.get(events)).json() == {"events": [], "cursor": 0}
+        write = await prepare(client, key)
+        committed = await call(client, key, write, rpc_id=7)
+        notice = await client.post("/api/mcp", headers=headers, json={
+            "method": "notifications/cancelled", "jsonrpc": "2.0", "params": {"requestId": 7},
+        })
+        assert notice.status_code == 202 and not notice.content
+        assert await call(client, key, {**write, "cancel_execution": True}) == committed
+        assert len(effects) == 1
+        resumed = await client.get("/api/mcp", headers={**headers, "Last-Event-ID": "7"})
+        assert resumed.status_code == 405 and resumed.headers["allow"] == "POST"
+        for i in (1, 2):
+            result = await call(client, key, {"app_id": "notes"}, tool="apps_open")
+            assert result["structuredContent"]["status"] == "queued"
+            assert result["structuredContent"]["event_id"] == i
+        assert (await client.get(events + "?after=1")).json() == {
+            "events": [{"id": 2, "type": "open", "app_id": "notes"}], "cursor": 2,
+        }
+        server.restart()
+        assert (await client.get(events + "?after=1")).json() == {"events": [], "cursor": 0}
 
 
 @pytest.mark.asyncio

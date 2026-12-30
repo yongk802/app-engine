@@ -100,16 +100,41 @@ class _ScopeState:
     launch_ids: set[LaunchId] = field(default_factory=set)
 
 
-async def _finish_cleanup(operation):
+class GatewayCleanupError(RuntimeError):
+    """Retain all concurrent failures on every supported Python, including 3.10."""
+
+    def __init__(self, failures):
+        self.exceptions = tuple(failures)
+        super().__init__(f"{len(self.exceptions)} gateway cleanup operations failed")
+
+
+def _check_cleanup(results) -> None:
+    failures = []
+    for result in results:
+        if isinstance(result, GatewayCleanupError):
+            failures.extend(result.exceptions)
+        elif isinstance(result, BaseException):
+            failures.append(result)
+    if len(failures) == 1:
+        raise failures[0]
+    if failures:
+        raise GatewayCleanupError(failures)
+
+
+async def _finish_cleanup(operation, *, cancelled: asyncio.CancelledError | None = None):
     """Join the owned close even if the caller is cancelled during cleanup."""
     worker = asyncio.create_task(operation)
-    cancelled = None
-    while not worker.done():
-        try:
-            await asyncio.shield(worker)
-        except asyncio.CancelledError as exc:
-            cancelled = exc
-    result = worker.result()
+    try:
+        while not worker.done():
+            try:
+                await asyncio.shield(worker)
+            except asyncio.CancelledError as exc:
+                cancelled = exc
+        result = worker.result()
+    except Exception as failure:
+        if cancelled is not None:
+            raise cancelled from failure
+        raise
     if cancelled is not None:
         raise cancelled
     return result
@@ -124,6 +149,9 @@ class _SessionWork:
         self.idle = asyncio.Event()
         self.idle.set()
         self.closing = False
+        self.close_deadline: float | None = None
+        self.close_errors: list[BaseException] = []
+        self._disposal: asyncio.Task | None = None
 
     def check_idle(self) -> None:
         if not self.opening and not self.bodies:
@@ -147,28 +175,44 @@ class _SessionWork:
             self.opening.discard(task)
             self.check_idle()
 
-    async def stop(self) -> None:
+    def begin_close(self, deadline: float | None = None) -> asyncio.Task | None:
+        """One disposal owner for overlapping DELETE and gateway shutdown."""
+        if self.closing:
+            return self._disposal
         self.closing = True
         if self.idle.is_set():
-            return
+            return None
+        self.close_deadline = (asyncio.get_running_loop().time() + PROXY_CLOSE_TIMEOUT
+                               if deadline is None else deadline)
+        self._disposal = asyncio.create_task(self._dispose())
+        return self._disposal
+
+    async def _dispose(self) -> None:
         for task in tuple(self.opening):
             task.cancel()
-        async with AsyncExitStack() as cleanup:
-            # Join just this session's upstream work, including if another
-            # close fails. A caller can still be unwinding its own finally.
-            cleanup.push_async_callback(self.idle.wait)
-            for body in tuple(self.bodies):
-                if body.reader is not None:
-                    body.reader.cancel()
-                else:
-                    cleanup.push_async_callback(body.aclose)
+        abandoned = []
+        for body in tuple(self.bodies):
+            if body.reader is not None:
+                body.reader.cancel()
+            else:
+                abandoned.append(body.aclose())
+        results = await asyncio.gather(*abandoned, return_exceptions=True)
+        # Active readers run their own finally. Join their upstream work,
+        # never unrelated work the caller may do after the body finishes.
+        await self.idle.wait()
+        failures, self.close_errors = self.close_errors, []
+        for result in results:
+            if isinstance(result, BaseException) and not any(result is error for error in failures):
+                failures.append(result)
+        _check_cleanup(failures)
 
 
 class _ProviderStream(httpx.AsyncByteStream):
     """Join both explicit disposal and HTTPX's automatic close at EOF."""
 
-    def __init__(self, stream: httpx.AsyncByteStream):
+    def __init__(self, stream: httpx.AsyncByteStream, work: _SessionWork):
         self._stream = stream
+        self._work = work
 
     def __aiter__(self):
         return self._stream.__aiter__()
@@ -176,7 +220,28 @@ class _ProviderStream(httpx.AsyncByteStream):
     async def aclose(self) -> None:
         # HTTPX marks its Response closed *before* awaiting the inner stream.
         # Retrying Response.aclose() after cancellation cannot finish that work.
-        await _finish_cleanup(asyncio.wait_for(self._stream.aclose(), PROXY_CLOSE_TIMEOUT))
+        await _finish_cleanup(self._close())
+
+    async def _close(self) -> None:
+        # Enforce the remaining time inside the shield. Timing out the
+        # waiter alone would leave provider cleanup running past teardown.
+        timeout = PROXY_CLOSE_TIMEOUT
+        if self._work.close_deadline is not None:
+            timeout = min(timeout, self._work.close_deadline - asyncio.get_running_loop().time())
+        try:
+            if timeout <= 0:
+                # A late reader may use the entire window while unwinding.
+                # A zero timeout on a fresh coroutine would skip disposal.
+                # Give close one turn, then cancel and join any remainder.
+                closing = asyncio.create_task(self._stream.aclose())
+                await asyncio.sleep(0)
+                await asyncio.wait_for(closing, 0)
+                raise asyncio.TimeoutError("Provider disposal missed the shared deadline")
+            await asyncio.wait_for(self._stream.aclose(), timeout)
+        except BaseException as exc:
+            if self._work.closing:
+                self._work.close_errors.append(exc)
+            raise
 
 
 class _ProxyBody:
@@ -184,7 +249,7 @@ class _ProxyBody:
 
     def __init__(self, upstream: httpx.Response, work: _SessionWork) -> None:
         self._upstream = upstream
-        upstream.stream = _ProviderStream(upstream.stream)
+        upstream.stream = _ProviderStream(upstream.stream, work)
         self._chunks = upstream.aiter_raw()
         self._closed = False
         self._work = work
@@ -342,27 +407,23 @@ class DefaultAppGateway(AppGateway):
             )
         if record is None:
             return
-        if record.scope_key is None:
-            async with self._session_lock:
-                self._sessions.pop(session_id, None)
-            await record.work.stop()
-            return
-
-        if state is None:
-            # Shutdown has already cleared this session and its exact lease.
-            async with self._session_lock:
-                self._sessions.pop(session_id, None)
-            return
-        async with state.lock:
-            async with self._session_lock:
-                removed = self._sessions.pop(session_id, None)
-            if removed is None:
-                return
-            assert removed.public.launch_id is not None
-            try:
-                await removed.work.stop()
-            finally:
-                await self._lifecycle.release(removed.public.launch_id)
+        # Keep the closing record visible to shutdown, but reject dispatch.
+        # Only the final lease removal needs the shared launch lock.
+        try:
+            disposal = record.work.begin_close()
+            if disposal is not None:
+                await disposal
+        finally:
+            if state is None:
+                async with self._session_lock:
+                    self._sessions.pop(session_id, None)
+            else:
+                async with state.lock:
+                    async with self._session_lock:
+                        removed = self._sessions.pop(session_id, None)
+                    if removed is not None:
+                        assert removed.public.launch_id is not None
+                        await self._lifecycle.release(removed.public.launch_id)
 
     async def serve_asset(
         self, session: AppSession, request: AssetRequest
@@ -528,6 +589,7 @@ class DefaultAppGateway(AppGateway):
             self._shutdown = True
             scopes = tuple(self._scopes.items())
 
+        cancelled = None
         try:
             # One shared drain period. Requests that have not dispatched
             # cannot open an upstream once shutdown begins.
@@ -540,14 +602,16 @@ class DefaultAppGateway(AppGateway):
                             await asyncio.wait_for(record.work.idle.wait(), deadline - loop.time())
                         except asyncio.TimeoutError:
                             break
+        except asyncio.CancelledError as exc:
+            cancelled = exc
         finally:
-            stopped = await _finish_cleanup(self._close_gateway(scopes))
+            stopped = await _finish_cleanup(self._close_gateway(scopes), cancelled=cancelled)
         return stopped
 
     async def _close_gateway(self, scopes) -> tuple[LaunchId, ...]:
         stopped: list[LaunchId] = []
-        # LIFO keeps upstream disposal before lease release and process stop.
-        # Attempt every cleanup even if an earlier close raises.
+        # Join all independent providers under one deadline. LIFO then
+        # releases every lease before stopping the associated launches.
         async with AsyncExitStack() as stack:
             stack.push_async_callback(self._client.aclose)
             stack.push_async_callback(self._forget_stopped, scopes)
@@ -561,7 +625,10 @@ class DefaultAppGateway(AppGateway):
             for record in reversed(sessions):
                 if record.public.launch_id is not None:
                     stack.push_async_callback(self._lifecycle.release, record.public.launch_id)
-                stack.push_async_callback(record.work.stop)
+            deadline = asyncio.get_running_loop().time() + PROXY_CLOSE_TIMEOUT
+            disposals = [record.work.begin_close(deadline) for record in sessions]
+            results = await asyncio.gather(*(job for job in disposals if job is not None), return_exceptions=True)
+            _check_cleanup(results)
         return tuple(stopped)
 
     async def _stop_launches(self, scopes, stopped: list[LaunchId]) -> None:
@@ -651,7 +718,7 @@ class DefaultAppGateway(AppGateway):
     async def _session_record(self, session: AppSession) -> _SessionRecord:
         async with self._session_lock:
             record = self._sessions.get(session.session_id)
-        if record is None or record.public != session:
+        if record is None or record.work.closing or record.public != session:
             raise TargetProviderError(
                 "invalid_app_session",
                 "The app session is closed or does not belong to this gateway.",

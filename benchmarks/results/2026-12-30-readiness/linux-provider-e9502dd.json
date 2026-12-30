@@ -1,0 +1,124 @@
+{
+  "binaries": {},
+  "compiler_archive_sha256": "6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb",
+  "daemon": "linux aarch64 29.9.2",
+  "evidence": {
+    "go": "1.27.5",
+    "go_default": false,
+    "host": [
+      "Linux",
+      "aarch64"
+    ],
+    "module_sum": "h1:Hkbp3hI0oyGE3yAo/+HlqLNnxhoxwdW397waplyrXCQ=",
+    "quic_go": "v0.67.0",
+    "release": "BLOCKED",
+    "results": {
+      "idle": {
+        "active_connections": 0,
+        "active_exchanges": 0,
+        "busy_response_buffers": 0,
+        "elapsed_ms": 30006,
+        "reconnect": 200,
+        "remote": "h3_no_error"
+      },
+      "passed_tests_and_subtest_counts": {
+        "app-engine-http3-edge": {
+          "TestBridgeOwnsTransportMetadataAndAltSvc": 0,
+          "TestBridgeRefusesAtAdmissionLimitAndRecovers": 0,
+          "TestEdgeReadinessRejectsClassicalOnlyBackhaul": 0,
+          "TestEdgeReadinessRequiresApplicationAcceptance": 0,
+          "TestEdgeReadinessRequiresMutualTLS": 0,
+          "TestEdgeReadinessRequiresTrustedClientCertificate": 0,
+          "TestHybridPolicyIdleReclaimsConnection": 0,
+          "TestHybridPolicyScopeAcrossMigrationAndReconnect": 0,
+          "TestPolicyTLSSettingsOnBothHops": 0
+        },
+        "app-engine-http3-edge/cmd/policy-client": {
+          "TestOnlyPreRetryInitialAndPeerLimitsCount": 0
+        },
+        "github.com/quic-go/quic-go": {
+          "TestConnectionFlowControlWindowUpdate": 0,
+          "TestConnectionHandshakeIdleTimeout": 0,
+          "TestConnectionIdleTimeout": 2,
+          "TestConnectionIdleTimeoutDuringHandshake": 0,
+          "TestConnectionPathValidation": 9,
+          "TestServerRetry": 0,
+          "TestServerTokenValidation": 6,
+          "TestStreamWindowUpdate": 0,
+          "TestStreamsMapStreamCreditRelease": 2,
+          "TestStreamsMapStreamLimits": 2
+        },
+        "github.com/quic-go/quic-go/internal/ackhandler": {
+          "TestSentPacketHandlerAmplificationLimitServer": 2
+        },
+        "github.com/quic-go/quic-go/internal/handshake": {
+          "TestSessionResumptionDisabled": 0
+        }
+      },
+      "scope": {
+        "active_connections": 0,
+        "active_exchanges": 0,
+        "busy_response_buffers": 0,
+        "denials": 3,
+        "effects": 1,
+        "requests": 8,
+        "tickets": 0
+      },
+      "simulated_early_data": {
+        "quic_v1": {
+          "passed": "Test0RTTRejectedWhenDisabled",
+          "processed_packets": 0,
+          "sent_packets": 4
+        },
+        "quic_v2": {
+          "passed": "Test0RTTRejectedWhenDisabled",
+          "processed_packets": 0,
+          "sent_packets": 4
+        }
+      }
+    },
+    "schema": "http3-provider-policy.v1",
+    "scope": "loopback-synthetic-and-provider-tests",
+    "source_sha256": {
+      "../verify_http3_provider_policy.py": "dee4907a083c9f690c63bead98a078a0740d65480e27e04aabc0a312ccf23c03",
+      "bridge.go": "336340849616da0899cd65cedf12e455d623266cd5cd4cdc1561aa1928659527",
+      "cmd/policy-client/main.go": "8210df426e98e1f6febf2b2a79e0e654ecdb2edc3a4ba96b1873727970689896",
+      "cmd/policy-client/main_test.go": "5e0f129861d41a89aafb9e02b5b1ac85d35e58d3e6f5fc60792412cc04cddb95",
+      "config.go": "40442ed5c5e19aca3e8e4f2af738b35320329aa062fbf9673595a7f79392d6f1",
+      "credit_probes_test.go": "f7e5b81c98ae430313718d0a15314ad2709c63478d51b17123c646ce0a5ebd45",
+      "credit_socket_linux.go": "dbaecc97023867bb451c0fec2b64b58239c51766f5d035b6044726d248ba7d63",
+      "credit_socket_other.go": "96e6703c1e0c04b1ca5f6814ab0a29cb73e539a857a80fa38d190e52404ce72f",
+      "credits.go": "77f1c53d5f6c8f9cbaf38afaf90dfa4bde96dc1bed00d198d231e21562a00905",
+      "credits_config_test.go": "04f6d9082c4119436e80707da07cfd74dc13e1b94e6a34e7dd243773717ca24a",
+      "credits_test.go": "749d8c182f7ec0f7fee563126ee3819a6260f46ca528670f5fc4759ec9816ee9",
+      "diagnostics.go": "744809a87abb412f1c62ba7fa0d1aa4cfafd1dc4d49e95ce1d61d2462b20578f",
+      "diagnostics_test.go": "cc3e24c2222e43ee3eff477673f0b5a363256397f4926a43078cc5e3e79fdc53",
+      "go.mod": "0f8c6bb4cd87d9ba5fed0927ec6c2a7ff83e0e71b531ed302b724d4354eb2d0f",
+      "go.sum": "d5c9ece0dcd53e28cab6af9a5482ccf88bf2a9bc7236e24500d4bd5bc41e972c",
+      "lifecycle_test.go": "87c51b241db3bfc66d859b0877cb722f94c5970265d30bdbf77baa48895dd663",
+      "main.go": "4b4a8202f09ddf188a8baa772f6475981b40da4f02347dc4a17c82fccf3aefa9",
+      "main_test.go": "1c875a39fa90ab5d1b3573900430d397cf496d2a4981ea95d011f308abd62531",
+      "policy_evidence_test.go": "2dd2b81142f2078e38f2965c13760b92ee4b95737f4458275cb0a51e41900b4d",
+      "private_tcp.go": "c2ffbcb0df9c84ce127b1ac35b2abc474db1e0e625cdf48b481d23f7215d5e6b",
+      "private_tcp_test.go": "f0f8530750e6fa3eb48abea992f9a17f236de61a4abbe6477c7ba476f27e368d",
+      "resource_bounds.go": "6e282991494a88762e2bb0088dd0283dd2a2e282269dd116a519b7dcff73a544",
+      "resource_bounds_test.go": "f3e04c2a8621e47a495e46d49896d9e09e5c2f0dfe2bd95c2db74c093c99e383",
+      "tls_policy_idle_test.go": "9e87b19c5468adad4f17f7531dda4d80593a283a9e4f3c12e76f0dc3b04adf08",
+      "tls_policy_test.go": "78d0180a6579657146b00dcea64a79153d6e11c43864687f6888e2250df4c277"
+    }
+  },
+  "exit": 0,
+  "go_default": false,
+  "images": {
+    "client": "sha256:8c0ec383696f98e8467fe3e8641eeca8e2a7191d29021618de1c69c9e3f91485",
+    "debian": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff"
+  },
+  "mode": "provider",
+  "release": "BLOCKED",
+  "schema": "app-engine.linux-policy.v1",
+  "scope": "linux-arm64-offline-container",
+  "seconds": 76.87,
+  "source": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+  "stage": "complete",
+  "status": "PASS"
+}

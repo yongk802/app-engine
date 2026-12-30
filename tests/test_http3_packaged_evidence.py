@@ -10,6 +10,22 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "benchmarks/results/2026-12-30-readiness"
 PINS = {
+    "linux-policy-e9502dd.json": "d9cf189c5bdbad6b5abe49651c4a3deee37b2897b339e52785e7b1f2dd845a0d",
+    "linux-provider-e9502dd.json": "aa1545733077523cc02ac14c910f4ae14da480f01edde175a1d31d71f3b89cd4",
+    "policy-e9502dd.json": "c562d5c486d48860a211f1cd0186a7255d997cb5cbb1b6995cedd17a28bde947",
+    "legacy-e9502dd.json": "9a97091f75a56af7bff9912048851f987b12d268636a754b92ebb3c31b1b0a6a",
+    "provider-e9502dd.json": "52556783bcb22faa191c5b0e19605b1a6bc811a4c9f1382617e8cecba37c3ed8",
+    "package-de585eb.json": "e6f19d8b73cae8368761e6735f5cab32350748b92719cc4174ca6812b43b6312",
+    "package-e9502dd.json": "c0264b129478d3f3d9aac6a111c76617f5b4342b5dfafa61179bbbc4619a2adc",
+    "terminal-tests-de585eb.json": "4b8952277e8d676bef2881463d7358a1d2e6732ac7f116fddb3d736110a621b8",
+    "compiler-tests-e9502dd.json": "215522b7c4a5a346671ae60aa1777d7392d523de1a0af40ad44bd8a881b25310",
+    "package-tests-afb1578.json": "fb97bb81305af30da5e5c2667c5e4b176a015372d06e53191f10e7b3171bba0e",
+    "linux-switch-de585eb.json": "5f940fa3018a5b2455c899e61fb99ef8a1cbc05d7f2a0b1fae99c0769f333561",
+    "installed-de585eb.json": "20559bbb4c16619c1c3c83fc7e89ae6e268ecab0f2d75eb53d87b73818e2ae4d",
+    "switch-de585eb.json": "3d860ad2d244b0b8c4c2b9f7177b1150cf7eb661e439567929c81fb98e893557",
+    "linux-switch-e9502dd.json": "47fe519a975995378a0a900a3e6c81a5f565ac59021872d32737ce94def9de27",
+    "installed-e9502dd.json": "f33137cc4292cc4aa0e226d30efb58692174812f0bfd2283fe3c1f7f40777d0b",
+    "switch-e9502dd.json": "7bdcc04d98d753ffdaa152f0cccaf40e5307af92d6d541e0e60752afcddd432c",
     "package-04606fe.json": "2b91dfdb868ef82b1ab9614ad45311e87a781ca5225715ee831b57a01e5a8635",
     "installed-04606fe.json": "ae80355da58307dde436747897d7e8731533d1a0bf9b7f5a05b33d7459772159",
     "switch-04606fe-failed.json": "42206b42e9968f724514a682f7d045ab6d5307a89a37b5ecb7afdf3ff9128ec5",
@@ -32,6 +48,8 @@ PINS = {
     "compiler-tests-e691a0d.json": "50093e125167f2d7138e40719c540297fa974b1d29de4040f5ffc992ebe4f10e",
 }
 REVISIONS = {
+    "de585eb": "de585eb7850bffe7df05377e622f976b7cd9e316",
+    "e9502dd": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
     "04606fe": "04606feb86fdadd36f1cb1fac4a96c8fc8ac883b",
     "773840f": "773840f522f6a544bf656d7c4949e0f4f186aa88",
     "e691a0d": "e691a0dc7061a79ac579325860f3573322e479e2",
@@ -101,7 +119,7 @@ def test_offline_build_and_installed_launchers(rev):
                 assert "handshake" not in row
 
 
-@pytest.mark.parametrize("rev", ["773840f", "e691a0d"])
+@pytest.mark.parametrize("rev", ["773840f", "e691a0d", "de585eb", "e9502dd"])
 def test_six_mode_switch_from_independent_pins(rev, monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     import transport_switch_records as records
@@ -129,6 +147,90 @@ def test_go_patch_builds():
     assert tests["arms"]["scripts/http3-edge"]["go_mod"] == new["pins"]["scripts/http3-edge/go.mod"]
 
 
+@pytest.mark.parametrize("rev", ["de585eb", "e9502dd"])
+def test_six_mode_linux_switch_matches_staged_proof(rev, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    monkeypatch.syspath_prepend(str(ROOT / "scripts/transport-guest"))
+    import run_switch
+
+    name = f"linux-switch-{rev}.json"
+    pins = run_switch.load_control(RESULTS / name, PINS[name], read("package-" + rev), PINS[f"package-{rev}.json"])
+    assert pins["runner"] == pins["source"] == REVISIONS[rev]
+
+
+@pytest.mark.parametrize("mode", ["provider", "policy"])
+def test_pinned_provider_on_both_hosts(mode):
+    from scripts import run_linux_provider as linux
+
+    stage = read("package-e9502dd")
+    container = read(f"linux-{mode}-e9502dd")
+    mac = read(mode + "-e9502dd")
+    passing(container)
+    assert container["source"] == stage["source"] and container["mode"] == mode
+    assert container["images"] == linux.IMAGES and container["exit"] == 0 and container["stage"] == "complete"
+    assert container["compiler_archive_sha256"] == "6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb"
+    deb = container["evidence"]
+    assert deb["source_sha256"] == mac["source_sha256"]
+    linux.equivalent(deb["results"], mac["results"])
+    if mode == "policy":
+        linux.verify_private(deb, stage["source"], container["binaries"], compiler="1.27.5")
+    else:
+        linux.verify_provider(deb, compiler="1.27.5")
+    for data, host, target in ((mac, ["Darwin", "arm64"], "darwin-arm64"),
+                               (deb, ["Linux", "aarch64"], "linux-arm64")):
+        linux.schema(data, mode)
+        assert data["release"] == "BLOCKED" and data["go_default"] is False
+        if mode == "provider":
+            assert data["host"] == host and data["go"] == "1.27.5" and data["quic_go"] == "v0.67.0"
+            assert data["results"]["scope"]["effects"] == 1 and data["results"]["idle"]["reconnect"] == 200
+            for version in ("quic_v1", "quic_v2"):
+                early = data["results"]["simulated_early_data"][version]
+                assert early["sent_packets"] > 0 and early["processed_packets"] == 0
+            continue
+        versions = data["versions"]
+        assert versions["host"] == host and versions["go"] == "1.27.5" and versions["quic_go"] == "0.67.0"
+        assert versions["edge"]["revision"] == versions["h3_probe"]["revision"] == REVISIONS["e9502dd"]
+        assert versions["edge"]["sha256"] == stage["edges"][target]["sha256"]
+        strict = data["results"]["hybrid_required"]
+        for lane in ("h2", "h3"):
+            row = strict[lane]
+            assert row["http"] == lane[1] and row["status"] == 200 and row["verified"]
+            assert row["front"]["group"] == row["private"]["group"] == "X25519MLKEM768"
+            assert row["front"]["tls"] == row["private"]["tls"] == "TLSv1.3"
+            assert row["private"]["mtls"] and row["private"]["role"] == "edge"
+        assert strict["go_h3"]["front"]["alpn"] == "h3" and not strict["go_h3"]["front"]["early_data"]
+        assert strict["x25519_front"]["dispatches"] == strict["x25519_h3"]["dispatches"] == 0
+        for role in ("edge", "gateway"):
+            assert strict["socket_pair_controls"][role]["X25519"] == {"rejected": "NO_SUITABLE_KEY_SHARE"}
+        gateway = strict["listing"]
+        assert gateway["machine"]["group"] == "X25519" and gateway["machine"]["client_cert_presented"]
+        assert gateway["private"]["mtls"] and gateway["private"]["group"] == "X25519MLKEM768"
+        assert gateway["private"]["role"] == "gateway" and gateway["private"]["status"] == 200
+
+
+def test_conventional_and_go_sessions_release_all_listeners():
+    live = read("legacy-e9502dd")
+    passing(live)
+    assert live["inputs"]["source"] == REVISIONS["e9502dd"] and live["removed"] and live["websocket_refusal"] == 400
+    assert live["inputs"]["edge_sha256"] == read("package-e9502dd")["edges"]["darwin-arm64"]["sha256"]
+    assert live["approval"] == {"unapproved_open": 409, "owner": 204, "player": 404}
+    modes = {"conventional": "http/1.1", "go_h1": "http/1.1", "go_h2": "h2", "go_h3": "h3"}
+    assert set(live["cases"]) == set(modes)
+    for name, alpn in modes.items():
+        row = live["cases"][name]
+        go = name.startswith("go")
+        assert row["status"] == "PASS" and row["frontend_alpn"] == alpn and row["tls"] == "1.3"
+        assert row["verified_uploads"] == row["isolated_saves"] == row["launcher_roles"] == 2
+        assert row["origin_denied"] == row["save_capability_denied"] == 403 and row["principal_denied"] == 404
+        assert row["managed_child_released"] and row["ports_released"] and row["udp_release"] == "rebound"
+        assert row["tcp_release"] == ["refused"] * (3 + go)
+        assert row["requests"] == (32 if go else 39) and row["private_readiness"] == int(go)
+        assert row["engine_completed"] == row["requests"] + int(go)
+        if go:
+            assert row["private_alpn"] == {"http/1.1": 0, "missing": 32}
+            assert row["paired_strict_exchanges"] == 32 and row["stale_after_restart"] == 404
+
+
 def test_retained_failures_and_diagnostic_attempts():
     for attempt in ("failed", "diagnostic-1", "diagnostic-2", "diagnostic-3"):
         run = read("switch-04606fe-" + attempt)
@@ -147,7 +249,9 @@ def test_retained_failures_and_diagnostic_attempts():
 
 def test_focused_checks():
     for key, count in (("switch-tests-04606fe", 50), ("switch-tests-773840f", 118),
-                       ("linux-switch-tests-e2ce496", 54), ("compiler-tests-e691a0d", 96)):
+                       ("linux-switch-tests-e2ce496", 54), ("compiler-tests-e691a0d", 96),
+                       ("terminal-tests-de585eb", 103), ("package-tests-afb1578", 260),
+                       ("compiler-tests-e9502dd", 271)):
         suite = read(key)
         assert suite["source"].startswith(key[-7:]) and suite["unchanged_source"]
         assert suite["result"].startswith(f"{count} passed") and suite["python"] == "3.15.2"

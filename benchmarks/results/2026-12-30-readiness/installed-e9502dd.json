@@ -1,0 +1,161 @@
+{
+  "go_default": false,
+  "inputs": {
+    "artifact_report_sha256": "c0264b129478d3f3d9aac6a111c76617f5b4342b5dfafa61179bbbc4619a2adc",
+    "curl_sha256": "84a77ff6e42409208955f0ea5298c2c5260b71c7e1b6a9aac699f7ee926e07bb",
+    "edge_sha256": "091b381ef3a4af4ee60feb85c6af96c40d50033162b0bc5c473a1f49d9f016c1",
+    "manifest_sha256": "ed0031eceae72a104627956fc51382a5eab70a6045076a827487a36dfa507b21",
+    "source": "e9502dd0d6167bb3336f3373a328b7415c17e69c"
+  },
+  "modes": {
+    "console_default": {
+      "cleanup_ns": 202342083,
+      "default_udp_unused": true,
+      "exit_ns": 200548833,
+      "responses": {
+        "1.1": {
+          "identity": true,
+          "launcher": true,
+          "payload_bytes": 1048576,
+          "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+        }
+      },
+      "runtime_active": 0,
+      "stage": "complete",
+      "tcp_refused": 1,
+      "udp_rebound": true
+    },
+    "console_strict": {
+      "cleanup_ns": 180703208,
+      "edge_observed": {
+        "h2": 3,
+        "h3": 3,
+        "http/1.1": 3
+      },
+      "exit_ns": 178952208,
+      "responses": {
+        "1.1": {
+          "handshake": {
+            "alpn": "http/1.1",
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "group": "X25519MLKEM768",
+            "key": "id-ecPublicKey",
+            "tls": "TLSv1.3"
+          },
+          "identity": true,
+          "launcher": true,
+          "payload_bytes": 1048576,
+          "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+        },
+        "2": {
+          "handshake": {
+            "alpn": "h2",
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "group": "X25519MLKEM768",
+            "key": "id-ecPublicKey",
+            "tls": "TLSv1.3"
+          },
+          "identity": true,
+          "launcher": true,
+          "payload_bytes": 1048576,
+          "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+        },
+        "3": {
+          "handshake": {
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "group": "X25519MLKEM768",
+            "key": "id-ecPublicKey",
+            "tls": "TLSv1.3"
+          },
+          "identity": true,
+          "launcher": true,
+          "payload_bytes": 1048576,
+          "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+        }
+      },
+      "runtime_active": 0,
+      "stage": "complete",
+      "tcp_refused": 2,
+      "udp_rebound": true
+    },
+    "module_default": {
+      "cleanup_ns": 217526083,
+      "default_udp_unused": true,
+      "exit_ns": 216094166,
+      "responses": {
+        "1.1": {
+          "identity": true,
+          "launcher": true,
+          "payload_bytes": 1048576,
+          "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+        }
+      },
+      "runtime_active": 0,
+      "stage": "complete",
+      "tcp_refused": 1,
+      "udp_rebound": true
+    },
+    "module_strict": {
+      "cleanup_ns": 239423167,
+      "edge_observed": {
+        "h2": 3,
+        "h3": 3,
+        "http/1.1": 3
+      },
+      "exit_ns": 237372500,
+      "responses": {
+        "1.1": {
+          "handshake": {
+            "alpn": "http/1.1",
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "group": "X25519MLKEM768",
+            "key": "id-ecPublicKey",
+            "tls": "TLSv1.3"
+          },
+          "identity": true,
+          "launcher": true,
+          "payload_bytes": 1048576,
+          "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+        },
+        "2": {
+          "handshake": {
+            "alpn": "h2",
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "group": "X25519MLKEM768",
+            "key": "id-ecPublicKey",
+            "tls": "TLSv1.3"
+          },
+          "identity": true,
+          "launcher": true,
+          "payload_bytes": 1048576,
+          "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+        },
+        "3": {
+          "handshake": {
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "group": "X25519MLKEM768",
+            "key": "id-ecPublicKey",
+            "tls": "TLSv1.3"
+          },
+          "identity": true,
+          "launcher": true,
+          "payload_bytes": 1048576,
+          "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+        }
+      },
+      "runtime_active": 0,
+      "stage": "complete",
+      "tcp_refused": 2,
+      "udp_rebound": true
+    }
+  },
+  "platform": [
+    "Darwin",
+    "arm64"
+  ],
+  "release": "BLOCKED",
+  "schema": "app-engine.installed-transport.v1",
+  "scope": "private-loopback-wheel",
+  "stage": "complete",
+  "status": "PASS"
+}

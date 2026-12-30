@@ -18,6 +18,8 @@ independently staged inputs.
 | `04606fe` | Go 1.27.2 | PASS | FAIL during restored managed application audit, also on three diagnostic attempts |
 | `773840f` | Go 1.27.2 | PASS | PASS, 3.664 s to restored and authorized |
 | `e691a0d` | Go 1.27.5 | PASS | PASS, 3.450 s to restored and authorized |
+| `de585eb` | Go 1.27.5 | PASS | PASS, 3.416 s to restored and authorized |
+| `e9502dd` | Go 1.27.5 | PASS | PASS, 3.493 s to restored and authorized |
 
 On the first revision nginx warned six times about duplicate upstream Date and
 Server fields across three managed GETs. Its warnings contained a synthetic
@@ -37,6 +39,15 @@ The first offline Linux ARM64 switch at `e691a0d` failed on the default
 path during release. Two instrumented attempts reproduced the missing final
 lifecycle observation. These attempts earn no credit.
 
+At `de585eb` the application submitted the terminal snapshot and awaited the
+bounded writer before acknowledging shutdown. On Linux the original order
+could let Uvicorn exit first. On the same Linux ARM64 container the retest
+drained in 1.371 s and restored authorization in 2.892 s. At
+`e9502dd0d6167bb3336f3373a328b7415c17e69c` the integrated
+package repeated this in **1.343 s and 2.810 s**. All six modes passed in
+both retests. The logs remain best effort, and a terminal snapshot alone
+does not prove that the server observed the acknowledgement.
+
 In each successful installation the two independent wheel builds matched.
 The isolated environment contained 21 distributions. The verifier checked
 the distribution records and matched 107 installed application files to the
@@ -53,8 +64,31 @@ same authority. It checks active drain (24 events, 197462 bytes), saved state,
 ordinary legacy and managed apps, grants, child release, fallback of a cached
 client, Alt-Svc clearing and fresh traffic. Budgets remain 5 s for stopped,
 10 s per retirement and 120 s from trigger to the restored authorization
-check. The two successful elapsed times are single observations. They do
+check. The successful elapsed times are single observations. They do
 not establish a performance difference or a public browser result.
+
+## Integrated checks at e9502dd
+
+The Mac and Linux policy tests used the exact edge digests recorded by
+package staging. The Linux container was unprivileged, with a read-only
+root, ephemeral workspace and loopback only. The two pinned images,
+Linux ARM64 Go archive digest and tool versions are in the results.
+These tests do not establish native Linux amd64 or Windows operation.
+
+| Test | Observed result |
+|---|---|
+| [Mac legacy](../../benchmarks/results/2026-12-30-readiness/legacy-e9502dd.json) | 39 conventional requests and 32 each over strict H1.1, H2 and H3. All four modes preserved the two roles, separate saves, managed upload checks and denial decisions. Each Go generation added one private readiness request. Prior session after restart returned 404. The fixture refused WebSocket upgrade with 400. |
+| [Mac active drain](../../benchmarks/results/2026-12-30-readiness/drain-macos-e9502dd.json) | Direct, ASGI, Go H1.1, H2 and H3 passed all byte, EOF, shutdown and reclamation checks. Maximum observed drain 1.497 s. |
+| [Mac policy](../../benchmarks/results/2026-12-30-readiness/policy-e9502dd.json) and [Linux policy](../../benchmarks/results/2026-12-30-readiness/linux-policy-e9502dd.json) | Both strict browser-facing hops used TLS 1.3 with X25519MLKEM768. The Go probe saw ALPN h3. X25519-only TCP and QUIC offers caused zero dispatches. With UDP unavailable, fresh and primed clients attempted UDP and recovered over verified H2. |
+| [Mac provider](../../benchmarks/results/2026-12-30-readiness/provider-e9502dd.json) and [Linux provider](../../benchmarks/results/2026-12-30-readiness/linux-provider-e9502dd.json) | Maintained provider tests processed zero simulated early packets on QUIC v1 and v2. Idle release followed by reconnect returned 200. Migration and reconnect fixture recorded 8 requests, 3 denials, one effect and zero remaining active connections, exchanges or busy response buffers. |
+
+The [earlier role split](http3-private-policy.md) is unchanged. The MCP
+machine front door accepted a client certificate with classical X25519.
+Its private gateway hop used hybrid mTLS in strict mode. Both strict private
+contexts rejected a classical-only offer in socket-pair tests. Private
+HTTP was 1.1 without negotiated ALPN, including all 96 paired Mac legacy
+requests. The public-chain browser and sustained-load series use their
+own pinned revisions. They cannot certify these upgraded binaries.
 
 ## Reproduce on Apple Silicon
 
@@ -97,3 +131,34 @@ verification. Use the installed launchers to locate packaged data. A direct
 Run `python -m pytest -q tests/test_http3_packaged_evidence.py` in the project
 test environment for offline replay. Reproduction uses a fresh work directory
 and produces new time and environment hashes. Never replace the recorded runs.
+
+For the integrated checks, keep the same clean checkout, work directory and
+variables. Prepare the same two pinned local Linux images without pulls
+and set `archive` to the verified official Linux ARM64 Go 1.27.5 tarball.
+The host scripts require the local Docker Unix socket. No host directories
+or sockets are mounted into the container. Keep stderr private.
+
+```sh
+export CGO_ENABLED=0
+edge=$out/darwin-arm64
+probe=$work/policy-client
+(cd scripts/http3-edge && go mod verify &&
+  go build -p 1 -mod=readonly -trimpath -o "$probe" ./cmd/policy-client)
+"$py" -B scripts/verify_transport_legacy.py --edge "$edge" --curl "$curl" > "$work/legacy.json"
+"$py" -B scripts/verify_transport_drain.py --edge "$edge" --curl "$curl" > "$work/drain.json"
+"$py" -B scripts/verify_http3_private_policy.py --edge "$edge" --h3-client "$probe" \
+  --curl "$curl" > "$work/policy.json"
+"$py" -B scripts/verify_http3_provider_policy.py > "$work/provider.json"
+"$py" -B scripts/run_linux_switch.py --root "$out" --proof "$work/package.json" \
+  --sha256 "$sum" > "$work/linux-switch.json"
+for mode in policy provider; do
+  "$py" -B scripts/run_linux_provider.py "$mode" --go-archive "$archive" > "$work/linux-$mode.json"
+done
+```
+
+The two private Mac policy scripts use a zero process exit and a structured
+report. Their format has no top-level PASS field. Verify the contents as
+in the offline tests. Leave a failure visible if the configured client,
+image, compiler or digest differs. To disable, remove the lab profile and
+use the conventional launcher. Follow the cached-client retirement steps
+in [the lab guide](http3-go-lab.md).

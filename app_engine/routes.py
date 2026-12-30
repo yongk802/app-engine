@@ -211,6 +211,19 @@ def _refused(exc: AppEngineError) -> HTTPException:
     return HTTPException(400, detail={"code": exc.code, "message": str(exc)})
 
 
+def _dispatch_guard(revalidate, request, app_id):
+    if revalidate is None:
+        return None
+
+    def check():
+        # Entry authorization is a snapshot. A player may have lost access
+        # while we waited for the request body or the upstream session.
+        if not revalidate(request, app_id):
+            raise HTTPException(404, "app session not found")
+
+    return check
+
+
 def _open_refusal(exc: AppEngineError) -> HTTPException:
     if isinstance(exc, AppCapacityError):
         return HTTPException(503, detail={"code": exc.code, "message": str(exc)})
@@ -283,6 +296,7 @@ def create_app_engine_router(
     session_origin: Callable[[Request, str], str] | None = None,
     authorize_session: Callable[[Request, AppSession], bool] | None = None,
     record_app_approval: Callable[[str], None] | None = None,
+    revalidate_app: Callable[[Request, str], bool] | None = None,
 ) -> APIRouter:
     """Build a host-authenticated router without starting another server.
 
@@ -296,7 +310,8 @@ def create_app_engine_router(
     given to a proxied HTML page whose backend sent none; absent, none is added.
     ``session_principal`` preserves the real browser user when a host maps users
     to one runtime subject. ``session_origin`` binds content to the app origin
-    chosen at open, and ``authorize_session`` rechecks current app grants. Hosts
+    chosen at open, and ``authorize_session`` checks content access on entry.
+    ``revalidate_app`` resolves current authority at the dispatch boundary. Hosts
     using isolated app origins must supply these boundaries; absent, reusable
     routes retain the embedding host's subject/origin policy.
     """
@@ -497,6 +512,7 @@ def create_app_engine_router(
                     query=tuple(request.query_params.multi_items()),
                     headers=tuple(request.headers.items()),
                     body=request_body(),
+                    authorize_dispatch=_dispatch_guard(revalidate_app, request, str(session.app_id)),
                 ),
             )
         except AppEngineError as exc:

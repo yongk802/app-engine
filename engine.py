@@ -385,6 +385,16 @@ async def _runtime_authenticate(request: Request) -> HostSubject:
     return _runtime_subject if session.owner else HostSubject(session.subject_id, session.role)
 
 
+def _current_app_grant(request: Request, session: Session, app_id: str, *, bearer=False) -> bool:
+    """Resolve the same credential again at the handoff, after any input waits."""
+    if not _PUBLIC:
+        return session == LOCAL_SESSION
+    live = (_bearer_session(request) if bearer else
+            _accounts.resolve(request.cookies.get(SESSION_COOKIE)))
+    return (live is not None and live.subject_id == session.subject_id and live.role == session.role
+            and live.may_open(app_id) and (not _PUBLIC_APPS or app_id in _PUBLIC_APPS))
+
+
 app.include_router(
     create_app_engine_router(
         _app_runtime,
@@ -398,6 +408,8 @@ app.include_router(
             _session(request).may_open(str(session.app_id))
             and (not _PUBLIC_APPS or str(session.app_id) in _PUBLIC_APPS)
         ),
+        revalidate_app=(lambda request, app_id: _current_app_grant(request, _session(request), app_id))
+        if _PUBLIC else None,
         standing_approval=(lambda fingerprint: _accounts.plan_approved(fingerprint)) if _accounts else None,
         record_approval=(lambda fingerprint: (_accounts.approve_plan(fingerprint), _audit.record("plan.approved", fingerprint=fingerprint))) if _accounts else _assistant_approved_plans.add,
     )
@@ -539,7 +551,7 @@ def _saved_state(session: Session, app_id: str) -> JSONResponse:
         return JSONResponse({})
 
 
-async def _save_state(session: Session, app_id: str, request: Request) -> JSONResponse:
+async def _save_state(session: Session, app_id: str, request: Request, *, bearer=False) -> JSONResponse:
     raw = await request.body()
     if len(raw) > MAX_STATE_BYTES:
         raise HTTPException(413, "state too large")
@@ -552,6 +564,8 @@ async def _save_state(session: Session, app_id: str, request: Request) -> JSONRe
         raise HTTPException(400, "state must be object or array")
     if len(encoded) > MAX_STATE_BYTES:
         raise HTTPException(413, "state too large")
+    if not _current_app_grant(request, session, app_id, bearer=bearer):
+        raise HTTPException(404)
     try:
         _app_saves.write(app_id, encoded, session.subject_id if session.role == "player" else None)
     except (OSError, ValueError):
@@ -1545,7 +1559,7 @@ async def api_player_state_put(app_id: str, request: Request) -> JSONResponse:
     session = _bearer_session(request)
     if not _APP_ID_RE.match(app_id) or not session.may_open(app_id):
         raise HTTPException(404)
-    return await _save_state(session, app_id, request)
+    return await _save_state(session, app_id, request, bearer=True)
 
 
 async def _remote_multiplayer_base(request: Request, app_id: str) -> str | JSONResponse:

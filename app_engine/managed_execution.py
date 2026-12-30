@@ -15,6 +15,7 @@ from .contracts import (
     LaunchRequest, ManagedTargetSpec, ResolvedConfiguration, TargetSpec,
 )
 from .execution_grants import ExecutionGrant
+from .execution_profile import valid_secret_value
 from .manifest import parse_manifest
 from .process_isolation import IsolationMode, ProcessIsolationPolicy
 
@@ -91,8 +92,7 @@ def scoped_configuration(grant: ExecutionGrant, configuration: ResolvedConfigura
     if (configuration.app_id != grant.app_id or configuration.missing_required
             or len(selected) != len(keys)
             or {item.key for item in selected} != keys
-            or any(item.secret is not True or not item.value or "\x00" in item.value
-                   or len(item.value) > 16384 for item in selected)):
+            or any(item.secret is not True or not valid_secret_value(item.value) for item in selected)):
         raise ConfigurationError(
             "invalid_scoped_secret", "The required per-user secrets are missing or invalid.",
             remediation="Save every declared key as a secret for this app and user.",

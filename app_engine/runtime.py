@@ -123,14 +123,14 @@ class LocalHostAdapter(HostAdapter):
             return ResolvedConfiguration(app_id=app_id, values=())
         except (OSError, json.JSONDecodeError, TypeError):
             return ResolvedConfiguration(app_id=app_id, values=())
+        items = payload.get("values") if isinstance(payload, dict) else None
+        # Malformed entries cannot satisfy a required secret, even after a
+        # partial save. In particular the string "false" must not become True.
         values = tuple(
-            ConfigurationValue(
-                key=str(item["key"]),
-                value=str(item["value"]),
-                secret=bool(item.get("secret", False)),
-            )
-            for item in payload.get("values", ())
-            if isinstance(item, dict) and "key" in item and "value" in item
+            ConfigurationValue(item["key"], item["value"], item.get("secret", False))
+            for item in (items if isinstance(items, list) else ())
+            if isinstance(item, dict) and isinstance(item.get("key"), str)
+            and isinstance(item.get("value"), str) and isinstance(item.get("secret", False), bool)
         )
         return ResolvedConfiguration(app_id=app_id, values=values)
 

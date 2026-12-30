@@ -15,6 +15,17 @@ class ProfileError(ValueError):
     """The manifest cannot safely identify one execution profile."""
 
 
+def valid_secret_value(value: object) -> bool:
+    """Validate the same environment value at save, launch and broker admission."""
+    if not isinstance(value, str) or not 1 <= len(value) <= 16384 or "\x00" in value:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def decode_manifest(content: str) -> object:
     """Preserve legacy parsing while forbidding ambiguous v3 declarations."""
     duplicate = False

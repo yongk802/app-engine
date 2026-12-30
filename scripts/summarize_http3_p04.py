@@ -68,12 +68,13 @@ def fixed_failures(row):
     return errors
 
 
-def evaluate(row):
+def evaluate(row, *, archived=False):
     """Accept only an internal raw replay or the pinned, audited proof report."""
     result = {"release": "BLOCKED", "go_enabled_by_default": False, "reader": "fixed"}
     require(row["role"] in {"smoke", "sustained"}, "unexpected trial type")
     if row["role"] == "smoke":
-        return {**result, "reader": "fixed" if "periodic" in row else None,
+        # Preserve the original (misleading) fixed label only in archived series output.
+        return {**result, "reader": "fixed" if archived or "periodic" in row else None,
                 "managed_p04": "PREFLIGHT_ONLY", "blocking": study.failures(row)}
     checks = row["checks"]
     require(study.sha_table(sorted(checks)) == COMMON_SCHEMA
@@ -99,6 +100,8 @@ def evaluate(row):
     if "periodic" not in row:
         return {**result, "reader": None, "managed_p04": "CONTROL_ONLY", "blocking": sorted(errors)}
     errors.update(fixed_failures(row))
+    if "pressure_build_sha256" in row and not errors:
+        return {**result, "managed_p04": "REQUIRES_CONTROL", "blocking": []}
     return {**result, "managed_p04": p.verdict(not errors), "blocking": sorted(errors)}
 
 
@@ -107,7 +110,7 @@ def adoption(path=REFERENCE):
     require(p.joint.digest(path) == REFERENCE_HASH, "unverified prior report digest")
     old = p.read(path)
     require(old["order"] == list(study.ORDER) and all(old["matched"].values()), "prior cohort differs")
-    rows = {k: evaluate(old["trials"][k]) for k in old["order"]}
+    rows = {k: evaluate(old["trials"][k], archived=True) for k in old["order"]}
     full = [rows[k] for k in study.LONG]
     return {
         "source_sha256": REFERENCE_HASH, "archived_original": old["original_periodic"],
@@ -147,12 +150,13 @@ def check_helpers(run):
     require(study.sha_table(run["credit_fixture_sha256"]) == CREDIT_FIXTURE, "unexpected credit fixture")
 
 
-def comparison_arm(name, row):
+def comparison_arm(name, row, revision=REVISION):
     fixed, full = study.profile(name)
     return (("periodic" in row) == fixed and row["role"] == ("sustained" if full else "smoke")
             and "mcp" not in row and "gateway_queue" not in row
             and set(row["build"]) == {"edge", "resource-client"}
-            and all(v["vcs.revision"] == REVISION for v in row["build"].values()))
+            and all(v["vcs.revision"] == revision for v in row["build"].values())
+            and (revision != upgraded.REVISION or row.get("pressure_build_sha256") == upgraded.RECEIPT_SHA256))
 
 
 class _Capture:
@@ -222,23 +226,28 @@ def replay(path, trusted=None):
     return result
 
 
-def series(root):
+def series(root, trusted=None):
+    if trusted is not None:
+        require(p.joint.digest(trusted) == upgraded.RECEIPT_SHA256, "unregistered pressure series")
     require(study.gateway.folders(root) == {"a", "b"}, "expected both reader profiles")
     names = {arm+"/"+key for arm in ("a", "b") for key in study.gateway.folders(root/arm)}
     require(names == set(FRESH), "incomplete or unexpected reader pair")
-    trials = {k: replay(root/k) for k in FRESH}
-    results = {k: evaluate(row) for k, row in trials.items()}
-    prior = study.reference(REFERENCE)
+    trials = {k: replay(root/k, trusted) for k in FRESH}
+    results = {k: evaluate(row, archived=trusted is None) for k, row in trials.items()}
+    revision = REVISION if trusted is None else upgraded.REVISION
+    prior = comparison_reference(study.reference(REFERENCE), revision)
     ref = dict(prior, certificate=p.receipt.identity(prior["certificate"]))
     matched = p.comparable(trials, ref, is_full=lambda k: study.profile(k)[1])
-    matched["profiles"] = all(comparison_arm(k, t) for k, t in trials.items())
+    matched["profiles"] = all(comparison_arm(k, t, revision) for k, t in trials.items())
+    expected = "PASS" if trusted is None else "REQUIRES_CONTROL"
     ready = (all(matched.values()) and not any(v["blocking"] for v in results.values())
-             and results["b/fixed"]["managed_p04"] == "PASS"
+             and results["b/fixed"]["managed_p04"] == expected
              and results["a/optimized"]["managed_p04"] == "CONTROL_ONLY")
     return {"managed_p04": p.verdict(ready), "release": "BLOCKED", "go_enabled_by_default": False,
             "acceptance_sha256": study.GATES, "scoring_inputs_sha256": study.FROZEN,
             "order": FRESH, "matched": matched, "trials": trials, "decisions": results,
-            "historical_adoption": adoption()}
+            **({"historical_adoption": adoption()} if trusted is None else
+               {"pressure_build_sha256": upgraded.RECEIPT_SHA256})}
 
 
 def command_passed(decision):
@@ -253,13 +262,13 @@ def main():
     mode.add_argument("--prior-proof", action="store_true", help="score the pinned earlier evidence")
     parser.add_argument("--trusted-build", type=Path, help="separately recorded build receipt for a new guest")
     args = parser.parse_args()
-    if args.trusted_build and not args.guest:
-        parser.error("--trusted-build requires --guest")
+    if args.trusted_build and args.prior_proof:
+        parser.error("--trusted-build requires --guest or --series")
     if args.guest:
         trial = replay(args.guest, args.trusted_build)
         result = {**evaluate(trial), "evidence": trial}
     else:
-        result = series(args.series) if args.series else adoption()
+        result = series(args.series, args.trusted_build) if args.series else adoption()
     print(json.dumps(result, sort_keys=True, indent=2, allow_nan=False))
     return 0 if command_passed(result) else 1
 

@@ -33,3 +33,31 @@ historical control or the upload diagnostic.
 To roll back, keep the historical checkout and run its pinned replay.
 The added compiler check runs only in offline analysis. Leave the Go edge
 and advertisement off by default.
+
+## Decisions and reproduction
+
+Use the control build receipt linked above as a separate input, never the
+guest's own copy. Record each original file digest and strip private names
+with the [receipt exporter](../../../scripts/http3_periodic_receipt.py)
+before retaining results. Verify both tool digests before and after every
+guest. Place replays in a fresh directory with the four names below in
+execution order. The first two are smoke checks. Never invent a file for
+a missing observation.
+
+```sh
+proof=benchmarks/results/2026-12-30-readiness/slot-control-9589f65.json
+check=scripts/summarize_http3_p04.py
+# Apply to each complete guest as soon as it is collected.
+.venv/bin/python -B "$check" --guest "$guest" --trusted-build "$proof"
+# Only after a/optimized-smoke, b/fixed-smoke, b/fixed and a/optimized exist.
+.venv/bin/python -B "$check" --series "$group" --trusted-build "$proof"
+```
+
+A clean smoke reports `PREFLIGHT_ONLY`. Single full upgraded guests report
+`REQUIRES_CONTROL` for the fixed reader or `CONTROL_ONLY` for ss. Only a
+complete verified series can return zero. Check the decision, blocking
+checks and the raw evidence on exit 1. Exit 2 blocks the comparison.
+Historical series retain their original labels for exact replay. Their
+ss-only smoke rows had a misleading fixed reader label. The absence of
+periodic measurements identifies those controls. Fresh control smoke
+results report a null fixed reader.

@@ -1,0 +1,24 @@
+{
+  "consumer_archive_sha256": "a3cfbc0823131633a1ed3ea8c539f23423522dc2e1eeca9f5d1c2a976545c2a4",
+  "consumer_receipt_sha256": "412929ce94df3a8dd331b0f7f09a51470c75b01cddce3895dd981dda0312ea76",
+  "consumer_source": "7b413424441f00811da590eb929c968f5c0dc42e",
+  "equal": [
+    "archived_source",
+    "staged_manifest",
+    "git_checkout",
+    "application_wheel",
+    "independent_zipapp",
+    "reviewed_consumer_receipt"
+  ],
+  "go_default": false,
+  "module": "app_engine/transport.py",
+  "module_sha256": "25aefde418cf7401ae48e7e8c9aea355383b11e30cd0dc7cc4fa58bc710bcb19",
+  "package_source": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+  "proof_sha256": "c0264b129478d3f3d9aac6a111c76617f5b4342b5dfafa61179bbbc4619a2adc",
+  "release": "BLOCKED",
+  "schema": "app-engine.packaged-asgi-identity.v1",
+  "scope": "archive and application wheel byte equality only",
+  "status": "PASS",
+  "test_id": "Q-L02",
+  "wheel_sha256": "92306ad9d8f8a6dce26117e21a396cf43c3dc508951f5d84dfa87ac34f149f37"
+}

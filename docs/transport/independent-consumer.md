@@ -120,3 +120,18 @@ CPython 3.12.15 and 3.15.2 each ran this same archive over Unix IPC.
 Both observed the five exchanges above, one cancelled producer, one cleanup
 and zero remaining server tasks and connections. All [four focused tests](../../benchmarks/results/2026-12-30-readiness/consumer-tests-7b41342.json)
 passed. The imported public helper hash was unchanged.
+
+## Package identity
+
+The [packaged ASGI comparison](../../benchmarks/results/2026-12-30-readiness/asgi-package-e9502dd.json)
+links the reviewed consumer to the [Go 1.27.5 package](http3-packaged-lab.md).
+Rebuilding the consumer from clean `e9502dd` reproduced the complete
+reviewed zip application. The uncompressed bytes of `app_engine/transport.py`
+matched across that archive, the application wheel and the staged and
+checked-out sources. The staged manifest and the earlier review both name
+the same SHA-256,
+`25aefde418cf7401ae48e7e8c9aea355383b11e30cd0dc7cc4fa58bc710bcb19`.
+To check a reproduction, run the builder above, verify the wheel and
+consumer digests against their receipts, then compare that member with
+`unzip -p` in each archive. This evidence covers reuse of the ASGI helper.
+The independent fixture does not run the Go edge.

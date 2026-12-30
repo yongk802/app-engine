@@ -118,6 +118,28 @@ async def test_nonreading_client_does_not_pin_an_execution_slot(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_many_slow_writes_share_one_absolute_deadline(monkeypatch):
+    monkeypatch.setattr(messages, 'BATCH_SECONDS', 0.08)
+    monkeypatch.setattr(messages, 'SEND_SECONDS', 0.15)
+    slots = asyncio.Semaphore(1)
+    started = []
+
+    async def dispatch(item):
+        started.append(item['id'])
+        return {'id': item['id'], 'result': 'x' * 240000}
+
+    async def send(message):
+        if message.get('body'):
+            await asyncio.sleep(0.03)
+
+    response = messages.MarchBatchResponse(CALLS, dispatch, slots)
+    with pytest.raises(ClientDisconnect):
+        await asyncio.wait_for(response(SCOPE, no_receive, send), 2)
+    assert started == [1]
+    assert not slots.locked()
+
+
+@pytest.mark.asyncio
 async def test_large_sse_event_respects_flow_control_and_multibyte_boundaries():
     slots = asyncio.Semaphore(1)
     content = '☁' * 65000

@@ -53,7 +53,10 @@ support.
   encoded content check. A tool can return both text and structured
   data. Count application-level materialization separately from transport
   queues. March SSE writes at most 16 KiB per send and preserves a single
-  logical event across chunks.
+  logical event across chunks. Dispatch has one 60-second budget, including
+  time waiting for earlier sends. Each send has at most 10 seconds. The
+  entire batch shares a final 10-second allowance after the dispatch
+  deadline. Cancellation cleanup may still need time to join owned work.
 * The adapter accepts notification envelopes, including late
   [cancellation](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/cancellation)
   notifications. It has no cross-request cancellation registry or durable

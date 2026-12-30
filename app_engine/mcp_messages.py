@@ -79,9 +79,8 @@ def requests_in(data, version):
     return calls
 
 
-async def _events(calls, dispatch):
+async def _events(calls, dispatch, end):
     loop = asyncio.get_running_loop()
-    end = loop.time() + BATCH_SECONDS
     for item in calls:
         try:
             remaining = end - loop.time()
@@ -107,7 +106,8 @@ class MarchBatchResponse(StreamingResponse):
 
     def __init__(self, calls, dispatch, slots):
         self.slots = slots
-        super().__init__(_events(calls, dispatch), media_type='text/event-stream',
+        self.dispatch_end = asyncio.get_running_loop().time() + BATCH_SECONDS
+        super().__init__(_events(calls, dispatch, self.dispatch_end), media_type='text/event-stream',
                          headers={**NO_STORE, 'X-Accel-Buffering': 'no'})
 
     async def __call__(self, scope, receive, send):
@@ -117,7 +117,10 @@ class MarchBatchResponse(StreamingResponse):
 
         async def bounded_send(message):
             try:
-                await asyncio.wait_for(send(message), SEND_SECONDS)
+                remaining = self.dispatch_end + SEND_SECONDS - asyncio.get_running_loop().time()
+                if remaining <= 0:
+                    raise asyncio.TimeoutError
+                await asyncio.wait_for(send(message), min(SEND_SECONDS, remaining))
             except asyncio.TimeoutError as exc:
                 raise OSError('MCP stream send deadline reached') from exc
 

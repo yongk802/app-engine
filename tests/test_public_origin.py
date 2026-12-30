@@ -567,6 +567,18 @@ def test_owner_and_player_open_a_managed_app_in_public_mode(tmp_path, monkeypatc
         owner.close()
 
 
+def test_startup_reports_public_scope_count_without_names(tmp_path, monkeypatch, capsys, caplog):
+    names = ("synthetic-scope-a", "synthetic-scope-b")
+    module = load_engine(tmp_path, monkeypatch, APP_ENGINE_PUBLIC_ORIGIN=PUBLIC,
+                         APP_ENGINE_PUBLIC_APPS=f"{names[0]}, {names[1]}, {names[0]}")
+    with public_client(module):
+        assert module._PUBLIC_APPS == frozenset(names)
+    captured = capsys.readouterr()
+    if any(marker in captured.out + captured.err + caplog.text for marker in names):
+        pytest.fail("startup exposed the public application list", pytrace=False)
+    assert "Configured public apps (2)" in captured.out
+
+
 def test_a_public_server_lists_and_serves_only_the_apps_it_hosts(tmp_path, monkeypatch):
     make_app(tmp_path / "apps", "cards")
     make_app(tmp_path / "apps", "dice")

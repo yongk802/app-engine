@@ -51,7 +51,10 @@ upstream or the other machine exchanges.
 - Each of the four engine stdout/stderr files includes its own runtime
   diagnostics and, where applicable, the supervised Go output. The fifth
   file captures nginx stdout/stderr. Its error stream can be empty. Access
-  logging stays off at the gateway.
+  logging stays off at the gateway. The public engine also appends one
+  startup record to a sixth file, `state/audit.log`. Require a private,
+  owner-only file with the expected event, UTC time, layout and synthetic
+  origin. Scan the exact bytes and decoded JSON. Retain only its byte count.
 - `profiles.*.files` contains exact byte counts. `embedded` counts the
   three lifecycle records per engine and the diagnostics and resource
   records from both Go runs, including line endings. They are subsets of
@@ -111,3 +114,21 @@ restore the disclosure.
 
 Run the offline receipt checks with
 `.venv/bin/python -B -m pytest -q tests/test_transport_redaction_evidence.py`.
+
+### Inventory check after the startup fix
+
+The [live repeat](../../benchmarks/results/2026-12-30-readiness/redaction-24c4f0b-inventory-failed.json)
+at `24c4f0b` also returned a fixed 203-byte failure record. A separate
+[gateway diagnostic](../../benchmarks/results/2026-12-30-readiness/redaction-location-24c4f0b.json)
+found no matching markers in the 6,373 engine bytes or the empty nginx
+log. It stopped at the file inventory assertion on line 48 of that
+revision. The previous fixture accounted for only five files.
+
+The public engine's `Audit.record` writes a separate startup log. An
+offline test using that actual writer reproduced the inventory refusal.
+The updated verifier requires and scans this additional file. It rejects
+missing, oversized, malformed, unexpected, duplicated and incomplete
+startup records, aliases, unexpected files, public permissions on the
+live platforms and marker matches even in escaped JSON. It leaves the
+runtime audit policy intact. Run `tests/test_transport_redaction.py`
+alongside the receipt checks above.

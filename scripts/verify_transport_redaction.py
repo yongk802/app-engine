@@ -9,6 +9,7 @@ import sys
 import tempfile
 from collections import Counter
 from contextlib import ExitStack
+from datetime import datetime
 from pathlib import Path
 
 import http3_private_fixture as private
@@ -37,6 +38,22 @@ def check(data, hidden, lab=None):
         raise Unsafe("unverified capture") from None
 
 
+def check_startup_audit(data, hidden, lab):
+    """The public fixture starts once and performs no user or approval changes."""
+    require(0 < len(data) <= 1024 and data.endswith(b"\n") and data.count(b"\n") == 1,
+            "incomplete public audit")
+    try:
+        record = json.loads(data, object_pairs_hook=ack.unique)
+        check(json.dumps(record, allow_nan=False).encode(), hidden, lab)
+        stamp = record["at"]
+        parsed = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%S%z")
+        require(parsed.strftime("%Y-%m-%dT%H:%M:%SZ") == stamp, "invalid audit time")
+    except (KeyError, TypeError, ValueError):
+        raise CheckFailed("invalid public audit") from None
+    require(record == {"at": stamp, "event": "engine.start", "layout": "subdomain",
+                       "origin": lab.env["APP_ENGINE_PUBLIC_ORIGIN"]}, "unexpected public audit")
+
+
 def scan(root, role, hidden, lab=None):
     """Count actual files, separately attributing bytes embedded in the combined output."""
     require(role in ROLES and (role == "gateway") == (lab is not None) and hidden and all(hidden),
@@ -44,15 +61,23 @@ def scan(root, role, hidden, lab=None):
     files = {"engine": root / ("engine.log" if lab else "fixture.log")}
     if lab:
         files["nginx"] = root / "nginx.log"
+        files["audit"] = root / "state/audit.log"
     found = {p for p in root.rglob("*") if p.suffix in (".log", ".jsonl")}
     require(found == set(files.values()), "unexpected log inventory")
     sizes, embedded = {}, {}
     for name, path in files.items():
-        require(path.is_file() and not path.is_symlink() and path.stat().st_nlink == 1, "unowned log")
+        require(path.is_file() and path.resolve() == root.resolve() / path.relative_to(root)
+                and path.stat().st_nlink == 1, "unowned log")
         with path.open("rb") as stream:
             data = stream.read(262144)
-        check(data, hidden, lab if name == "nginx" else None)
+        check(data, hidden, lab if name in ("nginx", "audit") else None)
         sizes[name] = len(data)
+        if name == "audit":
+            # The live preflight is POSIX-only. Offline content tests also run on Windows.
+            if os.name == "posix":
+                require(path.stat().st_uid == os.getuid() and path.stat().st_mode & 0o077 == 0,
+                        "unexpected public audit permissions")
+            check_startup_audit(data, hidden, lab)
         if name == "engine":
             for kind, prefix in PREFIXES.items():
                 rows = [line for line in data.splitlines(keepends=True) if line.startswith(prefix)]

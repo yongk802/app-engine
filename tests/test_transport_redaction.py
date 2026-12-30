@@ -1,5 +1,6 @@
 """Offline checks of the S09 disposable verifier. No listeners or live processes."""
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -59,8 +60,13 @@ def log_bytes(audit, role):
 
 
 def gateway(root):
+    from app_engine.public_origin import Audit
+
+    origin = "https://play.deployment.test:18771"
+    Audit(root / "state").record("engine.start", origin=origin, layout="subdomain")
     return SimpleNamespace(root=root, token="one-time-token",
-                           env={"APP_ENGINE_ADMIN_SECRET": "admin-key", "APP_ENGINE_MCP_PROXY_SECRET": "hop-key"})
+                           env={"APP_ENGINE_ADMIN_SECRET": "admin-key", "APP_ENGINE_MCP_PROXY_SECRET": "hop-key",
+                                "APP_ENGINE_PUBLIC_ORIGIN": origin})
 
 
 def test_embedded_reports_are_subsets_of_counted_logs(audit, tmp_path):
@@ -68,12 +74,59 @@ def test_embedded_reports_are_subsets_of_counted_logs(audit, tmp_path):
     (tmp_path / "engine.log").write_bytes(b"server start\n" + subset)
     (tmp_path / "nginx.log").write_bytes(b"")
     scan = audit.scan(tmp_path, "gateway", [PRIVATE], gateway(tmp_path))
-    assert scan["files"] == {"engine": len(subset) + 13, "nginx": 0}
+    size = (tmp_path / "state/audit.log").stat().st_size
+    assert scan["files"] == {"engine": len(subset) + 13, "nginx": 0, "audit": size}
     assert {name: value["records"] for name, value in scan["embedded"].items()} == {
         "runtime": 3, "edge": 1, "resources": 1}
     assert sum(row["bytes"] for row in scan["embedded"].values()) == len(subset)
     assert scan["canaries"] == 1
     assert PRIVATE not in json.dumps(scan)
+
+
+@pytest.mark.parametrize("bad", ["missing", "empty", "truncated", "duplicate", "unexpected", "origin", "layout",
+                                 "timestamp", "fields", "copy", "symlink", "readable"])
+def test_public_startup_audit_must_be_complete_private_and_expected(audit, tmp_path, bad):
+    if os.name != "posix" and bad in {"symlink", "readable"}:
+        pytest.skip("POSIX lab permission checks")
+    (tmp_path / "engine.log").write_bytes(log_bytes(audit, "gateway"))
+    (tmp_path / "nginx.log").write_bytes(b"")
+    lab = gateway(tmp_path)
+    path = tmp_path / "state/audit.log"
+    data = path.read_bytes()
+    if bad == "missing":
+        path.unlink()
+    elif bad == "empty":
+        path.write_bytes(b"")
+    elif bad == "truncated":
+        path.write_bytes(data.rstrip())
+    elif bad == "duplicate":
+        path.write_bytes(data + data)
+    elif bad == "copy":
+        (tmp_path / "extra.jsonl").write_bytes(data)
+    elif bad == "symlink":
+        path.rename(path.with_suffix(".txt"))
+        path.symlink_to(path.with_suffix(".txt"))
+    elif bad == "readable":
+        path.chmod(0o644)
+    else:
+        record = json.loads(data)
+        field = {"unexpected": "event", "timestamp": "at"}.get(bad, bad)
+        record[field] = "unexpected"
+        path.write_bytes(json.dumps(record).encode() + b"\n")
+    with pytest.raises(audit.CheckFailed):
+        audit.scan(tmp_path, "gateway", [PRIVATE], lab)
+
+
+@pytest.mark.parametrize("marker", [PRIVATE.encode(), b"sco\\u0070e-" + b"a" * 24, b"lab-invalid-bearer"])
+def test_gateway_audit_rejects_canaries_even_if_json_escaped(audit, tmp_path, marker):
+    (tmp_path / "engine.log").write_bytes(log_bytes(audit, "gateway"))
+    (tmp_path / "nginx.log").write_bytes(b"")
+    lab = gateway(tmp_path)
+    path = tmp_path / "state/audit.log"
+    path.write_bytes(path.read_bytes().replace(b"engine.start", marker))
+    with pytest.raises(audit.Unsafe) as exc:
+        audit.scan(tmp_path, "gateway", [PRIVATE], lab)
+    assert PRIVATE not in str(exc.value)
 
 
 @pytest.mark.parametrize("file,marker", [("engine.log", PRIVATE), ("nginx.log", PRIVATE),
@@ -210,7 +263,9 @@ def test_all_profiles_count_once_without_raw_receipts(audit, monkeypatch, tmp_pa
         path.write_bytes(files[role])
         if role == "gateway":
             (root / "nginx.log").write_bytes(b"empty\n")
-            return gateway(root), (1, 2, 3, 4), []
+            lab = gateway(root)
+            files["audit"] = (root / "state/audit.log").read_bytes()
+            return lab, (1, 2, 3, 4), []
         return None, (1, 2) if role == "edge" else (1,), []
 
     monkeypatch.setattr(audit, "inputs", lambda _: {"source": "abc"})
@@ -222,7 +277,7 @@ def test_all_profiles_count_once_without_raw_receipts(audit, monkeypatch, tmp_pa
     result = json.loads(output)
     assert result["status"] == "PASS" and result["release"] == "BLOCKED"
     assert set(result["profiles"]) == {"direct", "asgi", "edge", "gateway"}
-    assert result["log_files"] == 5 and result["log_bytes"] == 6 + sum(map(len, files.values()))
+    assert result["log_files"] == 6 and result["log_bytes"] == 6 + sum(map(len, files.values()))
     assert all(tag.encode() not in output for tag in (TAG, PRIVATE, f"{1:032x}"))
     assert not list(tmp_path.iterdir())
 

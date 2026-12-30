@@ -7,6 +7,8 @@ RESULTS = Path(__file__).resolve().parents[1] / "benchmarks/results/2026-12-30-r
 ORIGINAL = "e4a02c941691fa23bb18ebb50bf748781cbc67dc"
 CORRECTION = "24c4f0bd7e05464ef115c05f4d069c0867787ed3"
 PINS = {
+    "redaction-24c4f0b-inventory-failed.json": "b63511ac2cbd06483542798370c7f376f891dc124514a94b6a2cd83df7314b54",
+    "redaction-location-24c4f0b.json": "3298409eaaeb1581363ce2d2690b62ca7b4b3d53b1ff25a0764c4e20e0bc582a",
     "redaction-e4a02c9-failed.json": "b63511ac2cbd06483542798370c7f376f891dc124514a94b6a2cd83df7314b54",
     "redaction-tests-e4a02c9.json": "bad70ba25de0e187d0f66b19d2d98504f3bb80053e1dd83746586a5371af1c42",
     "redaction-location-e4a02c9.json": "6760edc0eb33d8b088cc8adc53f7d64acf99cf4f09249215a0482735d4844c08",
@@ -51,3 +53,15 @@ def test_local_checks_are_distinct_from_live_results():
         unit = kept(name)
         assert unit["source"] == revision and unit["unchanged_source"]
         assert unit["result"].startswith(f"{count} passed")
+
+
+def test_rebuild_failed_its_file_inventory_after_the_scope_fix():
+    failure = kept("redaction-24c4f0b-inventory-failed.json")
+    assert failure["status"] == "FAIL" and failure["stage"] == "gateway"
+    location = kept("redaction-location-24c4f0b.json")
+    assert location["source"] == CORRECTION and location["type"] == "CheckFailed"
+    assert ["verify_transport_redaction.py", 48] in location["frames"]
+    assert location["extra"] == {
+        "engine": {"length": 6373, "lines": 22, "classes": []},
+        "gateway": {"length": 0, "lines": 0, "classes": []},
+    }

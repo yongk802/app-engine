@@ -9,7 +9,7 @@ import socket
 import struct
 from dataclasses import asdict
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Callable
 
 from .execution_grants import ExecutionGrant
 from .isolation_wire import MAX_EVENT_BYTES, MAX_REQUEST_BYTES
@@ -103,7 +103,7 @@ class IsolatedProcess:
         self._pump_task = asyncio.create_task(self._pump())
 
     @classmethod
-    async def start(cls, request: dict[str, Any]) -> IsolatedProcess:
+    async def start(cls, request: dict[str, Any], *, authorize: Callable[[], None] | None = None) -> IsolatedProcess:
         payload = json.dumps(request, separators=(",", ":"),
                              ensure_ascii=False, allow_nan=False).encode("utf-8")
         if not payload or len(payload) > MAX_REQUEST_BYTES:
@@ -116,6 +116,8 @@ class IsolatedProcess:
             raise RuntimeError("isolated broker requires Unix sockets") from exc
         try:
             _require_root_peer(writer)
+            if authorize is not None:
+                authorize()
             writer.write(struct.pack("!I", len(payload)) + payload)
             await writer.drain()
             process = cls(reader, writer)

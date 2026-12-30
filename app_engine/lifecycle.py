@@ -208,6 +208,14 @@ def _check_launch(authorize: Callable[[], None] | None) -> None:
             ) from None
 
 
+async def _start_isolated(request, authorize):
+    if authorize is None:
+        return await IsolatedProcess.start(request)
+    # Connecting can block. Recheck on this event loop once the broker peer
+    # has been validated, just before the first command byte is written.
+    return await IsolatedProcess.start(request, authorize=lambda: _check_launch(authorize))
+
+
 class ProcessLifecycleManager(LifecycleManager):
     """Prepare, launch, reuse, observe, and stop loopback app processes.
 
@@ -1030,13 +1038,13 @@ class ProcessLifecycleManager(LifecycleManager):
             try:
                 if self._isolation_policy.mode_for(str(manifest.app_id)) is IsolationMode.ENFORCE:
                     data_dir, build_dir = self._runtime_dirs(plan, manifest)
-                    process = await IsolatedProcess.start(command_request(
+                    process = await _start_isolated(command_request(
                         app_id=str(manifest.app_id), phase=resolved.phase,
                         app_root=manifest.root, data_dir=data_dir,
                         build_dir=build_dir, executable=resolved.executable,
                         argv=resolved.command.argv, cwd=resolved.cwd,
                         env=environment,
-                    ))
+                    ), authorize)
                 else:
                     process = await asyncio.create_subprocess_exec(
                         str(resolved.executable),
@@ -1128,18 +1136,18 @@ class ProcessLifecycleManager(LifecycleManager):
         }
         try:
             if isinstance(plan, GrantedPlan):
-                process = await IsolatedProcess.start(managed_request(
+                process = await _start_isolated(managed_request(
                     grant=plan.grant, app_root=manifest.root, data_dir=data_dir, build_dir=build_dir,
                     argv=start.command.argv, port=port, proxy_token=proxy_token,
                     secret_values={item.key: item.value for item in configuration.values},
-                ))
+                ), authorize)
             elif self._isolation_policy.mode_for(str(manifest.app_id)) is IsolationMode.ENFORCE:
-                process = await IsolatedProcess.start(command_request(
+                process = await _start_isolated(command_request(
                     app_id=str(manifest.app_id), phase="start", app_root=manifest.root,
                     data_dir=data_dir, build_dir=build_dir,
                     executable=start.executable, argv=start.command.argv,
                     cwd=start.cwd, env=self._environment(start.command, configuration, reserved),
-                ))
+                ), authorize)
             else:
                 process = await asyncio.create_subprocess_exec(
                     str(start.executable),

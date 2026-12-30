@@ -1,6 +1,7 @@
 """Revoked work must not enter a delayed preparation or child launch."""
 import asyncio
 import json
+import os
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -10,6 +11,7 @@ from test_assistant import engine_client as fixture, rpc
 from test_lifecycle import _manager, _manifest, _request, _write_counter
 
 from app_engine.contracts import AuthorizationError, CommandStep
+from app_engine.process_isolation import ProcessIsolationPolicy
 
 engine_client = fixture
 
@@ -100,4 +102,57 @@ async def test_revocation_inside_preparation_lock_blocks_install(tmp_path):
         assert not (root / 'install.count').exists()
         assert not manager._active and not manager._active_executions
     finally:
+        await manager.shutdown()
+
+
+@pytest.mark.skipif(os.name != 'posix', reason='Unix socket fixture')
+@pytest.mark.asyncio
+@pytest.mark.parametrize('phase', ['install', 'start'])
+async def test_revocation_while_connecting_to_execution_broker(tmp_path, monkeypatch, phase):
+    root = tmp_path / 'app'
+    root.mkdir()
+    _write_counter(root)
+    install = CommandStep(argv=(sys.executable, 'counter.py', 'install.count', 'install.out'),
+                          outputs=('install.out',))
+    manifest = _manifest(root, install=(install,) if phase == 'install' else ())
+    manager = _manager(tmp_path, manifest, isolation_policy=ProcessIsolationPolicy.from_value('enforce'),
+                       max_active_executions_per_app=1)
+    events = []
+    allowed = True
+    entered, resume = asyncio.Event(), asyncio.Event()
+
+    class Writer:
+        def write(self, data):
+            events.append('write')
+            raise OSError('unexpected handoff')
+
+        def close(self):
+            events.append('closed')
+
+        async def wait_closed(self):
+            events.append('joined')
+
+    async def connect(_):
+        entered.set()
+        await resume.wait()
+        return asyncio.StreamReader(), Writer()
+
+    def check():
+        if not allowed:
+            raise PermissionError('expired')
+
+    monkeypatch.setattr(asyncio, 'open_unix_connection', connect)
+    monkeypatch.setattr('app_engine.isolation_client._require_root_peer', lambda _: events.append('verified'))
+    task = asyncio.create_task(manager.launch_authorized(_request(), None, check))
+    try:
+        await asyncio.wait_for(entered.wait(), 3)
+        allowed = False
+        resume.set()
+        with pytest.raises(AuthorizationError, match='authorization'):
+            await task
+        assert events == ['verified', 'closed', 'joined']
+        assert not manager._active and not manager._active_executions
+    finally:
+        resume.set()
+        await asyncio.gather(task, return_exceptions=True)
         await manager.shutdown()

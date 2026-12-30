@@ -183,6 +183,7 @@ class Signals:
 
     async def _lifespan(self, app, scope, receive, send):
         output = _LifecycleOutput()
+        closing = False
 
         async def read():
             message = await receive()
@@ -191,18 +192,25 @@ class Signals:
             return message
 
         async def response(message):
-            await send(message)
+            nonlocal closing
             phase = {"lifespan.startup.complete": "runtime_ready", "lifespan.startup.failed": "failed",
-                     "lifespan.shutdown.complete": "stopped", "lifespan.shutdown.failed": "failed"}
-            if message["type"] in phase:
-                self._emit(output, phase[message["type"]])
+                     "lifespan.shutdown.complete": "stopped", "lifespan.shutdown.failed": "failed"}.get(message["type"])
+            if phase in _FINAL and not closing:
+                # Uvicorn may re-raise SIGTERM as soon as send wakes it. Drain
+                # the application's final record under the same 100 ms budget.
+                self._emit(output, phase)
+                closing = True
+                await output.finish()
+            await send(message)
+            if phase == "runtime_ready" and not closing:
+                self._emit(output, phase)
 
         try:
             await app(scope, read, response)
         finally:
-            if self.phase not in _FINAL:
+            if not closing:
                 self._emit(output, "failed")
-            await output.finish()
+                await output.finish()
 
     def _finish(self, exchange: _TimedExchange, meta: dict, failed: bool) -> None:
         row = exchange.receipt()

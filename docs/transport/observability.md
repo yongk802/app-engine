@@ -24,6 +24,10 @@ writes `app-engine edge diagnostics ` with schema
 lose records. Python allows 100 ms to drain its optional writer. Go shares
 100 ms between both shutdown reports. A missing, truncated or inconsistent
 record is a gap in the evidence. Save only validated, redacted fields.
+Python submits the final application record before acknowledging the
+terminal lifespan message. The host may exit as soon as it receives that
+message. A stopped record alone cannot verify delivery of the acknowledgement,
+process exit or socket release. Check all three separately.
 
 | Signal | Operator interpretation and action |
 |---|---|

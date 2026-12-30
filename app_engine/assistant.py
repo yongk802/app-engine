@@ -113,6 +113,9 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
     def authenticate(request):
         if not available:
             raise HTTPException(404)
+        if any(len(request.headers.getlist(field)) > 1
+               for field in ('authorization', 'origin', 'mcp-protocol-version')):
+            raise HTTPException(400, 'Ambiguous MCP headers')
         mtls_request = is_mtls_request(request)
         if not mtls_request and not is_launcher_host(request):
             raise HTTPException(403, 'Launcher host required')
@@ -182,9 +185,10 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
         owner(request)
         data = await payload(request)
         try:
-            if not isinstance(data, dict) or set(data) != {'name', 'apps', 'tools'}:
-                raise ValueError('Send name, apps and tools')
-            created = scoped_keys.create(data['name'], data['apps'], data['tools'])
+            required = {'name', 'apps', 'tools'}
+            if not isinstance(data, dict) or not required <= set(data) <= required | {'discover_tools'}:
+                raise ValueError('Send name, apps, tools and optionally discover_tools')
+            created = scoped_keys.create(**data)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         return JSONResponse(created, headers=NO_STORE)
@@ -239,7 +243,8 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
             elif method == 'tools/list':
                 tools = await app_tools.list_tools()
                 if grant is not None:
-                    tools = [tool for tool in tools if tool['name'] in grant['tools'] and
+                    discover = grant.get('discover_tools', grant['tools'])
+                    tools = [tool for tool in tools if tool['name'] in discover and
                              (not tool['name'].startswith('app__') or tool['name'].split('__')[1] in grant['apps'])]
                 cursor = params.get('cursor', '0')
                 if not isinstance(cursor, str) or not cursor.isascii() or not cursor.isdigit() or len(cursor) > 8:
@@ -268,21 +273,25 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
                             # Keep a generation-specific alias, never the bearer or its verifier.
                             verifier = settings.key_hash if grant is None else grant['hash']
                             write_owner = hashlib.sha256(('prepared-write:' + verifier).encode()).digest()
-                        result = await app_tools.call(name, arguments, owner=write_owner)
+                        result = await app_tools.call(name, arguments, owner=write_owner,
+                                                      authorize=lambda: authenticate(request))
                         if grant is not None and name == 'apps_list':
                             result['apps'] = [item for item in result['apps'] if item['id'] in grant['apps']]
                             for item in result['apps']:
-                                item['tools'] = [tool for tool in item['tools'] if tool in grant['tools']]
+                                discover = grant.get('discover_tools', grant['tools'])
+                                item['tools'] = [tool for tool in item['tools'] if tool in discover]
                         content = json.dumps(result, ensure_ascii=False, allow_nan=False)
                         if len(content.encode()) > 512 * 1024:
                             raise ValueError('Result is too large; narrow the request')
                         reply['result'] = {'content': [{'type': 'text', 'text': content}], 'structuredContent': result, 'isError': False}
+                    except HTTPException:
+                        raise
                     except (ValueError, AppEngineError) as exc:
                         reply['result'] = {'isError': True, 'content': [{'type': 'text', 'text': str(exc) if isinstance(exc, ValueError) else 'The app runtime could not complete this tool. Open the app in the launcher to inspect its status.'}]}
                     except asyncio.TimeoutError:
                         reply['result'] = {'isError': True, 'content': [{'type': 'text', 'text': 'App tool timed out. Check the app before retrying a write; it may have completed.'}]}
                     except Exception:
-                        log.exception('App MCP tool failed')
+                        log.error('App MCP tool failed')
                         reply['result'] = {'isError': True, 'content': [{'type': 'text', 'text': 'App tool failed; inspect engine logs. A write may have completed; check before retrying.'}]}
             else:
                 reply['error'] = {'code': -32601, 'message': 'Method not found'}

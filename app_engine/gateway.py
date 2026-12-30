@@ -440,6 +440,8 @@ class DefaultAppGateway(AppGateway):
                     request.method, url, headers=headers, content=content)
             # Reading the first chunk can outlive a lease or a process.
             await self._require_current(record)
+            if request.authorize_dispatch is not None:
+                request.authorize_dispatch()
             return await record.work.send(self._client, forwarded)
 
         try:

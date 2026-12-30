@@ -127,7 +127,8 @@ class AppTools:
             return {'state': {}, 'revision': hashlib.sha256(b'absent').hexdigest()}
         return {'state': json.loads(raw), 'revision': hashlib.sha256(raw).hexdigest()}
 
-    async def call(self, name: str, arguments: dict, *, owner: bytes | None = None):
+    async def call(self, name: str, arguments: dict, *, owner: bytes | None = None,
+                   authorize: Callable[[], None] | None = None):
         builtin = next((t for t in BUILTINS if t['name'] == name), None)
         if builtin:
             schema = builtin['inputSchema']
@@ -164,7 +165,7 @@ class AppTools:
             raise ValueError('Unknown or unavailable app tool')
         manifest, tool = declared
         validate(arguments, tool['inputSchema'])
-        return await asyncio.wait_for(self._invoke(manifest, tool, arguments), timeout=TOOL_TIMEOUT)
+        return await asyncio.wait_for(self._invoke(manifest, tool, arguments, authorize), timeout=TOOL_TIMEOUT)
 
     def _write_state(self, app_id, arguments, owner):
         if ('cancel_execution' in arguments or 'execution_version' in arguments) and 'execution_id' not in arguments:
@@ -189,7 +190,9 @@ class AppTools:
         self.saves.write(app_id, raw)
         return {'revision': proposed, 'saved': True}
 
-    async def _invoke(self, manifest, tool, arguments):
+    async def _invoke(self, manifest, tool, arguments, authorize=None):
+        if authorize is not None:
+            authorize()
         launch = LaunchRequest(AppId(manifest.app_id), None, self.runtime.subject)
         target = next(t for t in manifest.targets if t.target_id == manifest.default_target)
         approval = None
@@ -199,12 +202,20 @@ class AppTools:
                 if not self.approved(str(plan.fingerprint)):
                     raise ValueError('Approval required: open this app in the launcher and approve its process plan first')
                 approval = ApprovalReceipt(plan.fingerprint, launch.subject.subject_id, datetime.now(timezone.utc))
+        if authorize is not None:
+            authorize()
         session = await self.runtime.gateway.open(OpenAppRequest(launch, approval))
         try:
+            if authorize is not None:
+                authorize()
             encoded = json.dumps(arguments, allow_nan=False).encode()
             async def body():
                 yield encoded
-            response = await self.runtime.gateway.proxy(session, ProxyRequest('POST', tool['path'], (), (('content-type', 'application/json'), ('content-length', str(len(encoded))), ('accept-encoding', 'identity')), body()))
+            response = await self.runtime.gateway.proxy(session, ProxyRequest(
+                'POST', tool['path'], (), (('content-type', 'application/json'),
+                ('content-length', str(len(encoded))), ('accept-encoding', 'identity')),
+                body(), authorize_dispatch=authorize,
+            ))
             data = bytearray()
             try:
                 async for chunk in response.body:

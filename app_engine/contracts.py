@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import AsyncIterator, NewType
+from typing import AsyncIterator, Callable, NewType
 
 
 AppId = NewType("AppId", str)
@@ -639,6 +639,9 @@ class ProxyRequest:
     query: tuple[tuple[str, str], ...]
     headers: tuple[tuple[str, str], ...]
     body: AsyncIterator[bytes]
+    # Local policy hook after asynchronous session/body checks, before the
+    # gateway hands the request to the HTTP client. Never put this on the wire.
+    authorize_dispatch: Callable[[], None] | None = field(default=None, repr=False, compare=False, kw_only=True)
 
 
 @dataclass(frozen=True)

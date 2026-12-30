@@ -90,6 +90,7 @@ need their own coordination.
 | Child fails or restarts | The supervisor allows one crash restart by default. A reused launch ID alone cannot authorize a replacement process. A detected stale session releases its lease and returns HTTP 409. Reopen explicitly for new work. | [Child crash and orphan sweep](../../tests/test_lifecycle.py), [delayed upload](../../tests/test_gateway_service.py) |
 | Unknown external result | A missing upstream response returns 502. An interrupted managed MCP result fails even when its partial bytes parse as JSON. No automatic retry. An HTTP stream that already sent headers can only end early. | [Failed POST](../../tests/test_gateway_service.py), [interrupted tool result](../../tests/test_execution_cancellation.py) |
 | Active drain or forced shutdown | Stop admission, drain dispatched work within the shared grace period, then close outstanding streams and release leases before stopping children. Attempt other cleanup even after one close fails. | [Shutdown, stalled reads, pending headers and cleanup failures](../../tests/test_execution_cancellation.py) |
+| Gateway shutdown fails or is cancelled | Runtime cleanup still waits for the supervisor to stop autostarted children that have no gateway lease. The caller receives the failure or cancellation. | [Autostart, concurrent close and deadline tests](../../tests/test_execution_cleanup.py) |
 
 The [gateway](../../app_engine/gateway.py) rechecks the session and backend
 after awaiting the initial upload chunk, immediately before HTTPX dispatch.
@@ -112,8 +113,7 @@ do not survive engine replacement.
   on a failed send. Cancelling one stream leaves its siblings alone. Explicit
   session closure interrupts all dispatched work on that lease. HTTPX gets
   30 seconds to start a response, including the initial upload wait. Quiet
-  streaming reads retain their existing open-ended policy. The per-stream
-  disposal timeout is five seconds once close starts. One joined cleanup
+  streaming reads retain their existing open-ended policy. One joined cleanup
   task protects each provider close, including automatic close at EOF.
 - A declared tool has a 60-second invocation timeout and a 256 KiB output
   limit. Its temporary gateway session closes after body cleanup. Cancellation
@@ -124,8 +124,27 @@ do not survive engine replacement.
   period to the gateway. Direct gateway shutdown defaults to immediate
   teardown. The [standalone entry point](../../engine.py) retains separate
   three-second Uvicorn grace and five-second runtime grace. Cleanup can add
-  time. A provider that ignores cooperative cancellation can exceed these
-  budgets. No wall-clock qualification follows from these settings.
+  time. The runtime joins lifecycle shutdown even if the gateway fails or
+  the caller cancels during either stage.
+
+### Shared disposal deadline
+
+When teardown begins, independent provider closes run concurrently under a
+single five-second monotonic deadline. A session close covers all its streams.
+Gateway shutdown shares the deadline across sessions. A late reader gets
+only the remaining time. If the deadline already passed, the gateway still
+initiates disposal, cancels any remaining work and reports the timeout.
+An overlapping session close and shutdown join the same disposal task.
+Closing sessions reject new dispatch. The gateway waits for provider
+finalizers before releasing their leases, even under caller cancellation.
+
+A single failure keeps its original type. `GatewayCleanupError.exceptions`
+retains concurrent provider failures. If the caller cancels during drain or
+disposal, a cleanup failure is attached to the cancellation as its cause.
+Timeouts are cooperative. A provider that ignores cancellation or spends
+too long in its finalizer can still miss the reclamation limit. The deadline
+covers upstream disposal. Admission locks, graceful drain, lease release and
+child exit also contribute to end-to-end recovery time.
 
 ### Event cursors and unsupported resumption
 
@@ -142,8 +161,8 @@ resumption, or replay of arbitrary SSE or application side effects.
 
 ## Evidence and rollback
 
-On standalone revision `5e13f4c9b3bf493f199538e2d0dffbcd6a9af85b`, the
-following serial check passed **182 tests** on macOS ARM64 with Python
+On standalone revision `0905077c75b16705a57493c72409a26a6289de3b`, the
+following serial check passed **194 tests** on macOS ARM64 with Python
 3.12.15, HTTPX 0.28.1, FastAPI 0.163.2, Starlette 1.10.0, Uvicorn 0.54.0
 and pytest 9.2.0. The existing Starlette TestClient deprecation warning
 remained. The fixtures count effects, inject delivery failures and order
@@ -152,7 +171,7 @@ managed child restart and POSIX process sweep.
 
 ```sh
 nice -n 18 .venv/bin/python -B -m pytest -q -o asyncio_default_fixture_loop_scope=function --tb=short \
-  tests/test_execution_recovery.py tests/test_execution_cancellation.py \
+  tests/test_execution_recovery.py tests/test_execution_cancellation.py tests/test_execution_cleanup.py \
   tests/test_gateway_service.py tests/test_runtime_routes.py tests/test_assistant.py \
   tests/test_assistant_revocation_race.py tests/test_app_tools.py tests/test_app_saves.py \
   tests/test_session_boundaries.py tests/test_bad_requests.py tests/test_transport_asgi.py \
@@ -161,6 +180,14 @@ nice -n 18 .venv/bin/python -B -m pytest -q -o asyncio_default_fixture_loop_scop
   tests/test_lifecycle.py::test_startup_sweep_stops_processes_left_by_a_dead_engine \
   tests/test_lifecycle.py::test_startup_sweep_never_signals_a_process_it_cannot_identify
 ```
+
+The [cleanup fixtures](../../tests/test_execution_cleanup.py) shortened the
+window to 120 ms and stalled six providers. All six started closing before
+the first timeout. All six finished before the first lease release. Pytest
+reported 0.13 s for one session and 0.12 s for three sessions. A delayed
+reader shared a 200 ms window with an earlier close in a 0.21 s test.
+These are rounded test-call durations including fixture work. Reproduce with
+`nice -n 18 .venv/bin/python -B -m pytest -q -o asyncio_default_fixture_loop_scope=function --tb=short tests/test_execution_cleanup.py -k 'independent_stalls or late_reader_close' --durations=3`.
 
 The [qualification matrix](qualification-plan.md#recovery-interop-and-rollback)
 still requires the assigned deployment, identity and network lanes, including

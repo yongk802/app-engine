@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3, "id": "alpha", "version": "1.0", "label": "alpha", "icon": "Q",
+  "targets": {"web": {
+    "kind": "web",
+    "runtime": {
+      "driver": "process", "scope": "per_user",
+      "start": {"argv": ["/usr/bin/python3", "server.py"]},
+      "health": {"kind": "http", "path": "/ready", "timeout_seconds": 10}
+    },
+    "execution": {
+      "isolation": "linux-systemd", "workspace": "read-only", "data": "read-write",
+      "loopback_tcp": [18841], "secrets": ["CANARY"], "cpu_percent": 25,
+      "memory_bytes": 134217728, "tasks": 16, "deadline_seconds": 120,
+      "shutdown_seconds": 3, "readiness": "health", "streaming": "http"
+    }
+  }}
+}

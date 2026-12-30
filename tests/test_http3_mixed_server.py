@@ -42,6 +42,7 @@ def test_only_loopback_controls_behind_one_foreground_process(lab, stage):
     assert caddy[:2] == ["caddy", "run"]
     config = json.loads((root / "caddy.json").read_text())
     assert config["admin"] == {"disabled": True, "config": {"persist": False}}
+    assert config["apps"]["http"]["grace_period"] == "2s"
     http = config["apps"]["http"]["servers"]["benchmark"]
     assert http["listen"] == ["127.0.0.1:41001"] and "h3" in http["protocols"]
     assert http["automatic_https"]["disable"] and not http["allow_0rtt"]

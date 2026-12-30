@@ -69,8 +69,10 @@ def control(arm, root, identity, port, backend):
             "tls_connection_policies": [{"protocol_min": "tls1.3", "protocol_max": "tls1.3"}]}
     pair = {"certificate": str(identity / "server.pem"), "key": str(identity / "server.key")}
     tls = {"session_tickets": {"disabled": True}, "certificates": {"load_files": [pair]}}
+    # Apply only on teardown, after the client has closed its verified
+    # sessions. Caddy otherwise waits indefinitely for connections to end.
     config = {"admin": {"disabled": True, "config": {"persist": False}},
-              "apps": {"http": {"servers": {"benchmark": http}}, "tls": tls}}
+              "apps": {"http": {"grace_period": "2s", "servers": {"benchmark": http}}, "tls": tls}}
     path = root / "caddy.json"
     path.write_text(json.dumps(config))
     return ["caddy", "run", "--config", str(path)]

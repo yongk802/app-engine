@@ -284,7 +284,7 @@ class DefaultAppEngineRuntime(AppEngineRuntime):
     async def close(self, grace_seconds: float) -> ShutdownReport:
         if self._closed:
             return ShutdownReport((), ())
-        stopped = await self.gateway.shutdown()
+        stopped = await self.gateway.shutdown(grace_seconds=grace_seconds)
         # Launches the gateway never tracked (autostart) stop here as well.
         remaining = await self.lifecycle.shutdown()
         stopped += tuple(item for item in remaining if item not in stopped)

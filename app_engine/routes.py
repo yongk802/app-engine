@@ -41,13 +41,24 @@ from .search import category_counts, search_apps
 Authenticate = Callable[[], HostSubject | Awaitable[HostSubject]]
 
 
+class _ProxyStreamingResponse(StreamingResponse):
+    async def __call__(self, scope, receive, send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            # A send can fail before iteration starts or while a chunk is held.
+            close = getattr(self.body_iterator, "aclose", None)
+            if close is not None:
+                await close()
+
+
 def _streaming_proxy_response(result, html_csp: str | None = None) -> StreamingResponse:
     """Build a streaming response without collapsing repeated HTTP headers.
 
     The backend's headers pass through as sent; nosniff, and ``html_csp`` on an
     HTML page, are added only where the backend sent none.
     """
-    response = StreamingResponse(result.body, status_code=result.status_code)
+    response = _ProxyStreamingResponse(result.body, status_code=result.status_code)
     response.raw_headers = proxied_defaults([
         (name.lower().encode("latin-1"), value.encode("latin-1"))
         for name, value in result.headers
@@ -117,6 +128,12 @@ class _SessionAccess:
                 "code": "identity_concurrency_limit",
                 "message": "Too many requests are active for this identity. Retry after one completes.",
             })
+
+    def proxy_refusal(self, session: AppSession, exc: AppEngineError) -> HTTPException:
+        if exc.code == "stale_app_session":
+            self.sessions.pop(session.session_id, None)
+        status = {"upstream_unavailable": 502, "stale_app_session": 409}.get(exc.code, 400)
+        return HTTPException(status, detail={"code": exc.code, "message": str(exc)})
 
     async def add(self, runtime, session: AppSession, request: Request, subject: HostSubject) -> None:
         origin = http_origin(self.resolve_origin(request, str(session.app_id))) if self.resolve_origin else None
@@ -455,10 +472,7 @@ def create_app_engine_router(
                 ),
             )
         except AppEngineError as exc:
-            # A request the proxy will not forward is the caller's error; a backend
-            # that does not answer is a bad gateway. Neither is a crash.
-            status = 502 if exc.code == "upstream_unavailable" else 400
-            raise HTTPException(status, detail={"code": exc.code, "message": str(exc)}) from exc
+            raise access.proxy_refusal(session, exc) from exc
         return _streaming_proxy_response(result, proxy_html_csp)
 
     @router.get("/launches/{launch_id}")

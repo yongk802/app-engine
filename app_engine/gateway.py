@@ -6,6 +6,7 @@ import asyncio
 import errno
 import hashlib
 import ipaddress
+import math
 import os
 import stat
 import uuid
@@ -27,6 +28,7 @@ from .contracts import (
     AssetResponse,
     CatalogKey,
     LaunchId,
+    LaunchStatus,
     OpenAppRequest,
     ProcessScope,
     ProxyRequest,
@@ -62,6 +64,8 @@ class _SessionRecord:
     target: TargetSpec
     endpoint: TargetEndpoint | None
     scope_key: ScopeKey | None
+    generation: LaunchStatus | None
+    work: _SessionWork = field(default_factory=lambda: _SessionWork(), compare=False, repr=False)
 
 
 # How long a proxied application may take to start its response. The body that
@@ -92,6 +96,124 @@ async def _proxy_request_content(chunks):
 class _ScopeState:
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     launch_ids: set[LaunchId] = field(default_factory=set)
+
+
+async def _finish_cleanup(operation):
+    """Join the owned close even if the caller is cancelled during cleanup."""
+    worker = asyncio.create_task(operation)
+    cancelled = None
+    while not worker.done():
+        try:
+            await asyncio.shield(worker)
+        except asyncio.CancelledError as exc:
+            cancelled = exc
+    result = worker.result()
+    if cancelled is not None:
+        raise cancelled
+    return result
+
+
+class _SessionWork:
+    """Track only active upstream operations. No queue, polling or body copies."""
+
+    def __init__(self) -> None:
+        self.opening: set[asyncio.Task] = set()
+        self.bodies: set[_ProxyBody] = set()
+        self.idle = asyncio.Event()
+        self.idle.set()
+        self.closing = False
+
+    def check_idle(self) -> None:
+        if not self.opening and not self.bodies:
+            self.idle.set()
+
+    async def send(self, client: httpx.AsyncClient, request: httpx.Request) -> ProxyResponse:
+        # The gateway just validated this session, with no intervening await.
+        task = asyncio.current_task()
+        self.opening.add(task)
+        self.idle.clear()
+        try:
+            response = await client.send(request, stream=True)
+            if self.closing:
+                await _finish_cleanup(response.aclose())
+                raise asyncio.CancelledError()
+            body = _ProxyBody(response, self)
+            self.bodies.add(body)
+            headers = _strip_hop_headers(response.headers.multi_items())
+            return ProxyResponse(response.status_code, headers, body)
+        finally:
+            self.opening.discard(task)
+            self.check_idle()
+
+    async def stop(self) -> None:
+        self.closing = True
+        if self.idle.is_set():
+            return
+        for task in tuple(self.opening):
+            task.cancel()
+        async with AsyncExitStack() as cleanup:
+            # Join just this session's upstream work, including if another
+            # close fails. A caller can still be unwinding its own finally.
+            cleanup.push_async_callback(self.idle.wait)
+            for body in tuple(self.bodies):
+                if body.reader is not None:
+                    body.reader.cancel()
+                else:
+                    cleanup.push_async_callback(body.aclose)
+
+
+class _ProxyBody:
+    """A response that can be closed even before the first body read."""
+
+    def __init__(self, upstream: httpx.Response, work: _SessionWork) -> None:
+        self._upstream = upstream
+        self._chunks = upstream.aiter_raw()
+        self._closed = False
+        self._work = work
+        self.reader: asyncio.Task | None = None
+        self.interrupted = False
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self) -> bytes:
+        if self._closed:
+            raise StopAsyncIteration
+        self.reader = asyncio.current_task()
+        try:
+            chunk = await anext(self._chunks)
+            if self._work.closing:
+                raise asyncio.CancelledError()
+            return chunk
+        except StopAsyncIteration:
+            self._closed = True  # HTTPX closed the exhausted raw stream.
+            self.interrupted = self._work.closing
+            self._finished()
+            raise
+        except httpx.HTTPError:
+            # Preserve the existing end-of-stream behavior for HTTP clients.
+            # A finite tool result must also check whether it was interrupted.
+            self.interrupted = True
+            await self.aclose()
+            raise StopAsyncIteration from None
+        except BaseException:
+            await self.aclose()
+            raise
+        finally:
+            self.reader = None
+
+    def _finished(self) -> None:
+        self._work.bodies.discard(self)
+        self._work.check_idle()
+
+    async def aclose(self) -> None:
+        if not self._closed:
+            self._closed = True
+            self.interrupted = True
+            try:
+                await _finish_cleanup(self._upstream.aclose())
+            finally:
+                self._finished()
 
 
 class DefaultAppGateway(AppGateway):
@@ -164,7 +286,8 @@ class DefaultAppGateway(AppGateway):
             except BaseException:
                 await self._cleanup_rejected_launch(state, launch_id)
                 raise
-            if status.state is not RuntimeState.READY or status.endpoint is None:
+            if (status.launch_id != launch_id or status.state is not RuntimeState.READY
+                    or status.endpoint is None):
                 await self._cleanup_rejected_launch(state, launch_id)
                 raise TargetProviderError(
                     "target_not_ready",
@@ -181,13 +304,16 @@ class DefaultAppGateway(AppGateway):
             await self._lifecycle.retain(launch_id)
             try:
                 return await self._register_session(
-                    manifest, target, launch_id, endpoint, scope_key
+                    manifest, target, launch_id, endpoint, scope_key, status
                 )
             except BaseException:
                 await self._lifecycle.release(launch_id)
                 raise
 
     async def close(self, session_id: AppSessionId) -> None:
+        await _finish_cleanup(self._close_session(session_id))
+
+    async def _close_session(self, session_id: AppSessionId) -> None:
         async with self._map_lock:
             async with self._session_lock:
                 record = self._sessions.get(session_id)
@@ -201,6 +327,7 @@ class DefaultAppGateway(AppGateway):
         if record.scope_key is None:
             async with self._session_lock:
                 self._sessions.pop(session_id, None)
+            await record.work.stop()
             return
 
         if state is None:
@@ -214,7 +341,10 @@ class DefaultAppGateway(AppGateway):
             if removed is None:
                 return
             assert removed.public.launch_id is not None
-            await self._lifecycle.release(removed.public.launch_id)
+            try:
+                await removed.work.stop()
+            finally:
+                await self._lifecycle.release(removed.public.launch_id)
 
     async def serve_asset(
         self, session: AppSession, request: AssetRequest
@@ -308,41 +438,47 @@ class DefaultAppGateway(AppGateway):
             if content is not None:
                 forwarded = self._client.build_request(
                     request.method, url, headers=headers, content=content)
-            return await self._client.send(forwarded, stream=True)
+            # Reading the first chunk can outlive a lease or a process.
+            await self._require_current(record)
+            return await record.work.send(self._client, forwarded)
 
         try:
-            upstream = await asyncio.wait_for(
+            return await asyncio.wait_for(
                 open_upstream(),
                 PROXY_RESPONSE_START_TIMEOUT,
             )
         except (httpx.HTTPError, asyncio.TimeoutError) as exc:
             raise TargetProviderError(
                 "upstream_unavailable",
-                "The managed application endpoint could not be reached.",
-                remediation="Inspect the application process and retry.",
+                "The managed application did not respond. The execution outcome is unknown.",
+                remediation="Check the application for completed effects before deciding on another write.",
                 context=(("detail", str(exc)),),
             ) from exc
-
-        response_headers = _strip_hop_headers(upstream.headers.multi_items())
-
-        async def body():
-            try:
-                async for chunk in upstream.aiter_raw():
-                    yield chunk
-            except httpx.HTTPError:
-                # The backend dropped the connection mid-body. The status line has
-                # gone out already, so the response simply ends here.
-                return
-            finally:
-                await upstream.aclose()
-
-        return ProxyResponse(upstream.status_code, response_headers, body())
 
     def _require_backend_binding(self, manifest, target) -> None:
         if target.entry_point is not None and not (
             self._authorize_backend and self._authorize_backend(manifest, target.entry_point)
         ):
             raise TargetProviderError("backend_binding_required", "The owner must approve this legacy backend binding.")
+
+    async def _require_current(self, record: _SessionRecord) -> None:
+        """Check the pinned child at dispatch. A crash restart can retain the launch ID."""
+        expected = record.generation
+        if expected is not None:
+            status = await self._lifecycle.status(expected.launch_id)
+            # TargetEndpoint equality intentionally excludes the per-child token.
+            if (status.launch_id != expected.launch_id or status.state is not RuntimeState.READY
+                    or status.started_at != expected.started_at or status.endpoint is None
+                    or status.endpoint != expected.endpoint
+                    or status.endpoint.proxy_token != expected.endpoint.proxy_token):
+                await self.close(record.public.session_id)
+                raise TargetProviderError(
+                    "stale_app_session",
+                    "The managed app stopped or changed. Reopen it before starting new work.",
+                )
+        self._require_open_gateway()
+        await self._session_record(record.public)
+        self._require_backend_binding(record.manifest, record.target)
 
     async def websocket_endpoint(self, session: AppSession) -> TargetEndpoint:
         """Return the pinned target for a host-owned WebSocket route bridge.
@@ -353,7 +489,7 @@ class DefaultAppGateway(AppGateway):
         loopback endpoint without performing another DNS lookup.
         """
         record = await self._session_record(session)
-        self._require_backend_binding(record.manifest, record.target)
+        await self._require_current(record)
         if record.endpoint is None:
             raise TargetProviderError(
                 "static_target_websocket",
@@ -361,53 +497,71 @@ class DefaultAppGateway(AppGateway):
             )
         return record.endpoint
 
-    async def shutdown(self) -> tuple[LaunchId, ...]:
+    async def shutdown(self, grace_seconds: float = 0.0) -> tuple[LaunchId, ...]:
         """Stop retained launches and close the gateway's HTTP resources.
 
         This concrete composition seam complements the frozen per-session
         ``AppGateway.close`` contract.  ``AppEngineRuntime.close`` should call
         it so zero-idle targets remain warm only for the runtime's lifetime.
         """
+        if not math.isfinite(grace_seconds):
+            raise ValueError("A finite gateway drain period is required")
         async with self._map_lock:
             self._shutdown = True
             scopes = tuple(self._scopes.items())
 
+        try:
+            # One shared drain period. Requests that have not dispatched
+            # cannot open an upstream once shutdown begins.
+            if grace_seconds > 0:
+                loop = asyncio.get_running_loop()
+                deadline = loop.time() + grace_seconds
+                for record in tuple(self._sessions.values()):
+                    if not record.work.idle.is_set():
+                        try:
+                            await asyncio.wait_for(record.work.idle.wait(), deadline - loop.time())
+                        except asyncio.TimeoutError:
+                            break
+        finally:
+            stopped = await _finish_cleanup(self._close_gateway(scopes))
+        return stopped
+
+    async def _close_gateway(self, scopes) -> tuple[LaunchId, ...]:
         stopped: list[LaunchId] = []
+        # LIFO keeps upstream disposal before lease release and process stop.
+        # Attempt every cleanup even if an earlier close raises.
         async with AsyncExitStack() as stack:
+            stack.push_async_callback(self._client.aclose)
+            stack.push_async_callback(self._forget_stopped, scopes)
             for _, state in scopes:
                 await stack.enter_async_context(state.lock)
 
             async with self._session_lock:
                 sessions = tuple(self._sessions.values())
                 self._sessions.clear()
-            for record in sessions:
+            stack.push_async_callback(self._stop_launches, scopes, stopped)
+            for record in reversed(sessions):
                 if record.public.launch_id is not None:
-                    await self._lifecycle.release(record.public.launch_id)
+                    stack.push_async_callback(self._lifecycle.release, record.public.launch_id)
+                stack.push_async_callback(record.work.stop)
+        return tuple(stopped)
 
-            # Stop every launch at once: a service manager allows the engine
-            # only a few seconds to exit before it kills it outright.
-            pending = [
-                (state, launch_id)
-                for _, state in scopes
-                for launch_id in tuple(state.launch_ids)
-            ]
-            results = await asyncio.gather(
-                *(
-                    self._lifecycle.stop(launch_id, StopReason.SHUTDOWN)
-                    for _, launch_id in pending
-                )
-            )
-            for (state, launch_id), result in zip(pending, results):
-                if result.stopped:
-                    state.launch_ids.discard(launch_id)
-                    stopped.append(launch_id)
+    async def _stop_launches(self, scopes, stopped: list[LaunchId]) -> None:
+        # Stop every launch at once within the service manager's exit budget.
+        pending = [(state, launch_id) for _, state in scopes for launch_id in tuple(state.launch_ids)]
+        results = await asyncio.gather(*(
+            self._lifecycle.stop(launch_id, StopReason.SHUTDOWN) for _, launch_id in pending
+        ))
+        for (state, launch_id), result in zip(pending, results):
+            if result.stopped:
+                state.launch_ids.discard(launch_id)
+                stopped.append(launch_id)
 
+    async def _forget_stopped(self, scopes) -> None:
         async with self._map_lock:
             for scope_key, state in scopes:
                 if not state.launch_ids and self._scopes.get(scope_key) is state:
                     self._scopes.pop(scope_key, None)
-        await self._client.aclose()
-        return tuple(stopped)
 
     async def _register_session(
         self,
@@ -416,6 +570,7 @@ class DefaultAppGateway(AppGateway):
         launch_id: LaunchId | None,
         endpoint: TargetEndpoint | None,
         scope_key: ScopeKey | None,
+        generation: LaunchStatus | None = None,
     ) -> AppSession:
         session_id = AppSessionId(uuid.uuid4().hex)
         public = AppSession(
@@ -428,7 +583,7 @@ class DefaultAppGateway(AppGateway):
         )
         async with self._session_lock:
             self._sessions[session_id] = _SessionRecord(
-                public, manifest, target, endpoint, scope_key
+                public, manifest, target, endpoint, scope_key, generation
             )
         return public
 

@@ -260,7 +260,15 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
                                            else name.split('__')[1] if name.startswith('app__') else None)
                             if name not in grant['tools'] or (allowed_app is not None and allowed_app not in grant['apps']):
                                 raise ValueError('Tool is outside this key grant')
-                        result = await app_tools.call(name, arguments)
+                        write_owner = None
+                        if ((name == 'apps_read_state' and arguments.get('prepare_write')) or
+                                (name == 'apps_write_state' and 'execution_id' in arguments)):
+                            if grant is not None and 'apps_write_state' not in grant['tools']:
+                                raise ValueError('Write preparation is outside this key grant')
+                            # Keep a generation-specific alias, never the bearer or its verifier.
+                            verifier = settings.key_hash if grant is None else grant['hash']
+                            write_owner = hashlib.sha256(('prepared-write:' + verifier).encode()).digest()
+                        result = await app_tools.call(name, arguments, owner=write_owner)
                         if grant is not None and name == 'apps_list':
                             result['apps'] = [item for item in result['apps'] if item['id'] in grant['apps']]
                             for item in result['apps']:

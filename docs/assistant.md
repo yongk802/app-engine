@@ -38,6 +38,18 @@ A scoped client sees only granted tools and app entries. Each tool call checks
 both its exact name and target app, including writes. For direct app-to-app
 backend calls, the app still needs its own authentication and network grant.
 
+To show a tool without authorizing a call, supply a separate discovery list.
+For example, an owner can issue a catalog-only key with this JSON body.
+
+```json
+{"name":"notes catalog","apps":["notes"],"tools":[],"discover_tools":["apps_read_state"]}
+```
+
+`tools` grants execution. `discover_tools` controls listing and app metadata.
+Omitting it retains the original behavior. A client authorized to read
+cannot prepare a write without an explicit write grant. See the
+[MCP compatibility and rollback guide](transport/standard-mcp.md).
+
 The state tools use the same owner saves as the browser under
 `APP_ENGINE_STATE_DIR/saves/owner/<app-id>.json`. They do not read engine control
 files at the state-directory root. See the README's per-app state isolation
@@ -189,7 +201,9 @@ Tool errors report unavailable apps, stale state, required approval, malformed
 arguments, backend failure or timeout. After an uncertain write failure, inspect
 the app before retrying: disconnect or timeout does not undo an executed action.
 
-The MCP adapter implements initialize, ping, tools/list (100 per page) and
-tools/call with protocol versions 2025-11-25, 2025-06-18 and 2025-03-26. It is
-stateless; GET/DELETE return 405 and accepted notifications return 202. The
-transport follows [MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
+The MCP adapter implements initialize, ping, tools/list (up to 100 tools
+and 256 KiB per page) and tools/call for 2025-11-25, 2025-06-18 and
+2025-03-26. It is stateless. Authenticated GET and DELETE return 405.
+Accepted notifications return 202. Ordinary requests receive finite
+JSON. Only March accepts batches, with up to eight messages per POST
+and a finite event stream for replies.

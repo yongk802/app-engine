@@ -1,0 +1,989 @@
+{
+  "cases": [
+    {
+      "arm": "original",
+      "raw": {
+        "calls_per_cycle": {
+          "account_refresh": 204,
+          "json_decode": 102,
+          "length_check": 128,
+          "player_session": 102
+        },
+        "chunk_bytes": 16384,
+        "chunks": 64,
+        "cold": {
+          "accounts": {
+            "cpu_ns": 275833,
+            "cpu_ns_per_op": 137916,
+            "elapsed_ns": 275625,
+            "operations": 2
+          },
+          "limited": {
+            "cpu_ns": 617375,
+            "cpu_ns_per_op": 308687,
+            "elapsed_ns": 617458,
+            "operations": 2
+          },
+          "plain": {
+            "cpu_ns": 80250,
+            "cpu_ns_per_op": 40125,
+            "elapsed_ns": 80292,
+            "operations": 2
+          }
+        },
+        "cycles": 20,
+        "go_default": false,
+        "order": [
+          "accounts",
+          "plain",
+          "limited"
+        ],
+        "pair": 1,
+        "release": "BLOCKED",
+        "schema": "app-engine.request-cost.v1",
+        "source_inputs": {
+          "fixture_sha256": "aa82c24fa8e78910d32d8bab9ba18e9569463573d1ce27a242f60a871fb88f44",
+          "python": "3.15.2",
+          "sha256": {
+            "app_engine/account_lock.py": "eb56f4bece39ebc625920cc8bdcc8993cae719ce2b7a3116187b47d94125af84",
+            "app_engine/public_origin.py": "7cd6078ee09705ee227117a05e9aaa54408a50c7a33861337b6ab122b32a4c0c",
+            "app_engine/request_limits.py": "cc93b01d42e38d2bc4db0152980b3463fdff3b98cf5b8321f144b2d32ac5c692",
+            "scripts/http3-edge/cmd/resource-client/main.go": "506394d15e678af95b947ca10ef753f5ca0c6c0a6fc3c49112ba7363a109d74e",
+            "scripts/http3-edge/credits.go": "77f1c53d5f6c8f9cbaf38afaf90dfa4bde96dc1bed00d198d231e21562a00905",
+            "scripts/profile_request_cost.py": "ceaf262bc2d6248047e2cfa718156d41003888a2470b98d5222c5d987d6c1941",
+            "scripts/verify_http3_resource_policy.py": "61a4ebd9e369e6e8a8cc548a5a4a8a4ae38a7ae72bcb70618ad7d7bcb210f32d",
+            "uv.lock": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329"
+          },
+          "source": "51e8098ba8c7406e61a0f3d462f2a2aa9a0e5907",
+          "starlette": "1.10.0"
+        },
+        "status": "MEASURED",
+        "warm": {
+          "accounts": {
+            "cpu_ns": 114106958,
+            "cpu_ns_per_op": 55934,
+            "elapsed_ns": 114803500,
+            "operations": 2040
+          },
+          "limited": {
+            "cpu_ns": 7659000,
+            "cpu_ns_per_op": 191475,
+            "elapsed_ns": 7659167,
+            "operations": 40
+          },
+          "plain": {
+            "cpu_ns": 883625,
+            "cpu_ns_per_op": 22090,
+            "elapsed_ns": 883667,
+            "operations": 40
+          }
+        }
+      },
+      "sha256": "fc2137fa5448f0a8a8ab52ef0a349d50a054b372d1abcc17ff7ef945fbc70f70"
+    },
+    {
+      "arm": "candidate",
+      "raw": {
+        "calls_per_cycle": {
+          "account_refresh": 102,
+          "json_decode": 102,
+          "length_check": 2,
+          "player_session": 102
+        },
+        "chunk_bytes": 16384,
+        "chunks": 64,
+        "cold": {
+          "accounts": {
+            "cpu_ns": 227250,
+            "cpu_ns_per_op": 113625,
+            "elapsed_ns": 226875,
+            "operations": 2
+          },
+          "limited": {
+            "cpu_ns": 528875,
+            "cpu_ns_per_op": 264437,
+            "elapsed_ns": 528958,
+            "operations": 2
+          },
+          "plain": {
+            "cpu_ns": 78958,
+            "cpu_ns_per_op": 39479,
+            "elapsed_ns": 79042,
+            "operations": 2
+          }
+        },
+        "cycles": 20,
+        "go_default": false,
+        "order": [
+          "accounts",
+          "plain",
+          "limited"
+        ],
+        "pair": 1,
+        "release": "BLOCKED",
+        "schema": "app-engine.request-cost.v1",
+        "source_inputs": {
+          "fixture_sha256": "aa82c24fa8e78910d32d8bab9ba18e9569463573d1ce27a242f60a871fb88f44",
+          "python": "3.15.2",
+          "sha256": {
+            "app_engine/account_lock.py": "bf2b21d82a324c8f153b1b76acb59991def44b635acf3a709d10f836d311ada5",
+            "app_engine/public_origin.py": "0be544376cd68e9383c5113607e009ed2df30d098254ec0bacc37c8be2c2a2a5",
+            "app_engine/request_limits.py": "ea5720c42d91ceacf573b341f11169015cb5d19fc6bc26a572ca3c10b3224cf4",
+            "scripts/http3-edge/cmd/resource-client/main.go": "506394d15e678af95b947ca10ef753f5ca0c6c0a6fc3c49112ba7363a109d74e",
+            "scripts/http3-edge/credits.go": "77f1c53d5f6c8f9cbaf38afaf90dfa4bde96dc1bed00d198d231e21562a00905",
+            "scripts/profile_request_cost.py": "ceaf262bc2d6248047e2cfa718156d41003888a2470b98d5222c5d987d6c1941",
+            "scripts/verify_http3_resource_policy.py": "61a4ebd9e369e6e8a8cc548a5a4a8a4ae38a7ae72bcb70618ad7d7bcb210f32d",
+            "uv.lock": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329"
+          },
+          "source": "1e80dd215b7ee9a5525802741b0464bb15c9bcc9",
+          "starlette": "1.10.0"
+        },
+        "status": "MEASURED",
+        "warm": {
+          "accounts": {
+            "cpu_ns": 101919334,
+            "cpu_ns_per_op": 49960,
+            "elapsed_ns": 102046667,
+            "operations": 2040
+          },
+          "limited": {
+            "cpu_ns": 7154750,
+            "cpu_ns_per_op": 178868,
+            "elapsed_ns": 7203750,
+            "operations": 40
+          },
+          "plain": {
+            "cpu_ns": 985000,
+            "cpu_ns_per_op": 24625,
+            "elapsed_ns": 985042,
+            "operations": 40
+          }
+        }
+      },
+      "sha256": "853a2aff665409a5322835da49e5cb0f13e377c7dd6895389777ddd2daeb2d06"
+    },
+    {
+      "arm": "candidate",
+      "raw": {
+        "calls_per_cycle": {
+          "account_refresh": 102,
+          "json_decode": 102,
+          "length_check": 2,
+          "player_session": 102
+        },
+        "chunk_bytes": 16384,
+        "chunks": 64,
+        "cold": {
+          "accounts": {
+            "cpu_ns": 252875,
+            "cpu_ns_per_op": 126437,
+            "elapsed_ns": 252583,
+            "operations": 2
+          },
+          "limited": {
+            "cpu_ns": 564250,
+            "cpu_ns_per_op": 282125,
+            "elapsed_ns": 564416,
+            "operations": 2
+          },
+          "plain": {
+            "cpu_ns": 52833,
+            "cpu_ns_per_op": 26416,
+            "elapsed_ns": 52875,
+            "operations": 2
+          }
+        },
+        "cycles": 20,
+        "go_default": false,
+        "order": [
+          "accounts",
+          "limited",
+          "plain"
+        ],
+        "pair": 2,
+        "release": "BLOCKED",
+        "schema": "app-engine.request-cost.v1",
+        "source_inputs": {
+          "fixture_sha256": "aa82c24fa8e78910d32d8bab9ba18e9569463573d1ce27a242f60a871fb88f44",
+          "python": "3.15.2",
+          "sha256": {
+            "app_engine/account_lock.py": "bf2b21d82a324c8f153b1b76acb59991def44b635acf3a709d10f836d311ada5",
+            "app_engine/public_origin.py": "0be544376cd68e9383c5113607e009ed2df30d098254ec0bacc37c8be2c2a2a5",
+            "app_engine/request_limits.py": "ea5720c42d91ceacf573b341f11169015cb5d19fc6bc26a572ca3c10b3224cf4",
+            "scripts/http3-edge/cmd/resource-client/main.go": "506394d15e678af95b947ca10ef753f5ca0c6c0a6fc3c49112ba7363a109d74e",
+            "scripts/http3-edge/credits.go": "77f1c53d5f6c8f9cbaf38afaf90dfa4bde96dc1bed00d198d231e21562a00905",
+            "scripts/profile_request_cost.py": "ceaf262bc2d6248047e2cfa718156d41003888a2470b98d5222c5d987d6c1941",
+            "scripts/verify_http3_resource_policy.py": "61a4ebd9e369e6e8a8cc548a5a4a8a4ae38a7ae72bcb70618ad7d7bcb210f32d",
+            "uv.lock": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329"
+          },
+          "source": "1e80dd215b7ee9a5525802741b0464bb15c9bcc9",
+          "starlette": "1.10.0"
+        },
+        "status": "MEASURED",
+        "warm": {
+          "accounts": {
+            "cpu_ns": 109445625,
+            "cpu_ns_per_op": 53649,
+            "elapsed_ns": 109831916,
+            "operations": 2040
+          },
+          "limited": {
+            "cpu_ns": 7214083,
+            "cpu_ns_per_op": 180352,
+            "elapsed_ns": 7237042,
+            "operations": 40
+          },
+          "plain": {
+            "cpu_ns": 961625,
+            "cpu_ns_per_op": 24040,
+            "elapsed_ns": 961625,
+            "operations": 40
+          }
+        }
+      },
+      "sha256": "ada4cdee3252ee6a82e190991064fde9d3654b969a9f44be3b5a37efb73eb47b"
+    },
+    {
+      "arm": "original",
+      "raw": {
+        "calls_per_cycle": {
+          "account_refresh": 204,
+          "json_decode": 102,
+          "length_check": 128,
+          "player_session": 102
+        },
+        "chunk_bytes": 16384,
+        "chunks": 64,
+        "cold": {
+          "accounts": {
+            "cpu_ns": 501958,
+            "cpu_ns_per_op": 250979,
+            "elapsed_ns": 582875,
+            "operations": 2
+          },
+          "limited": {
+            "cpu_ns": 673375,
+            "cpu_ns_per_op": 336687,
+            "elapsed_ns": 673416,
+            "operations": 2
+          },
+          "plain": {
+            "cpu_ns": 53250,
+            "cpu_ns_per_op": 26625,
+            "elapsed_ns": 53292,
+            "operations": 2
+          }
+        },
+        "cycles": 20,
+        "go_default": false,
+        "order": [
+          "accounts",
+          "limited",
+          "plain"
+        ],
+        "pair": 2,
+        "release": "BLOCKED",
+        "schema": "app-engine.request-cost.v1",
+        "source_inputs": {
+          "fixture_sha256": "aa82c24fa8e78910d32d8bab9ba18e9569463573d1ce27a242f60a871fb88f44",
+          "python": "3.15.2",
+          "sha256": {
+            "app_engine/account_lock.py": "eb56f4bece39ebc625920cc8bdcc8993cae719ce2b7a3116187b47d94125af84",
+            "app_engine/public_origin.py": "7cd6078ee09705ee227117a05e9aaa54408a50c7a33861337b6ab122b32a4c0c",
+            "app_engine/request_limits.py": "cc93b01d42e38d2bc4db0152980b3463fdff3b98cf5b8321f144b2d32ac5c692",
+            "scripts/http3-edge/cmd/resource-client/main.go": "506394d15e678af95b947ca10ef753f5ca0c6c0a6fc3c49112ba7363a109d74e",
+            "scripts/http3-edge/credits.go": "77f1c53d5f6c8f9cbaf38afaf90dfa4bde96dc1bed00d198d231e21562a00905",
+            "scripts/profile_request_cost.py": "ceaf262bc2d6248047e2cfa718156d41003888a2470b98d5222c5d987d6c1941",
+            "scripts/verify_http3_resource_policy.py": "61a4ebd9e369e6e8a8cc548a5a4a8a4ae38a7ae72bcb70618ad7d7bcb210f32d",
+            "uv.lock": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329"
+          },
+          "source": "51e8098ba8c7406e61a0f3d462f2a2aa9a0e5907",
+          "starlette": "1.10.0"
+        },
+        "status": "MEASURED",
+        "warm": {
+          "accounts": {
+            "cpu_ns": 129164208,
+            "cpu_ns_per_op": 63315,
+            "elapsed_ns": 130838084,
+            "operations": 2040
+          },
+          "limited": {
+            "cpu_ns": 9106083,
+            "cpu_ns_per_op": 227652,
+            "elapsed_ns": 9116500,
+            "operations": 40
+          },
+          "plain": {
+            "cpu_ns": 997041,
+            "cpu_ns_per_op": 24926,
+            "elapsed_ns": 997084,
+            "operations": 40
+          }
+        }
+      },
+      "sha256": "b41c890f35d93a46b54187e8116a21780197532cbf19fb1f4937b2c4b8a21d57"
+    },
+    {
+      "arm": "original",
+      "raw": {
+        "calls_per_cycle": {
+          "account_refresh": 204,
+          "json_decode": 102,
+          "length_check": 128,
+          "player_session": 102
+        },
+        "chunk_bytes": 16384,
+        "chunks": 64,
+        "cold": {
+          "accounts": {
+            "cpu_ns": 280542,
+            "cpu_ns_per_op": 140271,
+            "elapsed_ns": 280250,
+            "operations": 2
+          },
+          "limited": {
+            "cpu_ns": 723000,
+            "cpu_ns_per_op": 361500,
+            "elapsed_ns": 737708,
+            "operations": 2
+          },
+          "plain": {
+            "cpu_ns": 91750,
+            "cpu_ns_per_op": 45875,
+            "elapsed_ns": 91666,
+            "operations": 2
+          }
+        },
+        "cycles": 20,
+        "go_default": false,
+        "order": [
+          "accounts",
+          "plain",
+          "limited"
+        ],
+        "pair": 3,
+        "release": "BLOCKED",
+        "schema": "app-engine.request-cost.v1",
+        "source_inputs": {
+          "fixture_sha256": "aa82c24fa8e78910d32d8bab9ba18e9569463573d1ce27a242f60a871fb88f44",
+          "python": "3.15.2",
+          "sha256": {
+            "app_engine/account_lock.py": "eb56f4bece39ebc625920cc8bdcc8993cae719ce2b7a3116187b47d94125af84",
+            "app_engine/public_origin.py": "7cd6078ee09705ee227117a05e9aaa54408a50c7a33861337b6ab122b32a4c0c",
+            "app_engine/request_limits.py": "cc93b01d42e38d2bc4db0152980b3463fdff3b98cf5b8321f144b2d32ac5c692",
+            "scripts/http3-edge/cmd/resource-client/main.go": "506394d15e678af95b947ca10ef753f5ca0c6c0a6fc3c49112ba7363a109d74e",
+            "scripts/http3-edge/credits.go": "77f1c53d5f6c8f9cbaf38afaf90dfa4bde96dc1bed00d198d231e21562a00905",
+            "scripts/profile_request_cost.py": "ceaf262bc2d6248047e2cfa718156d41003888a2470b98d5222c5d987d6c1941",
+            "scripts/verify_http3_resource_policy.py": "61a4ebd9e369e6e8a8cc548a5a4a8a4ae38a7ae72bcb70618ad7d7bcb210f32d",
+            "uv.lock": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329"
+          },
+          "source": "51e8098ba8c7406e61a0f3d462f2a2aa9a0e5907",
+          "starlette": "1.10.0"
+        },
+        "status": "MEASURED",
+        "warm": {
+          "accounts": {
+            "cpu_ns": 127805833,
+            "cpu_ns_per_op": 62649,
+            "elapsed_ns": 129280959,
+            "operations": 2040
+          },
+          "limited": {
+            "cpu_ns": 9185833,
+            "cpu_ns_per_op": 229645,
+            "elapsed_ns": 9196916,
+            "operations": 40
+          },
+          "plain": {
+            "cpu_ns": 1032000,
+            "cpu_ns_per_op": 25800,
+            "elapsed_ns": 1038250,
+            "operations": 40
+          }
+        }
+      },
+      "sha256": "a912b59fea60d2d4cba5c85e1673e04ccdb3d79b6498648b20d5fa5960261d50"
+    },
+    {
+      "arm": "candidate",
+      "raw": {
+        "calls_per_cycle": {
+          "account_refresh": 102,
+          "json_decode": 102,
+          "length_check": 2,
+          "player_session": 102
+        },
+        "chunk_bytes": 16384,
+        "chunks": 64,
+        "cold": {
+          "accounts": {
+            "cpu_ns": 267083,
+            "cpu_ns_per_op": 133541,
+            "elapsed_ns": 266958,
+            "operations": 2
+          },
+          "limited": {
+            "cpu_ns": 556917,
+            "cpu_ns_per_op": 278458,
+            "elapsed_ns": 556958,
+            "operations": 2
+          },
+          "plain": {
+            "cpu_ns": 87583,
+            "cpu_ns_per_op": 43791,
+            "elapsed_ns": 87500,
+            "operations": 2
+          }
+        },
+        "cycles": 20,
+        "go_default": false,
+        "order": [
+          "accounts",
+          "plain",
+          "limited"
+        ],
+        "pair": 3,
+        "release": "BLOCKED",
+        "schema": "app-engine.request-cost.v1",
+        "source_inputs": {
+          "fixture_sha256": "aa82c24fa8e78910d32d8bab9ba18e9569463573d1ce27a242f60a871fb88f44",
+          "python": "3.15.2",
+          "sha256": {
+            "app_engine/account_lock.py": "bf2b21d82a324c8f153b1b76acb59991def44b635acf3a709d10f836d311ada5",
+            "app_engine/public_origin.py": "0be544376cd68e9383c5113607e009ed2df30d098254ec0bacc37c8be2c2a2a5",
+            "app_engine/request_limits.py": "ea5720c42d91ceacf573b341f11169015cb5d19fc6bc26a572ca3c10b3224cf4",
+            "scripts/http3-edge/cmd/resource-client/main.go": "506394d15e678af95b947ca10ef753f5ca0c6c0a6fc3c49112ba7363a109d74e",
+            "scripts/http3-edge/credits.go": "77f1c53d5f6c8f9cbaf38afaf90dfa4bde96dc1bed00d198d231e21562a00905",
+            "scripts/profile_request_cost.py": "ceaf262bc2d6248047e2cfa718156d41003888a2470b98d5222c5d987d6c1941",
+            "scripts/verify_http3_resource_policy.py": "61a4ebd9e369e6e8a8cc548a5a4a8a4ae38a7ae72bcb70618ad7d7bcb210f32d",
+            "uv.lock": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329"
+          },
+          "source": "1e80dd215b7ee9a5525802741b0464bb15c9bcc9",
+          "starlette": "1.10.0"
+        },
+        "status": "MEASURED",
+        "warm": {
+          "accounts": {
+            "cpu_ns": 107767875,
+            "cpu_ns_per_op": 52827,
+            "elapsed_ns": 107812834,
+            "operations": 2040
+          },
+          "limited": {
+            "cpu_ns": 6973333,
+            "cpu_ns_per_op": 174333,
+            "elapsed_ns": 6973459,
+            "operations": 40
+          },
+          "plain": {
+            "cpu_ns": 997833,
+            "cpu_ns_per_op": 24945,
+            "elapsed_ns": 997875,
+            "operations": 40
+          }
+        }
+      },
+      "sha256": "c3f2ea0d006de0c6d4ea154ffad9fa5a9324a05405e76b589448157775d9fe5a"
+    },
+    {
+      "arm": "candidate",
+      "raw": {
+        "calls_per_cycle": {
+          "account_refresh": 102,
+          "json_decode": 102,
+          "length_check": 2,
+          "player_session": 102
+        },
+        "chunk_bytes": 16384,
+        "chunks": 64,
+        "cold": {
+          "accounts": {
+            "cpu_ns": 242000,
+            "cpu_ns_per_op": 121000,
+            "elapsed_ns": 241708,
+            "operations": 2
+          },
+          "limited": {
+            "cpu_ns": 615041,
+            "cpu_ns_per_op": 307520,
+            "elapsed_ns": 620417,
+            "operations": 2
+          },
+          "plain": {
+            "cpu_ns": 58041,
+            "cpu_ns_per_op": 29020,
+            "elapsed_ns": 58083,
+            "operations": 2
+          }
+        },
+        "cycles": 20,
+        "go_default": false,
+        "order": [
+          "accounts",
+          "limited",
+          "plain"
+        ],
+        "pair": 4,
+        "release": "BLOCKED",
+        "schema": "app-engine.request-cost.v1",
+        "source_inputs": {
+          "fixture_sha256": "aa82c24fa8e78910d32d8bab9ba18e9569463573d1ce27a242f60a871fb88f44",
+          "python": "3.15.2",
+          "sha256": {
+            "app_engine/account_lock.py": "bf2b21d82a324c8f153b1b76acb59991def44b635acf3a709d10f836d311ada5",
+            "app_engine/public_origin.py": "0be544376cd68e9383c5113607e009ed2df30d098254ec0bacc37c8be2c2a2a5",
+            "app_engine/request_limits.py": "ea5720c42d91ceacf573b341f11169015cb5d19fc6bc26a572ca3c10b3224cf4",
+            "scripts/http3-edge/cmd/resource-client/main.go": "506394d15e678af95b947ca10ef753f5ca0c6c0a6fc3c49112ba7363a109d74e",
+            "scripts/http3-edge/credits.go": "77f1c53d5f6c8f9cbaf38afaf90dfa4bde96dc1bed00d198d231e21562a00905",
+            "scripts/profile_request_cost.py": "ceaf262bc2d6248047e2cfa718156d41003888a2470b98d5222c5d987d6c1941",
+            "scripts/verify_http3_resource_policy.py": "61a4ebd9e369e6e8a8cc548a5a4a8a4ae38a7ae72bcb70618ad7d7bcb210f32d",
+            "uv.lock": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329"
+          },
+          "source": "1e80dd215b7ee9a5525802741b0464bb15c9bcc9",
+          "starlette": "1.10.0"
+        },
+        "status": "MEASURED",
+        "warm": {
+          "accounts": {
+            "cpu_ns": 104386500,
+            "cpu_ns_per_op": 51169,
+            "elapsed_ns": 104496417,
+            "operations": 2040
+          },
+          "limited": {
+            "cpu_ns": 7069000,
+            "cpu_ns_per_op": 176725,
+            "elapsed_ns": 7085458,
+            "operations": 40
+          },
+          "plain": {
+            "cpu_ns": 972416,
+            "cpu_ns_per_op": 24310,
+            "elapsed_ns": 972458,
+            "operations": 40
+          }
+        }
+      },
+      "sha256": "eb5ce9c0711ea0c718c0db7c94918204245f5ed7a56d1b4a0ac5d8c2e0afd737"
+    },
+    {
+      "arm": "original",
+      "raw": {
+        "calls_per_cycle": {
+          "account_refresh": 204,
+          "json_decode": 102,
+          "length_check": 128,
+          "player_session": 102
+        },
+        "chunk_bytes": 16384,
+        "chunks": 64,
+        "cold": {
+          "accounts": {
+            "cpu_ns": 251167,
+            "cpu_ns_per_op": 125583,
+            "elapsed_ns": 251000,
+            "operations": 2
+          },
+          "limited": {
+            "cpu_ns": 688208,
+            "cpu_ns_per_op": 344104,
+            "elapsed_ns": 691208,
+            "operations": 2
+          },
+          "plain": {
+            "cpu_ns": 58458,
+            "cpu_ns_per_op": 29229,
+            "elapsed_ns": 58500,
+            "operations": 2
+          }
+        },
+        "cycles": 20,
+        "go_default": false,
+        "order": [
+          "accounts",
+          "limited",
+          "plain"
+        ],
+        "pair": 4,
+        "release": "BLOCKED",
+        "schema": "app-engine.request-cost.v1",
+        "source_inputs": {
+          "fixture_sha256": "aa82c24fa8e78910d32d8bab9ba18e9569463573d1ce27a242f60a871fb88f44",
+          "python": "3.15.2",
+          "sha256": {
+            "app_engine/account_lock.py": "eb56f4bece39ebc625920cc8bdcc8993cae719ce2b7a3116187b47d94125af84",
+            "app_engine/public_origin.py": "7cd6078ee09705ee227117a05e9aaa54408a50c7a33861337b6ab122b32a4c0c",
+            "app_engine/request_limits.py": "cc93b01d42e38d2bc4db0152980b3463fdff3b98cf5b8321f144b2d32ac5c692",
+            "scripts/http3-edge/cmd/resource-client/main.go": "506394d15e678af95b947ca10ef753f5ca0c6c0a6fc3c49112ba7363a109d74e",
+            "scripts/http3-edge/credits.go": "77f1c53d5f6c8f9cbaf38afaf90dfa4bde96dc1bed00d198d231e21562a00905",
+            "scripts/profile_request_cost.py": "ceaf262bc2d6248047e2cfa718156d41003888a2470b98d5222c5d987d6c1941",
+            "scripts/verify_http3_resource_policy.py": "61a4ebd9e369e6e8a8cc548a5a4a8a4ae38a7ae72bcb70618ad7d7bcb210f32d",
+            "uv.lock": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329"
+          },
+          "source": "51e8098ba8c7406e61a0f3d462f2a2aa9a0e5907",
+          "starlette": "1.10.0"
+        },
+        "status": "MEASURED",
+        "warm": {
+          "accounts": {
+            "cpu_ns": 116146750,
+            "cpu_ns_per_op": 56934,
+            "elapsed_ns": 116191959,
+            "operations": 2040
+          },
+          "limited": {
+            "cpu_ns": 8747666,
+            "cpu_ns_per_op": 218691,
+            "elapsed_ns": 8756333,
+            "operations": 40
+          },
+          "plain": {
+            "cpu_ns": 926875,
+            "cpu_ns_per_op": 23171,
+            "elapsed_ns": 926875,
+            "operations": 40
+          }
+        }
+      },
+      "sha256": "2b6699cd7fcd0a2effb0fdee3c9bd4a494e982dd3ab7096f1bb785ff3e99b4d5"
+    },
+    {
+      "arm": "original",
+      "raw": {
+        "calls_per_cycle": {
+          "account_refresh": 204,
+          "json_decode": 102,
+          "length_check": 128,
+          "player_session": 102
+        },
+        "chunk_bytes": 16384,
+        "chunks": 64,
+        "cold": {
+          "accounts": {
+            "cpu_ns": 225416,
+            "cpu_ns_per_op": 112708,
+            "elapsed_ns": 225167,
+            "operations": 2
+          },
+          "limited": {
+            "cpu_ns": 537667,
+            "cpu_ns_per_op": 268833,
+            "elapsed_ns": 537750,
+            "operations": 2
+          },
+          "plain": {
+            "cpu_ns": 72167,
+            "cpu_ns_per_op": 36083,
+            "elapsed_ns": 72292,
+            "operations": 2
+          }
+        },
+        "cycles": 20,
+        "go_default": false,
+        "order": [
+          "accounts",
+          "plain",
+          "limited"
+        ],
+        "pair": 5,
+        "release": "BLOCKED",
+        "schema": "app-engine.request-cost.v1",
+        "source_inputs": {
+          "fixture_sha256": "aa82c24fa8e78910d32d8bab9ba18e9569463573d1ce27a242f60a871fb88f44",
+          "python": "3.15.2",
+          "sha256": {
+            "app_engine/account_lock.py": "eb56f4bece39ebc625920cc8bdcc8993cae719ce2b7a3116187b47d94125af84",
+            "app_engine/public_origin.py": "7cd6078ee09705ee227117a05e9aaa54408a50c7a33861337b6ab122b32a4c0c",
+            "app_engine/request_limits.py": "cc93b01d42e38d2bc4db0152980b3463fdff3b98cf5b8321f144b2d32ac5c692",
+            "scripts/http3-edge/cmd/resource-client/main.go": "506394d15e678af95b947ca10ef753f5ca0c6c0a6fc3c49112ba7363a109d74e",
+            "scripts/http3-edge/credits.go": "77f1c53d5f6c8f9cbaf38afaf90dfa4bde96dc1bed00d198d231e21562a00905",
+            "scripts/profile_request_cost.py": "ceaf262bc2d6248047e2cfa718156d41003888a2470b98d5222c5d987d6c1941",
+            "scripts/verify_http3_resource_policy.py": "61a4ebd9e369e6e8a8cc548a5a4a8a4ae38a7ae72bcb70618ad7d7bcb210f32d",
+            "uv.lock": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329"
+          },
+          "source": "51e8098ba8c7406e61a0f3d462f2a2aa9a0e5907",
+          "starlette": "1.10.0"
+        },
+        "status": "MEASURED",
+        "warm": {
+          "accounts": {
+            "cpu_ns": 112374042,
+            "cpu_ns_per_op": 55085,
+            "elapsed_ns": 112442291,
+            "operations": 2040
+          },
+          "limited": {
+            "cpu_ns": 8043292,
+            "cpu_ns_per_op": 201082,
+            "elapsed_ns": 8050250,
+            "operations": 40
+          },
+          "plain": {
+            "cpu_ns": 929292,
+            "cpu_ns_per_op": 23232,
+            "elapsed_ns": 929375,
+            "operations": 40
+          }
+        }
+      },
+      "sha256": "d2bbff1ee1406c37150f860a46cbeceb5bb66610d06b49a6d282470223e0800e"
+    },
+    {
+      "arm": "candidate",
+      "raw": {
+        "calls_per_cycle": {
+          "account_refresh": 102,
+          "json_decode": 102,
+          "length_check": 2,
+          "player_session": 102
+        },
+        "chunk_bytes": 16384,
+        "chunks": 64,
+        "cold": {
+          "accounts": {
+            "cpu_ns": 213208,
+            "cpu_ns_per_op": 106604,
+            "elapsed_ns": 212958,
+            "operations": 2
+          },
+          "limited": {
+            "cpu_ns": 498917,
+            "cpu_ns_per_op": 249458,
+            "elapsed_ns": 498917,
+            "operations": 2
+          },
+          "plain": {
+            "cpu_ns": 80375,
+            "cpu_ns_per_op": 40187,
+            "elapsed_ns": 80417,
+            "operations": 2
+          }
+        },
+        "cycles": 20,
+        "go_default": false,
+        "order": [
+          "accounts",
+          "plain",
+          "limited"
+        ],
+        "pair": 5,
+        "release": "BLOCKED",
+        "schema": "app-engine.request-cost.v1",
+        "source_inputs": {
+          "fixture_sha256": "aa82c24fa8e78910d32d8bab9ba18e9569463573d1ce27a242f60a871fb88f44",
+          "python": "3.15.2",
+          "sha256": {
+            "app_engine/account_lock.py": "bf2b21d82a324c8f153b1b76acb59991def44b635acf3a709d10f836d311ada5",
+            "app_engine/public_origin.py": "0be544376cd68e9383c5113607e009ed2df30d098254ec0bacc37c8be2c2a2a5",
+            "app_engine/request_limits.py": "ea5720c42d91ceacf573b341f11169015cb5d19fc6bc26a572ca3c10b3224cf4",
+            "scripts/http3-edge/cmd/resource-client/main.go": "506394d15e678af95b947ca10ef753f5ca0c6c0a6fc3c49112ba7363a109d74e",
+            "scripts/http3-edge/credits.go": "77f1c53d5f6c8f9cbaf38afaf90dfa4bde96dc1bed00d198d231e21562a00905",
+            "scripts/profile_request_cost.py": "ceaf262bc2d6248047e2cfa718156d41003888a2470b98d5222c5d987d6c1941",
+            "scripts/verify_http3_resource_policy.py": "61a4ebd9e369e6e8a8cc548a5a4a8a4ae38a7ae72bcb70618ad7d7bcb210f32d",
+            "uv.lock": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329"
+          },
+          "source": "1e80dd215b7ee9a5525802741b0464bb15c9bcc9",
+          "starlette": "1.10.0"
+        },
+        "status": "MEASURED",
+        "warm": {
+          "accounts": {
+            "cpu_ns": 93407625,
+            "cpu_ns_per_op": 45788,
+            "elapsed_ns": 93445916,
+            "operations": 2040
+          },
+          "limited": {
+            "cpu_ns": 6498750,
+            "cpu_ns_per_op": 162468,
+            "elapsed_ns": 6498917,
+            "operations": 40
+          },
+          "plain": {
+            "cpu_ns": 919250,
+            "cpu_ns_per_op": 22981,
+            "elapsed_ns": 919291,
+            "operations": 40
+          }
+        }
+      },
+      "sha256": "a8aaa01231c9b5cadc5d3fbb1b45cfe5d1d628a150943c80a16d4334316dbe11"
+    },
+    {
+      "arm": "candidate",
+      "raw": {
+        "calls_per_cycle": {
+          "account_refresh": 102,
+          "json_decode": 102,
+          "length_check": 2,
+          "player_session": 102
+        },
+        "chunk_bytes": 16384,
+        "chunks": 64,
+        "cold": {
+          "accounts": {
+            "cpu_ns": 194417,
+            "cpu_ns_per_op": 97208,
+            "elapsed_ns": 194292,
+            "operations": 2
+          },
+          "limited": {
+            "cpu_ns": 505375,
+            "cpu_ns_per_op": 252687,
+            "elapsed_ns": 505459,
+            "operations": 2
+          },
+          "plain": {
+            "cpu_ns": 52084,
+            "cpu_ns_per_op": 26042,
+            "elapsed_ns": 52083,
+            "operations": 2
+          }
+        },
+        "cycles": 20,
+        "go_default": false,
+        "order": [
+          "accounts",
+          "limited",
+          "plain"
+        ],
+        "pair": 6,
+        "release": "BLOCKED",
+        "schema": "app-engine.request-cost.v1",
+        "source_inputs": {
+          "fixture_sha256": "aa82c24fa8e78910d32d8bab9ba18e9569463573d1ce27a242f60a871fb88f44",
+          "python": "3.15.2",
+          "sha256": {
+            "app_engine/account_lock.py": "bf2b21d82a324c8f153b1b76acb59991def44b635acf3a709d10f836d311ada5",
+            "app_engine/public_origin.py": "0be544376cd68e9383c5113607e009ed2df30d098254ec0bacc37c8be2c2a2a5",
+            "app_engine/request_limits.py": "ea5720c42d91ceacf573b341f11169015cb5d19fc6bc26a572ca3c10b3224cf4",
+            "scripts/http3-edge/cmd/resource-client/main.go": "506394d15e678af95b947ca10ef753f5ca0c6c0a6fc3c49112ba7363a109d74e",
+            "scripts/http3-edge/credits.go": "77f1c53d5f6c8f9cbaf38afaf90dfa4bde96dc1bed00d198d231e21562a00905",
+            "scripts/profile_request_cost.py": "ceaf262bc2d6248047e2cfa718156d41003888a2470b98d5222c5d987d6c1941",
+            "scripts/verify_http3_resource_policy.py": "61a4ebd9e369e6e8a8cc548a5a4a8a4ae38a7ae72bcb70618ad7d7bcb210f32d",
+            "uv.lock": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329"
+          },
+          "source": "1e80dd215b7ee9a5525802741b0464bb15c9bcc9",
+          "starlette": "1.10.0"
+        },
+        "status": "MEASURED",
+        "warm": {
+          "accounts": {
+            "cpu_ns": 95573417,
+            "cpu_ns_per_op": 46849,
+            "elapsed_ns": 95735917,
+            "operations": 2040
+          },
+          "limited": {
+            "cpu_ns": 6537000,
+            "cpu_ns_per_op": 163425,
+            "elapsed_ns": 6540458,
+            "operations": 40
+          },
+          "plain": {
+            "cpu_ns": 875958,
+            "cpu_ns_per_op": 21898,
+            "elapsed_ns": 876000,
+            "operations": 40
+          }
+        }
+      },
+      "sha256": "828b3d09949f53f9b827a0589b5fba0472be766855ed0ff97fdd59c584ae14f9"
+    },
+    {
+      "arm": "original",
+      "raw": {
+        "calls_per_cycle": {
+          "account_refresh": 204,
+          "json_decode": 102,
+          "length_check": 128,
+          "player_session": 102
+        },
+        "chunk_bytes": 16384,
+        "chunks": 64,
+        "cold": {
+          "accounts": {
+            "cpu_ns": 247375,
+            "cpu_ns_per_op": 123687,
+            "elapsed_ns": 246916,
+            "operations": 2
+          },
+          "limited": {
+            "cpu_ns": 627125,
+            "cpu_ns_per_op": 313562,
+            "elapsed_ns": 627083,
+            "operations": 2
+          },
+          "plain": {
+            "cpu_ns": 53667,
+            "cpu_ns_per_op": 26833,
+            "elapsed_ns": 53667,
+            "operations": 2
+          }
+        },
+        "cycles": 20,
+        "go_default": false,
+        "order": [
+          "accounts",
+          "limited",
+          "plain"
+        ],
+        "pair": 6,
+        "release": "BLOCKED",
+        "schema": "app-engine.request-cost.v1",
+        "source_inputs": {
+          "fixture_sha256": "aa82c24fa8e78910d32d8bab9ba18e9569463573d1ce27a242f60a871fb88f44",
+          "python": "3.15.2",
+          "sha256": {
+            "app_engine/account_lock.py": "eb56f4bece39ebc625920cc8bdcc8993cae719ce2b7a3116187b47d94125af84",
+            "app_engine/public_origin.py": "7cd6078ee09705ee227117a05e9aaa54408a50c7a33861337b6ab122b32a4c0c",
+            "app_engine/request_limits.py": "cc93b01d42e38d2bc4db0152980b3463fdff3b98cf5b8321f144b2d32ac5c692",
+            "scripts/http3-edge/cmd/resource-client/main.go": "506394d15e678af95b947ca10ef753f5ca0c6c0a6fc3c49112ba7363a109d74e",
+            "scripts/http3-edge/credits.go": "77f1c53d5f6c8f9cbaf38afaf90dfa4bde96dc1bed00d198d231e21562a00905",
+            "scripts/profile_request_cost.py": "ceaf262bc2d6248047e2cfa718156d41003888a2470b98d5222c5d987d6c1941",
+            "scripts/verify_http3_resource_policy.py": "61a4ebd9e369e6e8a8cc548a5a4a8a4ae38a7ae72bcb70618ad7d7bcb210f32d",
+            "uv.lock": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329"
+          },
+          "source": "51e8098ba8c7406e61a0f3d462f2a2aa9a0e5907",
+          "starlette": "1.10.0"
+        },
+        "status": "MEASURED",
+        "warm": {
+          "accounts": {
+            "cpu_ns": 117097667,
+            "cpu_ns_per_op": 57400,
+            "elapsed_ns": 117203708,
+            "operations": 2040
+          },
+          "limited": {
+            "cpu_ns": 8458958,
+            "cpu_ns_per_op": 211473,
+            "elapsed_ns": 8473500,
+            "operations": 40
+          },
+          "plain": {
+            "cpu_ns": 938750,
+            "cpu_ns_per_op": 23468,
+            "elapsed_ns": 938750,
+            "operations": 40
+          }
+        }
+      },
+      "sha256": "8c06943538dc85bda9fc9ce1d8f7314e692b9ea312b743b16d1edb2d59247285"
+    }
+  ],
+  "command": [
+    "$SERVER_315/bin/python",
+    "-I",
+    "-B",
+    "scripts/profile_request_cost.py",
+    "--cycles",
+    "20",
+    "--pair",
+    "N"
+  ],
+  "go_default": false,
+  "release": "BLOCKED",
+  "schema": "app-engine.request-pairs.v1"
+}

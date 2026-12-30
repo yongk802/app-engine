@@ -115,3 +115,36 @@ async def test_nonreading_client_does_not_pin_an_execution_slot(monkeypatch):
         await asyncio.wait_for(response(SCOPE, no_receive, send), 1)
     assert started == [1]
     assert not slots.locked()
+
+
+@pytest.mark.asyncio
+async def test_large_sse_event_respects_flow_control_and_multibyte_boundaries():
+    slots = asyncio.Semaphore(1)
+    content = '☁' * 65000
+    calls = []
+    sent = []
+    waiting, resume = asyncio.Event(), asyncio.Event()
+
+    async def dispatch(item):
+        calls.append(item['id'])
+        return {'id': item['id'], 'result': {'content': content, 'structuredContent': content}}
+
+    async def send(message):
+        if 'body' in message and message['body']:
+            sent.append(message['body'])
+            if len(sent) == 1:
+                waiting.set()
+                await resume.wait()
+
+    response = messages.MarchBatchResponse(CALLS, dispatch, slots)
+    task = asyncio.create_task(response(SCOPE, no_receive, send))
+    try:
+        await asyncio.wait_for(waiting.wait(), 1)
+        assert calls == [1] and len(sent) == 1 and slots.locked()
+    finally:
+        resume.set()
+        await asyncio.wait_for(task, 2)
+    assert max(map(len, sent)) <= 16384
+    events = [json.loads(line[6:]) for line in b''.join(sent).splitlines() if line]
+    assert [e['id'] for e in events] == [1, 2]
+    assert all(e['result']['content'] == e['result']['structuredContent'] == content for e in events)

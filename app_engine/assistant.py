@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from . import __version__
 from .app_tools import AppTools
-from .mcp_messages import MarchBatchResponse, NO_STORE, requests_in
+from .mcp_messages import MarchBatchResponse, NO_STORE, discovery_page, requests_in
 from .scoped_keys import ScopedKeys
 from .contracts import AppEngineError
 
@@ -255,10 +255,7 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
             if not isinstance(cursor, str) or not cursor.isascii() or not cursor.isdigit() or len(cursor) > 8:
                 reply['error'] = {'code': -32602, 'message': 'Invalid cursor'}
             else:
-                start = int(cursor)
-                reply['result'] = {'tools': tools[start:start + 100]}
-                if start + 100 < len(tools):
-                    reply['result']['nextCursor'] = str(start + 100)
+                reply.update(discovery_page(tools, int(cursor), request_id))
         elif method == 'tools/call':
             name, arguments = params.get('name'), params.get('arguments', {})
             if not isinstance(name, str) or not isinstance(arguments, dict):
@@ -293,7 +290,12 @@ def create_assistant_router(runtime, state_dir: Path, *, require_owner_action, i
                 except HTTPException:
                     raise
                 except (ValueError, AppEngineError) as exc:
-                    reply['result'] = {'isError': True, 'content': [{'type': 'text', 'text': str(exc) if isinstance(exc, ValueError) else 'The app runtime could not complete this tool. Open the app in the launcher to inspect its status.'}]}
+                    message = 'The app runtime could not complete this tool. Open the app in the launcher to inspect its status.'
+                    if isinstance(exc, ValueError):
+                        message = str(exc)
+                    elif exc.code == 'upstream_unavailable':
+                        message = 'App tool outcome unknown. Check for completed effects before retrying a write.'
+                    reply['result'] = {'isError': True, 'content': [{'type': 'text', 'text': message}]}
                 except asyncio.TimeoutError:
                     reply['result'] = {'isError': True, 'content': [{'type': 'text', 'text': 'App tool timed out. Check the app before retrying a write; it may have completed.'}]}
                 except Exception:

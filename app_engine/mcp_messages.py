@@ -10,7 +10,45 @@ from fastapi.responses import JSONResponse, StreamingResponse
 MAX_BATCH = 8
 BATCH_SECONDS = 60.0
 SEND_SECONDS = 10.0
+MAX_SEND = 16 * 1024
+PAGE_BUDGET = 256 * 1024
 NO_STORE = {'Cache-Control': 'no-store'}
+_ENCODER = json.JSONEncoder(separators=(',', ':'), allow_nan=False, ensure_ascii=False)
+
+
+def discovery_page(tools, start, identity):
+    """Count encoded UTF-8 bytes, including the client's ID and a future cursor."""
+    envelope = {'jsonrpc': '2.0', 'id': identity, 'result': {'tools': [], 'nextCursor': '99999999'}}
+    remaining = PAGE_BUDGET - len(_ENCODER.encode(envelope).encode())
+    end = start
+    for tool in tools[start:start + 100]:
+        cost = len(_ENCODER.encode(tool).encode()) + int(end > start)
+        if cost > remaining:
+            break
+        remaining -= cost
+        end += 1
+    if end == start and start < len(tools):
+        return {'error': {'code': -32000, 'message': 'Tool exceeds discovery page budget'}}
+    page = {'tools': tools[start:end]}
+    if end < len(tools):
+        page['nextCursor'] = str(end)
+    return {'result': page}
+
+
+def _event_chunks(reply):
+    """Preserve one SSE event even when the JSON contains a single large string."""
+    pending = bytearray(b'data: ')
+    for part in _ENCODER.iterencode(reply):
+        for index in range(0, len(part), MAX_SEND // 4):
+            data = part[index:index + MAX_SEND // 4].encode()
+            if len(pending) + len(data) > MAX_SEND:
+                yield bytes(pending)
+                pending.clear()
+            pending.extend(data)
+    if len(pending) + 2 > MAX_SEND:
+        yield bytes(pending)
+        pending.clear()
+    yield bytes(pending) + b'\n\n'
 
 
 def requests_in(data, version):
@@ -55,8 +93,9 @@ async def _events(calls, dispatch):
             reply = _error(item, -32001, 'Authorization required')
         except asyncio.TimeoutError:
             reply = _error(item, -32002, 'Deadline reached. Check side effects before retrying.')
-        yield b'data: ' + json.dumps(reply, separators=(',', ':'), allow_nan=False,
-                                     ensure_ascii=False).encode() + b'\n\n'
+        for chunk in _event_chunks(reply):
+            yield chunk
+        del reply
 
 
 def _error(item, code, message):

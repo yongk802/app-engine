@@ -4,6 +4,7 @@ import json
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
+import httpx
 import pytest
 
 from app_engine.app_tools import AppTools
@@ -86,6 +87,53 @@ def test_custom_tool_discovery_is_scoped_in_both_indexes(engine_client, monkeypa
     assert [(a['id'], a['tools']) for a in apps] == [('notes', [tool])]
     assert call(client, token, tool)['isError']
     assert call(client, token, 'app__notes__secret')['isError']
+
+
+@pytest.mark.parametrize('batch', [False, True])
+def test_post_with_lost_reply_has_an_explicit_unknown_outcome(engine_client, monkeypatch, batch):
+    install_tools(engine_client)
+    module, client, admin = engine_client
+    plan = client.get('/api/backend-plans/notes').json()
+    assert client.post('/api/backend-plans/notes/approve', json=plan, headers=admin).status_code == 200
+    tool = 'app__notes__public'
+    token = issue(client, admin, [tool], [])
+    effects = []
+
+    async def apply_then_drop(request):
+        effects.append((request.method, await request.aread()))
+        raise httpx.ReadError('PRIVATE_PROVIDER_MESSAGE')
+    gateway = module._app_runtime.gateway
+    monkeypatch.setattr(gateway._client, '_transport', httpx.MockTransport(apply_then_drop))
+    item = dict(PING, method='tools/call', params={'name': tool})
+    response = client.post('/api/mcp', headers=headers(token), json=[item] if batch else item)
+    reply = json.loads(response.text.strip()[6:]) if batch else response.json()
+    assert effects == [('POST', b'{}')] and not gateway._sessions
+    assert reply['id'] == 0 and reply['result']['isError']
+    message = reply['result']['content'][0]['text'].lower()
+    assert 'unknown' in message and 'before retry' in message
+    assert 'PRIVATE_PROVIDER_MESSAGE' not in response.text
+
+
+def test_discovery_pages_enforce_a_byte_budget_and_advance(engine_client, monkeypatch):
+    _, client, admin = engine_client
+    listing = [{'name': f'item{i}', 'description': 'é' * 2000, 'inputSchema': {'type': 'object'}}
+               for i in range(150)]
+
+    async def tools(_):
+        return listing
+    monkeypatch.setattr(AppTools, 'list_tools', tools)
+    token = key(client, admin)
+    collected = []
+    for _ in range(10):
+        response = rpc(client, token, 'tools/list', {'cursor': str(len(collected))})
+        assert response.status_code == 200 and len(response.content) <= 256 * 1024
+        result = response.json()['result']
+        assert 1 <= len(result['tools']) <= 100
+        collected.extend(result['tools'])
+        if 'nextCursor' not in result:
+            break
+        assert result['nextCursor'] == str(len(collected))
+    assert collected == listing
 
 
 @pytest.mark.parametrize('engine_client', [False, True], indirect=True, ids=['direct', 'adapted'])

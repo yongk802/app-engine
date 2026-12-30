@@ -184,3 +184,27 @@ def test_timer_aggregates_weight_each_block_once(study):
     cell = data["host"]["quiet"]
     assert cell["targets"] == 110 and cell["blocks"] == 2
     assert cell["median_mean_delta_ms"] == pytest.approx(0.45)
+
+
+def test_kept_workload_failure_blocks_clean_verdict_without_dropping_uploads(study):
+    checks = {"delivery": False, study.diag.DURATION_GATE: False, "completed_with_verified_tls": False}
+    counts = {"measured_offered": 44042, "measured_ok": 44039, "invalid_successes": 0,
+              "all_unexpected": 3, "all_failures": {"h2/short/client_queue_full/0": 1,
+              "h2/short/schedule_miss/0": 1, "h3/short/schedule_miss/0": 1}}
+    prefix = {"repeat-1/optimized": {**study.diag.status(checks), **counts, "clean": True}}
+    result = study.trial_report(prefix, {}, {"counted": [], "complete": False})
+    assert result["status"] == "FAILED_CHECKS" and result["failed_guests"] == list(prefix)
+    assert result["delivery"]["measured_ok"] == 44039
+    assert result["delivery"]["measured_offered"] == 44042
+    assert result["effects_ms"]["h3"]["direction"] == "FAILED_CHECKS"
+
+
+def test_delivery_audit_reconciles_failures_without_treating_local_misses_as_tls_success(study):
+    outcomes = {"all_failures": {"h3/short/schedule_miss/0": 1}, "all_unexpected": 1, "invalid_successes": 0}
+    misses = {"count": 1, "examples": [{"lane": "h3", "op": "short", "outcome": "schedule_miss", "sent": False}]}
+    assert study.local_short_only(outcomes, misses)
+    for row in ({"sent": True}, {"op": "upload"}, {"lane": "h2"}, {"outcome": "client_queue_full"}):
+        assert not study.local_short_only(outcomes, {"count": 1, "examples": [misses["examples"][0] | row]})
+    assert not study.local_short_only(outcomes | {"invalid_successes": 1}, misses)
+    assert not study.local_short_only(outcomes | {"all_unexpected": 2}, misses)
+    assert not study.local_short_only(outcomes, {"count": 1, "examples": []})

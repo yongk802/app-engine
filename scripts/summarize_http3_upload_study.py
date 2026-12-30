@@ -2,13 +2,14 @@
 """Paired upload comparison. The resampling unit is one complete A/B guest pair."""
 import argparse
 import json
+from collections import Counter
 from itertools import pairwise
 from pathlib import Path
 from statistics import median
 
 import http3_upload_diagnostic as diag
 import http3_upload_trace as trace
-from http3_dispatch_analysis import LANES, require
+from http3_dispatch_analysis import LANES, LOCAL, require
 from http3_periodic_proof import p
 
 ORDER = (
@@ -135,7 +136,7 @@ def guest_summary(row, evidence):
     return {**stats, "source_run_sha256": row["source_run_sha256"], "interval": row["interval"],
             "cpu": {key: row["cost"].get("overall", row["cost"])[key]
                     for key in ("guest_cpu_cores", "server_cpu_cores")},
-            "all_failures": row["outcomes"]["all_failures"]}
+            **{k: row["outcomes"][k] for k in DELIVERY}, "all_failures": row["outcomes"]["all_failures"]}
 
 
 def block(guests, traces, a, b):
@@ -242,6 +243,44 @@ def timer_contrasts(blocks, lane):
     return result
 
 
+DELIVERY = ("measured_offered", "measured_ok", "invalid_successes", "all_unexpected")
+
+
+def local_short_only(outcomes, misses):
+    rows = misses["examples"]
+    return (0 < len(rows) == misses["count"] == outcomes["all_unexpected"]
+            and not outcomes["invalid_successes"]
+            and all(r["op"] == "short" and r["outcome"] in LOCAL and r["sent"] is False for r in rows)
+            and Counter(f'{r["lane"]}/short/{r["outcome"]}/0' for r in rows) == outcomes["all_failures"])
+
+
+def delivery_audit(root, archives, partial):
+    """Recover dispatch context from the verified local sources. Preserve every failure."""
+    plan, guests, _ = diagnostic_guests(root, partial=partial, archives=archives)
+    evidence = {}
+    for name, guest in guests.items():
+        if not guest["diagnostic_failures"] and not guest["all_failures"]:
+            continue
+        path = archives/name
+        run = p.read(path/"run.json")
+        rows = p.buffers.load_prefixed(path, "sustained")
+        outcomes = p.dispatch.baseline.outcomes(rows, 300, 1200)
+        require(all(guest[k] == outcomes[k] for k in (*DELIVERY, "all_failures")), "changed delivery counts")
+        local = p.local_misses(path, run, rows)
+        # The frozen diagnostic gives detailed traces for the first 32 local misses.
+        # Reconcile all misses, including any beyond that limit, from raw dispatch records.
+        all_local = [{"lane": r["lane"], "op": r["op"], "outcome": r["outcome"],
+                      "sent": "send" in r.get("dispatch_ns", {})}
+                     for r in rows if r["outcome"] in LOCAL]
+        require(len(all_local) == local["count"], "local dispatch count changed")
+        evidence[name] = {
+            "archive_sha256": guest["archive_sha256"], "compact_sha256": guest["compact_sha256"],
+            "checks_failed": guest["diagnostic_failures"], "outcomes": outcomes, "local_misses": local,
+            "only_unsent_short_calls": local_short_only(outcomes, {"count": local["count"], "examples": all_local}),
+        }
+    return {"complete": plan["complete"], "failures": evidence}
+
+
 def trial_report(guests, traces, plan):
     counted = plan["counted"]
     blocks = [block(guests, traces, f"pair-{i:02}/optimized", f"pair-{i:02}/fixed") for i in counted]
@@ -252,6 +291,7 @@ def trial_report(guests, traces, plan):
     report = {
         "status": "FAILED_CHECKS" if not clean else "COMPLETE" if plan["complete"] else "INCOMPLETE",
         "failed_guests": failed, "schedule": plan, "guests": guests, "blocks": blocks,
+        "delivery": {k: sum(v[k] for v in guests.values()) for k in DELIVERY},
         "control_repeat": block(guests, traces, *labels(0)) if len(guests) >= 2 else None,
         "effects_ms": {lane: lane_effects(blocks, lane, clean) for lane in LANES},
         "timer_contrasts": {lane: timer_contrasts(blocks, lane) for lane in LANES},
@@ -293,7 +333,14 @@ def main():
     parser.add_argument("root", type=Path, help="study folder with p04.json, qualification and diagnostic")
     parser.add_argument("--archives", type=Path, help="verify each local scrubbed archive against the compact evidence")
     parser.add_argument("--partial", action="store_true", help="show a checkpoint of the completed prefix only")
+    parser.add_argument("--delivery-audit", action="store_true", help="recount unsent requests from local archives")
     args = parser.parse_args()
+    if args.delivery_audit:
+        if args.archives is None:
+            parser.error("--delivery-audit requires --archives")
+        report = delivery_audit(args.root, args.archives, args.partial)
+        print(json.dumps(report, sort_keys=True, allow_nan=False, indent=2))
+        return int(bool(report["failures"]) or not report["complete"])
     report = summarize(args.root, partial=args.partial, archives=args.archives)
     print(json.dumps(report, sort_keys=True, allow_nan=False, indent=2))
     return int(report["diagnostic"]["status"] != "COMPLETE")

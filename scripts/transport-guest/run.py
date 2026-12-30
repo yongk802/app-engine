@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import platform
@@ -11,6 +12,7 @@ import re
 import shutil
 import stat
 import subprocess
+import tarfile
 import tempfile
 import time
 from pathlib import Path
@@ -74,9 +76,26 @@ def bootloader():
     return module
 
 
-def source_disk(target: Path, role: str):
+def append_switch(target, payload, pins):
+    """Add the verified inner tar as opaque bytes. Never unpack it in the host or guest bootstrap."""
+    length = payload.seek(0, 2)
+    payload.seek(0)
+    if not 0 < length < 160 * 1024**2 or hashlib.file_digest(payload, "sha256").hexdigest() != pins["tools"]["payload"]:
+        raise ValueError("switch archive mismatch")
+    payload.seek(0)
+    data = json.dumps(pins, sort_keys=True).encode()
+    with tarfile.open(target, mode="a:") as disk:
+        for name, stream, size in (("switch.tar", payload, length), ("switch-pins.json", io.BytesIO(data), len(data))):
+            member = tarfile.TarInfo(name)
+            member.size, member.mode = size, 0o444
+            disk.addfile(member, stream)
+
+
+def source_disk(target: Path, role: str, *, switch=None):
     # Stage just checked-in program files. No checkout metadata, ambient
     # credentials, editable venv, diagnostic logs or host directory grants.
+    if (role == "switch") != (switch is not None):
+        raise ValueError("missing or misplaced switch inputs")
     files = ["requirements.txt", "scripts/transport-guest"]
     if role in ("permissions", "separation"):
         files += ["app_engine", "scripts/install-isolated-runner.py", "scripts/systemd"]
@@ -84,14 +103,20 @@ def source_disk(target: Path, role: str):
         files += ["security_tests/managed_v3.py", "security_tests/run_managed_v3.sh", "tests/fixtures/managed-v3"]
     elif role == "separation":
         files += ["security_tests/separation.py", "tests/fixtures/managed-separation"]
+    elif role == "switch":
+        # The isolated reporter checks the same allowlist as the host, outside the measured package.
+        files += ["scripts/run_linux_switch.py", "scripts/run_linux_provider.py", "scripts/stage_http3_artifacts.py",
+                  "scripts/transport_switch_records.py", "scripts/verify_transport_switch.py"]
     with target.open("xb") as out:
         subprocess.run(["git", "-C", PROJECT, "archive", "--format=tar", "HEAD", "--", *files],
-                       stdout=out, check=True, timeout=20)
+                       stdout=out, stderr=subprocess.DEVNULL if switch else None, check=True, timeout=20)
+    if switch is not None:
+        append_switch(target, *switch)
     if target.stat().st_size % 512:
         raise ValueError("invalid block image")
 
 
-def stage(scratch: Path, private: Path, role: str) -> dict:
+def stage(scratch: Path, private: Path, role: str, *, switch=None) -> dict:
     vm = bootloader()
     raw = scratch / "source/root.tar"
     kernel = scratch / "kernel"
@@ -105,21 +130,22 @@ def stage(scratch: Path, private: Path, role: str) -> dict:
     ram = (private / "base").read_bytes()
     extra = vm.entrypoint((HERE / "init.sh").read_bytes())
     (private / "initrd").write_bytes(ram + bytes(-len(ram) % 4) + extra)
-    source_disk(private / "stage.tar", role)
+    source_disk(private / "stage.tar", role, switch=switch)
     for name in ("Image", "initrd", "stage.tar"):
         (private / name).chmod(0o400)
     return {"kernel": vm.KERNEL, "initrd": vm.INITRD, "root": ROOT_IMAGE,
             "boot": digest(private / "initrd"), "payload": digest(private / "stage.tar")}
 
 
-def compile_guest(work: Path):
+def compile_guest(work: Path, *, quiet=False):
     binary = work / "guest"
     env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(work), "TMPDIR": str(work)}
+    io_options = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL} if quiet else {}
     subprocess.run(["xcrun", "swiftc", "-j", "1", "-module-cache-path", str(work / "modules"),
-                    "-o", binary, HERE / "guest.swift"], check=True, env=env, timeout=150)
+                    "-o", binary, HERE / "guest.swift"], check=True, env=env, timeout=150, **io_options)
     subprocess.run(["codesign", "--sign", "-", "--force", "--entitlements", ISOLATED / "virtualization.plist",
-                    binary], check=True, env=env, timeout=15)
-    subprocess.run(["codesign", "--verify", "--strict", binary], check=True, env=env, timeout=15)
+                    binary], check=True, env=env, timeout=15, **io_options)
+    subprocess.run(["codesign", "--verify", "--strict", binary], check=True, env=env, timeout=15, **io_options)
     return binary
 
 

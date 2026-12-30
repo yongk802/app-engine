@@ -31,8 +31,40 @@ def inventory():
 
 
 def output(meta=None, message=None, end=0):
-    return ("kernel noise hidden\r\nAE_GUEST_STAGE services\nAE_GUEST_META " + json.dumps(meta or inventory())
-            + "\r\nAE_V3_RESULT " + json.dumps(message or result()) + f"\nAE_GUEST_EXIT {end}\n").encode()
+    stages = "".join(f"AE_GUEST_STAGE {step}\n" for step in ("init", "disks", "image", "payload", "systemd", "services"))
+    return ("kernel noise hidden\r\n" + stages + "AE_GUEST_META " + json.dumps(meta or inventory())
+            + "\r\nAE_GUEST_STAGE provision\nAE_GUEST_STAGE permissions\nAE_V3_RESULT "
+            + json.dumps(message or result()) + f"\nAE_GUEST_EXIT {end}\n").encode()
+
+
+def test_markers_require_exact_order_unique_fields_and_matching_role(vm):
+    raw = output()
+    inv = raw.partition(b"AE_GUEST_STAGE provision")[0] + b"AE_GUEST_EXIT 0\n"
+    assert vm.parse(inv, "inventory")["status"] == "PASS"
+    assert vm.parse(raw, "inventory")["status"] == "BLOCKED"
+    assert vm.parse(inv, "permissions")["status"] == "BLOCKED"
+    for invalid in (
+        raw.replace(b"AE_GUEST_STAGE permissions\n", b""),
+        raw.replace(b"AE_GUEST_STAGE permissions", b"AE_GUEST_STAGE provision"),
+        raw.replace(b"AE_GUEST_STAGE image", b"AE_GUEST_STAGE bogus"),
+        raw.replace(b'{"kernel":', b'{"kernel": "0.0.0", "kernel":'),
+        raw.replace(b'{"status":', b'{"status": "FAIL", "status":'),
+        b"AE_GUEST_EXIT 0\n" + raw.split(b"AE_GUEST_EXIT")[0],
+        raw + b"AE_GUEST_STAGE provision\n",
+    ):
+        assert vm.parse(invalid, "permissions")["status"] == "BLOCKED"
+
+
+def test_guest_checks_prerequisites_before_provisioning():
+    spec = importlib.util.spec_from_file_location("guest_inventory", GUEST / "platform_probe.py")
+    probe = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(probe)
+    assert probe.supported(inventory())
+    for key, value in (("landlock", 3), ("seccomp", False), ("locked", False), ("cgroup", False),
+                       ("shares", 1), ("network_devices", 1), ("bpf", False)):
+        assert not probe.supported({**inventory(), key: value})
+    shell = (GUEST / "service.sh").read_text()
+    assert shell.index("platform_probe.py") < shell.index("groupadd")
 
 
 def test_guest_success_needs_both_result_and_exit(vm):
@@ -65,15 +97,21 @@ def test_guard_failure_stays_blocked_and_malformed_error_is_suppressed(vm):
 def test_unchanged_source_only_and_read_only_disks(vm, tmp_path):
     marker = tmp_path / "kernel"
     marker.write_bytes(b"test")
+    staged = tmp_path / "pinned"
     with pytest.raises(ValueError):
-        vm.check_input(marker, "1" * 64)
+        vm.stage_input(marker, staged, "1" * 64)
+    assert not staged.exists()
     alias = tmp_path / "link"
     try:
         alias.symlink_to(marker)
     except OSError:
         pytest.skip("filesystem lacks symlinks")
     with pytest.raises(ValueError):
-        vm.check_input(alias, vm.digest(marker))
+        vm.stage_input(alias, staged, vm.digest(marker))
+    vm.stage_input(marker, staged, vm.digest(marker))
+    marker.write_bytes(b"changed")
+    assert staged.read_bytes() == b"test"
+    assert staged.stat().st_mode & 0o777 == 0o400
     swift = (GUEST / "guest.swift").read_text()
     for control in ("config.networkDevices = []", "config.directorySharingDevices = []", "readOnly: true",
                     "fileHandleForReading: nil"):

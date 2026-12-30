@@ -8,6 +8,7 @@ import json
 import os
 import platform
 import re
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -18,7 +19,8 @@ HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
 ISOLATED = HERE.parent / "http3-buffer-lab/isolated"
 ROOT_IMAGE = "b70d2c9804f8f2f35c09f7b3e0146e9180dd6d80d813f8002a5dca64dd2e952f"
-STAGES = {"init", "disks", "image", "payload", "systemd", "services", "provision", "permissions"}
+BOOT = ("init", "disks", "image", "payload", "systemd", "services")
+GRANTS = ("provision", "permissions")
 PHASES = {"guard", "staging", "broker", "no_grant", "grant", "dispatch", "systemd", "cgroup", "revocation", "cleanup"}
 EXPECTED = {"status": "PASS", "phase": "complete", "no_grant": True, "approval_required": True, "approved": True,
             "proxied": True, "active_units": 1, "systemd": True, "cgroup": True, "revoked": True,
@@ -33,10 +35,19 @@ def digest(path: Path) -> str:
     return h.hexdigest()
 
 
-def check_input(path: Path, expected: str) -> None:
-    info = path.lstat()
-    if (os.name != "posix" or not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
-            or info.st_mode & 0o022 or digest(path) != expected):
+def stage_input(path: Path, target: Path, expected: str) -> None:
+    """Never attach the source path. Verify exactly the private bytes to be booted."""
+    if os.name != "posix" or not stat.S_ISREG(path.lstat().st_mode):
+        raise ValueError("untrusted guest input")
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+            raise ValueError("untrusted guest input")
+        with target.open("xb") as out:
+            shutil.copyfileobj(stream, out, 1024 * 1024)
+    target.chmod(0o400)
+    if digest(target) != expected:
+        target.unlink()
         raise ValueError("untrusted guest input")
 
 
@@ -72,14 +83,16 @@ def stage(scratch: Path, private: Path, role: str) -> dict:
     initrd = scratch / "initrd"
     if raw.resolve() != raw or raw.stat().st_size % 512:
         raise ValueError("invalid input directory")
-    check_input(kernel, vm.KERNEL)
-    check_input(initrd, vm.INITRD)
-    check_input(raw, ROOT_IMAGE)
-    (private / "Image").write_bytes(vm.image_from_kernel(kernel.read_bytes()))
-    ram = initrd.read_bytes()
+    stage_input(kernel, private / "kernel", vm.KERNEL)
+    stage_input(initrd, private / "base", vm.INITRD)
+    stage_input(raw, private / "root.tar", ROOT_IMAGE)
+    (private / "Image").write_bytes(vm.image_from_kernel((private / "kernel").read_bytes()))
+    ram = (private / "base").read_bytes()
     extra = vm.entrypoint((HERE / "init.sh").read_bytes())
     (private / "initrd").write_bytes(ram + bytes(-len(ram) % 4) + extra)
     source_disk(private / "stage.tar", role)
+    for name in ("Image", "initrd", "stage.tar"):
+        (private / name).chmod(0o400)
     return {"kernel": vm.KERNEL, "initrd": vm.INITRD, "root": ROOT_IMAGE,
             "boot": digest(private / "initrd"), "payload": digest(private / "stage.tar")}
 
@@ -110,11 +123,18 @@ def _facts(meta):
     return meta
 
 
+def _unique(items):
+    result = dict(items)
+    if len(items) != len(result):
+        raise ValueError
+    return result
+
+
 def _one(lines, label):
     rows = [row[len(label):] for row in lines if row.startswith(label)]
     if len(rows) != 1 or len(rows[0]) > 2048:
         raise ValueError
-    return json.loads(rows[0])
+    return json.loads(rows[0], object_pairs_hook=_unique)
 
 
 def _permissions(lines):
@@ -131,23 +151,37 @@ def parse(console: bytes, role: str) -> dict:
     report = {"status": "BLOCKED", "stage": "boot"}
     if len(console) > 262144:
         return report
-    lines = console.splitlines()
-    for stage in lines:
-        if stage.startswith(b"AE_GUEST_STAGE "):
-            value = stage.split(b" ", 1)[1].decode("ascii", errors="replace")
-            if value in STAGES:
-                report["stage"] = value
+    lines = [line for line in console.splitlines() if line.startswith((b"AE_GUEST_", b"AE_V3_"))]
+    labels = []
+    for row in lines:
+        if row.startswith(b"AE_GUEST_STAGE "):
+            value = row.split(b" ", 1)[1].decode("ascii", errors="replace")
+            if value not in BOOT + GRANTS:
+                return report
+            report["stage"] = value
+            labels.append(value)
+        else:
+            labels.append(row.partition(b" ")[0].decode("ascii", errors="replace"))
     try:
         meta = report["environment"] = _facts(_one(lines, b"AE_GUEST_META "))
-        if role == "permissions":
-            message = report["permissions"] = _permissions(lines)
-            if message["status"] != "PASS":
-                report["status"] = message["status"]
-                return report
         if role not in ("inventory", "permissions"):
             raise ValueError
+        required = [*BOOT, "AE_GUEST_META"]
+        if role == "permissions":
+            required.extend((*GRANTS, "AE_V3_RESULT"))
+        if labels != [*required, "AE_GUEST_EXIT"]:
+            raise ValueError
         exit_code = _one(lines, b"AE_GUEST_EXIT ")
-        if type(exit_code) is not int or exit_code != 0:
+        if type(exit_code) is not int or exit_code not in (0, 1):
+            raise ValueError
+        if role == "permissions":
+            message = report["permissions"] = _permissions(lines)
+            if message["status"] != "PASS" and exit_code == 1:
+                report["status"] = message["status"]
+                return report
+            if message["status"] != "PASS":
+                raise ValueError
+        if exit_code != 0:
             raise ValueError
     except (TypeError, ValueError, KeyError, RecursionError):
         return report
@@ -173,7 +207,7 @@ def run(scratch: Path, role: str) -> dict:
         with tempfile.TemporaryFile(dir=private) as console:
             try:
                 done = subprocess.run(
-                    [binary, private, scratch / "source/root.tar", private / "stage.tar", role],
+                    [binary, private, private / "root.tar", private / "stage.tar", role],
                     env={"PATH": "/usr/bin:/bin", "HOME": str(private), "TMPDIR": str(private)},
                     stdout=console, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=210,
                 )

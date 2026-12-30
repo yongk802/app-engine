@@ -1,7 +1,9 @@
 """Offline Q-R03 evidence and orchestration checks. No live process or network."""
 
+import hashlib
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -94,6 +96,7 @@ def test_preflight_and_failed_attempt_disclose_no_raw_data(trial, monkeypatch):
 
 @pytest.mark.parametrize("state", ["running", "exited", "wrong-exit"])
 def test_launcher_observes_its_own_child_only(trial, monkeypatch, tmp_path, state):
+    monkeypatch.setattr(trial, "signal", SimpleNamespace(SIGKILL=9))
     (tmp_path / "effects").write_bytes(b"CE")
     edge = Mock()
     edge.poll.side_effect = [1, 1] if state == "exited" else [None, -9]
@@ -126,7 +129,7 @@ def test_setup_failure_reaps_owned_handle_and_cannot_claim_listener_release(tria
     progress = {}
     with pytest.raises(trial.CheckFailed, match="startup"):
         instance.generation(0, progress)
-    emergency.assert_called_once_with(process, tmp_path, [process.pid], {})
+    emergency.assert_called_once_with(process, tmp_path, [process.pid], {"recovery_attempted": False})
     assert progress["cleanup"] == "unconfirmed"
 
 
@@ -202,7 +205,6 @@ def test_timing_and_order_are_checked_again_at_publication(trial, change):
 
 def test_private_fixture_build_is_syntactic_and_pinned(trial, tmp_path):
     import ast
-    import hashlib
 
     root = tmp_path / "lab"
     root.mkdir()
@@ -221,3 +223,75 @@ def test_private_fixture_build_is_syntactic_and_pinned(trial, tmp_path):
     with pytest.raises(trial.CheckFailed):
         trial.seed(changed, binary, "0" * 64)
     assert not (changed / "supervise").exists()
+
+
+@pytest.mark.parametrize("consistent_but_wrong", [True, False])
+def test_commit_revision_must_identify_exact_saved_bytes(trial, monkeypatch, tmp_path, consistent_but_wrong):
+    instance = object.__new__(trial.Trial)
+    instance.wire, instance.grant = object(), {"key": "synthetic"}
+    instance.path, instance.hidden, instance.saved = tmp_path / "save", [], {"revision": "before"}
+    prepared = {"execution_version": 1, "execution_id": "b" * 32, "revision": "before"}
+    raw = b'{"name": "synthetic-restart"}\n'
+    revision = "f" * 64 if consistent_but_wrong else hashlib.sha256(raw).hexdigest()
+
+    def invoke(wire, key, method, args, nonce):
+        if method == trial.diagnostics.READ:
+            return prepared if args.get("prepare_write") else {"revision": revision, "state": json.loads(raw)}
+        instance.path.write_bytes(raw)
+        return {**prepared, "saved": True, "outcome": "committed", "revision": revision}
+
+    monkeypatch.setattr(trial.diagnostics, "invoke", invoke)
+    if consistent_but_wrong:
+        with pytest.raises(trial.CheckFailed):
+            instance.commit()
+    else:
+        instance.commit()
+        assert instance.saved["revision"] == hashlib.sha256(instance.path.read_bytes()).hexdigest()
+
+
+def test_later_cleanup_failure_retains_only_bounded_partial_observations(trial, monkeypatch, tmp_path):
+    from contextlib import nullcontext
+
+    instance = object.__new__(trial.Trial)
+    instance.root, instance.env, instance.port = tmp_path, {}, 8000
+    private = "sensitive input"
+    ownership = {"owner_reaped": True, "groups_gone": False, "recovery_attempted": True, "ledger_preserved": True}
+
+    def emergency(engine, root, groups, receipt):
+        receipt.update(ownership, path=private)
+        raise trial.CheckFailed(private)
+
+    def exercise(options, digest, progress):
+        progress["phase"] = "execution_reconnect"
+        trial.remember(progress, "managed_child", **trial.timeline(10, 12, 13, 14))
+        trial.remember(progress, "go_edge", **trial.timeline(20, 26, 30, 32))
+        trial.remember(progress, "execution", drain_ns=3, retired_ns=6, path=private, ready_ns=True)
+        instance.generation(2, progress)
+
+    monkeypatch.setattr(trial, "preflight", Mock(return_value={"edge": {"sha256": "a" * 64}}))
+    monkeypatch.setattr(trial, "exercise", exercise)
+    monkeypatch.setattr(trial.drain, "defer_interrupts", nullcontext)
+    monkeypatch.setattr(trial.subprocess, "Popen", Mock(return_value=Mock(pid=8001)))
+    monkeypatch.setattr(trial.drain, "ready", Mock(side_effect=trial.CheckFailed("startup")))
+    monkeypatch.setattr(trial.drain, "emergency_stop", emergency)
+    report = trial.measure(None)
+    assert report["status"] == "FAIL" and report["release"] == "BLOCKED"
+    assert report["phase"] == "execution_reconnect" and report["cleanup"] == "unconfirmed"
+    assert "evidence" not in report and private not in json.dumps(report)
+    assert report["partial"] == {
+        "managed_child": trial.timeline(10, 12, 13, 14), "go_edge": trial.timeline(20, 26, 30, 32),
+        "execution": {"drain_ns": 3, "retired_ns": 6}, "emergency_stop": ownership,
+    }
+
+
+def test_postflight_failure_retains_completed_cleanup_without_success_claims(trial, monkeypatch):
+    def exercise(options, digest, progress):
+        progress["cleanup"] = "verified"
+        trial.remember(progress, "final", drain_ns=4, cleanup_ns=8)
+        return (10, 20, 15, 17), (21, 25, 29, 33), (34, 44, 47, 48), 9, 4, 8
+
+    monkeypatch.setattr(trial, "preflight", Mock(side_effect=[{"edge": {"sha256": "a" * 64}}, {}]))
+    monkeypatch.setattr(trial, "exercise", exercise)
+    report = trial.measure(None)
+    assert report["status"] == "FAIL" and "evidence" not in report
+    assert report["partial"] == {"final": {"drain_ns": 4, "cleanup_ns": 8}}

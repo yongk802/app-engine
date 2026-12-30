@@ -36,6 +36,7 @@ subprocesses. A response PID cannot authorize a signal.
    read of the saved revision and value, old session refusal, and exactly one
    retry using the original prepared identifier. Require an explicit unknown
    outcome with unchanged revision, bytes, file identity and modification time.
+   Independently verify the committed revision against SHA-256 of the saved bytes.
    Revoke the grant, confirm H3 denial (401), and stop the final generation.
 
 Use monotonic nanoseconds. For each interruption start at POST dispatch or
@@ -63,3 +64,6 @@ nice -n 18 .venv/bin/python -B scripts/verify_execution_restart.py --edge "$EDGE
 The first command is offline. The second is reserved for the separate managed
 lab window after review. Retain the bounded receipt alongside the operator's
 build provenance. A failed or blocked run remains evidence of that attempt.
+On failure, `partial` can contain completed durations and observed emergency
+cleanup flags, including whether recovery preserved a private process ledger.
+These observations confer no success credit. Missing fields are unobserved.

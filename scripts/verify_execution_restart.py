@@ -43,6 +43,28 @@ def timeline(start, retired, ready, recovered):
             "reconnect_ns": recovered - ready, "recovered_ns": recovered - start}
 
 
+def remember(progress, phase, **times):
+    progress.setdefault("timings", {}).setdefault(phase, {}).update(times)
+
+
+def partial(progress):
+    """Project measurements only. No phase receives success credit after a failed trial."""
+    result = {}
+    for phase in ("managed_child", "go_edge", "execution", "final"):
+        values = progress.get("timings", {}).get(phase, {})
+        names = ("retired_ns", "ready_ns", "reconnect_ns", "recovered_ns", "drain_ns", "cleanup_ns")
+        times = {name: values[name] for name in names
+                 if type(values.get(name)) is int and 0 <= values[name] <= 2**63 - 1}
+        if times:
+            result[phase] = times
+    receipt = progress.get("emergency_stop", {})
+    flags = ("owner_reaped", "groups_gone", "recovery_attempted", "ledger_preserved")
+    observed = {name: receipt[name] for name in flags if type(receipt.get(name)) is bool}
+    if observed:
+        result["emergency_stop"] = observed
+    return result
+
+
 def effects(root, expected):
     require((root / "effects").read_bytes() == expected, "lost or repeated fixture operation")
 
@@ -213,7 +235,7 @@ class Trial:
         require(old != new, "ambiguous child listener")
         wait_until_closed(old)
         self.child = self.trigger, now(), ready, recovered
-        timeline(*self.child)
+        remember(self.progress, "managed_child", **timeline(*self.child))
         effects(self.root, b"C")
         self.progress["phase"] = "edge_failure"
         try:
@@ -238,14 +260,16 @@ class Trial:
                 and reply["execution_id"] == prepared["execution_id"]
                 and reply["revision"] != prepared["revision"], "unexpected commit")
         self.stamp = snapshot(self.path, self.write["state"])
-        self.saved = {"state": self.write["state"], "revision": reply["revision"]}
+        revision = hashlib.sha256(self.stamp[3]).hexdigest()
+        require(reply["revision"] == revision, "commit revision differs from saved bytes")
+        self.saved = {"state": self.write["state"], "revision": revision}
 
     async def interact(self, generation, ready):
         if generation:
             saved = diagnostics.invoke(self.wire, self.grant["key"], diagnostics.READ, READ, 4 + generation)
             require(saved == self.saved, "authorized reconnect changed save")
             times = self.trigger, self.retired, ready, now()
-            timeline(*times)
+            remember(self.progress, "go_edge" if generation == 1 else "execution", **timeline(*times))
             self.recovery.append(times)
             effects(self.root, b"CE")
         # Force a fresh client connection even across a managed-only restart.
@@ -335,11 +359,13 @@ class Trial:
                 asyncio.run(asyncio.wait_for(self.interact(index, ready), timeout=30))
                 require(now() - ready <= 30 * SECOND, "interaction deadline")
                 progress["phase"] = ("failure_exit", "restart_exit", "final_exit")[index]
+                retiring = ("go_edge", "execution", "final")[index]
                 if index:
                     require(engine.poll() is None, "early engine exit")
                     self.trigger = now()
                     engine.terminate()
                     self.drain_ns = drain.await_exits(engine, self.groups, self.trigger, True)
+                    remember(progress, retiring, drain_ns=self.drain_ns)
                 else:
                     while engine.poll() is None or not all(map(drain.gone, self.groups)):
                         time.sleep(min(0.01, drain.remaining(self.trigger, drain.CLEANUP)))
@@ -347,13 +373,16 @@ class Trial:
                 self.released(ports)
                 self.retired = now()
                 drain.remaining(self.trigger, drain.CLEANUP)
+                remember(progress, retiring, retired_ns=self.retired - self.trigger)
                 self.inspect_exit(index, log)
                 (self.root / "managed.log").rename(self.root / f"managed-{index}.log")
             except BaseException:
                 if engine is not None:
                     with drain.defer_interrupts():
                         progress["cleanup"] = "unconfirmed"
-                        drain.emergency_stop(engine, self.root, self.groups, {})
+                        # Keep the same receipt if recovery itself raises.
+                        progress["emergency_stop"] = {"recovery_attempted": False}
+                        drain.emergency_stop(engine, self.root, self.groups, progress["emergency_stop"])
                         if ports and (self.root / "managed.log").exists():
                             self.released(ports)
                             progress["cleanup"] = "processes_released"
@@ -374,6 +403,7 @@ def exercise(options, digest, progress):
         require(snapshot(trial.path, trial.write["state"]) == trial.stamp, "final state changed")
     cleanup = now() - trial.trigger
     require(not root.exists() and 0 <= cleanup <= drain.CLEANUP, "final cleanup")
+    remember(progress, "final", cleanup_ns=cleanup)
     progress["cleanup"] = "verified"
     return trial.child, *trial.recovery, graceful, trial.drain_ns, cleanup
 
@@ -406,6 +436,8 @@ def measure(options):
         progress["phase"] = "complete"
     except (Exception, SystemExit, KeyboardInterrupt, asyncio.CancelledError):
         report["status"] = "BLOCKED" if progress["phase"] == "preflight" else "FAIL"
+        if observations := partial(progress):
+            report["partial"] = observations
         # HTTP and process exceptions can embed private fixture data.
         logging.error("Q-R03 restart trial %s", report["status"])
     phase, cleanup = progress["phase"], progress["cleanup"]

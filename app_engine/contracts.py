@@ -609,6 +609,8 @@ class ConfigurationResult:
 class OpenAppRequest:
     launch: LaunchRequest
     approval: ApprovalReceipt | None = None
+    # Request-local, deliberately absent from serialized plans and restart records.
+    authorize_launch: Callable[[], None] | None = field(default=None, repr=False, compare=False, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -719,6 +721,12 @@ class LifecycleManager(ABC):
         self, request: LaunchRequest, approval: ApprovalReceipt | None
     ) -> LaunchHandle:
         raise NotImplementedError
+
+    async def launch_authorized(
+        self, request: LaunchRequest, approval: ApprovalReceipt | None, authorize: Callable[[], None]
+    ) -> LaunchHandle:
+        """A guarded launch requires a lifecycle that can recheck before effects."""
+        raise AuthorizationError("launch_policy_unavailable", "This provider cannot recheck launch policy.")
 
     @abstractmethod
     async def retain(self, launch_id: LaunchId) -> None:

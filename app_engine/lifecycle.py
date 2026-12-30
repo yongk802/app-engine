@@ -20,7 +20,7 @@ import socket
 import subprocess
 import uuid
 from collections import deque
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from enum import Enum
@@ -196,6 +196,16 @@ class _LaunchRecord:
     idle_task: asyncio.Task[None] | None = None
     changed: asyncio.Condition = field(default_factory=asyncio.Condition)
     stop_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+def _check_launch(authorize: Callable[[], None] | None) -> None:
+    if authorize is not None:
+        try:
+            authorize()
+        except Exception:
+            raise AuthorizationError(
+                "launch_authorization_changed", "Launch authorization no longer applies."
+            ) from None
 
 
 class ProcessLifecycleManager(LifecycleManager):
@@ -465,13 +475,14 @@ class ProcessLifecycleManager(LifecycleManager):
             await asyncio.to_thread(managed_execution.recheck_grant, plan, manifest, self._isolation_policy)
 
     async def _reuse(self, existing: _LaunchRecord, plan: LaunchPlan,
-                     configuration: ResolvedConfiguration) -> LaunchHandle | None:
+                     configuration: ResolvedConfiguration, authorize=None) -> LaunchHandle | None:
         async with existing.stop_lock:
             if (existing.state is not RuntimeState.READY or existing.process is None
                     or existing.process.returncode is not None or existing.fingerprint != plan.fingerprint
                     or existing.configuration != configuration or plan.request.force_rebuild):
                 return None
             await self._recheck_grant(plan)
+            _check_launch(authorize)
             deadline = existing.execution_deadline
             if deadline is not None and asyncio.get_running_loop().time() >= deadline:
                 return None
@@ -480,6 +491,11 @@ class ProcessLifecycleManager(LifecycleManager):
 
     async def launch(
         self, request: LaunchRequest, approval: ApprovalReceipt | None
+    ) -> LaunchHandle:
+        return await self.launch_authorized(request, approval, None)
+
+    async def launch_authorized(
+        self, request: LaunchRequest, approval: ApprovalReceipt | None, authorize: Callable[[], None] | None
     ) -> LaunchHandle:
         plan = await self.preview(request)
         self._validate_approval(plan, request, approval)
@@ -496,24 +512,28 @@ class ProcessLifecycleManager(LifecycleManager):
             configuration = await self._host.configuration(
                 request.subject, plan.request.app_id
             )
+            _check_launch(authorize)
             if isinstance(plan, GrantedPlan):
                 configuration = managed_execution.scoped_configuration(plan.grant, configuration)
             existing_id = self._active.get(plan.scope_key)
             if existing_id is not None:
                 existing = self._records.get(existing_id)
                 if existing is not None:
-                    reused = await self._reuse(existing, plan, configuration)
+                    reused = await self._reuse(existing, plan, configuration, authorize)
                     if reused is not None:
                         return reused
-                    await self._stop_for_replacement(existing)
+                    await self._stop_for_replacement(existing, authorize)
 
             manifest, target = self._resolve_target(request)
             if (manifest.manifest_version == 3) != isinstance(plan, GrantedPlan):
                 raise AuthorizationError("execution_changed", "The managed contract changed during launch.")
             await self._recheck_grant(plan)
+            _check_launch(authorize)
             reserved = self._reserve_execution(plan.scope_key.app_id)
             try:
-                await self._prepare(plan, manifest, configuration)
+                options = {} if authorize is None else {"authorize": authorize}
+                await self._prepare(plan, manifest, configuration, **options)
+                _check_launch(authorize)
             except BaseException:
                 if reserved:
                     self._release_execution(plan.scope_key.app_id)
@@ -535,7 +555,7 @@ class ProcessLifecycleManager(LifecycleManager):
             self._active[plan.scope_key] = launch_id
             try:
                 await self._transition(record, RuntimeState.STARTING, "Starting app")
-                await self._activate(record)
+                await self._activate(record, authorize)
                 await self._transition(record, RuntimeState.READY, "App is ready")
             except asyncio.CancelledError:
                 await self._terminate_process(record)
@@ -976,6 +996,7 @@ class ProcessLifecycleManager(LifecycleManager):
         plan: LaunchPlan,
         manifest: AppManifest,
         configuration: ResolvedConfiguration,
+        *, authorize=None,
     ) -> None:
         lock = self._prepare_locks.setdefault(plan.fingerprint, asyncio.Lock())
         async with lock:
@@ -985,17 +1006,19 @@ class ProcessLifecycleManager(LifecycleManager):
                 and self._outputs_exist(manifest.root, plan.steps)
             ):
                 return
-            await self._run_preparation_steps(plan, manifest, configuration)
+            await self._run_preparation_steps(plan, manifest, configuration, authorize)
 
     async def _run_preparation_steps(
         self,
         plan: LaunchPlan,
         manifest: AppManifest,
         configuration: ResolvedConfiguration,
+        authorize=None,
     ) -> None:
         for resolved in plan.steps:
             if resolved.phase == "start":
                 continue
+            _check_launch(authorize)
             self._check_isolation(plan, resolved.phase)
             environment = self._environment(
                 resolved.command, configuration, reserved={}
@@ -1078,9 +1101,11 @@ class ProcessLifecycleManager(LifecycleManager):
         manifest: AppManifest,
         target: TargetSpec,
         configuration: ResolvedConfiguration,
+        *, authorize=None,
     ) -> None:
         self._check_isolation(plan, "start")
         await self._recheck_grant(plan)
+        _check_launch(authorize)
         runtime = target.runtime
         assert runtime is not None
         start = next(step for step in plan.steps if step.phase == "start")
@@ -1149,24 +1174,26 @@ class ProcessLifecycleManager(LifecycleManager):
             asyncio.create_task(self._capture(record, "stderr", process.stderr)),
         ]
 
-    async def _activate(self, record: _LaunchRecord) -> None:
+    async def _activate(self, record: _LaunchRecord, authorize=None) -> None:
         if not isinstance(record.plan, GrantedPlan):
-            await self._activate_once(record)
+            await self._activate_once(record, authorize)
             return
         loop = asyncio.get_running_loop()
         if record.execution_deadline is None:
             record.execution_deadline = loop.time() + record.plan.grant.execution.deadline_seconds
         try:
-            await asyncio.wait_for(self._activate_once(record), record.execution_deadline - loop.time())
+            await asyncio.wait_for(self._activate_once(record, authorize), record.execution_deadline - loop.time())
         except asyncio.TimeoutError:
             raise LaunchError("execution_deadline", "The managed execution deadline expired.") from None
 
-    async def _activate_once(self, record: _LaunchRecord) -> None:
+    async def _activate_once(self, record: _LaunchRecord, authorize=None) -> None:
         if record.restart_count:
             await self._authorize_restart(record)
-        await self._spawn(record, record.plan, record.manifest, record.target, record.configuration)
+        await self._spawn(record, record.plan, record.manifest, record.target, record.configuration,
+                          authorize=authorize)
         await self._wait_for_health(record, record.target)
         await self._recheck_grant(record.plan)
+        _check_launch(authorize)
 
     def _check_isolation(self, plan: LaunchPlan, phase: str) -> None:
         decision = self._isolation_policy.decide(phase, str(plan.scope_key.app_id))
@@ -1606,8 +1633,10 @@ class ProcessLifecycleManager(LifecycleManager):
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
 
-    async def _stop_for_replacement(self, record: _LaunchRecord) -> None:
-        result = await self.stop(record.launch_id, StopReason.RESTART)
+    async def _stop_for_replacement(self, record: _LaunchRecord, authorize=None) -> None:
+        async with record.stop_lock:
+            _check_launch(authorize)
+            result = await self._stop_locked(record, StopReason.RESTART)
         if record.execution_reserved and not result.stopped:
             raise AppCapacityError(
                 "The existing execution for this scope could not be stopped.",

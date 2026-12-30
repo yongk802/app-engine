@@ -225,6 +225,8 @@ def _dispatch_guard(revalidate, request, app_id):
 
 
 def _open_refusal(exc: AppEngineError) -> HTTPException:
+    if exc.code == "launch_authorization_changed":
+        return HTTPException(404, "app not found")
     if isinstance(exc, AppCapacityError):
         return HTTPException(503, detail={"code": exc.code, "message": str(exc)})
     return _refused(exc)
@@ -449,7 +451,9 @@ def create_app_engine_router(
                     subject_id=subject.subject_id,
                     approved_at=datetime.now(timezone.utc),
                 )
-            session = await runtime.gateway.open(OpenAppRequest(launch, receipt))
+            session = await runtime.gateway.open(OpenAppRequest(
+                launch, receipt, authorize_launch=_dispatch_guard(revalidate_app, request, app_id)
+            ))
         except HTTPException:
             raise
         except AppEngineError as exc:

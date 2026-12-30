@@ -296,7 +296,13 @@ class DefaultAppGateway(AppGateway):
             state = self._scopes.setdefault(scope_key, _ScopeState())
         async with state.lock:
             self._require_open_gateway()
-            handle = await self._lifecycle.launch(request.launch, request.approval)
+            if request.authorize_launch is None:
+                handle = await self._lifecycle.launch(request.launch, request.approval)
+            else:
+                request.authorize_launch()
+                handle = await self._lifecycle.launch_authorized(
+                    request.launch, request.approval, request.authorize_launch
+                )
             launch_id = handle.launch_id
             state.launch_ids.add(launch_id)
             try:

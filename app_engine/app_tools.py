@@ -13,7 +13,7 @@ from typing import Callable
 
 from .app_tool_schema import check_schema, validate
 from .app_saves import AppSaveStore, MAX_SAVE_BYTES
-from .contracts import AppId, ApprovalReceipt, LaunchRequest, OpenAppRequest, ProxyRequest
+from .contracts import AppId, ApprovalReceipt, AuthorizationError, LaunchRequest, OpenAppRequest, ProxyRequest
 from .execution_recovery import PreparedWrites
 
 MAX_STATE = MAX_SAVE_BYTES
@@ -204,7 +204,12 @@ class AppTools:
                 approval = ApprovalReceipt(plan.fingerprint, launch.subject.subject_id, datetime.now(timezone.utc))
         if authorize is not None:
             authorize()
-        session = await self.runtime.gateway.open(OpenAppRequest(launch, approval))
+        try:
+            session = await self.runtime.gateway.open(OpenAppRequest(launch, approval, authorize_launch=authorize))
+        except AuthorizationError as exc:
+            if authorize is not None and exc.code == 'launch_authorization_changed':
+                authorize()  # Translate a stale credential to the original protocol's refusal.
+            raise
         try:
             if authorize is not None:
                 authorize()

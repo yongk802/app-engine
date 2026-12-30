@@ -118,6 +118,12 @@ class _SessionAccess:
                 "message": "Too many requests are active for this identity. Retry after one completes.",
             })
 
+    def proxy_refusal(self, session: AppSession, exc: AppEngineError) -> HTTPException:
+        if exc.code == "stale_app_session":
+            self.sessions.pop(session.session_id, None)
+        status = {"upstream_unavailable": 502, "stale_app_session": 409}.get(exc.code, 400)
+        return HTTPException(status, detail={"code": exc.code, "message": str(exc)})
+
     async def add(self, runtime, session: AppSession, request: Request, subject: HostSubject) -> None:
         origin = http_origin(self.resolve_origin(request, str(session.app_id))) if self.resolve_origin else None
         if self.resolve_origin is not None and origin is None:
@@ -455,10 +461,7 @@ def create_app_engine_router(
                 ),
             )
         except AppEngineError as exc:
-            # A request the proxy will not forward is the caller's error; a backend
-            # that does not answer is a bad gateway. Neither is a crash.
-            status = 502 if exc.code == "upstream_unavailable" else 400
-            raise HTTPException(status, detail={"code": exc.code, "message": str(exc)}) from exc
+            raise access.proxy_refusal(session, exc) from exc
         return _streaming_proxy_response(result, proxy_html_csp)
 
     @router.get("/launches/{launch_id}")

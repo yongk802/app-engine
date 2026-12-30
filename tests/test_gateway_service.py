@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -103,6 +103,7 @@ class _Lifecycle(LifecycleManager):
         stop_succeeds: bool = True,
     ) -> None:
         self.endpoint = endpoint or TargetEndpoint("http", "127.0.0.1", 8912)
+        self.started_at = datetime.now(timezone.utc)
         self.state = state
         self.stop_succeeds = stop_succeeds
         self.launch_requests: list[LaunchRequest] = []
@@ -146,7 +147,7 @@ class _Lifecycle(LifecycleManager):
             launch_id=launch_id,
             state=self.state,
             endpoint=self.endpoint,
-            started_at=datetime.now(timezone.utc),
+            started_at=self.started_at,
         )
 
     async def events(self, launch_id, after=None):
@@ -526,6 +527,154 @@ class _StreamingResponse(httpx.AsyncByteStream):
 
     async def aclose(self) -> None:
         self.closed = True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", ["port", "token", "started", "restarting", "failed", "closed"])
+async def test_session_is_rechecked_after_upload_wait_and_before_dispatch(tmp_path, change):
+    calls = []
+    lifecycle = _Lifecycle(TargetEndpoint("http", "127.0.0.1", 8912, proxy_token="first"))
+
+    async def upstream(request):
+        calls.append((request.method, request.url.port, request.headers["x-app-proxy-token"]))
+        return httpx.Response(200, stream=_StreamingResponse())
+
+    gateway = _gateway_type()(
+        catalog=_Catalog(_manifest(tmp_path, managed=True)), lifecycle=lifecycle,
+        catalog_key=CatalogKey("test"), transport=httpx.MockTransport(upstream))
+    session = await gateway.open(_open_request())
+    web = await gateway.open(_open_request())
+
+    async def delayed_body():
+        if change == "port":
+            lifecycle.endpoint = replace(lifecycle.endpoint, port=8913)
+        elif change == "token":
+            # Endpoint equality excludes this field even when a port is reused.
+            lifecycle.endpoint = replace(lifecycle.endpoint, proxy_token="replacement")
+        elif change == "started":
+            lifecycle.started_at += timedelta(seconds=1)
+        elif change == "closed":
+            await gateway.close(session.session_id)
+            await gateway.close(web.session_id)
+        else:
+            lifecycle.state = RuntimeState.FAILED if change == "failed" else RuntimeState.STARTING
+        yield b"write"
+
+    try:
+        expected = "invalid_app_session" if change == "closed" else "stale_app_session"
+        with pytest.raises(TargetProviderError) as error:
+            await gateway.proxy(session, ProxyRequest("POST", "/", (), (), delayed_body()))
+        assert error.value.code == expected
+        with pytest.raises(TargetProviderError) as error:
+            await gateway.websocket_endpoint(web)
+        assert error.value.code == expected
+        assert not calls
+        assert lifecycle.leases[session.launch_id] == 0
+        # A fresh open may use the replacement child. No stale write is retried.
+        lifecycle.state = RuntimeState.READY
+        fresh = await gateway.open(_open_request())
+        result = await gateway.proxy(fresh, ProxyRequest("GET", "/", (), (), _body()))
+        assert len([part async for part in result.body]) == 2
+        assert calls == [("GET", lifecycle.endpoint.port, lifecycle.endpoint.proxy_token)]
+        await gateway.close(session.session_id)
+        assert lifecycle.leases[session.launch_id] == 1
+        assert not lifecycle.stop_calls
+    finally:
+        await gateway.shutdown()
+    assert lifecycle.release_calls == [session.launch_id] * 3
+
+
+@pytest.mark.asyncio
+async def test_legacy_binding_revoked_during_upload_and_ambiguous_effect(tmp_path):
+    manifest = replace(_manifest(tmp_path, managed=False), targets=(
+        TargetSpec(TargetId("web"), "web", None, "http://127.0.0.1:8912/"),))
+    allowed = True
+    calls = []
+
+    async def upstream(request):
+        calls.append(await request.aread())
+        raise httpx.ReadError("lost response")
+
+    async def revoke():
+        nonlocal allowed
+        allowed = False
+        yield b"denied"
+
+    gateway = _gateway_type()(
+        catalog=_Catalog(manifest), lifecycle=_Lifecycle(), catalog_key=CatalogKey("test"),
+        transport=httpx.MockTransport(upstream), authorize_backend=lambda *_: allowed)
+    try:
+        session = await gateway.open(_open_request())
+        with pytest.raises(TargetProviderError) as denied:
+            await gateway.proxy(session, ProxyRequest("POST", "/", (), (), revoke()))
+        assert denied.value.code == "backend_binding_required"
+        assert not calls
+        allowed = True
+        with pytest.raises(TargetProviderError) as lost:
+            await gateway.proxy(session, ProxyRequest("POST", "/", (), (), _body(b"once")))
+        assert lost.value.code == "upstream_unavailable"
+        assert "unknown" in str(lost.value)
+        assert calls == [b"once"]
+    finally:
+        await gateway.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_fresh_client_reauthenticates_and_can_only_reuse_the_same_child(tmp_path):
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+
+    from app_engine.routes import create_app_engine_router
+
+    catalog = _Catalog(_manifest(tmp_path, managed=True))
+    lifecycle = _Lifecycle(TargetEndpoint("http", "127.0.0.1", 8912, proxy_token="first"))
+    calls = []
+
+    async def preview(_request):
+        return SimpleNamespace(approval_required=False)
+
+    async def upstream(request):
+        calls.append((request.method, request.headers["x-app-proxy-token"]))
+        return httpx.Response(200, stream=_StreamingResponse())
+
+    lifecycle.preview = preview
+    gateway = _gateway_type()(
+        catalog=catalog, lifecycle=lifecycle, catalog_key=catalog.key,
+        transport=httpx.MockTransport(upstream))
+    app = FastAPI()
+    runtime = SimpleNamespace(catalog=catalog, catalog_key=catalog.key, gateway=gateway, lifecycle=lifecycle)
+    app.include_router(create_app_engine_router(
+        runtime, authenticate=lambda: HostSubject("host", "user"),
+        session_principal=lambda request, subject: request.headers["x-test-owner"],
+    ))
+
+    def client():
+        return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://localhost",
+                                 headers={"x-test-owner": "alice"})
+
+    async def open_path(connection):
+        opened = await connection.post("/api/app-engine/apps/demo/open", json={})
+        assert opened.status_code == 200
+        return "/api/app-engine/sessions/" + opened.json()["session_id"] + "/proxy/events"
+
+    try:
+        async with client() as original:
+            path = await open_path(original)
+            assert (await original.get(path)).status_code == 200
+        async with client() as fresh:
+            assert (await fresh.get(path, headers={"x-test-owner": "bob"})).status_code == 404
+            assert (await fresh.get(path)).status_code == 200
+            lifecycle.endpoint = replace(lifecycle.endpoint, proxy_token="replacement")
+            stale = await fresh.post(path, content=b"never replay")
+            assert stale.status_code == 409
+            assert stale.json()["detail"]["code"] == "stale_app_session"
+            assert (await fresh.get(path)).status_code == 404
+            assert lifecycle.leases[lifecycle.launch_id] == 0
+            assert (await fresh.get(await open_path(fresh))).status_code == 200
+        assert calls == [("GET", "first"), ("GET", "first"), ("GET", "replacement")]
+    finally:
+        await gateway.shutdown()
 
 
 @pytest.mark.asyncio

@@ -27,6 +27,7 @@ from .contracts import (
     AssetResponse,
     CatalogKey,
     LaunchId,
+    LaunchStatus,
     OpenAppRequest,
     ProcessScope,
     ProxyRequest,
@@ -62,6 +63,7 @@ class _SessionRecord:
     target: TargetSpec
     endpoint: TargetEndpoint | None
     scope_key: ScopeKey | None
+    generation: LaunchStatus | None
 
 
 # How long a proxied application may take to start its response. The body that
@@ -164,7 +166,8 @@ class DefaultAppGateway(AppGateway):
             except BaseException:
                 await self._cleanup_rejected_launch(state, launch_id)
                 raise
-            if status.state is not RuntimeState.READY or status.endpoint is None:
+            if (status.launch_id != launch_id or status.state is not RuntimeState.READY
+                    or status.endpoint is None):
                 await self._cleanup_rejected_launch(state, launch_id)
                 raise TargetProviderError(
                     "target_not_ready",
@@ -181,7 +184,7 @@ class DefaultAppGateway(AppGateway):
             await self._lifecycle.retain(launch_id)
             try:
                 return await self._register_session(
-                    manifest, target, launch_id, endpoint, scope_key
+                    manifest, target, launch_id, endpoint, scope_key, status
                 )
             except BaseException:
                 await self._lifecycle.release(launch_id)
@@ -308,6 +311,8 @@ class DefaultAppGateway(AppGateway):
             if content is not None:
                 forwarded = self._client.build_request(
                     request.method, url, headers=headers, content=content)
+            # Reading the first chunk can outlive a lease or a process.
+            await self._require_current(record)
             return await self._client.send(forwarded, stream=True)
 
         try:
@@ -318,8 +323,8 @@ class DefaultAppGateway(AppGateway):
         except (httpx.HTTPError, asyncio.TimeoutError) as exc:
             raise TargetProviderError(
                 "upstream_unavailable",
-                "The managed application endpoint could not be reached.",
-                remediation="Inspect the application process and retry.",
+                "The managed application did not respond. The execution outcome is unknown.",
+                remediation="Check the application for completed effects before deciding on another write.",
                 context=(("detail", str(exc)),),
             ) from exc
 
@@ -344,6 +349,25 @@ class DefaultAppGateway(AppGateway):
         ):
             raise TargetProviderError("backend_binding_required", "The owner must approve this legacy backend binding.")
 
+    async def _require_current(self, record: _SessionRecord) -> None:
+        """Check the pinned child at dispatch. A crash restart can retain the launch ID."""
+        expected = record.generation
+        if expected is not None:
+            status = await self._lifecycle.status(expected.launch_id)
+            # TargetEndpoint equality intentionally excludes the per-child token.
+            if (status.launch_id != expected.launch_id or status.state is not RuntimeState.READY
+                    or status.started_at != expected.started_at or status.endpoint is None
+                    or status.endpoint != expected.endpoint
+                    or status.endpoint.proxy_token != expected.endpoint.proxy_token):
+                await self.close(record.public.session_id)
+                raise TargetProviderError(
+                    "stale_app_session",
+                    "The managed app stopped or changed. Reopen it before starting new work.",
+                )
+        self._require_open_gateway()
+        await self._session_record(record.public)
+        self._require_backend_binding(record.manifest, record.target)
+
     async def websocket_endpoint(self, session: AppSession) -> TargetEndpoint:
         """Return the pinned target for a host-owned WebSocket route bridge.
 
@@ -353,7 +377,7 @@ class DefaultAppGateway(AppGateway):
         loopback endpoint without performing another DNS lookup.
         """
         record = await self._session_record(session)
-        self._require_backend_binding(record.manifest, record.target)
+        await self._require_current(record)
         if record.endpoint is None:
             raise TargetProviderError(
                 "static_target_websocket",
@@ -416,6 +440,7 @@ class DefaultAppGateway(AppGateway):
         launch_id: LaunchId | None,
         endpoint: TargetEndpoint | None,
         scope_key: ScopeKey | None,
+        generation: LaunchStatus | None = None,
     ) -> AppSession:
         session_id = AppSessionId(uuid.uuid4().hex)
         public = AppSession(
@@ -428,7 +453,7 @@ class DefaultAppGateway(AppGateway):
         )
         async with self._session_lock:
             self._sessions[session_id] = _SessionRecord(
-                public, manifest, target, endpoint, scope_key
+                public, manifest, target, endpoint, scope_key, generation
             )
         return public
 

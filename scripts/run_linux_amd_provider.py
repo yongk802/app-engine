@@ -177,7 +177,7 @@ def daemon(work):
     docker += ("--config", str(config))
     info = package.run(*docker, "info", "--format", "{{.OSType}} {{.Architecture}} {{.ServerVersion}}")
     require(re.fullmatch(r"linux aarch64 [0-9.]+", info))
-    fields = "{{.Id}} {{.Os}} {{.Architecture}} {{if .Config.Volumes}}1{{else}}0{{end}}"
+    fields = '{{.Id}} {{.Os}} {{.Architecture}} {{if index .Config "Volumes"}}1{{else}}0{{end}}'
     require(package.run(*docker, "image", "inspect", "--format", fields, IMAGE) == IMAGE + " linux amd64 0")
     return docker, info
 

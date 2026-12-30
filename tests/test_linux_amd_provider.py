@@ -185,6 +185,8 @@ def test_only_local_pinned_emulation_daemon(lab, monkeypatch, tmp_path, bad):
         if "info" in args:
             return "linux " + ("x86_64" if bad == "daemon" else "aarch64") + " 29.1.0"
         assert args[-1] == IMAGE
+        # Docker 29 omits the Volumes key entirely on this image.
+        assert 'index .Config "Volumes"' in args[-2]
         return (IMAGE if bad != "image" else "sha256:" + "b" * 64) + " linux amd64 " + (
             "1" if bad == "volume" else "0")
 

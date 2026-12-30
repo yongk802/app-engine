@@ -55,16 +55,20 @@ class _ProxyStreamingResponse(StreamingResponse):
                 await close()
 
 
-def _streaming_proxy_response(result, html_csp: str | None = None) -> StreamingResponse:
+def _streaming_proxy_response(
+    result, html_csp: str | None = None, *, host_server_headers: bool = False
+) -> StreamingResponse:
     """Build a streaming response without collapsing repeated HTTP headers.
 
-    The backend's headers pass through as sent; nosniff, and ``html_csp`` on an
-    HTML page, are added only where the backend sent none.
+    A host that supplies Date and Server owns those two fields. Preserve
+    repeated application fields. Add nosniff and the HTML framing policy
+    only where the backend sent none.
     """
     response = _ProxyStreamingResponse(result.body, status_code=result.status_code)
     response.raw_headers = proxied_defaults([
         (name.lower().encode("latin-1"), value.encode("latin-1"))
         for name, value in result.headers
+        if not host_server_headers or name.lower() not in ("date", "server")
     ], html_csp)
     return response
 
@@ -308,6 +312,7 @@ def create_app_engine_router(
     record_approval: RecordApproval | None = None,
     may_rebuild: MayRebuild | None = None,
     proxy_html_csp: str | None = None,
+    host_server_headers: bool = False,
     session_principal: Callable[[Request, HostSubject], str] | None = None,
     session_origin: Callable[[Request, str], str] | None = None,
     authorize_session: Callable[[Request, AppSession], bool] | None = None,
@@ -325,6 +330,7 @@ def create_app_engine_router(
     players reserves restarting the shared backend for the owner); absent, anyone may.
     ``proxy_html_csp`` is the ``Content-Security-Policy`` (the host's framing policy)
     given to a proxied HTML page whose backend sent none; absent, none is added.
+    Set ``host_server_headers`` when the host already emits Date and Server.
     ``session_principal`` preserves the real browser user when a host maps users
     to one runtime subject. ``session_origin`` binds content to the app origin
     chosen at open, and ``authorize_session`` checks content access on entry.
@@ -536,7 +542,7 @@ def create_app_engine_router(
             )
         except AppEngineError as exc:
             raise access.proxy_refusal(session, exc) from exc
-        return _streaming_proxy_response(result, proxy_html_csp)
+        return _streaming_proxy_response(result, proxy_html_csp, host_server_headers=host_server_headers)
 
     @router.get("/launches/{launch_id}")
     async def launch_status(launch_id: str, subject: HostSubject = Depends(authenticate)):

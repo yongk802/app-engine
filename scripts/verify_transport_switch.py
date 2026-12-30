@@ -402,6 +402,10 @@ async def browser_headers(suite, scheme, port):
     return {**suite.app_headers, "X-App-State-Token": token}
 
 
+def check_host_headers(headers):
+    require(len(headers.get_list("date")) == 1 and len(headers.get_list("server")) <= 1)
+
+
 async def applications(root, port, tls, mode, options, owner, key, hidden, stream, witness):
     import benchmark_managed_transport as managed
     import httpx
@@ -439,7 +443,11 @@ async def applications(root, port, tls, mode, options, owner, key, hidden, strea
         hidden.extend([session["session_id"], session["launch_id"]])
         trigger = None
         try:
-            pid = await suite.child_pid(session)
+            health = await client.get(managed.session_path(session, "health"), headers=suite.app_headers)
+            payload = suite.checked(health, 200, "read fixture health").json()
+            require(payload["ok"] and type(payload["pid"]) is int and payload["pid"] > 1)
+            check_host_headers(health.headers)
+            pid = payload["pid"]
             witness.active(pid)
             require(f"Started server process [{pid}]".encode() in drain.bounded_log(root / "child.log", hidden))
             wrong_origin = {**suite.app_headers, "Origin": base}
@@ -653,7 +661,7 @@ def exercise(options, report):
                                                     mode, options, engine, key, hidden, active, witness)
                                 key, child, trigger = asyncio.run(asyncio.wait_for(work, timeout=35))
                                 cell.update(legacy_static=True, origin_denied=True, browser_origin_verified=True,
-                                            managed_echo=True,
+                                            managed_echo=True, single_host_headers=True,
                                             scoped_grant=True, capability_checked=True, approved_after_preview=True)
                                 if mode == "default":
                                     cell.update(http="1.1", advertisement="none", save_written=True)

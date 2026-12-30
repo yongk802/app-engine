@@ -164,6 +164,30 @@ async def test_streaming_proxy_response_preserves_repeated_headers():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("standalone", [False, True])
+async def test_proxy_respects_host_response_metadata_without_losing_app_fields(standalone):
+    from app_engine.contracts import ProxyResponse
+    from app_engine.routes import _streaming_proxy_response
+
+    async def body():
+        yield b"unchanged"
+
+    headers = (("DATE", "first"), ("Server", "child"), ("Set-Cookie", "a=1"),
+               ("date", "second"), ("Cache-Control", "no-store"), ("Set-Cookie", "b=2"),
+               ("server", "other"), ("Last-Modified", "Wed, 01 Jan 2025 00:00:00 GMT"))
+    result = ProxyResponse(207, headers, body())
+    response = (_streaming_proxy_response(result, host_server_headers=True)
+                if standalone else _streaming_proxy_response(result))
+    assert response.status_code == 207
+    assert [chunk async for chunk in response.body_iterator] == [b"unchanged"]
+    assert response.raw_headers == [
+        *((k.lower().encode(), v.encode()) for k, v in headers
+          if not standalone or k.lower() not in ("date", "server")),
+        (b"x-content-type-options", b"nosniff"),
+    ]
+
+
+@pytest.mark.asyncio
 async def test_runtime_composes_catalog_gateway_studio_and_diagnostics(tmp_path):
     from app_engine.runtime import DefaultAppEngineRuntime, LocalHostAdapter
 

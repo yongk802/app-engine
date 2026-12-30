@@ -114,6 +114,18 @@ def test_browser_listing_requires_real_scheme_authority_path_and_capability(swit
                 switch.app_token(rows, "https", 4567)
 
 
+def test_managed_health_requires_single_server_fields(switch):
+    import httpx
+
+    date = ("Date", "Wed, 01 Jan 2025 00:00:00 GMT")
+    server = ("Server", "host")
+    for headers in ([date], [date, server]):
+        switch.check_host_headers(httpx.Headers(headers))
+    for headers in ([], [date, server, ("SERVER", "child")], [date, ("date", date[1])]):
+        with pytest.raises(switch.CheckFailed):
+            switch.check_host_headers(httpx.Headers(headers))
+
+
 @pytest.mark.skipif(os.name == "nt", reason="POSIX child lifetime witness")
 @pytest.mark.parametrize("record", [b"", b"66"])
 def test_last_child_observation_must_be_on_time(switch, tmp_path, monkeypatch, record):

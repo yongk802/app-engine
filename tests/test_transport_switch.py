@@ -115,6 +115,27 @@ def test_browser_listing_requires_real_scheme_authority_path_and_capability(swit
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX child lifetime witness")
+@pytest.mark.parametrize("record", [b"", b"66"])
+def test_last_child_observation_must_be_on_time(switch, tmp_path, monkeypatch, record):
+    def gone(pid):
+        assert pid == 66
+        raise ProcessLookupError
+
+    monkeypatch.setattr(switch.os, "getpgid", gone)
+    monkeypatch.setattr(switch, "time", SimpleNamespace(monotonic_ns=lambda: 5))
+    cell = {}
+    with (tmp_path / "child.live").open("x+b") as gate:
+        gate.write(record)
+        gate.flush()
+        watch = switch.ChildWitness(gate, SimpleNamespace(pid=55), cell)
+        with pytest.raises(switch.CheckFailed):
+            watch.join(4)
+        assert not cell
+        watch.join(5)
+        assert cell == ({"managed_child_released": True} if record else {})
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX child lifetime witness")
 def test_child_witness_needs_matching_locked_leader_then_disappearance(switch, tmp_path, monkeypatch):
     import fcntl
 

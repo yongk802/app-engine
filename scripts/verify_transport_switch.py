@@ -274,10 +274,12 @@ class ChildWitness:
                 pid = self.identity()
                 require(self.observed is None or pid == self.observed)
                 if pid is None:
+                    require(time.monotonic_ns() <= deadline)
                     return
                 try:
                     os.getpgid(pid)
                 except ProcessLookupError:
+                    require(time.monotonic_ns() <= deadline)
                     self.cell["managed_child_released"] = True
                     return
             require(time.monotonic_ns() < deadline)

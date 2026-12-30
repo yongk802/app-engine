@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import json
 import os
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -61,10 +62,12 @@ class _FileStateStore(AppStateStore):
 
     def _save(self, content: bytes) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self._path.with_name(f".{self._path.name}.{os.getpid()}.tmp")
+        # A private, exclusive inode from creation, even for a permissive umask.
+        fd, name = tempfile.mkstemp(dir=self._path.parent, prefix=f".{self._path.name}.", suffix=".tmp")
+        temporary = Path(name)
         try:
-            temporary.write_bytes(content)
-            os.chmod(temporary, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(content)
             os.replace(temporary, self._path)
         finally:
             temporary.unlink(missing_ok=True)
@@ -148,10 +151,11 @@ class LocalHostAdapter(HostAdapter):
                 for value in values
             ]
         }
-        await asyncio.to_thread(
+        # Keep the studio's per-subject merge lock until the writer is quiescent.
+        await _finish_cleanup(asyncio.to_thread(
             _FileStateStore(path)._save,
             (json.dumps(payload, sort_keys=True) + "\n").encode("utf-8"),
-        )
+        ))
         return ConfigurationResult(
             app_id=app_id, saved_keys=tuple(value.key for value in values)
         )

@@ -663,6 +663,83 @@ async def test_concurrent_secret_rotations_retain_both_changes(lab, monkeypatch)
     assert (await read(subject, app_id)).values == rotated
 
 
+async def test_cancelled_writer_cannot_overtake_the_next_secret_rotation(lab, monkeypatch):
+    from app_engine.runtime import _FileStateStore
+
+    await _declare_two_secrets(lab)
+    subject, app_id = lab.request.subject, lab.request.app_id
+    write = _FileStateStore._save
+    entered, release = threading.Event(), threading.Event()
+
+    def pause_first(store, data):
+        if not entered.is_set():
+            entered.set()
+            assert release.wait(5)
+        return write(store, data)
+
+    monkeypatch.setattr(_FileStateStore, "_save", pause_first)
+    rotated = (ConfigurationValue("TOKEN", "new-token", True), ConfigurationValue("OTHER", "new-other", True))
+    save = lab.runtime.studio.save_configuration
+    first = asyncio.create_task(save(subject, app_id, rotated[:1]))
+    try:
+        assert await asyncio.to_thread(entered.wait, 5)
+        first.cancel()
+        await asyncio.sleep(0)
+        second = asyncio.create_task(save(subject, app_id, rotated[1:]))
+        await asyncio.sleep(0)
+        pending = not first.done()
+    finally:
+        release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await first
+    await second
+    assert pending, "the merge lock was released before the file replacement finished"
+    assert (await lab.host.configuration(subject, app_id)).values == rotated
+
+
+async def test_lost_save_response_still_invalidates_the_old_launch(lab, monkeypatch):
+    await lab.manager.launch(lab.request, None)
+    committed, finish = asyncio.Event(), asyncio.Event()
+    save = lab.host.save_configuration
+
+    async def pause_after_save(*args):
+        result = await save(*args)
+        committed.set()
+        await finish.wait()
+        return result
+
+    monkeypatch.setattr(lab.host, "save_configuration", pause_after_save)
+    async with _api(lab) as client:
+        payload = {"values": [{"key": "TOKEN", "value": "new-canary", "secret": True}]}
+        request = asyncio.create_task(client.put("apps/demo/configuration", json=payload))
+        try:
+            await asyncio.wait_for(committed.wait(), 5)
+            request.cancel()
+        finally:
+            finish.set()
+        with pytest.raises(asyncio.CancelledError):
+            await request
+    assert lab.units[0].returncode == 0
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permissions")
+async def test_staged_configuration_file_is_private_before_replacement(lab, monkeypatch):
+    subject, app_id = lab.request.subject, lab.request.app_id
+    path = lab.host._configuration_path(subject, app_id)
+    replace_file = os.replace
+    modes = []
+
+    def observe(src, dst):
+        if Path(dst) == path:
+            modes.append(Path(src).stat().st_mode & 0o777)
+        return replace_file(src, dst)
+
+    monkeypatch.setattr(os, "replace", observe)
+    await lab.host.save_configuration(subject, app_id, (ConfigurationValue("TOKEN", "new-token", True),))
+    assert modes == [0o600]
+    assert list(path.parent.iterdir()) == [path]
+
+
 @pytest.mark.parametrize("malformed", [
     [{"key": "TOKEN", "value": "bad-canary", "secret": "false"}],
     [{"key": "TOKEN", "value": 7, "secret": True}],

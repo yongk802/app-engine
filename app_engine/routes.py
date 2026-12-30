@@ -32,6 +32,7 @@ from .contracts import (
     StopReason,
     TargetId,
 )
+from .gateway import _finish_cleanup
 from .lifecycle import AppCapacityError
 from .managed_execution import GrantedPlan
 from .public_origin import http_origin
@@ -235,6 +236,14 @@ def _open_refusal(exc: AppEngineError) -> HTTPException:
     if isinstance(exc, AppCapacityError):
         return HTTPException(503, detail={"code": exc.code, "message": str(exc)})
     return _refused(exc)
+
+
+async def _save_and_invalidate(
+    runtime: DefaultAppEngineRuntime, subject: HostSubject, app_id: AppId, values: tuple[ConfigurationValue, ...]
+):
+    result = await _studio(runtime.studio.save_configuration(subject, app_id, values))
+    await runtime.lifecycle.invalidate_configuration(subject, app_id)
+    return result
 
 
 async def _studio(call: Awaitable):
@@ -673,8 +682,8 @@ def create_app_engine_router(
         scoped = _require_profile_access(runtime, authorize_app, subject, app_id)
         await _configuration_form(runtime, subject, app_id)
         values = _configuration_values(await _json_object(request), scoped=scoped)
-        result = await _studio(runtime.studio.save_configuration(subject, AppId(app_id), values))
-        await runtime.lifecycle.invalidate_configuration(subject, AppId(app_id))
+        # A lost HTTP response must not leave an old process using a rotated secret.
+        result = await _finish_cleanup(_save_and_invalidate(runtime, subject, AppId(app_id), values))
         return {"app_id": str(result.app_id), "saved_keys": list(result.saved_keys)}
 
     @router.get("/studio/", response_class=HTMLResponse)

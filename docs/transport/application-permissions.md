@@ -47,8 +47,12 @@ The v3 package has no static file fallback, even if it contains `index.html`.
   nonempty, secret-marked UTF-8 value in this subject's app configuration
   (no NUL, at most 16,384 characters). Studio omits unchanged fields on save.
   It validates and persists the merged set of declared keys and their flags,
-  serializing rotations per subject and app within the Studio instance. The
-  runner injects only `APP_SECRET_<key>` at start. The remaining environment is
+  serializing rotations per subject and app within the Studio instance.
+  Local writes use a private temporary file and an atomic replacement.
+  Cancelling the request after submission can still commit the rotation.
+  The handler finishes checking affected launches before returning cancellation.
+  Query configured fields and check launch state before another change.
+  The runner injects only `APP_SECRET_<key>` at start. The remaining environment is
   `APP_ID`, `PORT`, `APP_BASE_URL`, `APP_PROXY_TOKEN`, fixed `PATH`, `HOME`,
   and `APP_DATA_DIR` when authorized. Each service must check the proxy token
   on every request, including readiness. Omit credentials from source and

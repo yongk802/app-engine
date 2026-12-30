@@ -72,3 +72,75 @@ def test_guest_duration_is_not_a_general_override(launch):
                 {"loss_every": 100}, {"dispatch": "shared"}, {"dispatch": None}):
         with pytest.raises(SystemExit):
             verify.validate_dedicated_options(argparse.Namespace(**(profile | bad)), parser)
+
+
+@pytest.mark.parametrize("mode", ["fixed", "control"])
+@pytest.mark.parametrize("smoke", [False, True])
+def test_split_generator_changes_only_placement(launch, mode, smoke):
+    both = ["--upload-study", mode, "--isolate-client"]
+    if smoke:
+        both.append("--smoke")
+    new = flags(launch, *both)
+    prior = (flags(launch, "--p04" if mode == "fixed" else "--p04-control", "--smoke")
+             + ["--upload-study"] if smoke else flags(launch, "--upload-study", mode))
+    assert new == prior + ["--isolate-client"]
+    assert launch.cpu_count(new) == 5 and launch.cpu_count(prior) == 4
+
+
+@pytest.mark.parametrize("other", [[], ["--p04"], ["--p04-control"], ["--queue-fast", "--queue-changes"],
+                                   ["--upload-study", "fixed", "--mcp-discovery"]])
+def test_split_generator_rejects_non_upload_profiles(launch, other):
+    with pytest.raises(SystemExit):
+        flags(launch, "--isolate-client", *other)
+
+
+def test_client_split_requires_private_five_cpu_guest(launch):
+    import dispatch_vm as vm
+    import verify_http3_resource_policy as verify
+
+    for cpus in (set(range(4)), set(range(6)), {0, 1, 2, 3, 9}):
+        with pytest.raises(ValueError):
+            vm.masks("private", cpus, isolate_client=True)
+    with pytest.raises(ValueError):
+        vm.masks("private-control", set(range(5)), isolate_client=True)
+    assert vm.masks("private", set(range(5)), isolate_client=True) == ({3}, {0})
+    args = argparse.Namespace(client=Path("/tools/resource-client"), isolate_client=True)
+    assert verify.client_command(args) == ("/usr/bin/taskset", "-c", "4", args.client)
+    args.isolate_client = False
+    assert verify.client_command(args) == (args.client,)
+
+
+def test_guest_rejects_isolation_outside_the_named_study(launch):
+    import verify_http3_resource_policy as verify
+
+    parser = argparse.ArgumentParser()
+    settings = {
+        "isolate_client": True, "upload_study": True, "warmup": 2, "measure": 20, "sample": 0.5,
+        "dispatch": "private", "queue_fast": True, "queue_changes": True, "queue_periodic": False,
+        "joint": True, "backpressure": True, "tcp_unsent": True, "live_buffers": True,
+        "loss_every": 200, "direct_scan": False, "cancel_repetitions": 0, "mcp_discovery": False,
+    }
+    verify.validate_dedicated_options(argparse.Namespace(**settings), parser)
+    for bad in ({"isolate_client": False}, {"upload_study": False}, {"measure": 1800},
+                {"dispatch": "shared"}, {"loss_every": 100}):
+        with pytest.raises(SystemExit):
+            verify.validate_dedicated_options(argparse.Namespace(**(settings | bad)), parser)
+
+
+@pytest.mark.asyncio
+async def test_before_input_every_generator_thread_must_be_on_cpu_four(launch, monkeypatch):
+    import dispatch_vm as vm
+
+    child = argparse.Namespace(pid=17, returncode=None)
+    target = Path("/tools/resource-client")
+    calls = iter([False, True, True, True])
+    monkeypatch.setattr(Path, "samefile", lambda p, f: p == Path("/proc/17/exe") and f == target and next(calls))
+    monkeypatch.setattr(vm, "cpu_masks", lambda p: {"client": [16, 16]})
+    assert await vm.client_ready(child, target) == [16, 16]
+    for bad in ([], [16, 1]):
+        monkeypatch.setattr(vm, "cpu_masks", lambda p, masks=bad: {"client": masks})
+        with pytest.raises(RuntimeError):
+            await vm.client_ready(child, target)
+    child.returncode = 1
+    with pytest.raises(RuntimeError):
+        await vm.client_ready(child, target)

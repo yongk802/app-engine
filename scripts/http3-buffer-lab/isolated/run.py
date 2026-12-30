@@ -54,8 +54,14 @@ def inputs(trial, group, root, flags, pause):
         vm.link_input(certs / name, trial / "lab-cert" / name, secret=name == "privkey.pem")
 
 
-def boot(scratch, trial, root, timeout):
+def cpu_count(flags):
+    return 5 if "--isolate-client" in flags else 4
+
+
+def boot(scratch, trial, root, timeout, flags):
     args = [scratch / "runner", scratch / "boot", scratch / "source", trial, root]
+    if cpu_count(flags) == 5:
+        args.append("--isolate-client")
     with subprocess.Popen(args) as child:
         watchdog = threading.Timer(timeout, child.kill)
         watchdog.start()
@@ -71,7 +77,7 @@ def boot(scratch, trial, root, timeout):
 
 def guest_flags(args):
     times = ("2", "20", "0.5") if args.smoke else ("300", "1800", "5")
-    if getattr(args, "upload_study", None):
+    if getattr(args, "upload_study", None) and not args.smoke:
         times = ("300", "1200", "5")
     flags = ["--dispatch", args.mode, "--warmup", times[0], "--measure", times[1], "--sample", times[2]]
     for name in ("queue_changes", "queue_survey", "queue_periodic", "queue_fast", "mcp_discovery",
@@ -82,6 +88,8 @@ def guest_flags(args):
         flags.extend(("--cancel-repetitions", str(args.cancel_repetitions)))
     if getattr(args, "upload_study", None):
         flags.append("--upload-study")
+    if getattr(args, "isolate_client", False):
+        flags.append("--isolate-client")
     return flags
 
 
@@ -106,11 +114,15 @@ def options(argv=None):
     profile.add_argument("--p04-control", action="store_true", help="ss control only, cannot qualify P04")
     profile.add_argument("--upload-study", choices=("control", "fixed"),
                          help="separate 300+1200 second upload comparison, cannot qualify P04")
+    parser.add_argument("--isolate-client", action="store_true",
+                        help="give only the upload diagnostic generator a separate fifth vCPU")
     args = parser.parse_args(argv)
+    if args.isolate_client and not args.upload_study:
+        parser.error("client isolation is exclusive to --upload-study")
     if args.p04 or args.p04_control or args.upload_study:
         if args.queue_periodic or args.queue_fast or args.queue_changes or args.queue_survey:
             parser.error("a named profile owns its queue settings")
-        if args.upload_study and (args.smoke or args.mcp_discovery):
+        if args.upload_study and ((args.smoke and not args.isolate_client) or args.mcp_discovery):
             parser.error("upload comparisons require the fixed diagnostic schedule without MCP")
         if args.mcp_queues:
             parser.error("synchronous gateway observations need a separate diagnostic profile")
@@ -148,15 +160,16 @@ def main():
     os.umask(0o077)
     vm.prepare(scratch)
     root.mkdir()
+    flags = guest_flags(args)
     with (source / "root.tar").open("rb") as image:
         receipt = {"kernel": vm.KERNEL, "initrd": vm.INITRD, "modules": vm.MODULES,
                    "root": hashlib.file_digest(image, "sha256").hexdigest(),
-                   "profile": args.mode, "vcpus": 4, "memory_gib": 6, "network_devices": 0}
+                   "profile": args.mode, "vcpus": cpu_count(flags), "memory_gib": 6, "network_devices": 0}
     (root / "isolation.json").write_text(json.dumps(receipt) + "\n")
     with tempfile.TemporaryDirectory(dir=scratch, prefix="input-") as path:
         trial = Path(path)
-        inputs(trial, group, root, guest_flags(args), args.pause)
-        boot(scratch, trial, root, 200 + 8 * args.cancel_repetitions if args.smoke else 2400)
+        inputs(trial, group, root, flags, args.pause)
+        boot(scratch, trial, root, 200 + 8 * args.cancel_repetitions if args.smoke else 2400, flags)
 
 
 if __name__ == "__main__":

@@ -18,7 +18,8 @@ func directory(_ path: String, _ tag: String, writable: Bool = false) -> VZDirec
 }
 
 let args = CommandLine.arguments
-guard VZVirtualMachine.isSupported, args.count == 5 else {
+let separateClient = args.count == 6 && args[5] == "--isolate-client"
+guard VZVirtualMachine.isSupported, args.count == 5 || separateClient else {
     fputs("Expected Apple virtualization and boot, source, trial and result directories.\n", stderr)
     exit(2)
 }
@@ -27,9 +28,10 @@ let boot = URL(fileURLWithPath: args[1], isDirectory: true)
 let loader = VZLinuxBootLoader(kernelURL: boot.appendingPathComponent("Image"))
 loader.initialRamdiskURL = boot.appendingPathComponent("initrd")
 loader.commandLine = "console=hvc0 rdinit=/lab-init panic=-1 quiet loglevel=3"
+if separateClient { loader.commandLine += " lab_client_cpu=4" }
 let config = VZVirtualMachineConfiguration()
 config.bootLoader = loader
-config.cpuCount = 4
+config.cpuCount = separateClient ? 5 : 4
 config.memorySize = 6 * 1024 * 1024 * 1024
 config.networkDevices = []
 config.entropyDevices = [VZVirtioEntropyDeviceConfiguration()]

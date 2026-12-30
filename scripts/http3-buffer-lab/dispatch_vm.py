@@ -1,4 +1,5 @@
-"""Independent timer and scheduler accounting in the private four-vCPU verifier."""
+"""Independent timer and scheduler accounting in the private verifier."""
+import asyncio
 import contextlib
 import json
 import os
@@ -12,12 +13,30 @@ DEDICATED = ("private", "private-control")
 PLACEMENTS = ("shared", "split", "wire", "paired", *DEDICATED)
 
 
-def masks(profile, available):
+def masks(profile, available, *, isolate_client=False):
+    if isolate_client:
+        if available != set(range(5)) or profile != "private":
+            raise ValueError("expected the private five-CPU diagnostic")
+        return {3}, {0}
     if available != set(range(4)) or profile not in PLACEMENTS:
         raise ValueError("expected the four-CPU deployment VM and a scheduling profile")
     if profile in DEDICATED:
         return {3}, {0}
     return ({3}, {0, 1, 2}) if profile == "split" else (available, available)
+
+
+async def client_ready(child, executable):
+    """Wait for taskset to exec the intended binary before sending any input."""
+    link = Path(f"/proc/{child.pid}/exe")
+    deadline = time.monotonic() + 2
+    while child.returncode is None and time.monotonic() < deadline:
+        if await asyncio.to_thread(link.samefile, executable):
+            masks = cpu_masks({"client": child.pid})["client"]
+            if set(masks) != {1 << 4}:
+                raise RuntimeError("unexpected client CPU affinity")
+            return masks
+        await asyncio.sleep(0.001)
+    raise RuntimeError("client never reached isolated startup")
 
 
 def next_tick(target, now, step):
@@ -81,7 +100,8 @@ def prepare(args, root, report):
     if ({p.name for p in Path("/sys/class/net").iterdir()} != {"lo"}
             or not Path("/results").is_dir() or not args.joint or not args.backpressure):
         raise RuntimeError("scheduling experiment requires the isolated lab and joint observer")
-    engine, rest = masks(args.dispatch, os.sched_getaffinity(0))
+    isolated = getattr(args, "isolate_client", False)
+    engine, rest = masks(args.dispatch, os.sched_getaffinity(0), isolate_client=isolated)
     if args.dispatch in DEDICATED:
         if "rdinit=/lab-init" not in Path("/proc/cmdline").read_text().split():
             raise RuntimeError("dedicated profile requires the single-use guest")
@@ -98,6 +118,11 @@ def prepare(args, root, report):
         "clock_start": handshake(Path("/results"), "start"),
         **({"edge": [1], "app": [2]} if args.dispatch in DEDICATED else {}),
     }
+    if isolated:
+        if "lab_client_cpu=4" not in Path("/proc/cmdline").read_text().split():
+            raise RuntimeError("missing isolated diagnostic boot marker")
+        args.client_start_masks = {}
+        report["dispatch"].update(client=[4], client_start_masks=args.client_start_masks)
 
 
 def pin_engine(threads, mask):

@@ -15,7 +15,9 @@ mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 grep -qw 'rdinit=/lab-init' /proc/cmdline
 [ "$(ls /sys/class/net)" = lo ]
-[ "$(cat /sys/devices/system/cpu/online)" = 0-3 ]
+cpus=0-3
+if grep -qw 'lab_client_cpu=4' /proc/cmdline; then cpus=0-4; fi
+[ "$(cat /sys/devices/system/cpu/online)" = "$cpus" ]
 ip link set dev lo up
 hostname isolated-app-engine
 modprobe virtiofs

@@ -415,6 +415,12 @@ async def finish_load(args, mode, process, diagnostics, observer, primary):
         await finish_observer(observer, args.phases[mode], primary)
 
 
+def client_command(args):
+    if getattr(args, "isolate_client", False):
+        return ("/usr/bin/taskset", "-c", "4", args.client)
+    return (args.client,)
+
+
 async def load(args, auth, pids, *, mode, hops=None, label=None):
     label = label or mode
     flags = ("-incumbent",) if args.incumbent else ()
@@ -434,7 +440,7 @@ async def load(args, auth, pids, *, mode, hops=None, label=None):
         TemporaryFile(mode="w+t") as diagnostics,
     ):
         process = await asyncio.create_subprocess_exec(
-            args.client,
+            *client_command(args),
             "-mode",
             mode,
             "-duration",
@@ -446,6 +452,10 @@ async def load(args, auth, pids, *, mode, hops=None, label=None):
             env={**os.environ, "LAB_SCHEDULE": "1"} if timing else None,
         )
         try:
+            if getattr(args, "isolate_client", False):
+                import dispatch_vm
+
+                args.client_start_masks[label] = await dispatch_vm.client_ready(process, args.client)
             if timing:
                 import dispatch_vm
 
@@ -856,14 +866,24 @@ def validate_joint_options(args, parser):
         parser.error("--producer-queues requires --backpressure at --loss-every 200 with early idle expiry")
 
 
+def upload_schedules(args):
+    schedules = {(300, 1200, 5)}
+    if getattr(args, "isolate_client", False):
+        schedules.add((2, 20, 0.5))
+    return schedules
+
+
 def validate_dedicated_options(args, parser):
     periodic = getattr(args, "queue_periodic", False)
     survey = getattr(args, "queue_survey", False)
+    isolated = getattr(args, "isolate_client", False)
+    if isolated and not getattr(args, "upload_study", False):
+        parser.error("the fifth CPU requires an upload diagnostic")
     if getattr(args, "upload_study", False) and (
         args.dispatch != "private" or not args.queue_changes or not args.queue_fast or args.mcp_discovery
-        or survey or (args.warmup, args.measure, args.sample) != (300, 1200, 5)
+        or survey or (args.warmup, args.measure, args.sample) not in upload_schedules(args)
     ):
-        parser.error("upload comparison requires the dedicated 300+1200 s diagnostic profile")
+        parser.error("upload comparison requires the diagnostic workload or isolated preflight")
     if (getattr(args, "mcp_queues", False) or getattr(args, "mcp_padded", False)) and not args.mcp_discovery:
         parser.error("gateway trials require --mcp-discovery")
     if getattr(args, "mcp_discovery", False) and not (periodic and args.queue_fast):
@@ -913,6 +933,7 @@ def lab_options():
                         help="use the scheduling observer")
     parser.add_argument("--queue-periodic", action="store_true", help="fixed-rate paired full-kernel measurements")
     parser.add_argument("--upload-study", action="store_true", help="isolated upload diagnostic only")
+    parser.add_argument("--isolate-client", action="store_true", help="dedicated upload generator CPU")
     parser.add_argument("--queue-fast", action="store_true", help="optimized private queue publications")
     parser.add_argument("--mcp-discovery", action="store_true", help="concurrent authenticated discovery")
     parser.add_argument("--mcp-queues", action="store_true", help="record private gateway queues")
@@ -935,7 +956,7 @@ def lab_options():
     validate_joint_options(args, parser)
     durations = {(300, 1800, 5), (5, 120, 5) if args.dispatch == "paired" else (2, 20, 0.5)}
     if args.upload_study:
-        durations = {(300, 1200, 5)}
+        durations = upload_schedules(args)
     if args.dispatch and (not args.joint or args.producer_queues or args.saturate_credits
                           or args.incumbent or args.execution_capacity_only or args.capacity_only
                           or not args.live_buffers or not args.tcp_unsent

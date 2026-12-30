@@ -28,6 +28,9 @@ certificate-verified HTTP/1.1 connection, the machine compatibility profile
 gateway listener verifies its pinned mTLS peer and requires X25519MLKEM768.
 Both hops reject resumed observations. The Go edge sends one startup probe
 to its own backend. The MCP traffic goes through nginx.
+Preflight checks the TLS observation APIs, group selection on Python client
+and server contexts, the nginx HTTP SSL module and the OpenSSL CLI. Actual
+negotiation still requires the live fixture.
 
 Only this temporary nginx configuration disables request buffering, so two
 incomplete bodies can reach the private listener together. The existing
@@ -51,11 +54,18 @@ readiness. Do not discard a failure or repeat until a preferred race wins.
 | Prepare | Read the absent state and reserve a version 1 write for 300 seconds. | 0 |
 | Controls | Submit the real write with no machine certificate, wrong machine role and missing bearer. Require HTTP 400, 403 and 401 respectively. The first two never reach the private listener. An equally granted second credential cannot write or cancel the reservation. The original credential cannot transfer it to the second app. Require the precise unknown-outcome tool error on those three attempts. | 0 |
 | Drop | Submit the authorized write. Wait for the independent publication marker, exact file bytes and private HTTP 200 response start. Close the actual client connection without reading any HTTP response. | 1 |
-| Recover | Open a fresh authenticated connection with a different local endpoint. Repeat the exact request bytes once. Require the original execution handle, version, resulting revision, committed outcome and saved flag. The interval from unread close to verified recovery must be at most two seconds. | 1 |
+| Recover | Open a fresh authenticated connection with a different local endpoint. Repeat the exact request bytes once. Require the original execution handle, version, resulting revision, committed outcome and saved flag. Bracket the unread close with timestamps and count from immediately before closing to verified recovery. Require a positive interval of at most two seconds. | 1 |
 | Scope and late cancellation | Deny the second credential access to the receipt. Require the owner's cancellation to return the committed result. | 1 |
 | Contend | Prepare a new execution at the current revision with the same proposed bytes. Send the write and cancellation on two connections, withholding one final byte of each. Observe both private entries with neither response started. Release write then cancellation tails before reading either reply. | 1 before release |
 | Resolve | Accept two committed replies and one new replacement, or a cancelled, unsaved cancellation paired with an explicit cancelled-before-publication write error and no new replacement. Any other pairing fails. | 2 or 1 respectively |
 | Read and retire | Verify state through MCP and on disk. Stop nginx, engine and supervised edge. Recheck counters, 13 gateway exchanges, one readiness probe, distinct correlated ledger decisions and zero active exchanges. Verify both process groups gone, four TCP listeners refused, UDP rebind and disposable directory removal within ten seconds of shutdown request. | unchanged |
+
+Every timestamp must be positive and strictly later than its predecessor.
+Use the different transmitted body lengths to bind each race request to
+its engine trace. The decision event must belong to the winning operation
+and the reuse event to the other, regardless of response order. Require
+matching Go resource and diagnostic reports with zero external exchanges,
+connections and busy buffers, plus no engine recovery or incomplete launches.
 
 The 15 client calls use four-second socket timeouts. Private observation
 barriers each have three seconds. Startup readiness has 15 seconds. The

@@ -103,8 +103,12 @@ def test_only_one_recorded_disposition_per_preparation(ack, outcome):
 
 
 def test_bounds_and_order(ack):
-    times = {name: i for i, name in enumerate(ack.STEPS)}
+    times = {name: i for i, name in enumerate(ack.STEPS, 1)}
     ack.check_time(times)
+    for invalid in (dict.fromkeys(ack.STEPS, 0), times | {"publication": times["sent"]},
+                    times | {"removed": times["shutdown"]}, times | {"recovered": times["dropped"]}):
+        with pytest.raises(ack.CheckFailed):
+            ack.check_time(invalid)
     for key, limit in (("recovered", 2), ("removed", 10)):
         delayed = {k: v + (limit * 10**9 if v >= times[key] else 0) for k, v in times.items()}
         with pytest.raises(ack.CheckFailed):
@@ -184,10 +188,11 @@ def test_offline_schedule_withholds_first_reply_and_reuses_identical_bytes(ack, 
     monkeypatch.setattr(ack, "receive", read)
     monkeypatch.setattr(ack, "await_events", lambda root, size: waits.append(size))
     monkeypatch.setattr(ack, "check_effects", lambda root, count: effects.append(count))
-    ack.requests(SimpleNamespace(root=None), "owner", "peer", [], receipt, order.append)
+    sizes = ack.requests(SimpleNamespace(root=None), "owner", "peer", [], receipt, order.append)
     assert len(calls) == 15 and sorted(set(range(15)) - set(replies)) == [7]
     assert calls[7] == calls[8] and calls[7][0] == "owner"
-    assert order.index("publication") < order.index(("closed", 7)) < order.index("dropped")
+    assert order.index("publication") < order.index("drop_start") < order.index(("closed", 7)) < order.index("dropped")
+    assert sizes == (len(calls[12][1]), len(calls[13][1]))
     assert order.index("overlap") < order.index(("tail", 12, b"}")) < order.index(("tail", 13, b"}"))
     assert [i for i, call in enumerate(calls) if call[-1]] == [12, 13]
     assert waits == [10, 12, 22, len(ack.EXPECTED)]
@@ -198,24 +203,47 @@ def test_offline_schedule_withholds_first_reply_and_reuses_identical_bytes(ack, 
     assert receipt["retries"] == 1 and receipt["retry_effects"] == 0
 
 
-def test_diagnostics_bind_writes_to_gateway_excluding_only_the_go_readiness_probe(ack, monkeypatch):
+@pytest.mark.parametrize("winner", ["committed", "cancelled"])
+def test_diagnostics_bind_writes_to_gateway_excluding_only_the_go_readiness_probe(ack, winner):
     ready = {"route": "/api/engine", "ingress": "edge", "status": 200, "request_id": "f" * 32}
     statuses = [item for item in ack.EXPECTED if type(item) is int]
     calls = [{"route": "/api/mcp", "ingress": "gateway", "status": code, "request_id": f"{i:032x}"}
              for i, code in enumerate(statuses)]
-    rows = [{"request_id": call["request_id"]} for call in calls if call["status"] == 200][:-1]
+    first, second = "a" * 32, "b" * 32
+    args = {"app_id": "notes", "revision": ack.SAVED, "execution_id": second,
+            "execution_version": 1, "state": ack.VALUE}
+    calls[-3]["request_bytes"] = len(ack.payload(6, ack.WRITE, args))
+    calls[-2]["request_bytes"] = len(ack.payload(7, ack.WRITE, dict(args, cancel_execution=True)))
+    issued = [call["request_id"] for call in calls if call["status"] == 200][:-1]
+    if winner == "cancelled":
+        issued[-2:] = reversed(issued[-2:])
+    events = [("prepared", first), ("unknown", None), ("unknown", None), ("unknown", None),
+              ("committed", first), ("reused", first), ("unknown", None), ("reused", first),
+              ("prepared", second), (winner, second), ("reused", second)]
+    rows = [{"request_id": request, "execution": handle, "event": "write_" + event}
+            for request, (event, handle) in zip(issued, events, strict=True)]
     data = {"by_ingress": {"gateway": 13, "edge": 1}, "traces": [ready, *calls],
-            "reports": {"active": 0, "failures": 0, "completed": 14, "peak": 2},
+            "reports": {"active": 0, "failures": 0, "completed": 14, "peak": 2, "reaped": 0},
+            "cleanup": {"recovery_attempts": 0, "incomplete_launches": 0},
             "executions": rows}
-    monkeypatch.setattr(ack, "check_ledger", lambda *args: None)
-    ack.check_traces(data, "committed")
+    sizes = calls[-3]["request_bytes"], calls[-2]["request_bytes"]
+    ack.check_traces(data, winner, sizes)
+    ack.check_traces(data | {"traces": [ready, *calls[:-3], calls[-2], calls[-3], calls[-1]]}, winner, sizes)
+    swapped = rows[:-2] + [rows[-2] | {"request_id": issued[-1]}, rows[-1] | {"request_id": issued[-2]}]
     for change in ({"traces": calls}, {"traces": [ready, ready, *calls]},
                    {"traces": [ready | {"route": "/api/mcp"}, *calls]},
                    {"reports": data["reports"] | {"peak": 1}},
+                   {"reports": data["reports"] | {"reaped": 1}},
+                   {"cleanup": data["cleanup"] | {"recovery_attempts": 1}},
+                   {"cleanup": data["cleanup"] | {"incomplete_launches": 1}},
+                   {"executions": swapped},
                    {"executions": rows[:4] + [{"request_id": ready["request_id"]}] + rows[5:]},
                    {"executions": rows[:4] + rows[5:6] + rows[4:5] + rows[6:]}):
         with pytest.raises(ack.CheckFailed):
-            ack.check_traces(data | change, "committed")
+            ack.check_traces(data | change, winner, sizes)
+    for bad in (sizes[::-1], (sizes[0], sizes[0]), (sizes[0], sizes[1] + 1)):
+        with pytest.raises(ack.CheckFailed):
+            ack.check_traces(data, winner, bad)
 
 
 def test_output_cap_and_allowlist_cover_failure_paths(ack, monkeypatch):
@@ -229,7 +257,8 @@ def test_output_cap_and_allowlist_cover_failure_paths(ack, monkeypatch):
 
 
 def test_pass_needs_consistent_counts_and_cleanup(ack):
-    report = {**ack.FIXED, "status": "PASS", "stage": "complete", "timeline_ns": dict.fromkeys(ack.STEPS, 0),
+    times = {name: i * 100 for i, name in enumerate(ack.STEPS, 1)}
+    report = {**ack.FIXED, "status": "PASS", "stage": "complete", "timeline_ns": times,
               "inputs": {"os": "linux", "arch": "aarch64", "source": "a" * 40, "edge_sha256": "b" * 64,
                          "python": "3.15.2", "openssl": [3, 5, 0, 10, 0], "nginx": "1.28.0",
                          "go": "1.27.2", "quic_go": "0.67.0"},
@@ -237,9 +266,54 @@ def test_pass_needs_consistent_counts_and_cleanup(ack):
               "lost_ack": "committed", "late_cancel": "committed", "retries": 1, "retry_effects": 0,
               "race": "cancelled", "race_effects": 0, "effects": 1, "private_requests": 13,
               "outer_group": "X25519", "private_group": ack.HYBRID, "tls": "TLSv1.3",
-              "reconnect_ns": 0, "cleanup_ns": 0, "released_tcp": 4, "rebound_udp": 1}
+              "edge_completed": 0, "edge_active_connections": 0, "edge_active_exchanges": 0,
+              "busy_response_buffers": 0, "incomplete_launches": 0, "recovery_attempts": 0,
+              "reconnect_ns": 200, "cleanup_ns": 100, "released_tcp": 4, "rebound_udp": 1}
     assert json.loads(ack.encode(report)) == report
     for change in ({"effects": 2}, {"race": "committed"}, {"retries": 2}, {"released_tcp": 3},
-                   {"lost_ack": "unknown"}, {"authority_controls": [400, 403, 200]}, {"cleanup_ns": 1}):
+                   {"lost_ack": "unknown"}, {"authority_controls": [400, 403, 200]}, {"cleanup_ns": 1},
+                   {"timeline_ns": dict.fromkeys(ack.STEPS, 0), "reconnect_ns": 0, "cleanup_ns": 0},
+                   {"reconnect_ns": 100}, {"edge_completed": 1}, {"recovery_attempts": 1}):
         with pytest.raises(ack.CheckFailed):
             ack.encode(report | change)
+
+
+def test_idle_edge_requires_one_clean_shutdown_report_and_matching_counters(ack):
+    gate = {"limit": 32, "active": 0, "peak": 0, "refused": 0}
+    counters = {"connections": gate, "exchanges": gate, "response_buffers_allocated": 0, "response_buffers_idle": 0}
+    pressure = {"connections": gate, "exchanges": gate, "upload_waits": 0, "credit_invalid": 0}
+    edge = {"schema": "app-engine.edge.diagnostics.v1", "completed": 0, "traces": [], "pressure": pressure,
+            "protocols": {"http/1.1": 0, "h2": 0, "h3": 0, "unknown": 0},
+            "outcomes": {"ok": 0, "rejected": 0, "busy": 0, "cancelled": 0, "error": 0}}
+
+    def lines(diagnostic=edge, resources=counters):
+        return [b"app-engine edge diagnostics " + json.dumps(diagnostic).encode(),
+                b"app-engine edge resources " + json.dumps(resources).encode()]
+
+    ack.check_edge(lines())
+    for bad in ([], lines()[:1], lines()[1:], lines() * 2, lines(edge | {"completed": 1}),
+                lines(edge | {"traces": [{}]}), lines(resources=counters | {"response_buffers_allocated": 1}),
+                lines(resources=counters | {"exchanges": gate | {"active": 1}}),
+                lines(edge | {"pressure": pressure | {"connections": gate | {"active": 1}}},
+                      counters | {"connections": gate | {"active": 1}})):
+        with pytest.raises(ack.CheckFailed):
+            ack.check_edge(bad)
+
+
+def test_tls_preflight_checks_both_apis_and_groups_without_a_handshake(ack, monkeypatch):
+    groups = []
+    types = SimpleNamespace(group=object, client_sigalg=object, server_sigalg=object)
+    fake = SimpleNamespace(SSLObject=types, SSLSocket=types, HAS_TLSv1_3=True, PROTOCOL_TLS_CLIENT=0,
+                           PROTOCOL_TLS_SERVER=1,
+                           SSLContext=lambda kind: SimpleNamespace(set_groups=lambda group: groups.append((kind, group))))
+    monkeypatch.setattr(ack, "ssl", fake)
+    ack.check_tls()
+    assert (0, "X25519") in groups and (1, ack.HYBRID) in groups
+    for attr in ("SSLObject", "SSLSocket"):
+        with monkeypatch.context() as patch:
+            patch.setattr(fake, attr, SimpleNamespace(group=object))
+            with pytest.raises(ack.CheckFailed):
+                ack.check_tls()
+    fake.SSLContext = lambda kind: SimpleNamespace()
+    with pytest.raises(ack.CheckFailed):
+        ack.check_tls()

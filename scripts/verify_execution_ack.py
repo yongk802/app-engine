@@ -36,7 +36,7 @@ ABSENT = hashlib.sha256(b"absent").hexdigest()
 SAVED = hashlib.sha256(RAW).hexdigest()
 UNKNOWN = "Write outcome unknown. Check the saved state before deciding on a new write."
 CANCELLED = "Write execution was cancelled before publication."
-STEPS = ("prepared", "controls", "sent", "publication", "dropped", "recovered", "late_cancel",
+STEPS = ("prepared", "controls", "sent", "publication", "drop_start", "dropped", "recovered", "late_cancel",
          "second_prepared", "overlap", "terminal", "readback", "shutdown", "removed")
 # No private dispatch for missing/wrong machine identities. Unauthenticated bearer reaches the engine.
 EXPECTED = ["in", 200, "in", 401] + ["in", 200] * 8 + ["in", "in", 200, 200, "in", 200]
@@ -78,8 +78,9 @@ def resolve_race(write, cancel, handle):
 
 
 def check_time(times):
-    require(set(times) == set(STEPS) and [times[k] for k in STEPS] == sorted(times.values())
-            and times["recovered"] - times["dropped"] <= 2 * drain.SECOND
+    require(set(times) == set(STEPS) and all(type(t) is int and t > 0 for t in times.values())
+            and all(times[a] < times[b] for a, b in zip(STEPS, STEPS[1:]))
+            and times["recovered"] - times["drop_start"] <= 2 * drain.SECOND
             and times["removed"] - times["shutdown"] <= drain.CLEANUP, "incomplete or late schedule")
 
 
@@ -256,6 +257,7 @@ def requests(lab, owner, peer, hidden, report, mark):
         check_effects(root, 1)
         mark("publication")
         # No status, headers or body from this connection ever reach the MCP caller.
+        mark("drop_start")
     mark("dropped")
     with sent(lab, owner, write) as fresh:
         require(fresh.sock.getsockname() != first, "fresh connection not proven")
@@ -294,6 +296,7 @@ def requests(lab, owner, peer, hidden, report, mark):
     check_effects(root, total)
     mark("readback")
     report["effects"] = total
+    return len(write), len(cancel)
 
 
 @contextmanager
@@ -329,7 +332,7 @@ def ready(lab, engine, gateway):
     raise CheckFailed("startup failed")
 
 
-def stopped(lab, ports, report, hidden):
+def stopped(lab, ports, report, hidden, race_sizes):
     require(len(set(ports)) == 4, "distinct listeners required")
     for port in ports:
         with socket.socket() as sock:
@@ -343,12 +346,38 @@ def stopped(lab, ports, report, hidden):
     prefix = drain.diagnostics.ENGINE_PREFIX
     phases = [json.loads(line.removeprefix(prefix)) for line in data if line.startswith(prefix)]
     require([r["phase"] for r in phases] == ["runtime_ready", "draining", "stopped"], "lifecycle mismatch")
-    check_traces(phases[-1], report["race"])
+    check_traces(phases[-1], report["race"], race_sizes)
+    check_edge(data)
 
 
-def check_traces(engine, outcome):
+def check_edge(lines):
+    """The edge's private startup probe creates no front-end exchanges or traces."""
+    def one(prefix):
+        records = [line.removeprefix(prefix) for line in lines if line.startswith(prefix)]
+        require(len(records) == 1, "missing or duplicate edge shutdown report")
+        return json.loads(records[0], object_pairs_hook=unique)
+
+    resources = one(b"app-engine edge resources ")
+    edge = one(drain.diagnostics.EDGE_PREFIX)
+    pressure = {"upload_waits": 0, "credit_invalid": 0}
+    for name in ("connections", "exchanges"):
+        limit = resources[name]["limit"]
+        require(type(limit) is int and limit > 0, "invalid edge limit")
+        pressure[name] = {"limit": limit, "active": 0, "peak": 0, "refused": 0}
+        exact(resources[name], pressure[name])
+    exact(edge, {"schema": "app-engine.edge.diagnostics.v1", "completed": 0, "traces": [], "pressure": pressure,
+                 "protocols": {"http/1.1": 0, "h2": 0, "h3": 0, "unknown": 0},
+                 "outcomes": {"ok": 0, "rejected": 0, "busy": 0, "cancelled": 0, "error": 0}})
+    allocated = resources["response_buffers_allocated"]
+    require(type(allocated) is int and allocated >= 0, "invalid edge allocation")
+    exact(resources["response_buffers_idle"], allocated)
+
+
+def check_traces(engine, outcome, race_sizes):
     readiness, *traces = engine["traces"]
     count = len(EXPECTED) // 2
+    exact(engine["cleanup"], {"recovery_attempts": 0, "incomplete_launches": 0})
+    exact(engine["reports"]["reaped"], 0)
     # The supervised Go edge sends one read-only request before announcing readiness.
     require((readiness["ingress"], readiness["route"], readiness["status"]) == ("edge", "/api/engine", 200)
             and engine["by_ingress"] == {"gateway": count, "edge": 1}
@@ -363,16 +392,35 @@ def check_traces(engine, outcome):
     require(len({t["request_id"] for t in engine["traces"]}) == count + 1 and writes[:-2] == ids[:-2]
             and set(writes[-2:]) == set(ids[-2:]), "unmatched execution")
     check_ledger(engine["executions"], outcome)
+    # Ledger order is decision then reuse. Match each event to the transmitted body,
+    # even if completion order differs. Only the cancellation has the extra field.
+    require(0 < race_sizes[0] < race_sizes[1], "ambiguous race request sizes")
+    observed = {t["request_id"]: t.get("request_bytes") for t in traces[-3:-1]}
+    exact([observed[request] for request in writes[-2:]], race_sizes if outcome == "committed" else race_sizes[::-1])
+
+
+def check_tls():
+    require(ssl.HAS_TLSv1_3 and all(callable(getattr(kind, name, None))
+                                   for kind in (ssl.SSLObject, ssl.SSLSocket)
+                                   for name in ("client_sigalg", "server_sigalg", "group")), "missing TLS API")
+    for role in (ssl.PROTOCOL_TLS_CLIENT, ssl.PROTOCOL_TLS_SERVER):
+        context = ssl.SSLContext(role)
+        require(callable(getattr(context, "set_groups", None)), "missing TLS group selection")
+        for group in ("X25519", HYBRID):
+            context.set_groups(group)
 
 
 def inputs(edge):
     require(sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 15)
             and sys.platform in {"darwin", "linux"} and os.getuid() != 0, "unsupported host")
+    check_tls()
     revision = deploy.command("git", "-C", ROOT, "rev-parse", "HEAD")
     meta = go_build(edge, "app-engine-http3-edge")
     require(meta["revision"] == revision and not deploy.command("git", "-C", ROOT, "status", "--porcelain"),
             "source mismatch")
-    nginx = subprocess.run(["nginx", "-v"], capture_output=True, check=True, timeout=5).stderr
+    nginx = subprocess.run(["nginx", "-V"], capture_output=True, check=True, timeout=5).stderr
+    require(b"--with-http_ssl_module" in nginx and b"OpenSSL" in nginx
+            and deploy.command("openssl", "version").startswith("OpenSSL "), "missing OpenSSL provider")
     version = re.search(rb"nginx/([0-9.]{1,24})\b", nginx)
     arch = platform.machine()
     require(arch in {"arm64", "aarch64", "x86_64"} and version, "unsupported environment")
@@ -421,10 +469,10 @@ def exercise(edge, report):
             ports = ready(lab, server, gateway)
             report["stage"] = "controls"
             start = time.monotonic_ns()
-            requests(lab, owner, peer, hidden, report, mark)
+            race_sizes = requests(lab, owner, peer, hidden, report, mark)
             report["stage"] = "shutdown"
             mark("shutdown")
-        stopped(lab, ports, report, hidden)
+        stopped(lab, ports, report, hidden, race_sizes)
     require(not root.parent.exists(), "disposable state retained")
     mark("removed")
     check_time(times)
@@ -438,7 +486,9 @@ def completion(times):
     return dict(stage="complete", status="PASS", authority_controls=[400, 403, 401],
                 foreign_credential_refusals=3, other_app_refusals=1, private_requests=len(EXPECTED) // 2,
                 outer_group="X25519", private_group=HYBRID, tls="TLSv1.3",
-                reconnect_ns=times["recovered"] - times["dropped"],
+                edge_completed=0, edge_active_connections=0, edge_active_exchanges=0, busy_response_buffers=0,
+                incomplete_launches=0, recovery_attempts=0,
+                reconnect_ns=times["recovered"] - times["drop_start"],
                 cleanup_ns=times["removed"] - times["shutdown"], released_tcp=4, rebound_udp=1)
 
 
@@ -472,7 +522,9 @@ def encode(report):
         "race": ("NOT TESTED", "unknown", "committed", "cancelled"),
         "outer_group": ("X25519",), "private_group": (HYBRID,), "tls": ("TLSv1.3",),
     }
-    counts = {"effects", "race_effects", "retry_effects", "retries", "foreign_credential_refusals",
+    counts = {"edge_completed", "edge_active_connections", "edge_active_exchanges", "busy_response_buffers",
+              "incomplete_launches", "recovery_attempts",
+              "effects", "race_effects", "retry_effects", "retries", "foreign_credential_refusals",
               "other_app_refusals", "private_requests", "released_tcp", "rebound_udp", "reconnect_ns", "cleanup_ns"}
     exact({k: report[k] for k in FIXED}, FIXED)
     require(set(report) <= set(FIXED) | set(labels) | counts | {"timeline_ns", "inputs", "authority_controls"}

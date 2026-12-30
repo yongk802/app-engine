@@ -211,6 +211,14 @@ def matched_timers(a, b, deltas):
     return result
 
 
+def above_p95(left, right):
+    """Count strictly slower observations before rounding the display percentile."""
+    if len(left) < 200:
+        return None
+    cutoff = sorted(left)[math.ceil(95*len(left)/100)-1]
+    return sum(value > cutoff for value in right)
+
+
 def paired_targets(a, b, lane):
     """Descriptive contrasts only, paired by scheduled offset within the same workload."""
     def successful(arm):
@@ -224,10 +232,9 @@ def paired_targets(a, b, lane):
     slots = sorted(left.keys() & right.keys())
     phases_by_slot = [(phases(left[i]), phases(right[i])) for i in slots]
     changes = {i: latency(right[i])-latency(left[i]) for i in slots}
-    cutoff = quantiles([latency(r) for r in left.values()])["p95"]
     return {
         "matched_success": len(slots), "a_success_only": len(left)-len(slots), "b_success_only": len(right)-len(slots),
-        "above_a_p95": sum(latency(r) > cutoff for r in right.values()) if cutoff is not None else None,
+        "above_a_p95": above_p95([latency(r) for r in left.values()], map(latency, right.values())),
         "worker_ms": describe_ms(changes.values()),
         "timer_strata_ms": matched_timers(a, b, changes),
         "phases_ms": {key: describe_ms(y[key]-x[key] for x, y in phases_by_slot)

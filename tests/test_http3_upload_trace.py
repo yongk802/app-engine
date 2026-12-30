@@ -143,3 +143,11 @@ def test_matched_timers_preserve_every_delta_and_the_unobserved_category(trace):
     b["contexts"].pop()
     with pytest.raises(ValueError, match="timer"):
         trace.matched_timers(a, b, {i: i-2 for i in range(5)})
+
+
+def test_count_above_uses_the_observed_rank_before_display_rounding(trace):
+    # 54.01445 ms displays as 54.014 ms. A tie at the rank is not an exceedance.
+    left = [40]*189+[54.01445]+[60]*10
+    assert trace.above_p95(left, [54.0144, 54.01445, 54.01446]) == 1
+    assert trace.above_p95(left, left) == 10
+    assert trace.above_p95(left[:-1], left) is None

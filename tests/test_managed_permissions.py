@@ -306,6 +306,39 @@ async def test_scope_symlink_does_not_change_permissions_or_open_a_process(lab, 
     assert not lab.units and not lab.manager.active_launch_ids()
 
 
+@pytest.mark.parametrize("restart", [False, True], ids=["activate", "restart"])
+@pytest.mark.parametrize("stage", ["port", "dirs", "request"])
+async def test_pre_spawn_failure_reclaims_capacity_and_credentials(lab, monkeypatch, restart, stage):
+    if restart:
+        handle = await lab.manager.launch(lab.request, None)
+        record = lab.manager._records[handle.launch_id]
+
+    def fail(*args, **kwargs):
+        if stage == "request":
+            raise ConfigurationError("invalid_scoped_secret", "The scoped configuration is invalid.")
+        raise OSError("setup-canary")
+
+    with monkeypatch.context() as fail_setup:
+        if stage == "request":
+            fail_setup.setattr("app_engine.lifecycle.managed_request", fail)
+        else:
+            fail_setup.setattr(lab.manager, "_free_port" if stage == "port" else "_runtime_dirs", fail)
+        if restart:
+            lab.units[0].exit(70)
+            await asyncio.wait_for(record.watcher, 3)
+        else:
+            with pytest.raises(ConfigurationError if stage == "request" else LaunchError):
+                await lab.manager.launch(lab.request, None)
+            (record,) = lab.manager._records.values()
+    assert len(lab.units) == int(restart)
+    assert record.state is RuntimeState.FAILED
+    assert not record.configuration.values and not record.execution_reserved
+    assert record.endpoint is None or record.endpoint.proxy_token is None
+    assert not lab.manager._active_executions and not lab.manager.active_launch_ids()
+    assert "canary" not in repr(lab.host.recorded_events)
+    assert (await lab.manager.launch(lab.request, None)).initial_state is RuntimeState.READY
+
+
 def _api(lab, **options):
     app = FastAPI()
     app.include_router(create_app_engine_router(lab.runtime, authenticate=lambda: lab.request.subject,

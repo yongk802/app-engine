@@ -550,9 +550,9 @@ class ProcessLifecycleManager(LifecycleManager):
                 )
                 self._remove_active(record)
                 raise
-            except (HealthCheckError, LaunchError, AuthorizationError) as exc:
+            except AppEngineError as exc:
                 await self._terminate_process(record)
-                if isinstance(exc, (LaunchError, AuthorizationError)):
+                if not isinstance(exc, HealthCheckError):
                     failure = RuntimeFailure(exc.code, exc.message, exc.remediation)
                 else:
                     failure = RuntimeFailure(
@@ -1164,7 +1164,15 @@ class ProcessLifecycleManager(LifecycleManager):
     async def _activate_once(self, record: _LaunchRecord) -> None:
         if record.restart_count:
             await self._authorize_restart(record)
-        await self._spawn(record, record.plan, record.manifest, record.target, record.configuration)
+        try:
+            await self._spawn(record, record.plan, record.manifest, record.target, record.configuration)
+        except (OSError, RuntimeError, ValueError):
+            # Setup can fail before the runner is invoked, including during
+            # loopback port allocation. Both launch paths own a reserved slot.
+            raise LaunchError(
+                "process_setup_failed", "The app process could not be prepared.",
+                remediation="Check loopback socket availability and app state directories.",
+            ) from None
         await self._wait_for_health(record, record.target)
         await self._recheck_grant(record.plan)
 
@@ -1418,14 +1426,14 @@ class ProcessLifecycleManager(LifecycleManager):
                 )
                 try:
                     await self._activate(record)
-                except (HealthCheckError, LaunchError, AuthorizationError) as exc:
+                except AppEngineError as exc:
                     await self._terminate_process(record)
                     await self._drain_streams(record)
                     await self._fail(
                         record,
                         RuntimeFailure(
                             exc.code,
-                            "The app restart did not satisfy its health contract.",
+                            exc.message,
                             exc.remediation,
                         ),
                     )

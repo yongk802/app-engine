@@ -322,6 +322,12 @@ func (i input) run(ctx context.Context, result *report) string {
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--h3-reconnect" {
+		if !reconnect(os.Stdin, os.Stdout) {
+			os.Exit(1)
+		}
+		return
+	}
 	var i input
 	result := report{Reason: "input", Observations: []observation{}}
 	raw, err := io.ReadAll(io.LimitReader(os.Stdin, 8193))

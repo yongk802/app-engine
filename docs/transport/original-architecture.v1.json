@@ -1,0 +1,293 @@
+{
+  "schema": "app-engine.source-map.v1",
+  "revision": "1d0b1a9e606b6025f9ea930b3b681e81ec1ea445",
+  "version": "0.3.6",
+  "scope": "source review only",
+  "files": {
+    ".github/workflows/ci.yml": {
+      "lines": [
+        55
+      ],
+      "sha256": "2362025c84810d6a71101d8ef792068861e675fc0818c7fde87f638af17545ce"
+    },
+    "README.md": {
+      "lines": [
+        518,
+        569
+      ],
+      "sha256": "642ad670d9ca6449bb44a0d90367cdc698821a557769eed8602f70df218a7fc4"
+    },
+    "app.schema.json": {
+      "lines": [
+        1
+      ],
+      "sha256": "a64ef0ca36a34f5df268fc17c3b1f2660a65773705dbae35587f251867b13a0d"
+    },
+    "app_engine/__main__.py": {
+      "lines": [
+        10
+      ],
+      "sha256": "c3c944e75bd139637d209754c5f8df7b61c3c059b83e33acee8392c9860830c4"
+    },
+    "app_engine/admin_credentials.py": {
+      "lines": [
+        1
+      ],
+      "sha256": "e6058bb6d957df72d0cbb434ac32ce55ef3ee652af3250dab6476e430e96f64c"
+    },
+    "app_engine/app_saves.py": {
+      "lines": [
+        123
+      ],
+      "sha256": "08452d500aed97ab3600d98446fcddbb01f9c4d7f8402e0bd63ff7b386a078b0"
+    },
+    "app_engine/app_tools.py": {
+      "lines": [
+        100
+      ],
+      "sha256": "e9784a150f4d16fc40d00b28aab90dd74d100fcc387c7c07c8bacf03075c7bf6"
+    },
+    "app_engine/assistant.py": {
+      "lines": [
+        113,
+        204,
+        209
+      ],
+      "sha256": "8e764587264dcaa4622f9f1511a9ff65e3919b244248fe2878f975ccee173efa"
+    },
+    "app_engine/benchmark.py": {
+      "lines": [
+        138
+      ],
+      "sha256": "0a88a0199cf53e1b07736b209e75f44520feb5f43a55497053fbdca3db666188"
+    },
+    "app_engine/catalog.py": {
+      "lines": [
+        157
+      ],
+      "sha256": "c170db87bc351146512a970d212d8a621620241e7285a8101c43a4a389a66ab2"
+    },
+    "app_engine/contracts.py": {
+      "lines": [
+        1
+      ],
+      "sha256": "af20e21c25605412a3fd71b46be9860c759b2fff9fca975d6e704119c8f74082"
+    },
+    "app_engine/gateway.py": {
+      "lines": [
+        127,
+        259,
+        277,
+        305,
+        337,
+        347,
+        409
+      ],
+      "sha256": "20684682fff317f0727a9c7952662d8d404e975c920d9c2747c1a468547668f9"
+    },
+    "app_engine/host_gate.py": {
+      "lines": [
+        34
+      ],
+      "sha256": "41c605c7a1cf2eba978b9fe6c846abc8a3371a4f3572e488554db4ab7d897b3b"
+    },
+    "app_engine/isolated_exec.py": {
+      "lines": [
+        67
+      ],
+      "sha256": "fd304f29c8b4910448ef098a22bc2d9a1deb62da05c14bcfc9df5f066e3836d6"
+    },
+    "app_engine/isolated_units.py": {
+      "lines": [
+        1
+      ],
+      "sha256": "d4e5ec705a44b423f06b979f0327231ec36da9b111be775d9326322c31b8545a"
+    },
+    "app_engine/isolation_broker.py": {
+      "lines": [
+        1
+      ],
+      "sha256": "271eb89486c65dbbe30c26465681ef7e2d482d7796aec5a63d5cb0c587bea465"
+    },
+    "app_engine/lifecycle.py": {
+      "lines": [
+        231,
+        280,
+        501,
+        1008,
+        1076,
+        1342
+      ],
+      "sha256": "8b180f1703d2e9c15169199fd5bfe1aff4463f75fe55f71c0b6a9e6aa042ea5b"
+    },
+    "app_engine/listener_gate.py": {
+      "lines": [
+        11
+      ],
+      "sha256": "4e3b6587e64b67e36b7a5cf69907788803edba92c0f76471a60f4fef693731e0"
+    },
+    "app_engine/manifest.py": {
+      "lines": [
+        765,
+        849,
+        873
+      ],
+      "sha256": "a96ef546f4e483498a0dd2df663863cf382d88d92e629c1c3fdc671588b38784"
+    },
+    "app_engine/outbound_tls.py": {
+      "lines": [
+        27
+      ],
+      "sha256": "71b3813ba158ff8507979f7d02103348e6d6f5cd8b58ecdc1b8bf9a22c6f0761"
+    },
+    "app_engine/proxy_headers.py": {
+      "lines": [
+        14
+      ],
+      "sha256": "bc5a12c068c4907b4a04bd3d4a04cc7414f6b7df4d9546049a532a7f2c655bf0"
+    },
+    "app_engine/public_origin.py": {
+      "lines": [
+        607,
+        628
+      ],
+      "sha256": "bfb83441c3af96cbd0a0e3c369e3e4298e6d8ed8c8dcb5c6b2f75ac7cf5aafc5"
+    },
+    "app_engine/publisher_trust.py": {
+      "lines": [
+        101
+      ],
+      "sha256": "8160fa2c3a8dbee95a42c0c25d21fed5e1c6a6cc6e033316876f4dc5d92aa03b"
+    },
+    "app_engine/request_limits.py": {
+      "lines": [
+        46
+      ],
+      "sha256": "b93137044cb86f3ff3c92e977f4088100e8963dcaa9d681f6f0493737946262c"
+    },
+    "app_engine/routes.py": {
+      "lines": [
+        42,
+        346,
+        421
+      ],
+      "sha256": "ab8ca92f6b9d1ad053df23078f3451363c525bfebb245e0df486ded645cbcbf8"
+    },
+    "app_engine/runtime.py": {
+      "lines": [
+        219,
+        259
+      ],
+      "sha256": "abc468ccaa712af409ec57d8f210cbe9546e83c60bf568ea342b7243aed9c06c"
+    },
+    "app_engine/store_bridge.py": {
+      "lines": [
+        126
+      ],
+      "sha256": "e04475ab772c7cc7e226d14488cc09eca7707e5c06ec1b54bcb890f086072ef2"
+    },
+    "browser_tests/test_launcher_flow.py": {
+      "lines": [
+        10
+      ],
+      "sha256": "3444429d0bdb361639be2b927b2d42f3665ae11c87d468a9b1ff7f5b976ee0e4"
+    },
+    "docs/assistant.md": {
+      "lines": [
+        52
+      ],
+      "sha256": "323fef85f401ba8ac60f2cbd529511af26b80f289e1fdee9490ee007b7729a6a"
+    },
+    "docs/deploy-vps.md": {
+      "lines": [
+        112
+      ],
+      "sha256": "c41e5c31564af1024cb82cdb9cd1ad088ffb9ffc64b32b243d1060a3714854e9"
+    },
+    "docs/operations/isolated-runner.md": {
+      "lines": [
+        3
+      ],
+      "sha256": "25f60020ace18c9cdbdd003432a44da5ac954365bdd469e491a1c6def3691e28"
+    },
+    "docs/operations/security-inventory-2026-11-18.md": {
+      "lines": [
+        21
+      ],
+      "sha256": "727913429f8ba07f1994456f8bb3ff40ca39f1f756de2b7caf488fcce96841df"
+    },
+    "docs/process-isolation.md": {
+      "lines": [
+        32
+      ],
+      "sha256": "37b6ce3b140fbf486d80e9dd57393903d5edeea2f341eed3724ef5344bfedc79"
+    },
+    "docs/security-audit.md": {
+      "lines": [
+        204
+      ],
+      "sha256": "1838bc180782507c9189c0cb727d482d7b0b8b8c0dcca630f2a7e66ad99402ba"
+    },
+    "docs/security-followups.md": {
+      "lines": [
+        70
+      ],
+      "sha256": "65167fd77da6a4434132de83d203c279cca0b2fb492ca0285b54595071e55216"
+    },
+    "engine.py": {
+      "lines": [
+        263,
+        281,
+        299,
+        321,
+        444,
+        836,
+        884,
+        1020,
+        1102,
+        1133,
+        1743,
+        1751
+      ],
+      "sha256": "030dabf174340e7719beddad33b60356552b56f4b522f38488a5ec7f190dfa17"
+    },
+    "launcher.html": {
+      "lines": [
+        458
+      ],
+      "sha256": "23cef7784c68713db472887e91452e0408b2d29634bfaac1331ba934b12f31b2"
+    },
+    "pyproject.toml": {
+      "lines": [
+        11,
+        21
+      ],
+      "sha256": "d08ace4ea5c5d6c51ae5c04a5c9f95fe6a9938c640291528d69c488d378de2b2"
+    },
+    "scripts/setup-mtls.sh": {
+      "lines": [
+        93,
+        40
+      ],
+      "sha256": "ec5c984f3a8b0d20e459e9bb22aad53485bbdb2e7913fe2c79cd651e7ce38138"
+    },
+    "tests/test_gateway_service.py": {
+      "lines": [
+        517
+      ],
+      "sha256": "2bead1f366aeb1d2fb7aebad0430b1ad2aeb29ec16cff6152c8a2f39fc774c52"
+    },
+    "tests/test_mtls_gateway.py": {
+      "lines": [
+        24
+      ],
+      "sha256": "81475490092db43c0e5307b65db39b1d0afcd90d86d91b2d48b94622b660e22c"
+    },
+    "uv.lock": {
+      "lines": [
+        1
+      ],
+      "sha256": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329"
+    }
+  }
+}

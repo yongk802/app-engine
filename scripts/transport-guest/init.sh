@@ -15,7 +15,7 @@ mount -t devtmpfs devtmpfs /dev
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 grep -qw rdinit=/lab-init /proc/cmdline
-grep -Eq '(^| )ae_disposable=(inventory|permissions|separation)( |$)' /proc/cmdline
+grep -Eq '(^| )ae_disposable=(inventory|permissions|separation|switch)( |$)' /proc/cmdline
 [ "$(ls /sys/class/net)" = lo ]
 ip link set dev lo up
 hostname app-engine-guest
@@ -66,6 +66,10 @@ ExecStart=/bin/bash /opt/ae-v3/scripts/transport-guest/service.sh
 StandardOutput=null
 StandardError=null
 UNIT
+if grep -qw ae_disposable=switch /proc/cmdline; then
+    # Only the switch service sees this empty, executable, memory-backed /tmp.
+    echo 'TemporaryFileSystem=/tmp:rw,exec,nosuid,nodev,size=2048m,mode=0700,uid=65534,gid=65534' >> etc/systemd/system/ae-qualification.service
+fi
 phase=systemd
 echo "AE_GUEST_STAGE $phase"
 mount -o move /sys sys

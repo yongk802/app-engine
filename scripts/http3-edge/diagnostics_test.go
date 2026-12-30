@@ -271,9 +271,9 @@ func TestDiagnosticsBlockedPipe(t *testing.T) {
 			}
 			cancel()
 			if mode == "after-resources" {
-				defer time.AfterFunc(time.Second, func() { _ = reader.Close() }).Stop()
+				watchdog := time.AfterFunc(time.Second, func() { _ = reader.Close() })
 				line, err := bufio.NewReader(reader).ReadString('\n')
-				if err != nil || !strings.HasPrefix(line, "app-engine edge resources ") {
+				if !watchdog.Stop() || err != nil || !strings.HasPrefix(line, "app-engine edge resources ") {
 					t.Fatalf("expected resources first: %v", err)
 				}
 			}

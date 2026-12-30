@@ -1,6 +1,10 @@
 """A mismatched trace, provider or attempt cannot substantiate a joined sample."""
+import asyncio
 import importlib
 import json
+import os
+import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -38,7 +42,7 @@ def synthetic():
 
 @pytest.mark.parametrize("fault", [
     "duplicate", "wrong_group", "residual", "alpn", "execution", "failed", "missing", "null", "empty",
-    "repeated_stream", "protocol_change", "spoof",
+    "repeated_stream", "protocol_change", "spoof", "backhaul_alpn",
 ])
 def test_evidence_requires_consistent_transport_and_execution(harness, fault):
     engine, edge = synthetic()
@@ -65,6 +69,8 @@ def test_evidence_requires_consistent_transport_and_execution(harness, fault):
         edge["traces"][2].update(connection_id=1, stream_ordinal=2)
     elif fault == "spoof":
         edge["traces"][1]["body"] = "secret"
+    elif fault == "backhaul_alpn":
+        edge["traces"][2]["backhaul"]["alpn"] = "h3"
     else:
         edge["traces"].pop()
     with pytest.raises((harness.CheckFailed, KeyError)):
@@ -91,6 +97,75 @@ async def test_failure_of_workload_still_releases_managed_child(harness):
     with pytest.raises(RuntimeError, match="fixture failure"):
         await harness.managed_work(Suite(), [])
     assert released == [("session", 123)]
+
+
+@pytest.mark.parametrize("fault", ["h2", "wrong_alpn", "allowed", "machine_at_edge"])
+def test_public_denial_validates_actual_h3_and_role(harness, fault):
+    _, edge = synthetic()
+    row = edge["traces"][2]
+    row["outcome"] = "rejected"
+    roles = {("edge", 401): row["request_id"], ("gateway", 200): "7" * 32}
+    harness.check_roles(roles, edge)
+    if fault == "h2":
+        row["protocol"] = row["frontend"]["alpn"] = "h2"
+    elif fault == "wrong_alpn":
+        row["frontend"]["alpn"] = "h2"
+    elif fault == "allowed":
+        row["outcome"] = "ok"
+    else:
+        roles["gateway", 200] = edge["traces"][0]["request_id"]
+    with pytest.raises(harness.CheckFailed):
+        harness.check_roles(roles, edge)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="disposable POSIX process ledger")
+def test_rejected_parent_does_not_move_a_directory(harness, tmp_path, monkeypatch):
+    root = tmp_path / "guest"
+    root.mkdir()
+    outside = tmp_path / "independent"
+    processes = outside / "runtime/processes"
+    processes.mkdir(parents=True)
+    ledger = processes / ("a" * 32 + ".json")
+    ledger.write_bytes(b"untouched")
+    (root / "state").symlink_to(outside, target_is_directory=True)
+
+    @contextmanager
+    def stand_in(*_):
+        yield 123
+
+    monkeypatch.setattr(harness, "serving", stand_in)
+    monkeypatch.setattr(harness.tempfile, "mkdtemp", lambda **kw: str(tmp_path))
+    with pytest.raises(harness.CheckFailed), harness.launch({}, root, []):
+        pass
+    assert ledger.is_file() and ledger.read_bytes() == b"untouched"
+    assert not (tmp_path / "processes").exists()
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.name == "nt", reason="disposable POSIX process ledger")
+async def test_dead_engine_reclaims_its_owned_child_then_fails_the_case(harness, tmp_path):
+    from app_engine.lifecycle import _process_started
+
+    previous = await asyncio.create_subprocess_exec(sys.executable, "-c", "pass")
+    assert await previous.wait() == 0
+    child = await asyncio.create_subprocess_exec(sys.executable, "-c", "import time;time.sleep(20)",
+                                                 start_new_session=True)
+    try:
+        start = _process_started(child.pid)
+        assert start
+        processes = tmp_path / "state/runtime/processes"
+        processes.mkdir(parents=True)
+        ledger = processes / ("a" * 32 + ".json")
+        ledger.write_text(json.dumps({"engine": {"pid": previous.pid, "started": "expired"},
+                                      "groups": {str(child.pid): start}}))
+        with pytest.raises(harness.CheckFailed, match="abnormal engine exit"):
+            await asyncio.wait_for(harness.recover_fixture(tmp_path, previous.pid), timeout=7)
+        assert not ledger.exists()
+        assert await asyncio.wait_for(child.wait(), timeout=1) != 0
+    finally:
+        if child.returncode is None:
+            child.kill()
+            await child.wait()
 
 
 def test_logs_reject_a_lost_shutdown_report(harness, tmp_path):

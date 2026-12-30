@@ -144,7 +144,8 @@ def edge_pairs(edge):
         for name in ("frontend", "backhaul"):
             require(isinstance(row[name], dict) and set(row[name]) == {"version", "alpn", "cipher", "group", "resumed"}
                     and row[name]["version"] == "TLS1.3" and row[name]["group"] == "X25519MLKEM768"
-                    and row[name]["alpn"] in ("none", "http/1.1", "h2", "h3")
+                    and row[name]["alpn"] in (("none", "http/1.1") if name == "backhaul"
+                                              else ("none", "http/1.1", "h2", "h3"))
                     and row[name]["cipher"] in ("TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384",
                                                "TLS_CHACHA20_POLY1305_SHA256") and row[name]["resumed"] is False,
                     "unverified strict parameters")
@@ -180,18 +181,32 @@ def join(engine, edge, role):
     return result
 
 
-async def recover_fixture(root, owner):
-    """A hard engine exit can strand a legacy child in a distinct process group."""
+def owned_ledger(root, owner):
     processes = root / "state/runtime/processes"
+    require(not root.is_symlink() and processes.resolve() == root.resolve() / "state/runtime/processes",
+            "fixture directory mismatch")
     ledgers = list(processes.glob("*.json"))
     if not ledgers:
-        return
+        return None
     # Use only this fixture's own ledger, including an exact owner and child
     # start-time check in recover(). Never signal a PID from a response.
-    require(owner and len(ledgers) == 1 and not ledgers[0].is_symlink()
-            and processes.resolve().is_relative_to(root.resolve())
-            and json.loads(ledgers[0].read_bytes())["engine"]["pid"] == owner, "fixture owner mismatch")
-    sys.path.insert(0, str(ROOT))
+    path = ledgers[0]
+    require(type(owner) is int and owner > 1 and len(ledgers) == 1 and ID.fullmatch(path.stem)
+            and not path.is_symlink() and path.is_file() and path.stat().st_nlink == 1
+            and path.stat().st_size <= 4096, "fixture ledger mismatch")
+    content = path.read_bytes()
+    require(json.loads(content)["engine"]["pid"] == owner, "fixture owner mismatch")
+    return path, content
+
+
+async def recover_fixture(root, owner):
+    """A hard engine exit can strand a legacy child in a distinct process group."""
+    owned = owned_ledger(root, owner)
+    if owned is None:
+        return
+    processes = owned[0].parent
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
     from app_engine.runtime import DefaultAppEngineRuntime, LocalHostAdapter
 
     host = LocalHostAdapter(apps_roots=(root / "apps",), state_root=root / "state")
@@ -215,10 +230,13 @@ def launch(env, root, hidden):
         try:
             asyncio.run(recover_fixture(root, owner))
         finally:
-            processes = root / "state/runtime/processes"
-            if list(processes.glob("*.json")):
+            owned = owned_ledger(root, owner)
+            if owned:
+                path, content = owned
                 hold = Path(tempfile.mkdtemp(prefix="app-engine-incomplete-"))
-                processes.rename(hold / "processes")
+                # Preserve only the checked receipt. Never relocate a directory.
+                with (hold / path.name).open("xb") as sink:
+                    sink.write(content)
 
 
 def local(root, role, options):
@@ -241,6 +259,14 @@ def local(root, role, options):
     return data
 
 
+def check_roles(by_role, edge):
+    pairs = edge_pairs(edge)
+    browser_trace = pairs[by_role["edge", 401]]
+    require(by_role["gateway", 200] not in pairs and browser_trace["protocol"] == "h3"
+            and browser_trace["frontend"]["alpn"] == "h3" and browser_trace["outcome"] == "rejected",
+            "wrong attribution of public MCP")
+
+
 def dedicated(root, options):
     lab = build(root, deploy.free_ports(4), options.edge, strict=True, udp=True)
     lab.env["APP_ENGINE_TRANSPORT_DIAGNOSTICS"] = "1"
@@ -253,9 +279,7 @@ def dedicated(root, options):
         require(exchange_rpc(machine, lab.token, PING, VERSION)["result"] == {}, "dedicated MCP ping")
     engine, edge = parse(root / "fixture.log", edge=True)
     by_role = {(row["ingress"], row["status"]): row["request_id"] for row in engine["traces"]}
-    ids = {row["request_id"] for row in edge["traces"]}
-    require(by_role["gateway", 200] not in ids and by_role["edge", 401] in ids,
-            "wrong attribution of public MCP")
+    check_roles(by_role, edge)
     return {"dedicated": 200, "browser": 401, "ingress": engine["by_ingress"], "role_separation": True}
 
 

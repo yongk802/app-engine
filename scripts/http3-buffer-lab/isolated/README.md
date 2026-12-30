@@ -1,5 +1,8 @@
 # Reproduce the dedicated CPU study
 
+For current managed P04 qualification use [the adopted reader](#managed-p04-qualification).
+The older commands below reproduce earlier studies under their original scoring rules.
+
 Use the [result and limitations](../../../docs/transport/http3-private-tcp.md)
 and the [predeclared comparison](../../../docs/superpowers/specs/2026-12-27-http3-private-tcp-design.md).
 For an offline replay, run the following from the result revision with
@@ -84,6 +87,51 @@ replayer. It checks matching executables, workload, source, trust chain,
 guest settings, sequence and individual runs. The comparison with
 the saved public chain requires the same still-valid leaf. Revisit that
 reference explicitly after renewal.
+
+## Managed P04 qualification
+
+See [the decision, upload comparison and replay commands](../../../docs/transport/http3-p04-upload.md).
+Use the same isolated preparation as above with a **fresh** group and the
+[queue mutation overlay](#queue-mutation-study) including `--changes`.
+Use clean measurement revision `738de4f567f8e64eb0887b96cf10dc0181cbd292`
+for the saved series. Build both tools, define `run_isolated_trial` and
+record their digests separately **before** starting a guest.
+
+```sh
+"$python" "$lab/queue_build.py" "$group/tools" "$(git rev-parse HEAD)" > "$scratch/queue-build.json"
+run_isolated_trial a-optimized-smoke private --p04-control --smoke
+run_isolated_trial b-fixed-smoke private --p04 --smoke
+```
+
+Inspect each preflight. Keep both and stop on a failed check. Run the
+two sustained guests separately, verifying each before continuing.
+
+```sh
+run_isolated_trial b-fixed private --p04
+run_isolated_trial a-optimized private --p04-control
+```
+
+In the result worktree use the replay command below for each complete
+guest. Supply the independent preflight receipt for a new clean build.
+The reader and duration are derived from the guest receipt. The saved
+series uses canonical archive paths and its own pinned build. Smoke and
+control replays deliberately return 1 even when their checks are clean.
+Check `blocking`, `managed_p04` and the underlying observations before
+continuing. Exit 2 signals malformed or unmatched evidence.
+
+```sh
+.venv/bin/python scripts/summarize_http3_p04.py --guest "$group/b-fixed" \
+    --trusted-build "$scratch/queue-build.json"
+```
+
+Use the [same export precautions](#fixed-periodic-p04-measurement).
+Archive to `qualification/a/optimized-smoke`, `qualification/b/fixed-smoke`,
+`qualification/b/fixed` and `qualification/a/optimized` respectively.
+For separate MCP coverage add `--mcp-discovery` to `--p04`, with
+`--mcp-padded` for the mixed-size workload. Synchronous callback
+measurements stay separate. To roll back the observer use
+`--p04-control`. To return to the conventional server leave the Go
+transport profile unset. None of these commands starts a host listener.
 
 ## Negative controls
 

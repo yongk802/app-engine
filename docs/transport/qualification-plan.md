@@ -10,6 +10,10 @@ workload and instrumentation behavior. Candidate qualification requires fresh
 runs in disposable standalone instances with synthetic apps, credentials and
 private networking. Production and Atrium are outside this plan's scope.
 
+For managed P04 use the [fixed reader and mandatory ss control](http3-p04-upload.md).
+The historical replay retains the previous verdicts. A short upload comparison
+is diagnostic only and cannot meet the sustained duration requirement.
+
 ## Assemble the run
 
 1. **Pin the inputs.** Record candidate and incumbent revisions, build and

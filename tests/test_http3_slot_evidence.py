@@ -24,6 +24,31 @@ def saved(name):
     return json.loads(gzip.decompress(raw) if name.endswith(".gz") else raw)
 
 
+def check_times(saved_stats, values):
+    samples = sorted(v / 1_000_000 for v in values)
+    count = len(samples)
+    assert saved_stats["n"] == count
+    assert saved_stats["max"] == (round(samples[-1], 3) if count else None)
+    # Recompute nearest ranks as integer fractions independently of the collector.
+    for key, fraction, minimum in (("p50", 500, 1), ("p95", 950, 200),
+                                  ("p99", 990, 1000), ("p99.9", 999, 10000)):
+        index = (count * fraction - 1) // 1000
+        assert saved_stats[key] == (round(samples[index], 3) if count >= minimum else None)
+
+
+def check_active(rows):
+    # The true release follows end. Control acquisition precedes start.
+    # This reconstructs the visible minimum, not all semaphore ownership.
+    active = []
+    for row in rows:
+        wake = row["wake"]
+        active = [(a, b) for a, b in active if b > wake]
+        visible = sum(a <= wake for a, _ in active)
+        assert visible == row["visible_at_wake"] <= 6
+        if row["start"] is not None:
+            active.append((row["admission"] or row["start"], row["end"]))
+
+
 def check_shorts(group, rows):
     assert len(rows) == group["offered"]
     assert Counter(r["outcome"] for r in rows) == group["outcomes"]
@@ -36,6 +61,16 @@ def check_shorts(group, rows):
     assert sum(r["admission"] is None for r in full) == group["expired_waits"]
     assert sum(r["send"] is not None for r in full) == group["attempted_on_wait"]
     assert sum(r["outcome"] == "ok" for r in full) == group["delivered_on_wait"]
+    assert sum(r["admission"] is not None for r in full) == group["admitted_on_wait"]
+    assert Counter(str(r["visible_at_wake"]) for r in rows) == group["visible_at_wake"]
+    assert max(r["visible_at_wake"] for r in rows) == group["peak_visible_slots"]
+    good = [r for r in rows if r["outcome"] == "ok"]
+    assert sum(r["elapsed_ns"] >= STEP for r in good) == group["completed_after_period"]
+    check_times(group["worker_ms"], (r["end"] - r["start"] for r in good))
+    check_times(group["due_to_end_ms"], (r["end"] - r["due"] for r in good))
+    check_times(group["wake_lag_ms"], (r["wake"] - r["due"] for r in rows))
+    check_times(group["full_to_admission_ms"],
+                (r["admission"] - r["wait"] for r in full if r["admission"] is not None))
     for row in rows:
         if row["outcome"] == "ok":
             assert row["wake"] <= row["start"] <= row["send"] <= row["receive"] <= row["body"] <= row["end"]
@@ -83,6 +118,7 @@ def replay(arm, smoke):
             if arm == "control":
                 assert row["admission"] is row["wait"] is None
         # The predeclared cohort is left-inclusive and right-exclusive by due time.
+        check_active(rows)
         check_shorts(lane["all"], rows)
         check_shorts(lane["measured"], rows[warm * 10 - 1:-1])
         assert lane["measured"]["offered"] == seconds * 10

@@ -24,6 +24,7 @@ COMMANDS = {"cffi": "cffi-gen-src", "idna": "idna", "fastapi": "fastapi", "httpx
 SCRIPTS = Path(__file__).resolve().parent
 MODES = ("console_default", "module_default", "console_strict", "module_strict")
 WHEEL = "app_engine-0.3.6-py3-none-any.whl"
+ARM_CLIENT = {"platform": ["Linux", "aarch64"], "ngtcp2": "1.22.1", "nghttp3": "1.13.1"}
 
 
 def require(ok):
@@ -157,16 +158,33 @@ def inventory(root, expected, copied):
             "image_records_sha256": copied["image_records_sha256"], "omitted_bytecode": copied["omitted_bytecode"]}
 
 
-def launch(options, installed, result):
+def arm_client(version):
+    # The host binds the ARM64 loader, libraries, curl and exact wrapper bytes.
+    # Confirm both protocol libraries at runtime as well.
+    first = version.splitlines()[0].split()
+    for key in ("ngtcp2", "nghttp3"):
+        require([item for item in first if item.startswith((key + "/").encode())]
+                == [(key + "/" + ARM_CLIENT[key]).encode()])
+    return ARM_CLIENT
+
+
+def target(emulated_amd64):
+    return "linux-amd64" if emulated_amd64 else "linux-arm64"
+
+
+def launch(options, installed, result, *, emulated_amd64=False):
     modes = result["modes"] = {}
     for mode in MODES:
         result["stage"] = mode
         modes[mode] = {"stage": "startup"}
-        installed.exercise_edge(options, mode, modes[mode], options.root / "linux-arm64")
+        installed.exercise_edge(options, mode, modes[mode], options.root / target(emulated_amd64))
 
 
 def exercise(result):
-    require(sys.platform == "linux" and platform.machine() == "aarch64" and os.getuid() == 65534
+    emulated = sys.argv[1:] == ["--emulated-amd64"]
+    require(emulated or not sys.argv[1:])
+    require(sys.platform == "linux" and platform.machine() == ("x86_64" if emulated else "aarch64")
+            and os.getuid() == 65534
             and sys.flags.isolated and Path(sys.prefix) == IMAGE and sys.version_info[:3] == (3, 15, 2)
             and metadata.version("pip") == PIP_VERSION
             and ssl.OPENSSL_VERSION_INFO == (3, 5, 0, 10, 0) and Path("/.dockerenv").is_file()
@@ -178,12 +196,15 @@ def exercise(result):
     signal.signal(signal.SIGTERM, installed.drain.managed.terminate_benchmark)
     root = Path("/tmp/install")
     expected = json.loads((root / "expected.json").read_text())
+    require(expected.get("emulated_amd64", False) is emulated)
     wheel = root / WHEEL
-    edge, curl = root / "linux-arm64", Path("/tmp/wrapper")
+    edge, curl = root / target(emulated), Path("/tmp/wrapper")
     require(installed.stage.sha(wheel) == expected["wheel_sha256"]
             and installed.stage.sha(edge) == expected["edge_sha256"])
     version = command(curl, "-q", "--version")
     require(version.startswith(b"curl 8.23.0 ") and b"HTTP3" in version and b"HTTP2" in version)
+    if emulated:
+        result["client"] = arm_client(version)
     result["stage"] = "install"
     install(root, wheel)
     result["stage"] = "dependencies"
@@ -191,11 +212,11 @@ def exercise(result):
     copied = dependencies(IMAGE, root / "env", required)
     result["stage"] = "inventory"
     before = inventory(root, expected, copied)
-    launch(SimpleNamespace(root=root, curl=curl), installed, result)
+    launch(SimpleNamespace(root=root, curl=curl), installed, result, emulated_amd64=emulated)
     result["stage"] = "postflight"
     require(before == inventory(root, expected, copied))
     result.update(install=before, python=platform.python_version(), pip=metadata.version("pip"),
-                  openssl=ssl.OPENSSL_VERSION_INFO, curl="8.23.0", platform=["Linux", "aarch64"],
+                  openssl=ssl.OPENSSL_VERSION_INFO, curl="8.23.0", platform=["Linux", platform.machine()],
                   wheel_sha256=expected["wheel_sha256"], edge_sha256=expected["edge_sha256"],
                   status="PASS", stage="complete")
 

@@ -76,3 +76,38 @@ upstream or the other machine exchanges.
 To roll back, stop invoking this optional verifier. It uses temporary
 loopback listeners and temporary credentials without changing runtime
 settings or adding a persistent service.
+
+## Gateway failure and correction
+
+The [original run](../../benchmarks/results/2026-12-30-readiness/redaction-e4a02c9-failed.json)
+at `e4a02c941691fa23bb18ebb50bf748781cbc67dc` failed in the
+gateway phase. It exported a 203-byte failure receipt with no partial
+profile data. The [location](../../benchmarks/results/2026-12-30-readiness/redaction-location-e4a02c9.json)
+and [marker classes](../../benchmarks/results/2026-12-30-readiness/redaction-classes-e4a02c9.json)
+come from two further failed diagnostic runs. These retain stack
+locations and counts only. The last capture identified a synthetic
+application scope on the eighth engine log line. The engine emitted
+6,390 bytes in 22 lines and nginx emitted zero bytes. The startup
+banner printed the configured app list. This finding concerns an app
+scope. The captured class count gives no evidence of credentials or
+request content in that line.
+
+The startup code was identical in the staged `e9502dd` build. Check
+with `git diff --exit-code e9502dd e4a02c9 -- engine.py`. Treat the
+scope disclosure as a release failure for that code. The original
+[38 offline checks](../../benchmarks/results/2026-12-30-readiness/redaction-tests-e4a02c9.json) passed
+without detecting it.
+
+Revision `24c4f0bd7e05464ef115c05f4d069c0867787ed3` prints only
+the number of distinct configured apps. The allowlist and routing are
+unchanged. A new regression checks stdout, stderr and captured records
+while confirming the two configured names remain active. The
+[87 focused checks](../../benchmarks/results/2026-12-30-readiness/redaction-startup-tests-24c4f0b.json)
+passed with one warning. To repeat the focused check use the recorded
+command in that receipt. For each live attempt follow the clean build
+procedure above at the indicated revision. Preserve the original failure
+when evaluating any later build. Rolling back the startup change would
+restore the disclosure.
+
+Run the offline receipt checks with
+`.venv/bin/python -B -m pytest -q tests/test_transport_redaction_evidence.py`.

@@ -1,0 +1,320 @@
+{
+  "browser_credit": false,
+  "daemon": "linux aarch64 29.9.2",
+  "evidence": {
+    "client": {
+      "nghttp3": "1.13.1",
+      "ngtcp2": "1.22.1",
+      "platform": [
+        "Linux",
+        "aarch64"
+      ]
+    },
+    "curl": "8.23.0",
+    "edge_sha256": "3c47881e2490bbba62bb55a2546e24cd79c4c9cd2786a258c2eb0a0ac6abb9c0",
+    "install": {
+      "distributions": {
+        "annotated-doc": {
+          "hashed_files": 9,
+          "version": "0.0.6"
+        },
+        "annotated-types": {
+          "hashed_files": 8,
+          "version": "0.8.0"
+        },
+        "anyio": {
+          "hashed_files": 54,
+          "version": "4.16.0"
+        },
+        "app-engine": {
+          "hashed_files": 119,
+          "version": "0.3.6"
+        },
+        "certifi": {
+          "hashed_files": 13,
+          "version": "2026.10.23"
+        },
+        "cffi": {
+          "hashed_files": 33,
+          "version": "2.1.1"
+        },
+        "click": {
+          "hashed_files": 23,
+          "version": "8.5.1"
+        },
+        "cryptography": {
+          "hashed_files": 121,
+          "version": "50.0.2"
+        },
+        "fastapi": {
+          "hashed_files": 69,
+          "version": "0.163.2"
+        },
+        "h11": {
+          "hashed_files": 18,
+          "version": "0.16.0"
+        },
+        "httpcore": {
+          "hashed_files": 37,
+          "version": "1.0.9"
+        },
+        "httpx": {
+          "hashed_files": 31,
+          "version": "0.28.1"
+        },
+        "idna": {
+          "hashed_files": 18,
+          "version": "3.20"
+        },
+        "opentelemetry-api": {
+          "hashed_files": 48,
+          "version": "1.45.2"
+        },
+        "pycparser": {
+          "hashed_files": 14,
+          "version": "3.12"
+        },
+        "pydantic": {
+          "hashed_files": 113,
+          "version": "2.14.3"
+        },
+        "pydantic-core": {
+          "hashed_files": 12,
+          "version": "2.50.4"
+        },
+        "starlette": {
+          "hashed_files": 42,
+          "version": "1.10.0"
+        },
+        "typing-extensions": {
+          "hashed_files": 6,
+          "version": "4.16.0"
+        },
+        "typing-inspection": {
+          "hashed_files": 10,
+          "version": "0.4.5"
+        },
+        "uvicorn": {
+          "hashed_files": 53,
+          "version": "0.54.0"
+        }
+      },
+      "env_sha256": "29f58987cae712058421955e7d287e13321efc777bff852f96dabcde3452ce61",
+      "files": 107,
+      "image_records_sha256": "480420255d2f13bd984345be539b6578f5c184af19e7849a37909d91e940780d",
+      "installed_sha256": "ddcb25cb95e1542d35517a5b26cda8d8bb94afefe2b07f88213d40f63679ebc1",
+      "omitted_bytecode": 527
+    },
+    "modes": {
+      "console_default": {
+        "cleanup_ns": 220177125,
+        "default_udp_unused": true,
+        "exit_ns": 215000625,
+        "responses": {
+          "1.1": {
+            "identity": true,
+            "launcher": true,
+            "payload_bytes": 1048576,
+            "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+          }
+        },
+        "runtime_active": 0,
+        "stage": "complete",
+        "tcp_refused": 1,
+        "udp_rebound": true
+      },
+      "console_strict": {
+        "cleanup_ns": 461267292,
+        "edge_observed": {
+          "h2": 3,
+          "h3": 3,
+          "http/1.1": 3
+        },
+        "exit_ns": 457576459,
+        "responses": {
+          "1.1": {
+            "handshake": {
+              "alpn": "http/1.1",
+              "cipher": "TLS_AES_128_GCM_SHA256",
+              "group": "X25519MLKEM768",
+              "key": "id-ecPublicKey",
+              "tls": "TLSv1.3"
+            },
+            "identity": true,
+            "launcher": true,
+            "payload_bytes": 1048576,
+            "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+          },
+          "2": {
+            "handshake": {
+              "alpn": "h2",
+              "cipher": "TLS_AES_128_GCM_SHA256",
+              "group": "X25519MLKEM768",
+              "key": "id-ecPublicKey",
+              "tls": "TLSv1.3"
+            },
+            "identity": true,
+            "launcher": true,
+            "payload_bytes": 1048576,
+            "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+          },
+          "3": {
+            "handshake": {
+              "cipher": "TLS_AES_128_GCM_SHA256",
+              "group": "X25519MLKEM768",
+              "key": "id-ecPublicKey",
+              "tls": "TLSv1.3"
+            },
+            "identity": true,
+            "launcher": true,
+            "payload_bytes": 1048576,
+            "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+          }
+        },
+        "runtime_active": 0,
+        "stage": "complete",
+        "tcp_refused": 2,
+        "udp_rebound": true
+      },
+      "module_default": {
+        "cleanup_ns": 204832833,
+        "default_udp_unused": true,
+        "exit_ns": 202478833,
+        "responses": {
+          "1.1": {
+            "identity": true,
+            "launcher": true,
+            "payload_bytes": 1048576,
+            "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+          }
+        },
+        "runtime_active": 0,
+        "stage": "complete",
+        "tcp_refused": 1,
+        "udp_rebound": true
+      },
+      "module_strict": {
+        "cleanup_ns": 443143166,
+        "edge_observed": {
+          "h2": 3,
+          "h3": 3,
+          "http/1.1": 3
+        },
+        "exit_ns": 439722625,
+        "responses": {
+          "1.1": {
+            "handshake": {
+              "alpn": "http/1.1",
+              "cipher": "TLS_AES_128_GCM_SHA256",
+              "group": "X25519MLKEM768",
+              "key": "id-ecPublicKey",
+              "tls": "TLSv1.3"
+            },
+            "identity": true,
+            "launcher": true,
+            "payload_bytes": 1048576,
+            "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+          },
+          "2": {
+            "handshake": {
+              "alpn": "h2",
+              "cipher": "TLS_AES_128_GCM_SHA256",
+              "group": "X25519MLKEM768",
+              "key": "id-ecPublicKey",
+              "tls": "TLSv1.3"
+            },
+            "identity": true,
+            "launcher": true,
+            "payload_bytes": 1048576,
+            "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+          },
+          "3": {
+            "handshake": {
+              "cipher": "TLS_AES_128_GCM_SHA256",
+              "group": "X25519MLKEM768",
+              "key": "id-ecPublicKey",
+              "tls": "TLSv1.3"
+            },
+            "identity": true,
+            "launcher": true,
+            "payload_bytes": 1048576,
+            "payload_sha256": "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+          }
+        },
+        "runtime_active": 0,
+        "stage": "complete",
+        "tcp_refused": 2,
+        "udp_rebound": true
+      }
+    },
+    "openssl": [
+      3,
+      5,
+      0,
+      10,
+      0
+    ],
+    "pip": "26.2.2",
+    "platform": [
+      "Linux",
+      "x86_64"
+    ],
+    "python": "3.15.2",
+    "stage": "complete",
+    "status": "PASS",
+    "wheel_sha256": "92306ad9d8f8a6dce26117e21a396cf43c3dc508951f5d84dfa87ac34f149f37"
+  },
+  "exit": 0,
+  "go_default": false,
+  "images": {
+    "client": "sha256:8c0ec383696f98e8467fe3e8641eeca8e2a7191d29021618de1c69c9e3f91485",
+    "debian": "sha256:f9ea2310ab4e9833de37ca2b421ef8313764b45a5d3c4dbf5718c6ae7efb6c15"
+  },
+  "native_credit": false,
+  "performance_credit": false,
+  "proof_sha256": "c0264b129478d3f3d9aac6a111c76617f5b4342b5dfafa61179bbbc4619a2adc",
+  "release": "BLOCKED",
+  "runner": "d3c9748c57c99f0c7d5e640a413cb3358018d21a",
+  "schema": "app-engine.linux-wheel.v1",
+  "scope": "linux-amd64-emulated-container-wheel",
+  "source": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+  "stage": "complete",
+  "status": "PASS",
+  "teardown": "absent",
+  "tools": {
+    "checks_sha256": "f35b6fa77a51eafa4cdfa8ff83dbc32cd0751c50653ee63f5e0a7e9cf47fbead",
+    "contents": {
+      "install/app_engine-0.3.6-py3-none-any.whl": "92306ad9d8f8a6dce26117e21a396cf43c3dc508951f5d84dfa87ac34f149f37",
+      "install/expected.json": "13a13b33a538e659ac950d2345b6f5f4e95deaa2de1dfc85b8362bc92a7865c4",
+      "install/linux-amd64": "3c47881e2490bbba62bb55a2546e24cd79c4c9cd2786a258c2eb0a0ac6abb9c0",
+      "lib/ld-musl-aarch64.so.1": "1e01f32ad9b66a36909e11849beb51b961ac55547847d461aa6f6452c3300e1f",
+      "requirements.txt": "9ead77cc82fa25281cc0c69f8232876e2a6d8b5c0e8d8a2c9bf76c278f3715b9",
+      "support/scripts/benchmark_managed_transport.py": "f43e5516917ee04ec7b0c88ecfcfc50286be604f6097dd8e21911ca4df746411",
+      "support/scripts/benchmark_transport.py": "519430ff42979c81bd5367f244c57edd58aaf8ffe508f3fdd3269f9a7514dc85",
+      "support/scripts/http3_mcp_lab.py": "dd1e080704fb2423ea1e40201705b198b3ef3c751cbf4ead0596e1a4926cfcc9",
+      "support/scripts/http3_mcp_wire.py": "bbd48f81ab1a22e8ac0f22b808de1fded9758f84da981a5e5a77d09488e84c29",
+      "support/scripts/http3_private_fixture.py": "605e8694bb64f95a9d5ffe143e76786d4d68d687eb56381812d18444cab9d9d9",
+      "support/scripts/http3_private_observer.py": "06dff60e31815b752b32aeea3bca6d8fd5640a02508268d7b6982e930e345176",
+      "support/scripts/linux_wheel_guest.py": "f218a244f47888f8cd13185424db8e8cd0118e4c7687138e447ab8d75f45e12a",
+      "support/scripts/stage_http3_artifacts.py": "983534ef392a9da183346fd260b39f2274dc52da3223800ebb3ef31041ce9faa",
+      "support/scripts/transport_benchmark_tls.py": "6f479709e19febbbc353b4e63944c6a78d10f5898157f4d9c3db44be527b20e8",
+      "support/scripts/transport_install_records.py": "25fa246c613979798d619c693b6a879a8452a35ccc3455a2a34828d5a0082cb8",
+      "support/scripts/verify_http3_deployment_tls.py": "4eef1222f9ca50d83c4fa9f5d6e04ff05a1093187efc78dcf7120314e5630271",
+      "support/scripts/verify_http3_lab.py": "cab2f4528389b7e47b8266097cbd74079505f2c1e572c60da7274a89c3515807",
+      "support/scripts/verify_http3_private_policy.py": "05aabe19bfe7845ddbc43704d001520608894061d079f9623e1c5653929d678a",
+      "support/scripts/verify_http3_tls_parity.py": "da9228608acc35756b5ff1680c5fe4327825c6d00540bf1fd539abe173d293f2",
+      "support/scripts/verify_installed_transport.py": "75b22f913ee14e01a1e27720daa2ebb16a9ea925707ad81ae3b2bb8bf155a116",
+      "support/scripts/verify_transport_diagnostics.py": "4f1c180d6d80458149f69f3627164db0e59341ecee08bfd4db436eeb518d1f7d",
+      "support/scripts/verify_transport_drain.py": "9c74992f8b18c29eda5ec31c15f327ac6902746dc6094f805558fc5c1e02349a",
+      "usr/lib/libcrypto.so.3": "5536091b6cf0ce5b032307435398d6901035beec70a19ba89f5ec756b03e9d09",
+      "usr/lib/libnghttp2.so.14": "1f559d770daa23c67d61114358f8bc22cc0b951fc7b705e5e9049b0ed7425c20",
+      "usr/lib/libnghttp3.so.9": "da78eb4e46df839d3c18ff75cf51cd9a5bd1cce90fce3a4517e71c735291246e",
+      "usr/lib/libssl.so.3": "1f86582514acae44a48026b0114510fdd1f325682f82935c0def3ab0e23beb3f",
+      "usr/lib/libz.so.1": "5f05cb927503c68316a56a1588611cb72b7d05c160b780d92bfa6b8cfccda762",
+      "usr/local/bin/curl": "787b61b1319e39f73c37e2f7c7bea6a448a48860f27041c45f1cf18247bff2b6",
+      "wrapper": "d23409adc63e86465a5175bd6b1740269de9d12276bb9cb41518092d173b26b7"
+    },
+    "installed_sha256": "ddcb25cb95e1542d35517a5b26cda8d8bb94afefe2b07f88213d40f63679ebc1",
+    "payload": "b28d89b21986f5d270ad755827a59b62ae84173910f37f56332f7a03e5d58eb2"
+  }
+}

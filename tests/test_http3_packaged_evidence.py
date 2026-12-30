@@ -10,6 +10,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "benchmarks/results/2026-12-30-readiness"
 PINS = {
+    "emulated-wheel-e9502dd.json": "4dfa85ce0ff8f5155510fb59364225e94acd397ce9efef6b96a68587f7a9ce34",
+    "linux-wheel-emulated-tests-d3c9748.json": "858674c19b2f0a652e49edc826fb6d9f351e79639045084d7f1f3b4e879e4973",
     "asgi-package-e9502dd.json": "db70a17ebfaa9e8ab7252becda804a9d22a1388117f6d552c7b28742bc9e52fd",
     "amd-provider-preflight-dd7cccc.json": "0f9e1be65ffcfa9d2941f591290a9ee5417fa1b5a243685e2e7f6fcf759a46de",
     "amd-provider-e9502dd.json": "81170cbcc9c0691d0e88f6a6c407da4898a363dd7d71b5cd0ee0e5721b783dae",
@@ -267,20 +269,27 @@ def test_focused_checks():
         assert suite["result"].startswith(f"{count} passed") and suite["python"] == "3.15.2"
 
 
-def test_linux_install_and_independent_consumer_match_the_same_wheel():
+@pytest.mark.parametrize("emulated", [False, True])
+def test_linux_install_and_independent_consumer_match_the_same_wheel(emulated):
     package = read("package-e9502dd")
-    check = read("linux-wheel-e9502dd")
+    check = read("emulated-wheel-e9502dd" if emulated else "linux-wheel-e9502dd")
     helper = read("asgi-package-e9502dd")
     for row in check, helper:
         passing(row)
         assert row["proof_sha256"] == PINS["package-e9502dd.json"]
-    assert check["runner"] == read("linux-wheel-tests-dcf1f54")["source"]
+    tests = "linux-wheel-emulated-tests-d3c9748" if emulated else "linux-wheel-tests-dcf1f54"
+    assert check["runner"] == read(tests)["source"]
     assert check["teardown"] == "absent" and check["exit"] == 0 and check["stage"] == "complete"
     assert check["source"] == helper["package_source"] == package["source"]
     evidence = check["evidence"]
     assert evidence["wheel_sha256"] == package["wheel"]["sha256"] == helper["wheel_sha256"]
-    assert evidence["platform"] == ["Linux", "aarch64"]
-    assert evidence["edge_sha256"] == package["edges"]["linux-arm64"]["sha256"]
+    if emulated:
+        assert check["scope"] == "linux-amd64-emulated-container-wheel"
+        assert not check["native_credit"] and not check["performance_credit"] and not check["browser_credit"]
+        assert evidence["client"] == {"platform": ["Linux", "aarch64"], "nghttp3": "1.13.1", "ngtcp2": "1.22.1"}
+        assert check["images"]["client"] == read("linux-wheel-e9502dd")["images"]["client"]
+    assert evidence["platform"] == ["Linux", "x86_64" if emulated else "aarch64"]
+    assert evidence["edge_sha256"] == package["edges"]["linux-amd64" if emulated else "linux-arm64"]["sha256"]
     assert evidence["install"]["installed_sha256"] == check["tools"]["installed_sha256"]
     assert evidence["install"]["files"] == package["install"]["installed_files_verified"] == 107
     assert len(evidence["install"]["distributions"]) == 21

@@ -229,6 +229,14 @@ deadline checks and teardown. Require a separate guest receipt for the
 actual negotiation. This arrangement cannot establish native x86-64
 operation, browser behavior or performance.
 
+The [live emulated run](../../benchmarks/results/2026-12-30-readiness/emulated-wheel-e9502dd.json)
+completed all four launches. Both ordinary starts left UDP free. Each
+strict launch recorded three verified requests on each of HTTP/1.1,
+HTTP/2 and HTTP/3, including the 1 MiB fixture. The x86-64 server
+and the ARM64 client ran in one isolated network namespace. The client
+used ngtcp2 1.22.1 and nghttp3 1.13.1. The longest cleanup took
+461.3 ms. The container was absent at teardown.
+
 ## Reproduce on Apple Silicon
 
 Use an unprivileged clean checkout at the indicated revision with a private

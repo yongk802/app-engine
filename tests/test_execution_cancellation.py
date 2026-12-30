@@ -82,6 +82,7 @@ async def test_failed_send_or_cancel_always_disposes_the_owned_upstream(tmp_path
 async def test_cancel_one_while_sibling_finishes_on_the_same_lease(tmp_path):
     events = []
     sibling_started, cancelled = asyncio.Event(), asyncio.Event()
+    first_waiting = asyncio.Event()
 
     class Stream(httpx.AsyncByteStream):
         def __init__(self, path):
@@ -91,6 +92,7 @@ async def test_cancel_one_while_sibling_finishes_on_the_same_lease(tmp_path):
             yield b"first"
             if self.path == "/cancel":
                 try:
+                    first_waiting.set()
                     await asyncio.Event().wait()
                 except asyncio.CancelledError:
                     events.append("upstream_cancelled")
@@ -108,6 +110,7 @@ async def test_cancel_one_while_sibling_finishes_on_the_same_lease(tmp_path):
         return httpx.Response(200, stream=Stream(req.url.path))
 
     async def receive():
+        await first_waiting.wait()
         await sibling_started.wait()
         return {"type": "http.disconnect"}
 

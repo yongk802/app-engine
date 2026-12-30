@@ -51,6 +51,7 @@ def test_separation_receipt_is_exact_and_distinct_from_permissions():
     assert vm.parse(raw(vm.SEPARATION), "permissions")["status"] == "BLOCKED"
     assert vm.parse(raw({"status": "FAIL", "phase": "rotated"}, 1), "separation")["status"] == "FAIL"
     for payload in (vm.EXPECTED, {**vm.SEPARATION, "unavailable_starts": 1},
+                    {**vm.SEPARATION, "same_app_other_principal_denied": False},
                     {**vm.SEPARATION, "service_denied": False}, {**vm.SEPARATION, "extra": "private"}):
         result = vm.parse(raw(payload), "separation")
         assert result["status"] == "BLOCKED" and "private" not in json.dumps(result)
@@ -175,12 +176,17 @@ async def test_actor_uses_real_router_and_rechecks_after_rotation(prepared, monk
     assert len(started) == 4 and stages == ["initial", "rotated", "stopped"]
     assert calls == Counter(alpha=4, beta=2)
 
-@pytest.mark.parametrize("refusal", [PermissionError(errno.EACCES, "fixture"), ConnectionRefusedError(), None])
-def test_service_denial_requires_a_live_control_and_a_policy_error(monkeypatch, refusal):
+@pytest.fixture
+def fixture():
     path = ROOT / "tests/fixtures/managed-separation/server.py"
     spec = importlib.util.spec_from_file_location("fixture_service", path)
     fixture = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fixture)
+    return fixture
+
+
+@pytest.mark.parametrize("refusal", [PermissionError(errno.EACCES, "fixture"), ConnectionRefusedError(), None])
+def test_service_denial_requires_a_live_control_and_a_policy_error(monkeypatch, refusal, fixture):
     assert fixture.PORTS == client.PORTS
     attempts = []
 
@@ -197,3 +203,91 @@ def test_service_denial_requires_a_live_control_and_a_policy_error(monkeypatch, 
     else:
         assert fixture.services_ok("alpha", "beta") is isinstance(refusal, PermissionError)
     assert attempts == [("127.0.0.1", 18841), ("127.0.0.1", 18842)]
+
+
+def test_ledger_matches_live_and_rotated_pids_even_after_exit(prepared):
+    witness, _ = prepared
+
+    def record(scope, pid):
+        directory = witness.scope_dir(*scope)
+        directory.mkdir(exist_ok=True)
+        path = directory / f"start-{pid}"
+        path.write_bytes(b"started")
+        return (f"unit-{pid}", pid, path.stat().st_uid)
+
+    live = {scope: record(scope, pid) for pid, scope in enumerate(client.SCOPES, 10)}
+    first = witness.verify_starts(live)
+    rotated = {**live, client.ROTATE: record(client.ROTATE, 20)}
+    ledger = witness.verify_starts(rotated, first)
+    assert len(ledger) == 4
+    denied = witness.scope_dir(*client.REFUSED)
+    denied.mkdir()
+    (denied / "start-30").write_bytes(b"started")
+    assert witness.starts() != ledger
+    with pytest.raises(RuntimeError):
+        witness.verify_starts(rotated, first)
+    # Even a same-count substitution must fail.
+    (witness.scope_dir(*client.ROTATE) / "start-10").unlink()
+    assert len(witness.starts()) == 4
+    with pytest.raises(RuntimeError):
+        witness.verify_starts(rotated, first)
+
+
+def test_ledger_requires_original_marker_and_expected_owner(prepared):
+    witness, _ = prepared
+    scope = client.ROTATE
+    directory = witness.scope_dir(*scope)
+    directory.mkdir()
+    record = directory / "start-10"
+    record.write_bytes(b"started")
+    uid = record.stat().st_uid
+    live = {scope: ("unit", 10, uid)}
+    first = witness.verify_starts(live)
+    with pytest.raises(RuntimeError):
+        witness.verify_starts({scope: ("unit", 10, uid + 1)})
+    replacement = directory / "replacement"
+    replacement.write_bytes(b"started")
+    replacement.replace(record)
+    with pytest.raises(RuntimeError):
+        witness.verify_starts(live, first)
+
+
+def test_final_absence_includes_stopping_units_and_has_a_deadline(monkeypatch):
+    witness = module("separation")
+    now = [0.0]
+    pending = [["ae-alpha-start-1.service"], ["app-engine-runner@1.service"], []]
+    monkeypatch.setattr(witness, "time", SimpleNamespace(
+        monotonic=lambda: now[0], sleep=lambda delay: now.__setitem__(0, now[0] + delay)))
+
+    def units(*filters, timeout):
+        assert filters == ("--all", *witness.APP_UNITS, "app-engine-runner@*.service")
+        assert 0 < timeout <= 5
+        return pending.pop(0) if pending else ["ae-beta-start-2.service"]
+
+    monkeypatch.setattr(witness, "units", units)
+    witness.wait_for_units()
+    assert not pending and now[0] == pytest.approx(0.2)
+    with pytest.raises(RuntimeError):
+        witness.wait_for_units()
+    assert now[0] == pytest.approx(5.2)
+
+
+@pytest.mark.parametrize("principal", ["oak", "elm"])
+def test_same_app_counterpart_is_a_positive_control_and_must_be_hidden(
+        prepared, fixture, monkeypatch, tmp_path, principal):
+    monkeypatch.setattr(fixture, "LAB", tmp_path)
+    assert fixture.state_hidden()
+    # Model a visible counterpart. Both same-app canaries independently fail the check.
+    exposed = tmp_path / "state/app-state" / sha256(principal.encode()).hexdigest() / "alpha.json"
+    exposed.parent.mkdir(parents=True)
+    exposed.write_bytes(b"synthetic")
+    assert not fixture.state_hidden()
+    stores = {}
+    for app, user in client.SCOPES:
+        path = tmp_path / "state/app-state" / sha256(user.encode()).hexdigest() / f"{app}.json"
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(b"expected")
+        stores[app, user] = (None, b"expected")
+    exposed.unlink()
+    with pytest.raises(FileNotFoundError):
+        client.controls({}, stores)

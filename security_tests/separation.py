@@ -144,10 +144,11 @@ class Driver:
             require(stopped.status_code == 200 and stopped.json()["stopped"] is True)
 
 
-def controls(dirs):
-    owner = sha256(b"oak").hexdigest()
-    for app in PORTS:
-        require((LAB / "state/app-state" / owner / f"{app}.json").is_file())
+def controls(dirs, stores):
+    for app, principal in SCOPES:
+        owner = sha256(principal.encode()).hexdigest()
+        path = LAB / "state/app-state" / owner / f"{app}.json"
+        require(path.read_bytes() == stores[app, principal][1])
     outside = LAB / "fixture-only"
     require(outside.read_bytes() == b"synthetic")
     markers = {}
@@ -173,11 +174,11 @@ async def exercise(runtime, host, driver, dirs, calls):
         await driver.open(scope)
     require(len(runtime.lifecycle.active_launch_ids()) == 3)
     print("launched", flush=True)
-    markers = await asyncio.to_thread(controls, dirs)
+    markers = await asyncio.to_thread(controls, dirs, stores)
     await driver.check(calls)
     await asyncio.to_thread(rendezvous, "initial")
     await driver.rotate()
-    require(await asyncio.to_thread(controls, dirs) == markers)
+    require(await asyncio.to_thread(controls, dirs, stores) == markers)
     await driver.check(calls)
     for store, marker in stores.values():
         require(await store.load() == marker)

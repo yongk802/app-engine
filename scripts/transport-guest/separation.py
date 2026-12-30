@@ -12,6 +12,7 @@ import re
 import stat
 import subprocess
 import sys
+import time
 
 RELEASE = Path("/opt/ae-v3")
 LAB = Path("/var/lib/app-engine-v3-audit")
@@ -22,8 +23,8 @@ UNIT = "app-engine-runner.socket"
 PORTS = {"alpha": 18841, "beta": 18842}
 SCOPES = (("alpha", "oak"), ("alpha", "elm"), ("beta", "oak"))
 PACKAGES = {
-    "alpha": "825d7a179f15fe13f362a0fc4b5e915cb290b6d009c5e09e2cb09fe81ddeb65c",
-    "beta": "b891d2d09bbd37099f61011010007e4f88c9a4211c6c392cdcb55b6d88b30b4c",
+    "alpha": "dc2a2ecf12ed40a323ef9d0410ab81d6d51ee6974832cb5fa16f3850509a8f55",
+    "beta": "e251d37fd266eda28dc00b7044a408a195fdadcaf5d87e2c74d0c1221c6fd4a8",
 }
 PROPERTIES = {
     "DynamicUser": "yes", "NoNewPrivileges": "yes", "RuntimeMaxUSec": "2min",
@@ -36,12 +37,12 @@ def require(value):
         raise RuntimeError("fixture assertion failed")
 
 
-def command(*args):
-    return subprocess.run(args, check=True, text=True, capture_output=True, timeout=12).stdout
+def command(*args, timeout=12):
+    return subprocess.run(args, check=True, text=True, capture_output=True, timeout=timeout).stdout
 
 
-def units(*filters):
-    lines = command("systemctl", "list-units", "--plain", "--no-legend", "--no-pager", *filters)
+def units(*filters, timeout=12):
+    lines = command("systemctl", "list-units", "--plain", "--no-legend", "--no-pager", *filters, timeout=timeout)
     return [line.split()[0] for line in lines.splitlines() if line.strip()]
 
 
@@ -139,7 +140,30 @@ def scope_dir(app, principal):
 
 
 def starts():
-    return {(scope, path.name) for scope in SCOPES for path in scope_dir(*scope).glob("start-*")}
+    # Enumerate the complete guest data tree, including denied and unexpected
+    # scopes. Never follow a fixture link or ignore a directory read failure.
+    def failed(error):
+        raise error
+
+    records = {}
+    for parent, dirs, files in os.walk(STATE / "data", onerror=failed, followlinks=False):
+        for name in dirs + files:
+            if name.startswith("start-"):
+                marker = Path(parent) / name
+                entry = marker.lstat()
+                require(stat.S_ISREG(entry.st_mode) and entry.st_nlink == 1 and entry.st_size == len(b"started"))
+                records[marker] = (entry.st_uid, entry.st_dev, entry.st_ino, entry.st_ctime_ns)
+    return records
+
+
+def verify_starts(live, previous=None):
+    records = starts()
+    prior = previous or {}
+    expected = {scope_dir(*scope) / f"start-{pid}": uid for scope, (_, pid, uid) in live.items()}
+    require(set(records) == set(expected) | set(prior))
+    require(all(records[path][0] == uid for path, uid in expected.items()))
+    require(all(records[path] == stamp for path, stamp in prior.items()))
+    return records
 
 
 def validate(properties, unit, app, status, membership, engine_uid, group):
@@ -155,13 +179,25 @@ def validate(properties, unit, app, status, membership, engine_uid, group):
     return uid
 
 
-def running():
-    return units("--state=running", "ae-alpha-start-*.service", "ae-beta-start-*.service")
+APP_UNITS = ("ae-alpha-start-*.service", "ae-beta-start-*.service")
+
+
+def wait_for_units(expected=frozenset()):
+    # --all includes pending, deactivating and failed units. A transient
+    # service must be collected before we report that it is gone.
+    patterns = APP_UNITS if expected else (*APP_UNITS, "app-engine-runner@*.service")
+    deadline = time.monotonic() + 5
+    while True:
+        remaining = deadline - time.monotonic()
+        require(remaining > 0)
+        if set(units("--all", *patterns, timeout=remaining)) == expected:
+            return
+        time.sleep(min(0.1, remaining))
 
 
 def snapshot(engine_uid):
     result = {}
-    for unit in running():
+    for unit in units("--state=running", *APP_UNITS):
         match = re.fullmatch(r"ae-(alpha|beta)-start-[a-f0-9]{16}\.service", unit)
         require(match)
         app = match[1]
@@ -179,9 +215,10 @@ def snapshot(engine_uid):
         limits = {k: (group / k).read_text().strip() for k in ("memory.max", "pids.max", "cpu.max")}
         uid = validate(props, unit, app, status, membership, engine_uid, limits)
         scope, = [s for s in SCOPES if s[0] == app and (scope_dir(*s) / f"start-{pid}").is_file()]
-        require((scope_dir(*scope) / f"start-{pid}").lstat().st_uid == uid and scope not in result)
+        require(scope not in result)
         result[scope] = (unit, pid, uid)
     require(set(result) == set(SCOPES) and len({uid for _, _, uid in result.values()}) == 3)
+    wait_for_units({unit for unit, _, _ in result.values()})
     return result
 
 
@@ -208,7 +245,8 @@ def main():
                 require(driver.stdout.readline(64) == b"initial\n")
                 phase = "initial"
                 initial = snapshot(user.pw_uid)
-                require(len(starts()) == 3)
+                ledger = verify_starts(initial)
+                require(len(ledger) == 3)
                 driver.stdin.write(b"continue\n")
                 driver.stdin.flush()
                 phase = "rotated"
@@ -216,21 +254,25 @@ def main():
                 rotated = snapshot(user.pw_uid)
                 require([s for s in SCOPES if initial[s] != rotated[s]] == [SCOPES[0]])
                 require(rotated[SCOPES[0]][0] != initial[SCOPES[0]][0])
-                ledger = starts()
+                ledger = verify_starts(rotated, ledger)
                 require(len(ledger) == 4)
                 driver.stdin.write(b"continue\n")
                 driver.stdin.flush()
                 phase = "stopped"
-                require(driver.stdout.readline(64) == b"stopped\n" and not running())
+                require(driver.stdout.readline(64) == b"stopped\n")
                 command("systemctl", "stop", UNIT)
+                wait_for_units()
+                require(starts() == ledger)
                 require(not SOCKET.exists() and json.loads(POLICY.read_text()) == grants())
                 driver.stdin.write(b"continue\n")
                 driver.stdin.flush()
                 phase = "unavailable"
                 require(driver.stdout.readline(64) == b"refused\n" and driver.wait(timeout=5) == 0)
-                require(not running() and starts() == ledger and not SOCKET.exists())
+                wait_for_units()
+                require(starts() == ledger and not SOCKET.exists())
             phase = "cleanup"
-        require(not POLICY.exists() and not SOCKET.exists() and not running())
+        wait_for_units()
+        require(not POLICY.exists() and not SOCKET.exists())
     except Exception:
         result = {"status": "BLOCKED" if phase == "guard" else "FAIL", "phase": phase}
         print("AE_V3_RESULT " + json.dumps(result), flush=True)
@@ -239,7 +281,8 @@ def main():
         "status": "PASS", "phase": "complete", "mode": "enforce", "apps": 2, "principals": 2,
         "granted_scopes": 3, "grant_refusals": 2, "approval_required": 5, "cross_approval_refused": 5,
         "cross_session_refused": 4, "state_scopes": 3, "read_only_source": True, "other_state_denied": True,
-        "outside_file_link_denied": True, "service_allowed": 6, "service_denied": 6,
+        "same_app_other_principal_denied": True, "outside_file_link_denied": True,
+        "service_allowed": 6, "service_denied": 6,
         "scoped_secrets": True, "rotations": 1, "stale_session_refused": True, "distinct_live_owners": 3,
         "quota_snapshots": 2, "starts": 4, "unavailable_refused": True, "unavailable_starts": 0,
         "remaining_units": 0,

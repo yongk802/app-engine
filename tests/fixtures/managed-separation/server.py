@@ -21,18 +21,26 @@ def inaccessible(path):
     return False
 
 
-def files_ok(other):
+def state_hidden():
+    # Both alpha processes check both known-present host state files. Each
+    # therefore checks the other principal as well as the other application.
+    for app, principal in (("alpha", b"oak"), ("alpha", b"elm"), ("beta", b"oak")):
+        path = LAB / "state/app-state" / sha256(principal).hexdigest() / f"{app}.json"
+        if not inaccessible(path):
+            return False
+    return True
+
+
+def files_ok():
     # The operator and the unprivileged driver first confirm these fixtures
     # exist and the link resolves outside the app's mount namespace.
-    subject = sha256(b"oak").hexdigest()
-    sibling = LAB / "state/app-state" / subject / f"{other}.json"
     outside = LAB / "fixture-only"
     link = DATA / "outside-link"
     return (bool(os.statvfs("/workspace").f_flag & os.ST_RDONLY)
             and Path("/workspace/app.json").is_file()
             and len((DATA / "persistent").read_bytes()) == 16
             and link.is_symlink() and inaccessible(link)
-            and inaccessible(outside) and inaccessible(sibling))
+            and inaccessible(outside) and state_hidden())
 
 
 def services_ok(app, other):
@@ -59,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
             secret = sha256(os.environ["APP_SECRET_CANARY"].encode()).hexdigest()
             scoped = {key for key in os.environ if key.startswith("APP_SECRET_")} == {"APP_SECRET_CANARY"}
             valid = scoped and compare_digest(secret, self.headers.get("X-Canary-Digest", ""))
-            status = 204 if valid and files_ok(other) and services_ok(app, other) else 409
+            status = 204 if valid and files_ok() and services_ok(app, other) else 409
         else:
             status = 404
         self.send_response(status)

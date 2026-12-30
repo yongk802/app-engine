@@ -173,6 +173,19 @@ def stage(docker, file, work, mode, rev, go_archive):
     return hashes
 
 
+def archive_revision(stream, revision):
+    """Git writes the archived commit in its global PAX comment, before the tool tar."""
+    stream.seek(0)
+    with tarfile.open(fileobj=stream, mode="r:") as source:
+        archived = source.pax_headers.get("comment")
+        require(re.fullmatch("[0-9a-f]{40}", revision) and archived == revision)
+    # Discard Python's read-ahead. Docker inherits the raw descriptor offset,
+    # which a seek within the read buffer alone can leave past the first header.
+    stream.seek(0, 2)
+    stream.seek(0)
+    return archived
+
+
 def unique(items):
     data = dict(items)
     require(len(items) == len(data))
@@ -289,12 +302,12 @@ def exercise(mode, report, go_archive):
             report["stage"] = "tools"
             hashes = report["binaries"] = stage(docker, tar, root, mode, rev, go_archive)
             report["compiler_archive_sha256"] = GO_ARCHIVE
-            tar.seek(0)
+            expected = archive_revision(tar, rev)
             report["stage"] = "container"
             done = run_container(docker, root, "debian", "/bin/bash",
                                  ["-euc", "cd /tmp && tar --ignore-zeros --no-same-owner -xf - && "
-                                  "cd ae && exec /bin/bash scripts/http3-edge/linux-provider.sh \"$1\"",
-                                  "provider", mode], src=tar)
+                                  "cd ae && exec /bin/bash scripts/http3-edge/linux-provider.sh \"$1\" \"$2\"",
+                                  "provider", mode, expected], src=tar)
             report["exit"] = done.returncode
             for line in done.stderr.splitlines():
                 if re.fullmatch(rb"AE_STEP (environment|locks|modules|provider|policy)", line):

@@ -42,6 +42,59 @@ def test_local_pins_and_complete_engine_input(linux):
             linux.local_docker(url)
 
 
+def test_git_archive_revision_is_checked_before_forwarding_to_the_sealed_policy(linux):
+    import io
+    import tarfile
+
+    rev = "a" * 40
+    for headers in ({"comment": rev}, {}, {"comment": "b" * 40}):
+        stream = io.BytesIO()
+        with tarfile.open(fileobj=stream, mode="w", format=tarfile.PAX_FORMAT, pax_headers=headers) as tar:
+            tar.addfile(tarfile.TarInfo("ae/engine.py"))
+        if headers.get("comment") == rev:
+            assert linux.archive_revision(stream, rev) == rev and stream.tell() == 0
+        else:
+            with pytest.raises(ValueError):
+                linux.archive_revision(stream, rev)
+    script = (linux.EDGE / "linux-provider.sh").read_text()
+    assert '--expected-revision "$2"' in script and "$# == 2" in script
+
+
+def test_policy_receives_the_host_verified_archive_revision(linux, monkeypatch):
+    import os
+    import tarfile
+    from types import SimpleNamespace
+
+    rev = "b" * 40
+    monkeypatch.setattr(linux, "os", SimpleNamespace(getuid=lambda: 501, environ={}))
+    monkeypatch.setattr(linux, "platform", SimpleNamespace(system=lambda: "Darwin", machine=lambda: "arm64"))
+    monkeypatch.setattr(linux, "identity", lambda: rev)
+
+    def output(*args):
+        if "context" in args:
+            return "unix:///local"
+        return "linux aarch64 29.1.2" if "info" in args else args[-1] + " arm64"
+
+    def stage(docker, stream, work, mode, revision, go_archive):
+        with tarfile.open(fileobj=stream, mode="w", format=tarfile.PAX_FORMAT, pax_headers={"comment": revision}) as tar:
+            tar.addfile(tarfile.TarInfo("ae/engine.py"))
+        return {}
+
+    def container(docker, work, role, shell, argv, *, src):
+        assert role == "debian" and shell == "/bin/bash" and src.tell() == 0
+        assert os.lseek(src.fileno(), 0, os.SEEK_CUR) == 0
+        assert argv[1].endswith('linux-provider.sh "$1" "$2"') and argv[2:] == ["provider", "policy", rev]
+        return SimpleNamespace(returncode=0, stdout=b"", stderr=b"AE_STEP policy\n")
+
+    monkeypatch.setattr(linux, "output", output)
+    monkeypatch.setattr(linux, "stage", stage)
+    monkeypatch.setattr(linux, "run_container", container)
+    monkeypatch.setattr(linux, "parse", lambda raw, mode, revision, hashes: revision)
+    report = {}
+    linux.exercise("policy", report, None)
+    assert report["evidence"] == report["source"] == rev
+
+
 def test_toolchain_extracts_only_verified_linux_inputs(linux, tmp_path, monkeypatch):
     import io
     import tarfile

@@ -48,10 +48,8 @@ fi
 revision=$(git rev-parse HEAD)
 observer=$(cd "$(dirname "$0")" && pwd)/pressure_heartbeat.py
 mkdir "$scratch/$name"
-case "$profile" in
-  queues*|joint-*|dispatch-*)
-    python3 scripts/http3-buffer-lab/queue_build.py "$scratch/tools" "$revision" > "$scratch/$name/queue-build.json" ;;
-esac
+compiler=$(python3 scripts/http3-buffer-lab/queue_build.py "$scratch/tools" "$revision" \
+    --receipt "$scratch/$name/queue-build.json")
 image=app-engine-http3-debian-deployment:local
 # The observer variables and command arguments expand inside the container.
 # shellcheck disable=SC2016
@@ -71,7 +69,7 @@ caffeinate -i docker run --pull=never --rm --init --network none --read-only --n
   --workdir /repo --env HOME=/tmp --env PYTHONDONTWRITEBYTECODE=1 \
   --env "LAB_REVISION=$revision" \
   --env "LAB_IMAGE=$(docker image inspect -f '{{.Id}}' "$image")" \
-  --env "LAB_GO_VERSION=$(go version)" \
+  --env "LAB_GO_VERSION=$compiler" \
   --env "LAB_HOST_HARDWARE=$(sysctl -n machdep.cpu.brand_string)" \
   "$image" sh -c '
     set -eu

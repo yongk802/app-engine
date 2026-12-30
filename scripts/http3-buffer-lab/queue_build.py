@@ -1,13 +1,15 @@
 """Validate pinned Linux build metadata before opening the local lab."""
 
+import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 VERSION = "go1.27.5"
+TARGETS = {"edge": "app-engine-http3-edge", "resource-client": "app-engine-http3-edge/cmd/resource-client"}
 
 
 def expected(revision):
@@ -39,13 +41,37 @@ def checked(output, revision):
     return observed
 
 
+def go_version(*args):
+    env = dict(os.environ, GOTOOLCHAIN="local", GOPROXY="off", GOWORK="off", GOENV="off", GOFLAGS="")
+    return subprocess.check_output(["go", "version", *args], text=True, env=env, timeout=15).strip()
+
+
 def inspect(path, revision):
-    output = subprocess.check_output(["go", "version", "-m", str(path)], text=True)
+    output = go_version("-m", str(path))
     fields = checked(output, revision)
+    if output.splitlines()[1].split() != ["path", TARGETS[path.name]]:
+        raise ValueError("unexpected lab executable")
     return {**fields, "version": VERSION, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
+def inspect_pair(directory, revision):
+    compiler = go_version()
+    if not re.fullmatch(r"go version " + re.escape(VERSION) + r" [a-z0-9]+/[a-z0-9]+", compiler):
+        raise ValueError("unexpected host compiler")
+    return {tool: inspect(directory / tool, revision) for tool in TARGETS}, compiler
+
+
 if __name__ == "__main__":
-    directory, commit = Path(sys.argv[1]), sys.argv[2]
-    print(json.dumps({tool: inspect(directory / tool, commit) for tool in ("edge", "resource-client")},
-                     sort_keys=True, indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("revision")
+    parser.add_argument("--receipt", type=Path)
+    args = parser.parse_args()
+    pair, compiler = inspect_pair(args.directory, args.revision)
+    data = json.dumps(pair, sort_keys=True, indent=2)
+    if args.receipt:
+        with args.receipt.open("x") as out:
+            print(data, file=out)
+        print(compiler)
+    else:
+        print(data)

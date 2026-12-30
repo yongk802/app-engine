@@ -27,3 +27,103 @@ def test_policy_pins_reject_prior_compiler(monkeypatch):
     verifier = importlib.import_module("verify_execution_ack")
     provider = importlib.import_module("verify_http3_provider_policy")
     assert policy.COMPILER == provider.COMPILER == verifier.COMPILER == "1.27.5"
+
+
+def test_pressure_profiles_share_exact_checked_tool_and_host_versions(monkeypatch, tmp_path):
+    lab = ROOT / "http3-buffer-lab"
+    monkeypatch.syspath_prepend(str(lab))
+    import queue_build as stamps
+
+    revision = "b" * 40
+    versions = {"host": "go1.27.5", "edge": "go1.27.5", "resource-client": "go1.27.5"}
+    targets = {"edge": "app-engine-http3-edge", "resource-client": "app-engine-http3-edge/cmd/resource-client"}
+    for name in targets:
+        (tmp_path / name).write_bytes(name.encode())
+
+    def go(argv, **kw):
+        assert kw["env"]["GOTOOLCHAIN"] == "local" and kw["env"]["GOPROXY"] == "off"
+        if argv == ["go", "version"]:
+            return "go version " + versions["host"] + " darwin/arm64\n"
+        assert argv[:3] == ["go", "version", "-m"]
+        name = Path(argv[3]).name
+        fields = stamps.expected(revision)
+        return (f"{name}: {versions[name]}\n\tpath\t{targets[name]}\n"
+                + "".join(f"\tbuild\t{k}={v}\n" for k, v in fields.items()))
+
+    monkeypatch.setattr(stamps.subprocess, "check_output", go)
+    pair, host = stamps.inspect_pair(tmp_path, revision)
+    assert set(pair) == set(targets) and host == "go version go1.27.5 darwin/arm64"
+    assert all(value["version"] == "go1.27.5" for value in pair.values())
+    for key, original in versions.copy().items():
+        versions[key] = "go1.27.2"
+        with pytest.raises(ValueError):
+            stamps.inspect_pair(tmp_path, revision)
+        versions[key] = original
+    targets["edge"] = targets["resource-client"]
+    with pytest.raises(ValueError):
+        stamps.inspect_pair(tmp_path, revision)
+    wrapper = (lab / "run_pressure.sh").read_text()
+    preflight = wrapper.split('mkdir "$scratch/$name"')[1].split("caffeinate")[0]
+    assert "case " not in preflight and "queue_build.py" in preflight
+    assert "LAB_GO_VERSION=$compiler" in wrapper and "$(go version)" not in wrapper
+    isolated = (lab / "isolated/run.py").read_text()
+    assert "queue_build.inspect_pair(" in isolated and '"LAB_GO_VERSION": compiler' in isolated
+
+
+@pytest.fixture
+def policy(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT))
+    import verify_http3_private_policy
+    return verify_http3_private_policy
+
+
+def test_matching_stale_binaries_or_dirty_direct_runner_cannot_qualify(policy, monkeypatch):
+    current, old = "b" * 40, "c" * 40
+    answers = {("--show-toplevel",): str(policy.deploy.ROOT), ("HEAD",): current, ("--porcelain",): ""}
+
+    def git(*args):
+        assert args[:3] == ("git", "-C", policy.deploy.ROOT)
+        return answers[args[-1:]]
+
+    monkeypatch.setattr(policy.deploy, "command", git)
+    monkeypatch.setattr(policy, "go_build", lambda *_: {"revision": old})
+    assert policy.runner_revision(None) == current
+    with pytest.raises(policy.Blocked):
+        policy.versions(None, None, None)
+    with pytest.raises(policy.Blocked):
+        policy.runner_revision(old)
+    answers[("--porcelain",)] = " M engine.py"
+    with pytest.raises(policy.Blocked):
+        policy.runner_revision(None)
+
+
+def test_only_recognized_archive_context_may_supply_expected_revision(policy, monkeypatch):
+    expected = "a" * 40
+    monkeypatch.setattr(policy, "sealed_archive", lambda: True)
+    assert policy.runner_revision(expected) == expected
+    for invalid in ("", expected + "a", "../path", expected.upper()):
+        with pytest.raises(policy.Blocked):
+            policy.runner_revision(invalid)
+    monkeypatch.setattr(policy, "sealed_archive", lambda: False)
+    with pytest.raises(policy.Blocked):
+        policy.runner_revision(expected)
+
+
+def test_private_build_metadata_requires_unambiguous_go_fields(policy, monkeypatch, tmp_path):
+    from unittest.mock import Mock
+
+    revision = "f" * 40
+    edge = tmp_path / "edge"
+    edge.write_bytes(b"synthetic")
+    target = "app-engine-http3-edge"
+    clean = (f"edge: go1.27.5\n\tpath\t{target}\n\tdep\tgithub.com/quic-go/quic-go\tv0.67.0\th1:fake\n"
+             f"\tbuild\tvcs=git\n\tbuild\tvcs.revision={revision}\n\tbuild\tvcs.modified=false\n\tbuild\tCGO_ENABLED=0\n")
+    command = Mock(return_value=clean)
+    monkeypatch.setattr(policy.deploy, "command", command)
+    assert policy.go_build(edge, target)["revision"] == revision
+    for metadata in (clean.replace("go1.27.5", "go1.27.2"), clean + "\tbuild\tvcs.revision=" + "c" * 40,
+                     clean.replace("vcs.modified=false", "vcs.modified=true\n\tbuild\t-note=vcs.modified=false"),
+                     clean.replace("vcs=git", "vcs=other"), clean.replace("CGO_ENABLED=0", "xCGO_ENABLED=0")):
+        command.return_value = metadata
+        with pytest.raises(policy.Blocked):
+            policy.go_build(edge, target)

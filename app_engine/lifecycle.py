@@ -311,14 +311,18 @@ class ProcessLifecycleManager(LifecycleManager):
         return tuple(reaped)
 
     async def shutdown(self) -> tuple[LaunchId, ...]:
-        """Stop every supervised launch at once; return those that stopped."""
-        results = await asyncio.gather(
-            *(
-                self.stop(launch_id, StopReason.SHUTDOWN)
-                for launch_id in self.active_launch_ids()
-            )
-        )
-        return tuple(result.launch_id for result in results if result.stopped)
+        """Join every supervised stop before exposing errors or cancellation."""
+        from .gateway import _check_cleanup, _finish_cleanup
+
+        async def stop_all():
+            results = await asyncio.gather(*(
+                self.stop(launch_id, StopReason.SHUTDOWN) for launch_id in self.active_launch_ids()
+            ), return_exceptions=True)
+            # Each successful stop has already removed its active launch.
+            _check_cleanup(results)
+            return tuple(result.launch_id for result in results if result.stopped)
+
+        return await _finish_cleanup(stop_all())
 
     def _save_ledger(self) -> None:
         if os.name == "nt" or self._engine_started is None:

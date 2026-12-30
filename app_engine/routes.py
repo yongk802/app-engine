@@ -155,13 +155,12 @@ async def _approve_current_plan(runtime, launch, fingerprint, scoped: bool = Fal
 
 
 def _require_profile_access(runtime: DefaultAppEngineRuntime, authorize_app: AuthorizeApp | None,
-                            subject: HostSubject, app_id: str) -> None:
-    if authorize_app is None:
-        return
+                            subject: HostSubject, app_id: str) -> bool:
     apps = runtime.catalog.snapshot(runtime.catalog_key).apps
-    if (any(a.manifest.app_id == app_id and a.manifest.manifest_version == 3 for a in apps)
-            and not authorize_app(subject, app_id)):
+    scoped = any(a.manifest.app_id == app_id and a.manifest.manifest_version == 3 for a in apps)
+    if scoped and authorize_app is not None and not authorize_app(subject, app_id):
         raise HTTPException(404, "app not found")
+    return scoped
 
 
 def _execution_declaration(plan) -> dict:
@@ -236,10 +235,13 @@ async def _configuration_form(runtime, subject: HostSubject, app_id: str):
         raise HTTPException(404, detail={"code": exc.code, "message": str(exc)}) from exc
 
 
-def _configuration_values(payload: dict) -> tuple[ConfigurationValue, ...]:
+def _configuration_values(payload: dict, *, scoped: bool = False) -> tuple[ConfigurationValue, ...]:
     items = payload.get("values", ())
     if not isinstance(items, list) or not all(isinstance(item, dict) and "key" in item for item in items):
         raise HTTPException(400, "values must be a list of objects with a key")
+    if scoped and any(item.get("secret") is not True or not isinstance(item["key"], str)
+                      or not isinstance(item.get("value"), str) for item in items):
+        raise HTTPException(400, "managed secrets require a name, a string value and secret=true")
     return tuple(
         ConfigurationValue(
             key=str(item["key"]),
@@ -628,9 +630,9 @@ def create_app_engine_router(
 
     @router.put("/apps/{app_id}/configuration")
     async def save_configuration(app_id: str, request: Request, subject: HostSubject = Depends(authenticate)):
-        _require_profile_access(runtime, authorize_app, subject, app_id)
+        scoped = _require_profile_access(runtime, authorize_app, subject, app_id)
         await _configuration_form(runtime, subject, app_id)
-        values = _configuration_values(await _json_object(request))
+        values = _configuration_values(await _json_object(request), scoped=scoped)
         result = await _studio(runtime.studio.save_configuration(subject, AppId(app_id), values))
         await runtime.lifecycle.invalidate_configuration(subject, AppId(app_id))
         return {"app_id": str(result.app_id), "saved_keys": list(result.saved_keys)}

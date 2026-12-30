@@ -173,7 +173,7 @@ class _LaunchRecord:
     plan: LaunchPlan
     manifest: AppManifest
     target: TargetSpec
-    configuration: ResolvedConfiguration
+    configuration: ResolvedConfiguration = field(repr=False)
     approval: ApprovalReceipt | None = None
     execution_deadline: float | None = None
     process: asyncio.subprocess.Process | IsolatedProcess | None = None
@@ -1646,6 +1646,11 @@ class ProcessLifecycleManager(LifecycleManager):
             return
         if self._active.get(record.scope_key) == record.launch_id:
             self._active.pop(record.scope_key, None)
+        if isinstance(record.plan, GrantedPlan):
+            # Completed records remain available for status and events.
+            record.configuration = ResolvedConfiguration(record.scope_key.app_id, ())
+            if record.endpoint is not None:
+                record.endpoint = replace(record.endpoint, proxy_token=None)
         self._release_record_execution(record)
 
     @staticmethod

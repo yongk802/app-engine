@@ -207,3 +207,14 @@ def test_unprivileged_executor_rechecks_mounted_package_before_exec(prepared, se
     (app / "server.py").write_text("# replaced during command handoff")
     with pytest.raises(ValueError, match="package"):
         verify_package(plan, app)
+
+
+def test_disposable_lab_executor_staging_includes_every_dependency(tmp_path):
+    from security_tests import isolated_vm
+
+    repo = Path(__file__).resolve().parents[1]
+    installed = tmp_path / "lib"
+    isolated_vm.copy_executor_files(repo, installed)
+    assert (installed / "isolated_exec.py").read_bytes() == (repo / "app_engine/isolated_exec.py").read_bytes()
+    for name in ("network_guard.py", "code_approval.py"):
+        assert (installed / "app_engine" / name).read_bytes() == (repo / "app_engine" / name).read_bytes()

@@ -171,6 +171,7 @@ async def test_approved_gateway_open_is_scoped_reusable_and_silent(lab):
     await lab.runtime.gateway.close(first.session_id)
     await lab.manager.stop(first.launch_id, StopReason.USER)
     assert (await lab.manager.logs(first.launch_id, None, 20)).records == ()
+    assert not lab.manager._records[first.launch_id].configuration.values
     assert "canary" not in repr(lab.host.recorded_events)
     assert not lab.manager.active_launch_ids()
 
@@ -348,3 +349,28 @@ async def test_http_profile_cannot_override_host_app_visibility(lab):
         assert (await client.get("apps/demo/configuration")).status_code == 404
         assert (await client.post("apps/demo/open", json={})).status_code == 404
         assert not lab.units
+
+
+async def test_http_secret_flags_require_boolean_true(lab):
+    async with _api(lab) as client:
+        path = "apps/demo/configuration"
+        malformed = {"values": [{"key": "TOKEN", "value": "unmarked-canary", "secret": "false"}]}
+        assert (await client.put(path, json=malformed)).status_code == 400
+        correct = {"values": [{"key": "TOKEN", "value": "secret-canary", "secret": True}]}
+        assert (await client.put(path, json=correct)).status_code == 200
+        form = await client.get(path)
+        assert "canary" not in form.text and form.json()["values"][0]["configured"] is True
+        assert not lab.units
+
+
+async def test_two_grants_use_separate_data_and_secrets(lab):
+    first = await lab.manager.launch(lab.request, None)
+    await lab.manager.stop(first.launch_id, StopReason.USER)
+    other = HostSubject("other", "admin")
+    lab.grants.append(replace(lab.grant, subject_sha256=hashlib.sha256(b"other").hexdigest()))
+    await lab.host.save_configuration(other, lab.request.app_id, (ConfigurationValue("TOKEN", "second", True),))
+    await lab.manager.launch(replace(lab.request, subject=other), None)
+    one, two = (unit.request for unit in lab.units)
+    assert one["data_dir"] != two["data_dir"] and one["build_dir"] != two["build_dir"]
+    assert one["plan"]["env"]["APP_SECRET_TOKEN"] == "fixture-canary"
+    assert two["plan"]["env"]["APP_SECRET_TOKEN"] == "second"

@@ -148,6 +148,28 @@ the required group API. These are provider observations under emulation,
 with no HTTP/3 application response, browser, performance or native
 x86-64 release credit.
 
+### Installed launchers on an emulated server
+
+The separate [wheel harness](../../scripts/run_linux_wheel.py) at
+`d3c9748c57c99f0c7d5e640a413cb3358018d21a` checks the pinned x86-64
+server image, the wheel and edge hashes, and the ARM64 client loader,
+binary and libraries from the verified ARM64 switch. The server runs
+without networking outside loopback. The same client checks HTTP/1.1,
+HTTP/2 and HTTP/3 for each strict launch. Each ordinary launch must
+leave UDP available. Use the same clean package inputs and the pinned
+image pair in the local Docker cache. No host paths are mounted.
+
+```sh
+nice -n18 "$py" -B scripts/run_linux_wheel.py --emulated-amd64 \
+  --root "$pkg" --proof "$proof" --sha256 "$sum" > "$work/emulated-wheel.json"
+```
+
+The [196 offline checks](../../benchmarks/results/2026-12-30-readiness/linux-wheel-emulated-tests-d3c9748.json)
+include mismatched client and server roles, image and file identity,
+deadline checks and teardown. Require a separate guest receipt for the
+actual negotiation. This arrangement cannot establish native x86-64
+operation, browser behavior or performance.
+
 ## Reproduce on Apple Silicon
 
 Use an unprivileged clean checkout at the indicated revision with a private

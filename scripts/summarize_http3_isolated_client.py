@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import http3_client_placement as placement
+import http3_dispatch_context as context
 import http3_short_dispatch as short
 import summarize_http3_upload_study as study
 from http3_dispatch_analysis import LANES, require
@@ -12,6 +13,7 @@ from http3_periodic_proof import p
 PREFLIGHT = "cf1c56813fe1850fda4a86345a0092607df34cdb2a00b53794a44a0ffbd3b4a4"
 ORIGINAL = "3c5736aab3d390f73b603a6c818aac27431346085daee2ea17494586bc8b5797"
 SHARED = "8443d3c81523c44d0c4902ea8e4357617472cab0104721c5204e4bf469f07f32"
+SHARED_CLOCKS = "4518a19947a7fb1ee0c05c18eea4ea922c999f24fe2f171c968fad0d6eed3494"
 ROOT = study.ROOT/"benchmarks/results/2026-12-30-http3-isolated-client"
 
 
@@ -69,6 +71,32 @@ def check_counts(audit, report):
             **overall["delivery"]}
 
 
+def check_clocks(clocks, audit):
+    """Use the due-time population even if a worker wakes outside measurement."""
+    rows = clocks["guests"]
+    require(rows.keys() == audit["guests"].keys() == set(study.labels())
+            and clocks["isolated"] is audit["isolated"], "mismatched timing cohort")
+    for name, record in rows.items():
+        guest = audit["guests"][name]
+        require(all(record[k] == guest[k] for k in ("source_run_sha256", "archive_sha256")),
+                "mismatched timing source")
+        by_due = [lane["by_due"] for lane in guest["lanes"].values()]
+        scheduled = sum(sum(v.values()) for v in by_due)
+        misses = sum(v.get(key, 0) for v in by_due for key in short.LOCAL)
+        require(scheduled == 24000 and set(record["timers"]) == set(context.TIMERS), "incomplete timers")
+        for timer in record["timers"].values():
+            for key, expected in (("scheduled", scheduled), ("missed", misses)):
+                counts = timer[key]
+                require(counts.keys() <= {"below", "late", "unknown"}
+                        and all(type(v) is int and v >= 0 for v in counts.values())
+                        and sum(counts.values()) == expected, "inconsistent timer counts")
+            require(all(v <= timer["scheduled"].get(k, 0) for k, v in timer["missed"].items()),
+                    "impossible timer misses")
+    totals = context.totals(rows)
+    require(totals == clocks["summary"], "inconsistent timer totals")
+    return totals
+
+
 def compare(old, new):
     """Historical before/after, deliberately not a randomized placement effect."""
     require(old["guests"] == new["guests"] == 42 and all(
@@ -104,6 +132,10 @@ def finalize(root, result, report):
     isolated = p.read(root/"isolated-shorts.json")
     require(isolated["isolated"] is True and shared["isolated"] is False, "wrong delivery cohort")
     delivery = check_counts(isolated, report)
+    result["clocks"] = {
+        "historical": check_clocks(verified(root/"shared-clocks.json", SHARED_CLOCKS), shared),
+        "isolated": check_clocks(p.read(root/"isolated-clocks.json"), isolated),
+    }
     result.update(status=verdict(True, report["status"], delivery["status"]),
                   delivery={"historical": check_counts(shared, old), "isolated": delivery},
                   p95={"historical": paired(old), "isolated": paired(report)},

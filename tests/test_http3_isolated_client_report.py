@@ -53,6 +53,29 @@ def test_partial_execution_can_never_show_verified_success(report):
     assert report.verdict(True, "COMPLETE", "FAILED_CHECKS") == "FAILED_CHECKS"
 
 
+def test_every_clock_neighborhood_uses_the_same_scheduled_shorts(report):
+    shared = report.shared_audit()
+    clocks = report.verified(HERE/"shared-clocks.json", report.SHARED_CLOCKS)
+    totals = report.check_clocks(clocks, shared)
+    assert totals["timers"]["engine_loop"]["missed"] == {"below": 2, "late": 34}
+    assert totals["host_gaps"]["completed_inside"] == 42
+    for field in ("archive_sha256", "source_run_sha256"):
+        other = deepcopy(clocks)
+        other["guests"]["pair-01/fixed"][field] = "0"*64
+        with pytest.raises(ValueError):
+            report.check_clocks(other, shared)
+    for key in ("scheduled", "missed"):
+        other = deepcopy(clocks)
+        other["guests"]["pair-01/fixed"]["timers"]["host"][key]["below"] = 999
+        other["summary"] = report.context.totals(other["guests"])
+        with pytest.raises(ValueError):
+            report.check_clocks(other, shared)
+    other = deepcopy(clocks)
+    other["summary"]["host_gaps"]["completed_inside"] += 1
+    with pytest.raises(ValueError):
+        report.check_clocks(other, shared)
+
+
 def test_comparison_counts_only_complete_matching_guests(report):
     prior = report.shared_audit()["overall"]
     assert report.compare(prior, prior)["short_misses_delta"] == 0

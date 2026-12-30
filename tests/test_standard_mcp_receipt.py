@@ -3,24 +3,33 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 BASE = Path(__file__).resolve().parents[1] / 'benchmarks/results/2026-12-30-readiness'
 SOURCE = '2fe2d9229d4054a558973af170b0bb1b881f0ade'
 
 
-def read(name, digest):
+def read(name, digest, source):
     path = BASE / name
     assert not path.is_symlink()
     assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
     data = json.loads(path.read_bytes())
-    assert data['source'] == SOURCE
+    assert data['source'] == source
     return data
 
 
-def test_frozen_mcp_transcript_covers_every_path_and_effect():
-    data = read('mcp-macos-arm64.json', '633533efadb7254ca8a9dc30f8a56296f3a8f0e87e3e946cf60c2365b17db3bc')
-    focused = read('focused-macos-arm64.json', '02b602912fc90e9ea4ab91c37cb35fd03c0fb0de92f11bb12797444d9b094641')
-    assert focused['unchanged_source'] and focused['result'].startswith('438 passed')
-    assert data['edge']['revision'] == SOURCE and data['status'] == 'PASS'
+@pytest.mark.parametrize("source,transcript,suite,count", [
+    (SOURCE, ("mcp-macos-arm64.json", "633533efadb7254ca8a9dc30f8a56296f3a8f0e87e3e946cf60c2365b17db3bc"),
+     ("focused-macos-arm64.json", "02b602912fc90e9ea4ab91c37cb35fd03c0fb0de92f11bb12797444d9b094641"), 438),
+    ("60731af230feb3bcbc82aa1994a3aac3d877a509",
+     ("mcp-60731af.json", "8f563887c371478d6e77b98ce18f53f37c9b2f6a13c42dc6ed9d85f4de731919"),
+     ("integrated-60731af.json", "21e5a69c5f9ef4b8e064499d0a412bbd644d1378e31a4ac6020c065853229aee"), 566),
+])
+def test_frozen_mcp_transcript_covers_every_path_and_effect(source, transcript, suite, count):
+    data = read(*transcript, source)
+    focused = read(*suite, source)
+    assert focused['unchanged_source'] and focused['result'].startswith(f'{count} passed')
+    assert data['edge']['revision'] == source and data['status'] == 'PASS'
     assert data['go_enabled_by_default'] is False
     cases = data['cases']
     public = cases['public_role']

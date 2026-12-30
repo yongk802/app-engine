@@ -1,0 +1,156 @@
+{
+  "command": "go test -p 1 -mod=readonly -count=12 -run ^TestDiagnostics -bench ^BenchmarkEdgeDiagnostics$ -benchtime=2000x -benchmem .",
+  "environment": {
+    "CGO_ENABLED": "0",
+    "GOMAXPROCS": "1",
+    "GOPROXY": "off",
+    "GOTOOLCHAIN": "local",
+    "GOWORK": "off"
+  },
+  "go": "go version go1.27.2 darwin/arm64",
+  "log_sha256": "c2819f9deacc6fb443dfb35b8e6e22d83b734e8d17ae31f3724cab2cedba1d99",
+  "medians": {
+    "off": {
+      "allocs_per_op": 39.0,
+      "bytes_per_op": 3256.0,
+      "ns_per_op": 4748.0
+    },
+    "on": {
+      "allocs_per_op": 46.0,
+      "bytes_per_op": 3968.0,
+      "ns_per_op": 5872.0
+    }
+  },
+  "platform": "macOS-26.5.1-arm64-arm-64bit",
+  "samples": {
+    "off": [
+      {
+        "allocs_per_op": 39,
+        "bytes_per_op": 3257,
+        "ns_per_op": 4698.0
+      },
+      {
+        "allocs_per_op": 39,
+        "bytes_per_op": 3256,
+        "ns_per_op": 4549.0
+      },
+      {
+        "allocs_per_op": 39,
+        "bytes_per_op": 3256,
+        "ns_per_op": 4755.0
+      },
+      {
+        "allocs_per_op": 39,
+        "bytes_per_op": 3256,
+        "ns_per_op": 4843.0
+      },
+      {
+        "allocs_per_op": 39,
+        "bytes_per_op": 3256,
+        "ns_per_op": 4849.0
+      },
+      {
+        "allocs_per_op": 39,
+        "bytes_per_op": 3256,
+        "ns_per_op": 4741.0
+      },
+      {
+        "allocs_per_op": 39,
+        "bytes_per_op": 3256,
+        "ns_per_op": 4763.0
+      },
+      {
+        "allocs_per_op": 39,
+        "bytes_per_op": 3256,
+        "ns_per_op": 4939.0
+      },
+      {
+        "allocs_per_op": 39,
+        "bytes_per_op": 3256,
+        "ns_per_op": 5168.0
+      },
+      {
+        "allocs_per_op": 39,
+        "bytes_per_op": 3256,
+        "ns_per_op": 4688.0
+      },
+      {
+        "allocs_per_op": 39,
+        "bytes_per_op": 3256,
+        "ns_per_op": 4602.0
+      },
+      {
+        "allocs_per_op": 39,
+        "bytes_per_op": 3256,
+        "ns_per_op": 4728.0
+      }
+    ],
+    "on": [
+      {
+        "allocs_per_op": 46,
+        "bytes_per_op": 3968,
+        "ns_per_op": 5526.0
+      },
+      {
+        "allocs_per_op": 46,
+        "bytes_per_op": 3968,
+        "ns_per_op": 5128.0
+      },
+      {
+        "allocs_per_op": 46,
+        "bytes_per_op": 3968,
+        "ns_per_op": 5066.0
+      },
+      {
+        "allocs_per_op": 46,
+        "bytes_per_op": 3968,
+        "ns_per_op": 5236.0
+      },
+      {
+        "allocs_per_op": 46,
+        "bytes_per_op": 3968,
+        "ns_per_op": 5201.0
+      },
+      {
+        "allocs_per_op": 46,
+        "bytes_per_op": 3968,
+        "ns_per_op": 6453.0
+      },
+      {
+        "allocs_per_op": 46,
+        "bytes_per_op": 3968,
+        "ns_per_op": 39682.0
+      },
+      {
+        "allocs_per_op": 46,
+        "bytes_per_op": 3968,
+        "ns_per_op": 9805.0
+      },
+      {
+        "allocs_per_op": 46,
+        "bytes_per_op": 3968,
+        "ns_per_op": 6061.0
+      },
+      {
+        "allocs_per_op": 46,
+        "bytes_per_op": 3968,
+        "ns_per_op": 7610.0
+      },
+      {
+        "allocs_per_op": 46,
+        "bytes_per_op": 3968,
+        "ns_per_op": 6331.0
+      },
+      {
+        "allocs_per_op": 46,
+        "bytes_per_op": 3968,
+        "ns_per_op": 5683.0
+      }
+    ]
+  },
+  "scope": "Go handler fixture, memory-only synthetic round trip. Unpaired batches, wall time, no sockets.",
+  "source": "60731af230feb3bcbc82aa1994a3aac3d877a509",
+  "tests": "PASS",
+  "tree": "04226d715da8e435fa3b7b7d9a777cf95419a19e",
+  "unmodified": true
+}

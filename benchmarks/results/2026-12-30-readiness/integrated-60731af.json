@@ -1,0 +1,12 @@
+{
+  "command": "nice -n 18 $SERVER_315/bin/python -B -m pytest -q -o asyncio_default_fixture_loop_scope=function --tb=short tests/test_transport_diagnostics.py tests/test_execution_recovery.py tests/test_transport_asgi.py tests/test_transport_logging.py tests/test_http3_lab_supervisor.py tests/test_http3_lab_asgi.py tests/test_startup.py tests/test_managed_permissions.py tests/test_shutdown_join.py tests/test_lifecycle.py::test_startup_sweep_stops_processes_left_by_a_dead_engine tests/test_lifecycle.py::test_startup_sweep_never_signals_a_process_it_cannot_identify tests/test_lifecycle.py::test_startup_sweep_does_not_count_signals_as_confirmed_termination tests/test_execution_cancellation.py tests/test_gateway_service.py tests/test_runtime_routes.py tests/test_assistant.py tests/test_assistant_revocation_race.py tests/test_app_tools.py tests/test_app_saves.py tests/test_session_boundaries.py tests/test_bad_requests.py tests/test_lifecycle.py::test_ready_process_crash_restarts_once_with_same_launch_id tests/test_lifecycle.py::test_shutdown_stops_every_launch_and_the_server_behind_a_shell_wrapper tests/test_mcp_scopes.py tests/test_mcp_capabilities.py tests/test_mcp_batch_stream.py tests/test_launch_authority.py tests/test_dispatch_authorization.py tests/test_execution_cleanup.py tests/test_execution_grants.py tests/test_manifest_v3.py tests/test_isolation_client.py tests/test_http3_mcp_wire.py tests/test_http3_private_policy.py tests/test_http3_provider_policy.py tests/test_http3_tls_policy_receipt.py tests/test_standard_mcp_receipt.py tests/test_observation_receipts.py tests/test_public_origin.py tests/test_admin_credentials.py",
+  "log_sha256": "0ad681935bf6201e32e5775239aa8262de337062569316ef278807448ddc4f2e",
+  "openssl": "OpenSSL 4.1.0 23 Oct 2026",
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "pytest": "9.2.0",
+  "python": "3.15.2",
+  "result": "566 passed, 17 warnings in 49.30s",
+  "source": "60731af230feb3bcbc82aa1994a3aac3d877a509",
+  "tree": "04226d715da8e435fa3b7b7d9a777cf95419a19e",
+  "unchanged_source": true
+}

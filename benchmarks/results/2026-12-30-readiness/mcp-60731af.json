@@ -1,0 +1,1508 @@
+{
+  "cases": {
+    "go-lab": {
+      "effects": 9,
+      "lanes": {
+        "1.1": {
+          "controls": {
+            "delete": 405,
+            "get": 405,
+            "missing_bearer": 401,
+            "unknown_version": 400,
+            "wrong_origin": 403
+          },
+          "effects": 3,
+          "sdk": {
+            "client": "mcp",
+            "exchanges": [
+              {
+                "method": "POST",
+                "protocol": "1.1",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "protocol": "1.1",
+                "status": 202
+              },
+              {
+                "method": "POST",
+                "protocol": "1.1",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "protocol": "1.1",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "protocol": "1.1",
+                "status": 200
+              }
+            ],
+            "http": "curl",
+            "httpx": "0.29.0",
+            "protocol": "2025-11-25",
+            "read": "allowed",
+            "session": "stateless",
+            "version": "1.30.0",
+            "write": "denied"
+          },
+          "versions": [
+            {
+              "batch_events": 0,
+              "effects": 1,
+              "ids_checked": true,
+              "observed_http": "1.1",
+              "steps": [
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "initialized"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "ping"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discover"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "read"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "different_app"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discovery_only"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "private_tool"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "unknown_method"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "bad_cursor"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "writer_ready"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_discover"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "invoke"
+                },
+                {
+                  "effects": 1,
+                  "status": 400,
+                  "step": "batch"
+                }
+              ],
+              "version": "2025-11-25"
+            },
+            {
+              "batch_events": 0,
+              "effects": 1,
+              "ids_checked": true,
+              "observed_http": "1.1",
+              "steps": [
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "initialized"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "ping"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discover"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "read"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "different_app"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discovery_only"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "private_tool"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "unknown_method"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "bad_cursor"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "writer_ready"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_discover"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "invoke"
+                },
+                {
+                  "effects": 1,
+                  "status": 400,
+                  "step": "batch"
+                }
+              ],
+              "version": "2025-06-18"
+            },
+            {
+              "batch_events": 2,
+              "effects": 1,
+              "ids_checked": true,
+              "observed_http": "1.1",
+              "steps": [
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "initialized"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "ping"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discover"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "read"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "different_app"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discovery_only"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "private_tool"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "unknown_method"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "bad_cursor"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "writer_ready"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_discover"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "invoke"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "batch"
+                }
+              ],
+              "version": "2025-03-26"
+            }
+          ]
+        },
+        "2": {
+          "controls": {
+            "delete": 405,
+            "get": 405,
+            "missing_bearer": 401,
+            "unknown_version": 400,
+            "wrong_origin": 403
+          },
+          "effects": 3,
+          "sdk": {
+            "client": "mcp",
+            "exchanges": [
+              {
+                "method": "POST",
+                "protocol": "2",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "protocol": "2",
+                "status": 202
+              },
+              {
+                "method": "POST",
+                "protocol": "2",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "protocol": "2",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "protocol": "2",
+                "status": 200
+              }
+            ],
+            "http": "curl",
+            "httpx": "0.29.0",
+            "protocol": "2025-11-25",
+            "read": "allowed",
+            "session": "stateless",
+            "version": "1.30.0",
+            "write": "denied"
+          },
+          "versions": [
+            {
+              "batch_events": 0,
+              "effects": 1,
+              "ids_checked": true,
+              "observed_http": "2",
+              "steps": [
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "initialized"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "ping"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discover"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "read"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "different_app"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discovery_only"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "private_tool"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "unknown_method"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "bad_cursor"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "writer_ready"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_discover"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "invoke"
+                },
+                {
+                  "effects": 1,
+                  "status": 400,
+                  "step": "batch"
+                }
+              ],
+              "version": "2025-11-25"
+            },
+            {
+              "batch_events": 0,
+              "effects": 1,
+              "ids_checked": true,
+              "observed_http": "2",
+              "steps": [
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "initialized"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "ping"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discover"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "read"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "different_app"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discovery_only"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "private_tool"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "unknown_method"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "bad_cursor"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "writer_ready"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_discover"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "invoke"
+                },
+                {
+                  "effects": 1,
+                  "status": 400,
+                  "step": "batch"
+                }
+              ],
+              "version": "2025-06-18"
+            },
+            {
+              "batch_events": 2,
+              "effects": 1,
+              "ids_checked": true,
+              "observed_http": "2",
+              "steps": [
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "initialized"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "ping"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discover"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "read"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "different_app"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discovery_only"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "private_tool"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "unknown_method"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "bad_cursor"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "writer_ready"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_discover"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "invoke"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "batch"
+                }
+              ],
+              "version": "2025-03-26"
+            }
+          ]
+        },
+        "3": {
+          "controls": {
+            "delete": 405,
+            "get": 405,
+            "missing_bearer": 401,
+            "unknown_version": 400,
+            "wrong_origin": 403
+          },
+          "effects": 3,
+          "sdk": {
+            "client": "mcp",
+            "exchanges": [
+              {
+                "method": "POST",
+                "protocol": "3",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "protocol": "3",
+                "status": 202
+              },
+              {
+                "method": "POST",
+                "protocol": "3",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "protocol": "3",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "protocol": "3",
+                "status": 200
+              }
+            ],
+            "http": "curl",
+            "httpx": "0.29.0",
+            "protocol": "2025-11-25",
+            "read": "allowed",
+            "session": "stateless",
+            "version": "1.30.0",
+            "write": "denied"
+          },
+          "versions": [
+            {
+              "batch_events": 0,
+              "effects": 1,
+              "ids_checked": true,
+              "observed_http": "3",
+              "steps": [
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "initialized"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "ping"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discover"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "read"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "different_app"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discovery_only"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "private_tool"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "unknown_method"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "bad_cursor"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "writer_ready"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_discover"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "invoke"
+                },
+                {
+                  "effects": 1,
+                  "status": 400,
+                  "step": "batch"
+                }
+              ],
+              "version": "2025-11-25"
+            },
+            {
+              "batch_events": 0,
+              "effects": 1,
+              "ids_checked": true,
+              "observed_http": "3",
+              "steps": [
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "initialized"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "ping"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discover"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "read"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "different_app"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discovery_only"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "private_tool"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "unknown_method"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "bad_cursor"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "writer_ready"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_discover"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "invoke"
+                },
+                {
+                  "effects": 1,
+                  "status": 400,
+                  "step": "batch"
+                }
+              ],
+              "version": "2025-06-18"
+            },
+            {
+              "batch_events": 2,
+              "effects": 1,
+              "ids_checked": true,
+              "observed_http": "3",
+              "steps": [
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "initialized"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "ping"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discover"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "read"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "different_app"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discovery_only"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "private_tool"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "unknown_method"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "bad_cursor"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "writer_ready"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_discover"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "invoke"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "batch"
+                }
+              ],
+              "version": "2025-03-26"
+            }
+          ]
+        }
+      },
+      "ports_released": true,
+      "revoked": 401
+    },
+    "incumbent": {
+      "effects": 3,
+      "lanes": {
+        "1.1": {
+          "controls": {
+            "delete": 405,
+            "get": 405,
+            "missing_bearer": 401,
+            "unknown_version": 400,
+            "wrong_origin": 403
+          },
+          "effects": 3,
+          "sdk": {
+            "client": "mcp",
+            "exchanges": [
+              {
+                "method": "POST",
+                "protocol": "1.1",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "protocol": "1.1",
+                "status": 202
+              },
+              {
+                "method": "POST",
+                "protocol": "1.1",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "protocol": "1.1",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "protocol": "1.1",
+                "status": 200
+              }
+            ],
+            "http": "httpx",
+            "httpx": "0.29.0",
+            "protocol": "2025-11-25",
+            "read": "allowed",
+            "session": "stateless",
+            "version": "1.30.0",
+            "write": "denied"
+          },
+          "versions": [
+            {
+              "batch_events": 0,
+              "effects": 1,
+              "ids_checked": true,
+              "observed_http": "1.1",
+              "steps": [
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "initialized"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "ping"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discover"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "read"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "different_app"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discovery_only"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "private_tool"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "unknown_method"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "bad_cursor"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "writer_ready"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_discover"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "invoke"
+                },
+                {
+                  "effects": 1,
+                  "status": 400,
+                  "step": "batch"
+                }
+              ],
+              "version": "2025-11-25"
+            },
+            {
+              "batch_events": 0,
+              "effects": 1,
+              "ids_checked": true,
+              "observed_http": "1.1",
+              "steps": [
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "initialized"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "ping"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discover"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "read"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "different_app"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discovery_only"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "private_tool"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "unknown_method"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "bad_cursor"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "writer_ready"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_discover"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "invoke"
+                },
+                {
+                  "effects": 1,
+                  "status": 400,
+                  "step": "batch"
+                }
+              ],
+              "version": "2025-06-18"
+            },
+            {
+              "batch_events": 2,
+              "effects": 1,
+              "ids_checked": true,
+              "observed_http": "1.1",
+              "steps": [
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "initialized"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "ping"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discover"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "read"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "different_app"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "discovery_only"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "private_tool"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "unknown_method"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "bad_cursor"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_initialize"
+                },
+                {
+                  "effects": 0,
+                  "status": 202,
+                  "step": "writer_ready"
+                },
+                {
+                  "effects": 0,
+                  "status": 200,
+                  "step": "writer_discover"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "invoke"
+                },
+                {
+                  "effects": 1,
+                  "status": 200,
+                  "step": "batch"
+                }
+              ],
+              "version": "2025-03-26"
+            }
+          ]
+        }
+      },
+      "ports_released": true,
+      "revoked": 401
+    },
+    "public_role": {
+      "controls": {
+        "browser_h3_without_session": 401,
+        "missing_mtls": 400,
+        "no_bearer": 401,
+        "wrong_role": 403
+      },
+      "dedicated": {
+        "controls": {
+          "delete": 405,
+          "get": 405,
+          "missing_bearer": 401,
+          "unknown_version": 400,
+          "wrong_origin": 403
+        },
+        "effects": 3,
+        "versions": [
+          {
+            "batch_events": 0,
+            "effects": 1,
+            "ids_checked": true,
+            "observed_http": "1.1",
+            "steps": [
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "initialize"
+              },
+              {
+                "effects": 0,
+                "status": 202,
+                "step": "initialized"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "ping"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "discover"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "read"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "different_app"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "discovery_only"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "private_tool"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "unknown_method"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "bad_cursor"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "writer_initialize"
+              },
+              {
+                "effects": 0,
+                "status": 202,
+                "step": "writer_ready"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "writer_discover"
+              },
+              {
+                "effects": 1,
+                "status": 200,
+                "step": "invoke"
+              },
+              {
+                "effects": 1,
+                "status": 400,
+                "step": "batch"
+              }
+            ],
+            "version": "2025-11-25"
+          },
+          {
+            "batch_events": 0,
+            "effects": 1,
+            "ids_checked": true,
+            "observed_http": "1.1",
+            "steps": [
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "initialize"
+              },
+              {
+                "effects": 0,
+                "status": 202,
+                "step": "initialized"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "ping"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "discover"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "read"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "different_app"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "discovery_only"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "private_tool"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "unknown_method"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "bad_cursor"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "writer_initialize"
+              },
+              {
+                "effects": 0,
+                "status": 202,
+                "step": "writer_ready"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "writer_discover"
+              },
+              {
+                "effects": 1,
+                "status": 200,
+                "step": "invoke"
+              },
+              {
+                "effects": 1,
+                "status": 400,
+                "step": "batch"
+              }
+            ],
+            "version": "2025-06-18"
+          },
+          {
+            "batch_events": 2,
+            "effects": 1,
+            "ids_checked": true,
+            "observed_http": "1.1",
+            "steps": [
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "initialize"
+              },
+              {
+                "effects": 0,
+                "status": 202,
+                "step": "initialized"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "ping"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "discover"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "read"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "different_app"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "discovery_only"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "private_tool"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "unknown_method"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "bad_cursor"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "writer_initialize"
+              },
+              {
+                "effects": 0,
+                "status": 202,
+                "step": "writer_ready"
+              },
+              {
+                "effects": 0,
+                "status": 200,
+                "step": "writer_discover"
+              },
+              {
+                "effects": 1,
+                "status": 200,
+                "step": "invoke"
+              },
+              {
+                "effects": 1,
+                "status": 200,
+                "step": "batch"
+              }
+            ],
+            "version": "2025-03-26"
+          }
+        ]
+      },
+      "ports_released": true
+    }
+  },
+  "curl": "8.23.0",
+  "edge": {
+    "revision": "60731af230feb3bcbc82aa1994a3aac3d877a509",
+    "sha256": "47071a3c99f777b0cc7df835aec40286c2c233e526c2ce03205a345b67df10a4"
+  },
+  "go_enabled_by_default": false,
+  "machine": "arm64",
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "python": "3.15.2",
+  "scope": "synthetic loopback, standard finite MCP, March batch content and dispatch counts",
+  "source": "60731af230feb3bcbc82aa1994a3aac3d877a509",
+  "ssl": "OpenSSL 4.1.0 23 Oct 2026",
+  "status": "PASS"
+}

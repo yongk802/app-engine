@@ -1,0 +1,498 @@
+{
+  "curl": "8.23.0",
+  "edge": {
+    "revision": "60731af230feb3bcbc82aa1994a3aac3d877a509",
+    "sha256": "47071a3c99f777b0cc7df835aec40286c2c233e526c2ce03205a345b67df10a4"
+  },
+  "go_enabled_by_default": false,
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "profiles": {
+    "asgi": {
+      "correlated": [
+        {
+          "engine": {
+            "active": 1,
+            "asgi_http": "1.1",
+            "duration_us": 1261,
+            "first_body_us": 1248,
+            "ingress": "asgi",
+            "max_send_us": 186,
+            "outcome": "terminal_send_returned",
+            "raised": false,
+            "request_bytes": 147,
+            "request_id": "115d720b7d554cfe89ceaa51b95e8491",
+            "response_bytes": 508,
+            "response_start_us": 1203,
+            "route": "/api/mcp",
+            "status": 200
+          },
+          "event": "write_prepared",
+          "execution": "291abd712545f48e9e11bbcea22dcdb5"
+        },
+        {
+          "engine": {
+            "active": 1,
+            "asgi_http": "1.1",
+            "duration_us": 1965,
+            "first_body_us": 1950,
+            "ingress": "asgi",
+            "max_send_us": 227,
+            "outcome": "terminal_send_returned",
+            "raised": false,
+            "request_bytes": 303,
+            "request_id": "442c8448372c439a886d42aea369f007",
+            "response_bytes": 508,
+            "response_start_us": 1884,
+            "route": "/api/mcp",
+            "status": 200
+          },
+          "event": "write_committed",
+          "execution": "291abd712545f48e9e11bbcea22dcdb5"
+        },
+        {
+          "engine": {
+            "active": 1,
+            "asgi_http": "1.1",
+            "duration_us": 718,
+            "first_body_us": 707,
+            "ingress": "asgi",
+            "max_send_us": 166,
+            "outcome": "terminal_send_returned",
+            "raised": false,
+            "request_bytes": 303,
+            "request_id": "b2bc3168880f48a391658820e8ca448a",
+            "response_bytes": 508,
+            "response_start_us": 669,
+            "route": "/api/mcp",
+            "status": 200
+          },
+          "event": "write_reused",
+          "execution": "291abd712545f48e9e11bbcea22dcdb5"
+        }
+      ],
+      "edge": null,
+      "phases": [
+        "runtime_ready",
+        "draining",
+        "stopped"
+      ],
+      "runtime": {
+        "by_event": {
+          "ready": 1,
+          "starting": 1,
+          "stopped": 1,
+          "stopping": 1,
+          "write_committed": 1,
+          "write_prepared": 1,
+          "write_reused": 1
+        },
+        "by_http": {
+          "1.1": 37
+        },
+        "by_ingress": {
+          "asgi": 37
+        },
+        "by_outcome": {
+          "peer_lost": 1,
+          "terminal_send_returned": 36
+        },
+        "by_route": {
+          "/": 1,
+          "/api/app-engine/*": 29,
+          "/api/assistant/*": 2,
+          "/api/engine": 1,
+          "/api/mcp": 4
+        },
+        "by_status": {
+          "2xx": 34,
+          "4xx": 3
+        },
+        "cleanup": {
+          "incomplete_launches": 0,
+          "recovery_attempts": 0
+        },
+        "phase": "stopped",
+        "reports": {
+          "active": 0,
+          "completed": 37,
+          "failures": 0,
+          "limited": 0,
+          "peak": 2,
+          "reaped": 0
+        },
+        "schema": "app-engine.diagnostics.v1"
+      },
+      "workload": {
+        "cancel_observed_ms": 9.743125,
+        "events": 10,
+        "launch": "stopped",
+        "post_revocation": 401,
+        "same_child": true,
+        "unchanged_repeat": true,
+        "verified_upload_bytes": 1048576
+      }
+    },
+    "direct": {
+      "correlated": [
+        {
+          "engine": {
+            "active": 1,
+            "asgi_http": "1.1",
+            "duration_us": 1353,
+            "first_body_us": 1340,
+            "ingress": "direct",
+            "max_send_us": 212,
+            "outcome": "terminal_send_returned",
+            "raised": false,
+            "request_bytes": 147,
+            "request_id": "e900f80028cc48789164ecfaa59989c2",
+            "response_bytes": 508,
+            "response_start_us": 1292,
+            "route": "/api/mcp",
+            "status": 200
+          },
+          "event": "write_prepared",
+          "execution": "cc70b930fa4f2b0de40f2ff60f706fda"
+        },
+        {
+          "engine": {
+            "active": 1,
+            "asgi_http": "1.1",
+            "duration_us": 2578,
+            "first_body_us": 2560,
+            "ingress": "direct",
+            "max_send_us": 385,
+            "outcome": "terminal_send_returned",
+            "raised": false,
+            "request_bytes": 303,
+            "request_id": "4f30a4447e6249ab840324b27970fa69",
+            "response_bytes": 508,
+            "response_start_us": 2170,
+            "route": "/api/mcp",
+            "status": 200
+          },
+          "event": "write_committed",
+          "execution": "cc70b930fa4f2b0de40f2ff60f706fda"
+        },
+        {
+          "engine": {
+            "active": 1,
+            "asgi_http": "1.1",
+            "duration_us": 842,
+            "first_body_us": 830,
+            "ingress": "direct",
+            "max_send_us": 187,
+            "outcome": "terminal_send_returned",
+            "raised": false,
+            "request_bytes": 303,
+            "request_id": "f640de42f7d649f8a15f3f7e29c64705",
+            "response_bytes": 508,
+            "response_start_us": 787,
+            "route": "/api/mcp",
+            "status": 200
+          },
+          "event": "write_reused",
+          "execution": "cc70b930fa4f2b0de40f2ff60f706fda"
+        }
+      ],
+      "edge": null,
+      "phases": [
+        "runtime_ready",
+        "draining",
+        "stopped"
+      ],
+      "runtime": {
+        "by_event": {
+          "ready": 1,
+          "starting": 1,
+          "stopped": 1,
+          "stopping": 1,
+          "write_committed": 1,
+          "write_prepared": 1,
+          "write_reused": 1
+        },
+        "by_http": {
+          "1.1": 36
+        },
+        "by_ingress": {
+          "direct": 36
+        },
+        "by_outcome": {
+          "peer_lost": 1,
+          "terminal_send_returned": 35
+        },
+        "by_route": {
+          "/": 1,
+          "/api/app-engine/*": 28,
+          "/api/assistant/*": 2,
+          "/api/engine": 1,
+          "/api/mcp": 4
+        },
+        "by_status": {
+          "2xx": 33,
+          "4xx": 3
+        },
+        "cleanup": {
+          "incomplete_launches": 0,
+          "recovery_attempts": 0
+        },
+        "phase": "stopped",
+        "reports": {
+          "active": 0,
+          "completed": 36,
+          "failures": 0,
+          "limited": 0,
+          "peak": 1,
+          "reaped": 0
+        },
+        "schema": "app-engine.diagnostics.v1"
+      },
+      "workload": {
+        "cancel_observed_ms": 3.905,
+        "events": 10,
+        "launch": "stopped",
+        "post_revocation": 401,
+        "same_child": true,
+        "unchanged_repeat": true,
+        "verified_upload_bytes": 1048576
+      }
+    },
+    "edge": {
+      "correlated": [
+        {
+          "edge": {
+            "backhaul": {
+              "alpn": "none",
+              "cipher": "TLS_AES_256_GCM_SHA384",
+              "group": "X25519MLKEM768",
+              "resumed": false,
+              "version": "TLS1.3"
+            },
+            "connection_id": 4,
+            "duration_us": 9841,
+            "frontend": {
+              "alpn": "http/1.1",
+              "cipher": "TLS_AES_128_GCM_SHA256",
+              "group": "X25519MLKEM768",
+              "resumed": false,
+              "version": "TLS1.3"
+            },
+            "outcome": "ok",
+            "protocol": "http/1.1",
+            "request_id": "715ddcac9781f4eb92f458d81e6ba3fa",
+            "stream_ordinal": 1
+          },
+          "engine": {
+            "active": 1,
+            "asgi_http": "1.1",
+            "duration_us": 1542,
+            "first_body_us": 1525,
+            "ingress": "edge",
+            "max_send_us": 123,
+            "outcome": "terminal_send_returned",
+            "raised": false,
+            "request_bytes": 147,
+            "request_id": "715ddcac9781f4eb92f458d81e6ba3fa",
+            "response_bytes": 508,
+            "response_start_us": 1427,
+            "route": "/api/mcp",
+            "status": 200
+          },
+          "event": "write_prepared",
+          "execution": "1e4dc2108a17986462b0ff0f6619fa0b"
+        },
+        {
+          "edge": {
+            "backhaul": {
+              "alpn": "none",
+              "cipher": "TLS_AES_256_GCM_SHA384",
+              "group": "X25519MLKEM768",
+              "resumed": false,
+              "version": "TLS1.3"
+            },
+            "connection_id": 5,
+            "duration_us": 5752,
+            "frontend": {
+              "alpn": "h2",
+              "cipher": "TLS_AES_128_GCM_SHA256",
+              "group": "X25519MLKEM768",
+              "resumed": false,
+              "version": "TLS1.3"
+            },
+            "outcome": "ok",
+            "protocol": "h2",
+            "request_id": "079a929745fc7be7a03a9ab8a265eb56",
+            "stream_ordinal": 1
+          },
+          "engine": {
+            "active": 1,
+            "asgi_http": "1.1",
+            "duration_us": 2000,
+            "first_body_us": 1981,
+            "ingress": "edge",
+            "max_send_us": 154,
+            "outcome": "terminal_send_returned",
+            "raised": false,
+            "request_bytes": 303,
+            "request_id": "079a929745fc7be7a03a9ab8a265eb56",
+            "response_bytes": 508,
+            "response_start_us": 1866,
+            "route": "/api/mcp",
+            "status": 200
+          },
+          "event": "write_committed",
+          "execution": "1e4dc2108a17986462b0ff0f6619fa0b"
+        },
+        {
+          "edge": {
+            "backhaul": {
+              "alpn": "none",
+              "cipher": "TLS_AES_256_GCM_SHA384",
+              "group": "X25519MLKEM768",
+              "resumed": false,
+              "version": "TLS1.3"
+            },
+            "connection_id": 6,
+            "duration_us": 4228,
+            "frontend": {
+              "alpn": "h3",
+              "cipher": "TLS_AES_128_GCM_SHA256",
+              "group": "X25519MLKEM768",
+              "resumed": false,
+              "version": "TLS1.3"
+            },
+            "outcome": "ok",
+            "protocol": "h3",
+            "request_id": "3ffc5ebbdd3397cda2606b0d82dc339f",
+            "stream_ordinal": 1
+          },
+          "engine": {
+            "active": 1,
+            "asgi_http": "1.1",
+            "duration_us": 1136,
+            "first_body_us": 1121,
+            "ingress": "edge",
+            "max_send_us": 140,
+            "outcome": "terminal_send_returned",
+            "raised": false,
+            "request_bytes": 303,
+            "request_id": "3ffc5ebbdd3397cda2606b0d82dc339f",
+            "response_bytes": 508,
+            "response_start_us": 1022,
+            "route": "/api/mcp",
+            "status": 200
+          },
+          "event": "write_reused",
+          "execution": "1e4dc2108a17986462b0ff0f6619fa0b"
+        }
+      ],
+      "edge": {
+        "completed": 33,
+        "outcomes": {
+          "busy": 0,
+          "cancelled": 1,
+          "error": 0,
+          "ok": 29,
+          "rejected": 3
+        },
+        "pressure": {
+          "connections": {
+            "active": 0,
+            "limit": 32,
+            "peak": 2,
+            "refused": 0
+          },
+          "credit_invalid": 0,
+          "exchanges": {
+            "active": 0,
+            "limit": 64,
+            "peak": 1,
+            "refused": 0
+          },
+          "upload_waits": 0
+        },
+        "protocols": {
+          "h2": 1,
+          "h3": 2,
+          "http/1.1": 30,
+          "unknown": 0
+        },
+        "schema": "app-engine.edge.diagnostics.v1"
+      },
+      "phases": [
+        "runtime_ready",
+        "draining",
+        "stopped"
+      ],
+      "runtime": {
+        "by_event": {
+          "ready": 1,
+          "starting": 1,
+          "stopped": 1,
+          "stopping": 1,
+          "write_committed": 1,
+          "write_prepared": 1,
+          "write_reused": 1
+        },
+        "by_http": {
+          "1.1": 34
+        },
+        "by_ingress": {
+          "edge": 34
+        },
+        "by_outcome": {
+          "peer_lost": 1,
+          "terminal_send_returned": 33
+        },
+        "by_route": {
+          "/": 1,
+          "/api/app-engine/*": 25,
+          "/api/assistant/*": 2,
+          "/api/engine": 2,
+          "/api/mcp": 4
+        },
+        "by_status": {
+          "2xx": 31,
+          "4xx": 3
+        },
+        "cleanup": {
+          "incomplete_launches": 0,
+          "recovery_attempts": 0
+        },
+        "phase": "stopped",
+        "reports": {
+          "active": 0,
+          "completed": 34,
+          "failures": 0,
+          "limited": 0,
+          "peak": 1,
+          "reaped": 0
+        },
+        "schema": "app-engine.diagnostics.v1"
+      },
+      "workload": {
+        "cancel_observed_ms": 2.504333,
+        "events": 10,
+        "launch": "stopped",
+        "post_revocation": 401,
+        "same_child": true,
+        "unchanged_repeat": true,
+        "verified_upload_bytes": 1048576
+      }
+    },
+    "gateway": {
+      "browser": 401,
+      "dedicated": 200,
+      "ingress": {
+        "edge": 2,
+        "gateway": 1
+      },
+      "role_separation": true
+    }
+  },
+  "python": "3.15.2",
+  "scope": "loopback diagnostic correlation and cleanup only",
+  "source": "60731af230feb3bcbc82aa1994a3aac3d877a509",
+  "ssl": "OpenSSL 4.1.0 23 Oct 2026",
+  "status": "PASS"
+}

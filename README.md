@@ -393,6 +393,7 @@ route and falls back to its own backend proxy on hosts without it.
 | `APP_ENGINE_APP_REVIEW` | `enforce` | [App Review](docs/app-review.md) policy: `enforce` refuses apps with blocking findings, `warn` reports but serves them, `off` skips review |
 | `APP_ENGINE_STATE_DIR` | `~/.config/app-engine/app-state` | per-app state storage |
 | `APP_ENGINE_HOST` / `APP_ENGINE_PORT` | `127.0.0.1` / `8770` | bind address |
+| `APP_ENGINE_TRANSPORT_DIAGNOSTICS` | `0` | Set `1` for [bounded lifecycle reports](docs/transport/observability.md) on the standalone server's stderr. |
 | `APP_ENGINE_MULTIPLAYER_SERVER` | *(unset: run one per app)* | relay room commands to a shared room service instead |
 | `APP_ENGINE_PUBLIC_ORIGIN` | *(unset: loopback product)* | the launcher's public origin, e.g. `https://play.example.com`; turns on [public-origin mode](#public-origin-mode-reaching-your-engine-from-anywhere) |
 | `APP_ENGINE_ADMIN_SECRET` | *(random inaccessible default on first public start)* | Provision privately for first owner sign-in. Setting a new value rotates it and signs every session out. |

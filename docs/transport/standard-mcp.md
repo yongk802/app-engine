@@ -163,3 +163,13 @@ mismatch. Compare verified outcomes and counts between runs. Machine
 versions and build hashes are recorded separately. The dedicated public
 role only models the target topology on loopback. No real accounts,
 installed Atrium clients or production endpoints participate.
+
+## Integrated repeat
+
+The [CPython 3.15.2 rerun](../../benchmarks/results/2026-12-30-readiness/mcp-60731af.json)
+at `60731af230feb3bcbc82aa1994a3aac3d877a509` repeated all five lanes
+and 15 version-specific effects after the deadline, authority and reporting
+changes. Use the commands above and the [integrated test selector](../../benchmarks/results/2026-12-30-readiness/integrated-60731af.json).
+The [independent correlation sample](observability.md) also records how
+one prepared operation survives a protocol change within a live owner.
+It confers no restart or external-effect guarantee.

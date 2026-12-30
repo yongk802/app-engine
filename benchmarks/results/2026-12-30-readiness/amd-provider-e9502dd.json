@@ -1,0 +1,299 @@
+{
+  "browser_credit": false,
+  "daemon": "linux aarch64 29.9.2",
+  "evidence": {
+    "architecture": "x86_64",
+    "edge_sha256": "3c47881e2490bbba62bb55a2546e24cd79c4c9cd2786a258c2eb0a0ac6abb9c0",
+    "lanes": {
+      "compatibility": {
+        "browsers": {
+          "status": "NOT TESTED"
+        },
+        "certbot_protocols": null,
+        "debian_curl": [
+          "200 1.1",
+          "200 2"
+        ],
+        "engine_provider": "3.13.5 OpenSSL 3.5.10 1 Dec 2026",
+        "mcp": {
+          "client_provider": "OpenSSL 3.5.10 1 Dec 2026",
+          "expected_role_and_bearer": true,
+          "protocol_versions": {
+            "2025-03-26": "HTTP/1.1",
+            "2025-06-18": "HTTP/1.1",
+            "2025-11-25": "HTTP/1.1"
+          }
+        },
+        "nginx_tls": {
+          "browser": [],
+          "mcp": [
+            "TLSv1.3 TLS_AES_256_GCM_SHA384 0x11ec HTTP/1.1 200",
+            "TLSv1.3 TLS_AES_256_GCM_SHA384 0x11ec HTTP/1.1 400",
+            "TLSv1.3 TLS_AES_256_GCM_SHA384 0x11ec HTTP/1.1 401",
+            "TLSv1.3 TLS_AES_256_GCM_SHA384 0x11ec HTTP/1.1 403"
+          ]
+        },
+        "openssl": {
+          "default": {
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "failure": null,
+            "group": "X25519MLKEM768",
+            "tls": "TLSv1.3",
+            "verified": true
+          },
+          "hybrid_only": {
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "failure": null,
+            "group": "X25519MLKEM768",
+            "tls": "TLSv1.3",
+            "verified": true
+          },
+          "quic": {
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "failure": null,
+            "group": "X25519MLKEM768",
+            "tls": "QUICv1",
+            "verified": true
+          },
+          "tls12_only": {
+            "cipher": null,
+            "failure": "protocol_version_alert",
+            "group": null,
+            "tls": null,
+            "verified": false
+          },
+          "wrong_name": {
+            "cipher": null,
+            "failure": "hostname_mismatch",
+            "group": null,
+            "tls": null,
+            "verified": false
+          },
+          "x25519_only": {
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "failure": null,
+            "group": "X25519",
+            "tls": "TLSv1.3",
+            "verified": true
+          }
+        },
+        "private_mcp": {
+          "X25519": {
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "failure": null,
+            "group": "X25519",
+            "tls": "TLSv1.3",
+            "verified": true
+          },
+          "X25519MLKEM768": {
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "failure": null,
+            "group": "X25519MLKEM768",
+            "tls": "TLSv1.3",
+            "verified": true
+          }
+        }
+      },
+      "conventional": {
+        "browsers": {
+          "status": "NOT TESTED"
+        },
+        "certbot_protocols": "ssl_protocols TLSv1.2 TLSv1.3;",
+        "debian_curl": [
+          "200 1.1",
+          "200 2"
+        ],
+        "engine_provider": "3.13.5 OpenSSL 3.5.10 1 Dec 2026",
+        "mcp": {
+          "client_provider": "OpenSSL 3.5.10 1 Dec 2026",
+          "expected_role_and_bearer": true,
+          "protocol_versions": {
+            "2025-03-26": "HTTP/1.1",
+            "2025-06-18": "HTTP/1.1",
+            "2025-11-25": "HTTP/1.1"
+          }
+        },
+        "nginx_tls": {
+          "browser": [
+            "TLSv1.3 TLS_AES_256_GCM_SHA384 0x11ec HTTP/1.1 200",
+            "TLSv1.3 TLS_AES_256_GCM_SHA384 0x11ec HTTP/1.1 502",
+            "TLSv1.3 TLS_AES_256_GCM_SHA384 0x11ec HTTP/2.0 200"
+          ],
+          "mcp": [
+            "TLSv1.3 TLS_AES_256_GCM_SHA384 0x11ec HTTP/1.1 200",
+            "TLSv1.3 TLS_AES_256_GCM_SHA384 0x11ec HTTP/1.1 400",
+            "TLSv1.3 TLS_AES_256_GCM_SHA384 0x11ec HTTP/1.1 401",
+            "TLSv1.3 TLS_AES_256_GCM_SHA384 0x11ec HTTP/1.1 403"
+          ]
+        },
+        "openssl": {
+          "default": {
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "failure": null,
+            "group": "X25519MLKEM768",
+            "tls": "TLSv1.3",
+            "verified": true
+          },
+          "hybrid_only": {
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "failure": null,
+            "group": "X25519MLKEM768",
+            "tls": "TLSv1.3",
+            "verified": true
+          },
+          "tls12_only": {
+            "cipher": "ECDHE-RSA-AES256-GCM-SHA384",
+            "failure": null,
+            "group": "X25519",
+            "tls": "TLSv1.2",
+            "verified": true
+          },
+          "wrong_name": {
+            "cipher": null,
+            "failure": "hostname_mismatch",
+            "group": null,
+            "tls": null,
+            "verified": false
+          },
+          "x25519_only": {
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "failure": null,
+            "group": "X25519",
+            "tls": "TLSv1.3",
+            "verified": true
+          }
+        }
+      },
+      "hybrid-required": {
+        "browsers": {
+          "status": "NOT TESTED"
+        },
+        "certbot_protocols": null,
+        "debian_curl": [
+          "200 1.1",
+          "200 2"
+        ],
+        "engine_provider": "3.15.2 OpenSSL 3.5.10 1 Dec 2026",
+        "mcp": {
+          "client_provider": "OpenSSL 3.5.10 1 Dec 2026",
+          "expected_role_and_bearer": true,
+          "protocol_versions": {
+            "2025-03-26": "HTTP/1.1",
+            "2025-06-18": "HTTP/1.1",
+            "2025-11-25": "HTTP/1.1"
+          }
+        },
+        "nginx_tls": {
+          "browser": [],
+          "mcp": [
+            "TLSv1.3 TLS_AES_256_GCM_SHA384 0x11ec HTTP/1.1 200",
+            "TLSv1.3 TLS_AES_256_GCM_SHA384 0x11ec HTTP/1.1 400",
+            "TLSv1.3 TLS_AES_256_GCM_SHA384 0x11ec HTTP/1.1 401",
+            "TLSv1.3 TLS_AES_256_GCM_SHA384 0x11ec HTTP/1.1 403"
+          ]
+        },
+        "openssl": {
+          "default": {
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "failure": null,
+            "group": "X25519MLKEM768",
+            "tls": "TLSv1.3",
+            "verified": true
+          },
+          "hybrid_only": {
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "failure": null,
+            "group": "X25519MLKEM768",
+            "tls": "TLSv1.3",
+            "verified": true
+          },
+          "quic": {
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "failure": null,
+            "group": "X25519MLKEM768",
+            "tls": "QUICv1",
+            "verified": true
+          },
+          "tls12_only": {
+            "cipher": null,
+            "failure": "protocol_version_alert",
+            "group": null,
+            "tls": null,
+            "verified": false
+          },
+          "wrong_name": {
+            "cipher": null,
+            "failure": "hostname_mismatch",
+            "group": null,
+            "tls": null,
+            "verified": false
+          },
+          "x25519_only": {
+            "cipher": null,
+            "failure": "handshake_failure_alert",
+            "group": null,
+            "tls": null,
+            "verified": false
+          }
+        },
+        "private_mcp": {
+          "X25519": {
+            "cipher": null,
+            "failure": "peer_closed_during_handshake",
+            "group": null,
+            "tls": null,
+            "verified": false
+          },
+          "X25519MLKEM768": {
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "failure": null,
+            "group": "X25519MLKEM768",
+            "tls": "TLSv1.3",
+            "verified": true
+          }
+        },
+        "stock_strict": {
+          "reason": "CPython 3.13 lacks SSLContext.set_groups",
+          "refused_before_binding": true
+        }
+      }
+    },
+    "nginx_build": [
+      "nginx version: nginx/1.26.3",
+      "built with OpenSSL 3.5.10 1 Dec 2026",
+      "TLS SNI support enabled"
+    ],
+    "os": "Debian GNU/Linux 13 (trixie)",
+    "package_versions": {
+      "chromium": "156.0.8078.159-1~deb13u1",
+      "firefox-esr": "153.9.0esr-1~deb13u1",
+      "nginx": "1.26.3-3+deb13u12",
+      "openssl": "3.5.10-1~deb13u1",
+      "python3": "3.13.5-1",
+      "python3-certbot-nginx": "4.0.0-2"
+    }
+  },
+  "exit": 0,
+  "go_default": false,
+  "h3_application_credit": false,
+  "image": "sha256:f9ea2310ab4e9833de37ca2b421ef8313764b45a5d3c4dbf5718c6ae7efb6c15",
+  "inputs": {
+    "checks_sha256": "275707b652df512def3627385372d8c88d82308d7c647ce01c8e5b29397d869c",
+    "edge_sha256": "3c47881e2490bbba62bb55a2546e24cd79c4c9cd2786a258c2eb0a0ac6abb9c0",
+    "files_checked": 332,
+    "fixture_sha256": "4eef1222f9ca50d83c4fa9f5d6e04ff05a1093187efc78dcf7120314e5630271",
+    "manifest_sha256": "ed0031eceae72a104627956fc51382a5eab70a6045076a827487a36dfa507b21",
+    "payload_sha256": "c16f2faf8c72084222cf75c89912da93d1fc0c994eae2f3c28bb2e56198b0a96"
+  },
+  "native_credit": false,
+  "proof_sha256": "c0264b129478d3f3d9aac6a111c76617f5b4342b5dfafa61179bbbc4619a2adc",
+  "release": "BLOCKED",
+  "runner": "1b882c086b15fe28bf824b8382b4e64c7e974527",
+  "schema": "app-engine.amd-provider.v1",
+  "scope": "linux-amd64-emulated-providers-only",
+  "seconds": 66.205,
+  "source": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+  "stage": "complete",
+  "status": "PASS",
+  "teardown": "absent"
+}

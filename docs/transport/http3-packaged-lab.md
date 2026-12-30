@@ -90,6 +90,28 @@ HTTP was 1.1 without negotiated ALPN, including all 96 paired Mac legacy
 requests. The public-chain browser and sustained-load series use their
 own pinned revisions. They cannot certify these upgraded binaries.
 
+## Linux x86-64 under emulation
+
+The [provider-only check](../../benchmarks/results/2026-12-30-readiness/amd-provider-e9502dd.json)
+used the Linux amd64 binary from the same e9502dd package with the
+[pinned Debian image and isolated runner](../superpowers/specs/2026-12-30-http3-amd-provider.md).
+The runner at `1b882c086b15fe28bf824b8382b4e64c7e974527` verified all
+three profiles and confirmed the disposable container was removed. The
+[initial preflight](../../benchmarks/results/2026-12-30-readiness/amd-provider-preflight-dd7cccc.json)
+stopped before container creation because Docker omitted the optional
+Volumes field. The [retest](../../benchmarks/results/2026-12-30-readiness/amd-provider-tests-1b882c0.json)
+still rejects images declaring volumes.
+
+In the strict profile, OpenSSL verified X25519MLKEM768 over TCP and QUIC v1.
+The edge refused classical-only TCP and TLS 1.2. The private MCP listener
+accepted hybrid key exchange and refused classical-only offers. Debian
+curl received HTTP 200 on H1.1 and H2. The three supported MCP versions used
+H1.1 with client authentication and the scoped role. CPython 3.13 refused
+strict mode before binding. The provisioned 3.15.2 environment supplied
+the required group API. These are provider observations under emulation,
+with no HTTP/3 application response, browser, performance or native
+x86-64 release credit.
+
 ## Reproduce on Apple Silicon
 
 Use an unprivileged clean checkout at the indicated revision with a private

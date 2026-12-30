@@ -277,6 +277,37 @@ def test_guest_capture_has_no_console_input_and_never_truncates_to_a_pass(lab, m
     assert "stdout_sha256" not in failed and "stderr_sha256" not in failed
 
 
+def test_timed_out_guest_reports_only_bounded_partial_digests(lab, sample, monkeypatch):
+    from unittest.mock import Mock
+
+    partial = b'{"stage":"default","modes":{"default":{"checkpoint":"release"}}}'
+    sensitive = b"private canary " * 200
+
+    def run(argv, **kwargs):
+        if argv[0] == "/usr/bin/tar":
+            return
+        kwargs["stdout"].write(partial)
+        kwargs["stderr"].write(sensitive)
+        raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+
+    out = io.BytesIO()
+    monkeypatch.setattr(lab.wire, "sys", SimpleNamespace(stdout=SimpleNamespace(buffer=out)))
+    monkeypatch.setattr(lab.wire, "os", SimpleNamespace(umask=Mock()))
+    monkeypatch.setattr(lab.wire, "guard", lambda: None)
+    monkeypatch.setattr(lab.wire, "checked_payload", lambda: sample.pins)
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(lab.wire.tempfile, "TemporaryFile", lambda **kwargs: io.BytesIO())
+    assert lab.wire.main() == 1
+    raw = out.getvalue()
+    assert b"private" not in raw and len(raw.splitlines()) == 1
+    status = lab.parse(transcript(lab, raw.splitlines(), 1), sample.pins)
+    assert status["status"] == "FAIL" and status["stage"] == "timeout"
+    assert status["disposition"] == {"stage": "default", "checkpoint": "release"}
+    assert status["capture_over_limit"] is True
+    assert status["captured_stdout_sha256"] == lab.switch.sha(partial)
+    assert status["captured_stderr_sha256"] == lab.switch.sha(sensitive[:lab.wire.MAX_ERR + 1])
+
+
 def test_incomplete_claim_after_valid_boot_is_a_failed_attempt(lab, sample):
     rows, _ = lab.wire.success(sample.stdout, sample.stderr, 0, sample.pins)
     result = lab.parse(transcript(lab, rows[:-1]), sample.pins)

@@ -18,7 +18,7 @@ import run_linux_switch as switch
 from run_linux_provider import require, unique
 
 LAB = Path("/opt/ae-v3")
-PHASES = ("guard", "payload", "extract", "exercise", "receipt")
+PHASES = ("guard", "payload", "extract", "exercise", "timeout", "receipt")
 MAX_OUT, MAX_ERR, CHUNK = 16384, 1023, 768
 
 
@@ -91,11 +91,17 @@ def checked_payload():
 def capture():
     # close_fds and explicit streams keep the verifier and all its children off the console.
     with tempfile.TemporaryFile(dir="/tmp") as out, tempfile.TemporaryFile(dir="/tmp") as err:
-        done = subprocess.run(["/bin/bash", "/tmp/run-switch.sh", "guest"], stdin=subprocess.DEVNULL,
-                              stdout=out, stderr=err, close_fds=True, timeout=160)
+        try:
+            done = subprocess.run(["/bin/bash", "/tmp/run-switch.sh", "guest"], stdin=subprocess.DEVNULL,
+                                  stdout=out, stderr=err, close_fds=True, timeout=160)
+            code = done.returncode
+        except subprocess.TimeoutExpired:
+            # A killed verifier can leave a plausible partial result. Retain
+            # bounded evidence of that attempt without accepting its output.
+            code = None
         out.seek(0)
         err.seek(0)
-        return out.read(MAX_OUT + 1), err.read(MAX_ERR + 1), done.returncode
+        return out.read(MAX_OUT + 1), err.read(MAX_ERR + 1), code
 
 
 def main():
@@ -111,6 +117,9 @@ def main():
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, timeout=10, check=True)
         phase = "exercise"
         stdout, stderr, code = capture()
+        if code is None:
+            phase = "timeout"
+            raise ValueError("guest deadline")
         phase = "receipt"
         rows, _ = success(stdout, stderr, code, pins)
     except (AttributeError, KeyError, OSError, RecursionError, subprocess.SubprocessError, TypeError, ValueError):

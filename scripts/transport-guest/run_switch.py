@@ -76,7 +76,7 @@ def failed(lines):
     replay = {"stage": stage, "modes": {stage: point}}
     require(point == switch.disposition(json.dumps(replay).encode()))
     require(SHA.fullmatch(stop["captured_stdout_sha256"]) and SHA.fullmatch(stop["captured_stderr_sha256"]))
-    return {"status": "FAIL" if phase in ("exercise", "receipt") else "BLOCKED", "stage": phase,
+    return {"status": "FAIL" if phase in ("exercise", "timeout", "receipt") else "BLOCKED", "stage": phase,
             "disposition": point, "capture_over_limit": stop["capture_over_limit"],
             "captured_stdout_sha256": stop["captured_stdout_sha256"],
             "captured_stderr_sha256": stop["captured_stderr_sha256"]}

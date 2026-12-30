@@ -5,11 +5,15 @@ There is no request-path logging, body retention or network exporter.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
+import os
+import queue
 import re
 import secrets
 import sys
+import threading
 from collections import Counter, deque
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -27,6 +31,59 @@ _WRITES = frozenset(("prepared", "cancelled", "committed", "stale", "unknown", "
 _EVENTS = frozenset(s.value for s in RuntimeState) | {"write_" + state for state in _WRITES}
 _HTTP = frozenset(("1.0", "1.1", "2", "3"))
 _FINAL = frozenset(("stopped", "failed"))
+
+
+def _log_fd() -> int:
+    return os.dup(sys.stderr.fileno())
+
+
+class _LifecycleOutput:
+    """One best-effort writer for a server's three lifespan log records."""
+
+    def __init__(self) -> None:
+        self.queue = queue.Queue(maxsize=4)
+        self.worker = threading.Thread(target=self._write, daemon=True, name="app-engine-operator-log")
+        try:
+            self.worker.start()
+        except RuntimeError:
+            pass  # Never block a startup or cleanup on optional logging.
+
+    def _write(self):
+        try:
+            fd = _log_fd()
+        except (AttributeError, OSError, ValueError):
+            return
+        try:
+            # No shared Python stream locks or blocking calls on the event loop.
+            while True:
+                item = self.queue.get()
+                if item is None:
+                    return
+                view = memoryview(item)
+                while view:
+                    written = os.write(fd, view)
+                    if written <= 0:
+                        return
+                    view = view[written:]
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+
+    def submit(self, message: bytes | None):
+        if message is not None and self.queue.qsize() >= 3:
+            return  # Leave one slot for the sentinel even on broken lifespan sequences.
+        try:
+            self.queue.put_nowait(message)
+        except queue.Full:
+            pass
+
+    async def finish(self):
+        self.submit(None)
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + 0.1
+        while self.worker.is_alive() and loop.time() < deadline:
+            await asyncio.sleep(0.002)
 
 
 @dataclass(slots=True)
@@ -90,6 +147,7 @@ class Signals:
         self._executions: deque[dict] = deque(maxlen=_SAMPLES)
         self._counts = {metric: Counter() for metric in ("route", "http", "ingress", "outcome", "status", "event")}
         self.active = self.peak = self.completed = self.limited = self.failures = self.reaped = 0
+        self.recovery_attempts = self.incomplete = 0
         self.phase = "starting"
 
     def runtime_event(self, event: RuntimeEvent) -> None:
@@ -110,6 +168,7 @@ class Signals:
 
     def snapshot(self, *, traces: bool = True) -> dict:
         data = {"schema": _SCHEMA, "phase": self.phase,
+                "cleanup": {"recovery_attempts": self.recovery_attempts, "incomplete_launches": self.incomplete},
                 "reports": {"active": self.active, "peak": self.peak, "completed": self.completed,
                             "limited": self.limited, "failures": self.failures, "reaped": self.reaped},
                 **{"by_" + name: dict(counts) for name, counts in self._counts.items()}}
@@ -117,20 +176,18 @@ class Signals:
             data.update(traces=list(self._traces), executions=list(self._executions))
         return data
 
-    def _emit(self, phase: str) -> None:
+    def _emit(self, output: _LifecycleOutput, phase: str) -> None:
         self.phase = phase
-        try:
-            record = json.dumps(self.snapshot(traces=phase in _FINAL), separators=(",", ":"))
-            print("app-engine diagnostics " + record, file=sys.stderr, flush=True)
-        except (OSError, ValueError):
-            # A closed operator pipe must not interrupt lifespan cleanup.
-            pass
+        record = json.dumps(self.snapshot(traces=phase in _FINAL), separators=(",", ":"))
+        output.submit(("app-engine diagnostics " + record + "\n").encode("ascii"))
 
     async def _lifespan(self, app, scope, receive, send):
+        output = _LifecycleOutput()
+
         async def read():
             message = await receive()
             if message["type"] == "lifespan.shutdown":
-                self._emit("draining")
+                self._emit(output, "draining")
             return message
 
         async def response(message):
@@ -138,13 +195,14 @@ class Signals:
             phase = {"lifespan.startup.complete": "runtime_ready", "lifespan.startup.failed": "failed",
                      "lifespan.shutdown.complete": "stopped", "lifespan.shutdown.failed": "failed"}
             if message["type"] in phase:
-                self._emit(phase[message["type"]])
+                self._emit(output, phase[message["type"]])
 
         try:
             await app(scope, read, response)
         finally:
             if self.phase not in _FINAL:
-                self._emit("failed")
+                self._emit(output, "failed")
+            await output.finish()
 
     def _finish(self, exchange: _TimedExchange, meta: dict, failed: bool) -> None:
         row = exchange.receipt()

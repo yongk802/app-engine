@@ -1753,14 +1753,34 @@ async def test_startup_sweep_stops_processes_left_by_a_dead_engine(tmp_path):
         payload["engine"]["started"] = "Thu Jan  1 00:00:00 1970"
         ledger.write_text(json.dumps(payload), encoding="utf-8")
 
-        reaped = await _manager(tmp_path, manifest).recover()
+        current = _manager(tmp_path, manifest)
+        reaped = await current.recover()
 
         assert reaped == (wrapper,)
+        assert current.recovery_attempts == 1
         assert await _wait_gone(wrapper)
         assert await _wait_gone(server), "the real server outlived its wrapper"
         assert not ledger.exists()
     finally:
         await previous.shutdown()
+
+
+@_posix_only
+@pytest.mark.asyncio
+async def test_startup_sweep_does_not_count_signals_as_confirmed_termination(tmp_path, monkeypatch):
+    manifest, _ = _wrapped_manifest(tmp_path)
+    current = _manager(tmp_path, manifest)
+    ledger = current._ledger_path.parent / "former-owner.json"
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    ledger.write_text(json.dumps({"engine": {"pid": 111, "started": "former"}, "groups": {"222": "same"}}))
+    signals = []
+    monkeypatch.setattr("app_engine.lifecycle._process_started", lambda pid: {111: None, 222: "same"}[pid])
+    monkeypatch.setattr(current, "_signal_group_id", lambda pid, sig: signals.append(pid))
+    monkeypatch.setattr(current, "_group_alive", lambda _group: True)
+    monkeypatch.setattr(current, "_stop_grace_seconds", 0)
+    assert await current.recover() == ()
+    assert signals == [222, 222]
+    assert current.recovery_attempts == 1 and ledger.exists()
 
 
 @_posix_only

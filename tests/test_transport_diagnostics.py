@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import threading
 from datetime import datetime, timezone
 
 import pytest
@@ -180,7 +182,7 @@ async def test_write_retries_link_effects_without_exposing_receipt_or_owner():
 
 
 @pytest.mark.asyncio
-async def test_one_lifespan_transparent_signals_and_bounded_shutdown_log(capsys):
+async def test_one_lifespan_transparent_signals_and_bounded_shutdown_log(capfd):
     signals = Signals()
     seen = []
     commands = iter(("lifespan.startup", "lifespan.shutdown"))
@@ -198,8 +200,54 @@ async def test_one_lifespan_transparent_signals_and_bounded_shutdown_log(capsys)
 
     await signals.wrap(run, "direct")({"type": "lifespan"}, read, emit)
     assert seen == ["lifespan.startup.complete", "lifespan.shutdown.complete"]
-    rows = [json.loads(line.removeprefix("app-engine diagnostics ")) for line in capsys.readouterr().err.splitlines()]
+    rows = [json.loads(line.removeprefix("app-engine diagnostics ")) for line in capfd.readouterr().err.splitlines()]
     assert [r["phase"] for r in rows] == ["runtime_ready", "draining", "stopped"]
     assert all(r["schema"] == "app-engine.diagnostics.v1" for r in rows)
     assert "traces" not in rows[0] and "traces" in rows[-1]
     assert_safe(rows)
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(os.name != "posix", reason="pipe saturation fixture")
+async def test_full_log_pipe_cannot_stall_lifespan(monkeypatch):
+    from app_engine import diagnostics
+
+    read_fd, write_fd = os.pipe()
+    os.set_blocking(write_fd, False)
+    with pytest.raises(BlockingIOError):
+        while True:
+            os.write(write_fd, b"q" * 4096)
+    os.set_blocking(write_fd, True)
+    # A watchdog releases the writer if a regression blocks the entire loop.
+    closed_read = threading.Event()
+
+    def release_writer():
+        os.close(read_fd)
+        closed_read.set()
+
+    watchdog = threading.Timer(2.0, release_writer)
+    watchdog.start()
+    try:
+        with os.fdopen(write_fd, "w", encoding="utf-8") as sink:
+            monkeypatch.setattr(diagnostics, "_log_fd", lambda: os.dup(sink.fileno()))
+            closed = []
+            signals = Signals()
+
+            async def run(current, read, emit):
+                await emit({"type": "lifespan.startup.complete"})
+                assert (await read())["type"] == "lifespan.shutdown"
+                closed.append(True)
+                await emit({"type": "lifespan.shutdown.complete"})
+
+            async def finish():
+                return {"type": "lifespan.shutdown"}
+
+            loop = asyncio.get_running_loop()
+            started = loop.time()
+            await signals.wrap(run, "direct")({"type": "lifespan"}, finish, send)
+            assert closed == [True] and loop.time() - started < 1.0
+    finally:
+        watchdog.cancel()
+        watchdog.join()
+        if not closed_read.is_set():
+            release_writer()

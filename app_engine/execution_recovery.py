@@ -1,6 +1,7 @@
 """Bounded, process-local receipts for explicitly prepared owner-state writes."""
 from __future__ import annotations
 
+import asyncio
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -83,6 +84,9 @@ class PreparedWrites:
                 write.outcome = "unknown"
                 try:
                     publish()
+                except asyncio.CancelledError:
+                    record_write(execution_id, "unknown")
+                    raise
                 except Exception:
                     record_write(execution_id, "unknown")
                     raise ValueError(_UNKNOWN) from None

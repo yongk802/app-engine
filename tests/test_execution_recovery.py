@@ -212,7 +212,11 @@ async def test_panel_cursor_and_mcp_notification_cannot_resume_or_reverse_a_writ
 @pytest.mark.asyncio
 @pytest.mark.parametrize("failure", [OSError, asyncio.CancelledError])
 async def test_failure_after_publication_is_uncertain_and_never_redispatched(tmp_path, effects, monkeypatch, failure):
+    from app_engine.diagnostics import Signals
+
     server = Harness(tmp_path)
+    signals = Signals()
+    server.app = signals.wrap(server.app, "direct")
     publish = AppSaveStore.write
 
     def fail_after_publish(*args):
@@ -233,6 +237,10 @@ async def test_failure_after_publication_is_uncertain_and_never_redispatched(tmp
             assert result["isError"] and "unknown" in result["content"][0]["text"].lower()
             assert "simulated" not in str(result)
         assert effects == [("notes", request["state"])]
+    rows = signals.snapshot()["executions"]
+    assert [r["event"] for r in rows] == ["write_prepared", "write_unknown", "write_unknown", "write_unknown"]
+    assert rows[0]["execution"] and rows[0]["execution"] == rows[1]["execution"]
+    assert not rows[2]["execution"] and not rows[3]["execution"]
 
 
 @pytest.mark.asyncio

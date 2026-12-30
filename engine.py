@@ -39,7 +39,7 @@ import re
 import secrets
 import shutil
 import subprocess
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -120,6 +120,7 @@ from app_engine.response_headers import Nosniff
 from app_engine.routes import create_app_engine_router
 from app_engine.runtime import DefaultAppEngineRuntime, LocalHostAdapter
 from app_engine.diagnostics import configured_signals
+from app_engine.gateway import _finish_cleanup
 from app_engine.search import category_counts, search_apps
 from app_engine.speech import SpeechService, SpeechSettings, SpeechUnavailable
 from app_engine.store_bridge import StoreBridge
@@ -266,6 +267,30 @@ _app_runtime = DefaultAppEngineRuntime(
 )
 
 
+async def _close_runtime():
+    report = await _app_runtime.close(5.0)
+    if _signals is not None:
+        _signals.incomplete = len(report.incomplete_launch_ids)
+    if report.incomplete_launch_ids:
+        raise RuntimeError("App Engine shutdown left managed launches active")
+
+
+async def _close_services():
+    # Preserve dependency order. A failed runtime stop must not strand the
+    # other service clients or change an incomplete shutdown to success.
+    async with AsyncExitStack() as closes:
+        if _speech:
+            closes.push_async_callback(_speech.close)
+        closes.push_async_callback(_store_bridge.close)
+        closes.push_async_callback(_multiplayer.close)
+        closes.push_async_callback(_ollama_manager.close)
+        if _proxy and not _proxy.is_closed:
+            closes.push_async_callback(_proxy.aclose)
+        closes.push_async_callback(_close_runtime)
+        if _atrium_status_probe is not None:
+            closes.push_async_callback(_atrium_status_probe.close)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await asyncio.to_thread(
@@ -289,21 +314,13 @@ async def lifespan(_: FastAPI):
         await _app_runtime.start()
         if _signals is not None:
             _signals.reaped = _app_runtime.reaped_on_start
+            _signals.recovery_attempts = _app_runtime.lifecycle.recovery_attempts
         if _atrium_status_probe is not None:
             _atrium_status_probe.start()
         yield
     finally:
         # A failed or cancelled startup can already own recovered or autostarted work.
-        if _atrium_status_probe is not None:
-            await _atrium_status_probe.close()
-        await _app_runtime.close(5.0)
-        if _proxy and not _proxy.is_closed:
-            await _proxy.aclose()
-        await _ollama_manager.close()
-        await _multiplayer.close()
-        await _store_bridge.close()
-        if _speech:
-            await _speech.close()
+        await _finish_cleanup(_close_services())
 
 
 # No /docs, /redoc or /openapi.json: nothing uses them, and they hand anyone who

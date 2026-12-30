@@ -259,6 +259,7 @@ class ProcessLifecycleManager(LifecycleManager):
         self._max_log_bytes = max_log_bytes
         self._max_log_record_bytes = min(64 * 1024, max_log_bytes)
         self._stop_grace_seconds = stop_grace_seconds
+        self.recovery_attempts = 0
         self._max_crash_restarts = max_crash_restarts
         self._max_active_executions_per_app = max_active_executions_per_app
         self._isolation_policy = (
@@ -291,6 +292,7 @@ class ProcessLifecycleManager(LifecycleManager):
         process (same PID and start time) and the engine that recorded it is
         gone. Returns the process groups that were stopped.
         """
+        self.recovery_attempts = 0
         if os.name == "nt":
             return ()
         reaped: list[int] = []
@@ -316,6 +318,7 @@ class ProcessLifecycleManager(LifecycleManager):
                 if group_id > 1
                 and await asyncio.to_thread(_process_started, group_id) == started
             ]
+            self.recovery_attempts += len(orphans)
             for group_id in orphans:
                 _log.warning("Stopping app process group %d left by a previous engine", group_id)
                 self._signal_group_id(group_id, signal.SIGTERM)
@@ -329,9 +332,24 @@ class ProcessLifecycleManager(LifecycleManager):
             for group_id in orphans:
                 if self._group_alive(group_id):
                     self._signal_group_id(group_id, _FORCE_SIGNAL)
-            path.unlink(missing_ok=True)
-            reaped.extend(orphans)
+            # Sending a signal is not evidence of termination. Keep an
+            # unresolved ledger so a later startup can recheck ownership.
+            pending = await self._pending_groups(orphans)
+            if not pending:
+                path.unlink(missing_ok=True)
+            reaped.extend(group for group in orphans if group not in pending)
         return tuple(reaped)
+
+    async def _pending_groups(self, groups: list[int]) -> set[int]:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + min(0.5, self._stop_grace_seconds)
+        pending = set(groups)
+        while pending:
+            pending = {group for group in pending if self._group_alive(group)}
+            if not pending or loop.time() >= deadline:
+                break
+            await asyncio.sleep(0.02)
+        return pending
 
     async def shutdown(self) -> tuple[LaunchId, ...]:
         """Join every supervised stop before exposing errors or cancellation."""

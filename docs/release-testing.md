@@ -32,8 +32,9 @@ Run on a machine reachable from a second network (a VPS), with a TLS proxy in
 front and `APP_ENGINE_PUBLIC_ORIGIN`, `APP_ENGINE_TRUST_PROXY=1` and Node.js set
 up as in the README.
 
-1. Start the engine; confirm the log prints the public origin, no warnings, and
-   (first start only) the minted admin secret. `players.json` and `audit.log`
+1. Provision the owner's `APP_ENGINE_ADMIN_SECRET` in protected service
+   configuration. Start the engine and check the public origin. Verify that
+   logs contain no credentials on first start or rotation. `players.json` and `audit.log`
    exist under the state directory with mode 600.
 2. From another network, open the origin: it redirects to `/admin`. A wrong
    secret is refused; the sixth wrong attempt within a minute answers 429.

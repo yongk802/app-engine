@@ -309,7 +309,7 @@ class DefaultAppEngineRuntime(AppEngineRuntime):
         stopped += tuple(item for item in remaining if item not in stopped)
         active = self.lifecycle.active_launch_ids()
         incomplete = tuple(item for item in active if item not in stopped)
-        self._closed = True
+        self._closed = not incomplete
         return ShutdownReport(stopped_launch_ids=stopped, incomplete_launch_ids=incomplete)
 
     def diagnostics(self) -> dict[str, object]:

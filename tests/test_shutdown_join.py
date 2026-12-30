@@ -15,6 +15,59 @@ from test_runtime_routes import _write_managed_app
 
 
 @pytest.mark.asyncio
+async def test_launcher_incomplete_shutdown_fails_after_closing_every_service(tmp_path, monkeypatch):
+    from app_engine.contracts import ShutdownReport
+    from app_engine.diagnostics import Signals
+    from test_public_origin import load_engine
+
+    module = load_engine(tmp_path, monkeypatch)
+    signals = Signals()
+    monkeypatch.setattr(module, "_signals", signals)
+    visited = []
+
+    async def incomplete(grace):
+        visited.append("runtime")
+        return ShutdownReport((), (LaunchId("private"),))
+
+    def service(name):
+        async def close():
+            visited.append(name)
+        return SimpleNamespace(close=close, aclose=close, is_closed=False)
+
+    monkeypatch.setattr(module._app_runtime, "close", incomplete)
+    services = ["_atrium_status_probe", "_proxy", "_ollama_manager", "_multiplayer", "_store_bridge", "_speech"]
+    for name in services:
+        monkeypatch.setattr(module, name, service(name))
+    with pytest.raises(RuntimeError, match="launches active"):
+        await module._close_services()
+    assert visited == [services[0], "runtime", *services[1:]]
+    assert signals.snapshot()["cleanup"]["incomplete_launches"] == 1
+
+
+@pytest.mark.asyncio
+async def test_runtime_can_retry_incomplete_launch_after_unsuccessful_stop(tmp_path, monkeypatch):
+    subject = HostSubject("local", "admin")
+    host = LocalHostAdapter(apps_roots=(), state_root=tmp_path, subject=subject)
+    runtime = DefaultAppEngineRuntime(host=host, subject=subject, runtime_root=tmp_path)
+    launch = LaunchId("test-incomplete")
+    active = [launch]
+
+    async def stop(launch_id, reason):
+        if getattr(stop, "retry", False):
+            active.clear()
+        return StopResult(launch_id, not active, None)
+
+    monkeypatch.setattr(runtime.lifecycle, "active_launch_ids", lambda: tuple(active))
+    monkeypatch.setattr(runtime.lifecycle, "stop", stop)
+    first = await runtime.close(0)
+    assert first.incomplete_launch_ids == (launch,)
+    stop.retry = True
+    second = await runtime.close(0)
+    assert second.stopped_launch_ids == (launch,)
+    assert not second.incomplete_launch_ids and not active
+
+
+@pytest.mark.asyncio
 async def test_runtime_failure_joins_delayed_autostart_and_retains_success(tmp_path):
     apps = tmp_path / "apps"
     for name in ("broken", "delayed"):

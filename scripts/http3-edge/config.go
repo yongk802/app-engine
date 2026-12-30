@@ -27,6 +27,8 @@ const (
 )
 
 type config struct {
+	Diagnostics bool `json:"diagnostics,omitempty"`
+
 	CreditDir  string `json:"credit_directory,omitempty"`
 	Version    int    `json:"version"`
 	Generation string `json:"generation"`
@@ -177,7 +179,7 @@ func probeUpstream(ctx context.Context, target *url.URL, client *tls.Config, gen
 	}
 	req.Close = true
 	req.Host = authority
-	req.Header.Set(contextHeader, encodeBridgeContext(generation, authority, loopback))
+	req.Header.Set(contextHeader, encodeBridgeContext(generation, authority, loopback, nil))
 	if err := req.Write(conn); err != nil {
 		return errors.New("upstream mTLS readiness failed")
 	}

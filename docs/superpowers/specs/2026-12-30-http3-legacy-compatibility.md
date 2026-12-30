@@ -30,7 +30,15 @@ engines on the same synthetic authority and saved state, in this order.
 | Front end | Client | Required decision |
 | --- | --- | --- |
 | Conventional nginx TLS 1.3 | H1 | Sign in the owner, invite and enroll a player for only the managed app. Require an unapproved open to return 409, validate the shared target and exact preview fingerprint, refuse player approval and approve from the owner launcher. |
-| Strict Go TLS 1.3 | H1, then H2, then H3-only in separate generations | The same cookies and standing approval work after each restart. The previous managed lease returns 404. Join every exchange to engine and edge diagnostics with the exact ALPN and X25519MLKEM768 on both hops. |
+| Strict Go TLS 1.3 | H1, then H2, then H3-only in separate generations | The same cookies and standing approval work after each restart. The previous managed lease returns 404. Join every user exchange to engine and edge diagnostics with the requested frontend ALPN and X25519MLKEM768 on both hops. |
+
+Go sends one private startup GET to `/api/engine` before accepting frontend
+requests. Require 33 engine completions at the edge ingress, one metadata
+request and all 32 subsequent user exchanges correlated by request ID.
+Conventional readiness adds no HTTP request. Verify HTTP/1.1 at Uvicorn.
+Following the [private hop policy](../../transport/http3-private-policy.md),
+count each negotiated private `http/1.1` and each explicitly absent ALPN
+separately. Never infer ALPN from HTTP. An absent TLS record fails the check.
 
 Bind only `127.0.0.1` and pin all HTTPS names to it. Require verified leaf
 names, protocol, peer, status and response bytes. Use the public-mode
@@ -60,6 +68,9 @@ Use bounded requests and the switch fixture's single-child lock, watchdog
 and owned process groups. Include every known listener, child and engine
 in cleanup even on failure. Require lifecycle completion, an empty ledger,
 TCP refusal, re-bindable frontend UDP, cleanup within ten seconds per
-generation and removal of the temporary tree. An uncertain cleanup fails.
+generation and removal of the temporary tree. Record each TCP check in
+inventory order (frontend, separate MCP listener when present, engine
+backend, managed child) and check frontend UDP even after a TCP error.
+An uncertain cleanup fails.
 Only bounded fixed fields and aggregate digests leave the trial. No receipt
 contains cookies, account data, app handles, request IDs, paths or raw logs.

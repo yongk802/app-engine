@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import errno
 import hashlib
 import importlib.util
 import ipaddress
@@ -15,11 +16,13 @@ import re
 import secrets
 import shutil
 import signal
+import socket
 import ssl
 import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from contextlib import contextmanager, nullcontext
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -35,7 +38,6 @@ import transport_benchmark_tls as tls
 import verify_transport_drain as drain
 import verify_transport_switch as switch
 from http3_mcp_wire import BROWSER as HOST, LOCAL, MACHINE, PROTOCOLS, config_line
-from verify_installed_transport import retired
 from verify_transport_switch import CheckFailed, require
 
 APP = managed.APP
@@ -322,7 +324,27 @@ def ready(owner, log, port, private):
     raise CheckFailed
 
 
+def retired(ports):
+    """Observe all recorded listeners even when an earlier check failed."""
+    tcp = []
+    for port in ports:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as check:
+                check.settimeout(.25)
+                result = check.connect_ex((LOCAL, port))
+            tcp.append({errno.ECONNREFUSED: "refused", 0: "listening"}.get(result, "error"))
+        except OSError:
+            tcp.append("error")
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+            udp.bind((LOCAL, ports[0]))
+    except OSError:
+        return tcp, "error"
+    return tcp, "rebound"
+
+
 def release_ports(ports, go, log, child_log, cell):
+    cell["ports_released"] = False
     try:
         try:
             if go and len(ports) == 2 and log.exists() and (backend := combined_port(log, *ports)):
@@ -333,31 +355,56 @@ def release_ports(ports, go, log, child_log, cell):
                     require(1024 <= int(port) <= 65535)
                     ports.append(int(port))
     finally:
-        retired(ports)
-    cell["ports_released"] = len(set(ports)) == len(ports) == 3 + int(go)
+        tcp, udp = retired(ports)
+        cell.update(tcp_release=tcp, udp_release=udp, tcp_released=tcp.count("refused"))
+    cell["ports_released"] = (len(set(ports)) == len(ports) == len(tcp) == cell["tcp_released"] == 3 + int(go)
+                              and udp == "rebound")
 
 
 def audit(engine, edge, version, statuses):
-    ingress = "edge" if edge else "direct"
+    # probeUpstream calls the authenticated engine before the frontend
+    # handler exists. Its count remains after 32 user rows evict its trace.
+    go = edge is not None
+    ingress = "edge" if go else "direct"
+    probes = engine["by_route"].get("/api/engine", 0)
+    completed = engine["reports"]["completed"]
     traces = engine["traces"]
-    require(engine["by_ingress"] == {ingress: len(statuses)} and engine["reports"]["completed"] == len(statuses)
+    require(probes == int(go) and completed == len(statuses) + probes
+            and engine["by_ingress"] == {ingress: completed} and engine["by_http"] == {"1.1": completed}
             and engine["reports"]["limited"] == engine["reports"]["reaped"] == 0
             and engine["cleanup"] == {"recovery_attempts": 0, "incomplete_launches": 0}
             and [row["status"] for row in traces] == statuses[-32:]
-            and all(row["outcome"] == "terminal_send_returned" for row in traces)
+            and all(row["outcome"] == "terminal_send_returned" and row["ingress"] == ingress
+                    and row["asgi_http"] == "1.1" and row["route"] != "/api/engine" for row in traces)
             and sum(row["request_bytes"] == len(UPLOAD) and row["route"] == "/api/app-engine/*"
                     and row["status"] == 200 for row in traces) == 2)
     launches = [r for r in engine["executions"] if r["event"] in ("ready", "failed", "stopping", "stopped")]
     require([r["event"] for r in launches] == ["ready", "stopping", "stopped"]
             and len({r["execution"] for r in launches}) == 1 and launches[0]["execution"])
-    if edge:
-        pairs = drain.diagnostics.edge_pairs(edge)
-        require(edge["completed"] == len(pairs) == len(statuses)
-                and set(pairs) == {row["request_id"] for row in traces})
-        for row in traces:
-            pair = pairs[row["request_id"]]
-            require(pair["outcome"] == ("rejected" if row["status"] >= 400 else "ok")
-                    and pair["protocol"] == pair["frontend"]["alpn"] == drain.ALPN[version])
+    proof = {"engine_completed": completed, "private_readiness": probes,
+             "paired_strict_exchanges": 0, "private_alpn": None}
+    if go:
+        routes = Counter(row["route"] for row in traces)
+        routes["/api/engine"] += 1
+        require(engine["by_route"] == routes and len(statuses) == 32)
+        proof.update(join_edge(traces, edge, version))
+    return proof
+
+
+def join_edge(traces, edge, version):
+    pairs = drain.diagnostics.edge_pairs(edge)
+    require(edge["completed"] == len(pairs) == len(traces) == 32
+            and set(pairs) == {row["request_id"] for row in traces})
+    private = {"http/1.1": 0, "missing": 0}
+    for row in traces:
+        pair = pairs[row["request_id"]]
+        require(pair["outcome"] == ("rejected" if row["status"] >= 400 else "ok")
+                and pair["protocol"] == pair["frontend"]["alpn"] == drain.ALPN[version])
+        # The Go diagnostic reports "none" for an empty NegotiatedProtocol.
+        # The ASGI HTTP version cannot substitute for an observed TLS ALPN.
+        observed = pair["backhaul"]["alpn"]
+        private["missing" if observed == "none" else observed] += 1
+    return {"paired_strict_exchanges": len(pairs), "private_alpn": private}
 
 
 def shutdown(log, owner, child_log, child, client, go):
@@ -372,8 +419,9 @@ def shutdown(log, owner, child_log, child, client, go):
             data.index(b"Application shutdown complete.") < data.rindex(stops) and b"ERROR:" not in data)
     drain.uvicorn_exit(drain.bounded_log(child_log, client.hidden), child)
     engine, edge = drain.diagnostics.parse(log, edge=go)
-    audit(engine, edge, client.version, client.statuses)
+    proof = audit(engine, edge, client.version, client.statuses)
     child_log.unlink()
+    return proof
 
 
 class Lab:
@@ -430,15 +478,15 @@ class Lab:
             with drain.defer_interrupts():
                 release_ports(ports, go, log, child_log, cell)
         require(cell.get("managed_child_released") is True and cell["ports_released"])
-        shutdown(log, owner, child_log, witness.observed, client, go)
+        cell.update(shutdown(log, owner, child_log, witness.observed, client, go))
         elapsed = time.monotonic_ns() - started
         require(0 < elapsed <= drain.CLEANUP)
         cell.update(phase="complete", status="PASS", http=client.version, requests=len(client.statuses),
                     frontend_alpn=drain.ALPN[client.version], tls="1.3", shared_child=True,
                     standing_approval=go, origin_denied=403, principal_denied=404, save_capability_denied=403,
-                    paired_strict_exchanges=len(client.statuses) if go else 0, verified_uploads=2,
+                    verified_uploads=2,
                     launcher_roles=2, isolated_saves=2, stale_after_restart=404 if go else None,
-                    tcp_released=len(ports), cleanup_ns=elapsed)
+                    cleanup_ns=elapsed)
         return session
 
 

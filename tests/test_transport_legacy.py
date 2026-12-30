@@ -1,11 +1,13 @@
 """Deterministic Q-F01 tests. No process launches, sockets or live TLS."""
 
+import errno
 import hashlib
 import json
+import socket
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 
@@ -210,35 +212,100 @@ def test_workflow_rejects_inconsistent_claims(trial, defect):
         trial.workflow(SyntheticBrowser(trial, defect), Mock(), 0, None, "secret", {})
 
 
-def test_trace_matches_both_hops_for_every_strict_exchange(trial, monkeypatch):
-    sample = {"status": 200, "request_id": "a", "request_bytes": len(trial.UPLOAD), "route": "/api/app-engine/*",
-              "outcome": "terminal_send_returned"}
-    engine = {"traces": [sample, {**sample, "request_id": "b"}], "by_ingress": {"edge": 2},
-              "reports": {"completed": 2, "limited": 0, "reaped": 0},
-              "cleanup": {"recovery_attempts": 0, "incomplete_launches": 0},
-              "executions": [{"event": item, "execution": "x"} for item in ("ready", "stopping", "stopped")]}
-    pair = {"outcome": "ok", "protocol": "h3", "frontend": {"alpn": "h3"}}
-    pairs = {"a": pair, "b": pair.copy()}
-    edge = {"completed": 2}
-    monkeypatch.setattr(trial.drain.diagnostics, "edge_pairs", Mock(return_value=pairs))
-    trial.audit(engine, edge, "3", [200, 200])
-    for change in ({"protocol": "h2"}, {"frontend": {"alpn": "none"}}, {"outcome": "error"}):
-        pairs["b"] = {**pair, **change}
+async def recorded_exchanges(trial, go=True):
+    """Exercise the real 32-row ring, including the startup probe only at the engine."""
+    from app_engine.diagnostics import Signals
+    from app_engine.transport import EXTENSION
+
+    signals = Signals()
+    statuses = ([] if go else [303] * 7) + [200] * 27 + [204, 403, 404, 200, 200]
+    edge = {"schema": "app-engine.edge.diagnostics.v1", "completed": len(statuses), "traces": [],
+            "pressure": {"connections": {"active": 0}, "exchanges": {"active": 0}}}
+
+    async def application(scope, receive, send):
+        await receive()
+        await send({"type": "http.response.start", "status": scope["status"]})
+        await send({"type": "http.response.body", "body": b""})
+
+    async def send(message):
+        pass
+
+    wrapped = signals.wrap(application, "edge" if go else "direct")
+    for index, status in enumerate(([200] if go else []) + statuses):
+        startup = go and index == 0
+        upload = index >= len(statuses) + int(go) - 2
+
+        async def receive(large=upload):
+            return {"type": "http.request", "body": trial.UPLOAD if large else b""}
+
+        rid = f"{index:032x}"
+        path = "/api/engine" if startup else "/api/app-engine/sessions/fixture/proxy/upload" if upload else "/"
+        await wrapped({"type": "http", "path": path, "status": status, "http_version": "1.1",
+                       "extensions": {EXTENSION: {"version": "1.0", "request_id": rid}}}, receive, send)
+        if go and not startup:
+            tls = {"version": "TLS1.3", "cipher": "TLS_AES_128_GCM_SHA256", "group": "X25519MLKEM768",
+                   "resumed": False}
+            edge["traces"].append({"connection_id": index, "stream_ordinal": 1, "request_id": rid,
+                                   "protocol": "h3", "frontend": {**tls, "alpn": "h3"},
+                                   "backhaul": {**tls, "alpn": "none" if index == 1 else "http/1.1"},
+                                   "duration_us": 25, "outcome": "rejected" if status >= 400 else "ok"})
+    for event in ("ready", "stopping", "stopped"):
+        signals.observe(event, "f" * 32)
+    return signals.snapshot(), edge if go else None, statuses
+
+
+@pytest.mark.asyncio
+async def test_readiness_counts_only_at_the_engine_and_preserves_all_32_client_joins(trial):
+    engine, edge, statuses = await recorded_exchanges(trial)
+    assert engine["by_ingress"] == {"edge": 33} and engine["reports"]["completed"] == 33
+    assert engine["by_route"]["/api/engine"] == 1
+    assert [row["request_id"] for row in engine["traces"]] == [f"{i:032x}" for i in range(1, 33)]
+    proof = trial.audit(engine, edge, "3", statuses)
+    assert proof == {"engine_completed": 33, "private_readiness": 1, "paired_strict_exchanges": 32,
+                     "private_alpn": {"http/1.1": 31, "missing": 1}}
+    for row in edge["traces"]:
+        row["backhaul"]["alpn"] = "none"
+    assert trial.audit(engine, edge, "3", statuses)["private_alpn"] == {"http/1.1": 0, "missing": 32}
+    for wrong in (32, 34):
+        engine["by_ingress"]["edge"] = engine["reports"]["completed"] = wrong
         with pytest.raises(trial.CheckFailed):
-            trial.audit(engine, edge, "3", [200, 200])
-    pairs["b"] = pair
-    for change in ({"request_id": "other"}, {"status": 404}, {"request_bytes": len(trial.UPLOAD) - 1}):
-        engine["traces"][1] = {**sample, "request_id": "b", **change}
-        with pytest.raises(trial.CheckFailed):
-            trial.audit(engine, edge, "3", [200, 200])
-    engine["traces"] = [sample, {**sample, "request_id": "b"},
-                        {**sample, "request_id": "c", "request_bytes": 0, "status": 403}]
-    pairs["c"] = {**pair, "outcome": "rejected"}
-    edge["completed"] = engine["by_ingress"]["edge"] = engine["reports"]["completed"] = 3
-    trial.audit(engine, edge, "3", [200, 200, 403])
-    pairs["c"]["outcome"] = "ok"
+            trial.audit(engine, edge, "3", statuses)
+
+
+@pytest.mark.asyncio
+async def test_conventional_has_no_application_readiness_request(trial):
+    engine, edge, statuses = await recorded_exchanges(trial, go=False)
+    assert trial.audit(engine, edge, "1.1", statuses) == {
+        "engine_completed": 39, "private_readiness": 0, "paired_strict_exchanges": 0, "private_alpn": None}
+    engine["by_route"]["/api/engine"] = 1
     with pytest.raises(trial.CheckFailed):
-        trial.audit(engine, edge, "3", [200, 200, 403])
+        trial.audit(engine, edge, "1.1", statuses)
+
+
+@pytest.mark.asyncio
+async def test_trace_rejects_shifted_startup_optional_joins_and_incorrect_negotiation(trial):
+    engine, edge, statuses = await recorded_exchanges(trial)
+    first = edge["traces"][0]
+    for row, key, wrong in (
+        (engine["by_route"], "/api/engine", 0), (engine["by_ingress"], "edge", 32),
+        (engine["traces"][0], "request_id", "0" * 32), (engine["traces"][0], "status", 404),
+        (engine["traces"][0], "route", "/api/engine"), (engine["traces"][0], "asgi_http", "2"),
+        (engine["traces"][-1], "request_bytes", len(trial.UPLOAD) - 1),
+        (first, "protocol", "h2"), (first["frontend"], "alpn", "none"), (first["backhaul"], "alpn", "h2"),
+        (first["backhaul"], "group", "unknown"), (edge["traces"][-3], "outcome", "ok"),
+        (edge, "completed", 33),
+    ):
+        old, row[key] = row[key], wrong
+        with pytest.raises((trial.CheckFailed, trial.drain.CheckFailed)):
+            trial.audit(engine, edge, "3", statuses)
+        row[key] = old
+    edge["traces"].pop(0)
+    edge["completed"] -= 1
+    engine["traces"].pop(0)
+    engine["reports"]["completed"] -= 1
+    engine["by_ingress"]["edge"] -= 1
+    with pytest.raises(trial.CheckFailed):
+        trial.audit(engine, edge, "3", statuses[1:])
 
 
 def test_failed_workflow_still_retires_every_known_listener(trial, tmp_path, monkeypatch):
@@ -260,7 +327,11 @@ def test_failed_workflow_still_retires_every_known_listener(trial, tmp_path, mon
     monkeypatch.setattr(trial.drain, "defer_interrupts", nullcontext)
     monkeypatch.setattr(trial, "ready", lambda *args: 20004)
     monkeypatch.setattr(trial, "workflow", failure)
-    monkeypatch.setattr(trial, "retired", lambda ports: events.append(list(ports)))
+    def released(ports):
+        events.append(list(ports))
+        return ["refused"] * len(ports), "rebound"
+
+    monkeypatch.setattr(trial, "retired", released)
     options = SimpleNamespace(edge=tmp_path / "edge", curl=tmp_path / "curl")
     lab = trial.Lab(tmp_path, options, [20001, 20002, 20003])
     cell = {}
@@ -276,13 +347,63 @@ def test_interrupted_start_recovers_observed_ports_before_reporting_failure(tria
                     b"(backhaul https://127.0.0.1:20004, MCP backhaul https://127.0.0.1:20003)\n")
     child = tmp_path / "child.log"
     child.write_bytes(b"PRIVATE KEY-----\n")
-    retired = Mock()
+    retired = Mock(return_value=(["refused"] * 3, "rebound"))
     monkeypatch.setattr(trial, "retired", retired)
     cell = {}
     with pytest.raises(trial.drain.CheckFailed):
         trial.release_ports([20001, 20003], True, log, child, cell)
     retired.assert_called_once_with([20001, 20003, 20004])
     assert not cell.get("ports_released")
+
+
+@pytest.mark.parametrize("udp_error", [False, True])
+def test_probe_every_listener_even_after_a_socket_error(trial, tmp_path, monkeypatch, udp_error):
+    attempts = []
+    results = iter((0, OSError("private details"), errno.ETIMEDOUT, errno.ECONNREFUSED))
+
+    def create_socket(family=socket.AF_INET, kind=socket.SOCK_STREAM):
+        assert family == socket.AF_INET
+        conn = MagicMock()
+        conn.__enter__.return_value = conn
+
+        def check(address):
+            assert address[0] == "127.0.0.1"
+            attempts.append((kind, address[1]))
+            if kind == socket.SOCK_DGRAM:
+                if udp_error:
+                    raise OSError("private details")
+                return
+            code = next(results)
+            if isinstance(code, OSError):
+                raise code
+            return code
+
+        conn.connect_ex.side_effect = conn.bind.side_effect = check
+        return conn
+
+    monkeypatch.setattr(socket, "socket", create_socket)
+    ports, cell = [20001, 20003, 20004], {}
+    child = tmp_path / "child.log"
+    child.write_bytes(b"Uvicorn running on http://127.0.0.1:20005 (child)")
+    trial.release_ports(ports, True, tmp_path / "owner.log", child, cell)
+    assert attempts == [(socket.SOCK_STREAM, port) for port in (20001, 20003, 20004, 20005)] + [
+        (socket.SOCK_DGRAM, 20001)]
+    assert cell["tcp_release"] == ["listening", "error", "error", "refused"]
+    assert cell["udp_release"] == ("error" if udp_error else "rebound")
+    assert cell["tcp_released"] == 1 and not cell["ports_released"]
+    assert "private" not in json.dumps(cell)
+
+
+def test_socket_creation_errors_cannot_erase_later_results(trial, tmp_path, monkeypatch):
+    tcp = MagicMock()
+    tcp.__enter__.return_value.connect_ex.return_value = errno.ECONNREFUSED
+    factory = Mock(side_effect=[OSError(), tcp, tcp, OSError()])
+    monkeypatch.setattr(socket, "socket", factory)
+    cell = {}
+    trial.release_ports([20001, 20002, 20003], False, tmp_path / "owner", tmp_path / "child", cell)
+    assert factory.call_count == 4
+    assert cell == {"tcp_release": ["error", "refused", "refused"], "udp_release": "error",
+                    "tcp_released": 2, "ports_released": False}
 
 
 def test_cookie_jar_requires_secure_launcher_domain(trial, tmp_path, monkeypatch):

@@ -1,0 +1,171 @@
+{
+  "curl_sha256": "84a77ff6e42409208955f0ea5298c2c5260b71c7e1b6a9aac699f7ee926e07bb",
+  "edges": {
+    "darwin-arm64": {
+      "bytes": 13429410,
+      "sha256": "b550fc24a150cb287485689da4002ebdaf939ea66c2acea5f5ffbcab955943b4",
+      "status": "BUILT"
+    },
+    "linux-amd64": {
+      "bytes": 14095217,
+      "sha256": "675931da42b626050a9a5c7b865479b4bf97005e6ed348be9587eb6286a87f7e",
+      "status": "BUILT"
+    },
+    "linux-arm64": {
+      "bytes": 13123488,
+      "sha256": "fbcb15d015559e07ca2b6feda97ad353ba13727f9ff13a7794a4edce3f940fca",
+      "status": "BUILT"
+    },
+    "windows-amd64": {
+      "bytes": 14254592,
+      "sha256": "07b334cb4f56cb2a7aa8a979feac8d201f50f520707ec2d357e4cd713c5343b2",
+      "status": "BUILT"
+    }
+  },
+  "file_count": 359,
+  "go_default": false,
+  "install": {
+    "distributions": {
+      "annotated-doc": {
+        "hashed_files": 9,
+        "version": "0.0.6"
+      },
+      "annotated-types": {
+        "hashed_files": 8,
+        "version": "0.8.0"
+      },
+      "anyio": {
+        "hashed_files": 54,
+        "version": "4.16.0"
+      },
+      "app-engine": {
+        "hashed_files": 120,
+        "version": "0.3.6"
+      },
+      "certifi": {
+        "hashed_files": 13,
+        "version": "2026.10.23"
+      },
+      "cffi": {
+        "hashed_files": 33,
+        "version": "2.1.1"
+      },
+      "click": {
+        "hashed_files": 23,
+        "version": "8.5.1"
+      },
+      "cryptography": {
+        "hashed_files": 121,
+        "version": "50.0.2"
+      },
+      "fastapi": {
+        "hashed_files": 69,
+        "version": "0.163.2"
+      },
+      "h11": {
+        "hashed_files": 18,
+        "version": "0.16.0"
+      },
+      "httpcore": {
+        "hashed_files": 37,
+        "version": "1.0.9"
+      },
+      "httpx": {
+        "hashed_files": 31,
+        "version": "0.28.1"
+      },
+      "idna": {
+        "hashed_files": 18,
+        "version": "3.20"
+      },
+      "opentelemetry-api": {
+        "hashed_files": 48,
+        "version": "1.45.2"
+      },
+      "pycparser": {
+        "hashed_files": 14,
+        "version": "3.12"
+      },
+      "pydantic": {
+        "hashed_files": 113,
+        "version": "2.14.3"
+      },
+      "pydantic-core": {
+        "hashed_files": 12,
+        "version": "2.50.4"
+      },
+      "starlette": {
+        "hashed_files": 42,
+        "version": "1.10.0"
+      },
+      "typing-extensions": {
+        "hashed_files": 6,
+        "version": "4.16.0"
+      },
+      "typing-inspection": {
+        "hashed_files": 10,
+        "version": "0.4.5"
+      },
+      "uvicorn": {
+        "hashed_files": 53,
+        "version": "0.54.0"
+      }
+    },
+    "env_sha256": "cf13445ac5f1493762fe9fafd71faf8d5e29ff7bb4712caaa425b6b407788671",
+    "installed_files_verified": 107
+  },
+  "libraries": {
+    "curl": {
+      "libbrotlidec.1.dylib": "f9512a0567d34e00af8dfc40cee8f020ecac2440113ab2861cbce419ee184962",
+      "libcrypto.4.dylib": "1cb6992587bf12e4ff748cf9b3d5d8bec7f68b801dafbb795c9a446eb31fc7b1",
+      "libcurl.4.dylib": "bcbfc17b2963ec227b49fe883293fbf0abf463b892735465d515e11d45afeafb",
+      "libnghttp2.14.dylib": "bdbf033a8ef2dc4911af98d9875e5870d8b359fe35b7f28740fc20975e20f86c",
+      "libnghttp3.9.dylib": "cbf7e39516acf4bdc1a5c0c77a938e12d59bda847f6c112be2fb2398bfc53554",
+      "libngtcp2.16.dylib": "fcc9619eb77c81200103fcaa9e45d7e886a0d3f084e51743cb2b72a90669b69c",
+      "libngtcp2_crypto_ossl.0.dylib": "920daf05fd315f064d7fb27605b06cd66a62805e043f1f1be1de1dc33683159f",
+      "libpsl.5.dylib": "98771c748f87e4d48efeb7c3ce51a788df9c2b1a86c7f078cbfc26781cfceb37",
+      "libssh2.1.dylib": "d99bb07df45438ee981b99f33878cdcf2da85dd31b9501de07d3770e2c3b9705",
+      "libssl.4.dylib": "ff53993763e8c0752e6f2242c93cec89b7192ed626b7e2b8c037b55ab5ef1896",
+      "libzstd.1.dylib": "e2847c4613b386683c234913ae3b7b04299254096caf7616e3b3cd9bb97a39ab"
+    },
+    "nginx": {
+      "libcrypto.4.dylib": "1cb6992587bf12e4ff748cf9b3d5d8bec7f68b801dafbb795c9a446eb31fc7b1",
+      "libpcre2-8.0.dylib": "c3adcd954967b7e92812831fe12c614a9ca2d12221e897a87ee379df2ac004fd",
+      "libssl.4.dylib": "ff53993763e8c0752e6f2242c93cec89b7192ed626b7e2b8c037b55ab5ef1896"
+    }
+  },
+  "manifest_sha256": "c9f608a18df23d488c20600dd150ec2bf3ba12d987cdc6db05114193b3b86586",
+  "nginx_sha256": "a3e59a55baefbbdbb3f2cbcbdfd0a43a2fa2fdea0b819d8d11299d52bd7d3710",
+  "pins": {
+    "pyproject.toml": "d08ace4ea5c5d6c51ae5c04a5c9f95fe6a9938c640291528d69c488d378de2b2",
+    "requirements.txt": "9ead77cc82fa25281cc0c69f8232876e2a6d8b5c0e8d8a2c9bf76c278f3715b9",
+    "scripts/http3-edge/go.mod": "0f8c6bb4cd87d9ba5fed0927ec6c2a7ff83e0e71b531ed302b724d4354eb2d0f",
+    "scripts/http3-edge/go.sum": "d5c9ece0dcd53e28cab6af9a5482ccf88bf2a9bc7236e24500d4bd5bc41e972c",
+    "uv.lock": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329"
+  },
+  "platform": [
+    "Darwin",
+    "arm64"
+  ],
+  "python": "3.15.2",
+  "release": "BLOCKED",
+  "schema": "app-engine.artifacts.v1",
+  "scope": "offline lab packaging",
+  "source": "24c4f0bd7e05464ef115c05f4d069c0867787ed3",
+  "stage": "complete",
+  "status": "PASS",
+  "tools": {
+    "go": "go1.27.5",
+    "packaging": "26.3",
+    "pip": "26.3",
+    "setuptools": "84.2.1",
+    "uv": "0.13.1",
+    "wheel": "0.48.0"
+  },
+  "wheel": {
+    "epoch": 1735689600,
+    "identical_builds": 2,
+    "name": "app_engine-0.3.6-py3-none-any.whl",
+    "sha256": "8ef89d41e914d9dcdba52708069d2ad3d14f855d46fcad45154a8120510942ce"
+  }
+}

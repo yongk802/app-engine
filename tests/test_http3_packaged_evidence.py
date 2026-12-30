@@ -10,6 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "benchmarks/results/2026-12-30-readiness"
 PINS = {
+    "package-24c4f0b.json": "ac0cf5b0a25bd139527c0193cdad3bbc939ef9a32d868a80936716342499523d",
     "emulated-wheel-e9502dd.json": "4dfa85ce0ff8f5155510fb59364225e94acd397ce9efef6b96a68587f7a9ce34",
     "linux-wheel-emulated-tests-d3c9748.json": "858674c19b2f0a652e49edc826fb6d9f351e79639045084d7f1f3b4e879e4973",
     "asgi-package-e9502dd.json": "db70a17ebfaa9e8ab7252becda804a9d22a1388117f6d552c7b28742bc9e52fd",
@@ -88,6 +89,23 @@ def inputs(stage):
                 files_checked=stage["file_count"], manifest_sha256=stage["manifest_sha256"],
                 edge_sha256=stage["edges"]["darwin-arm64"]["sha256"], curl_sha256=stage["curl_sha256"],
                 nginx_sha256=stage["nginx_sha256"], curl="8.23.0", nginx="1.31.7")
+
+
+def test_redaction_rebuild_is_a_separate_artifact():
+    previous = read("package-e9502dd")
+    corrected = read("package-24c4f0b")
+    passing(corrected)
+    assert corrected["source"] == "24c4f0bd7e05464ef115c05f4d069c0867787ed3"
+    assert corrected["tools"] == previous["tools"] and corrected["tools"]["go"] == "go1.27.5"
+    assert corrected["pins"] == previous["pins"]
+    assert corrected["wheel"]["identical_builds"] == 2
+    assert corrected["wheel"]["sha256"] != previous["wheel"]["sha256"]
+    assert corrected["manifest_sha256"] != previous["manifest_sha256"]
+    assert corrected["install"]["installed_files_verified"] == 107
+    assert set(corrected["edges"]) == ARMS
+    for target, binary in corrected["edges"].items():
+        assert binary["status"] == "BUILT"
+        assert binary["sha256"] != previous["edges"][target]["sha256"]
 
 
 @pytest.mark.parametrize("rev", REVISIONS)

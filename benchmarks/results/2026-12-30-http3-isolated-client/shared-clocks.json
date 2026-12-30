@@ -1,0 +1,1838 @@
+{
+  "guests": {
+    "pair-01/fixed": {
+      "archive_sha256": "5695c928917f1250e08a6159ad5c0dc1f1f92900c8eae19a8a42e82deb0ec73d",
+      "clock_uncertainty_ns": 839459,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 29113570743,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "44117829aede4ffa8047050a9ec0948cd6131edf608a8ffdc5ba270b360d14ea",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-01/optimized": {
+      "archive_sha256": "c4bcfbc5c6907804222585674b09b7b8c76bfa69f2dacc4664716dc371366e04",
+      "clock_uncertainty_ns": 975833,
+      "engine": {
+        "cpu_fraction": 0.917118,
+        "elapsed_ns": 110362625,
+        "observed": 1,
+        "thread_cpu_ns": 101215498
+      },
+      "epoch_ns": 28627720450,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "567cfcb9c6a7100672ff1ad216d468be5491cbaec510c8d485bc8fb5ecfd6a81",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 23976,
+            "late": 24
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-02/fixed": {
+      "archive_sha256": "3bedf5a86e1d391c73e3a358e5dc2784061dff06bd87a336996f33838171a459",
+      "clock_uncertainty_ns": 806583,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 30540620263,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "2d2943c86746dcbe71bc963b8ad35a47f96203708680cac96116130d68e68e3b",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-02/optimized": {
+      "archive_sha256": "4f30d156b59411ecccaa0023961446f8512aa78e6d4fb0ee6503a53ee3c4e281",
+      "clock_uncertainty_ns": 872333,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28888104826,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "552e2a8902b138b2c558a163a2769efbf002e0bb2d1274634d6546f8b1e2f3db",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-03/fixed": {
+      "archive_sha256": "6f0ca216b9d5610e969417d64d2ed8420277d99578b298d417a71474294dbd91",
+      "clock_uncertainty_ns": 827729,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28654219513,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "34012ff15c1cfa73462add9e0cba5a8921eb0afd00e27c8fef4dd5e578a2a4de",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-03/optimized": {
+      "archive_sha256": "88263c64cb231f076f9ba5815c1ad1979ad8125c085b881f9d1cd6d5388238ea",
+      "clock_uncertainty_ns": 996980,
+      "engine": {
+        "cpu_fraction": 0.949857,
+        "elapsed_ns": 696047709,
+        "observed": 5,
+        "thread_cpu_ns": 661146040
+      },
+      "epoch_ns": 29446796534,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "5284e151aeef2baa60735fd227fd23692ae3fb92e4b550f6682ebcfb3bf54fb6",
+      "timers": {
+        "engine_loop": {
+          "missed": {
+            "late": 3
+          },
+          "scheduled": {
+            "below": 23902,
+            "late": 98
+          }
+        },
+        "guest": {
+          "missed": {
+            "below": 1,
+            "late": 2
+          },
+          "scheduled": {
+            "below": 23976,
+            "late": 24
+          }
+        },
+        "host": {
+          "missed": {
+            "below": 3
+          },
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-04/fixed": {
+      "archive_sha256": "969c2311edc017346a130ac9ccbc855ea73f73aa0cf8fd90c85c22380be0d895",
+      "clock_uncertainty_ns": 629917,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 30878713180,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "b7e9f091b7be6d54e0a1b2f687910eac97b9da3a7f5e696adced4f427973fc8e",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-04/optimized": {
+      "archive_sha256": "ba6f9774a162ffa0cfc9a7a42f4ef8696ceef0211f3f674e429b60bddbb60fdd",
+      "clock_uncertainty_ns": 692333,
+      "engine": {
+        "cpu_fraction": 0.868358,
+        "elapsed_ns": 705810875,
+        "observed": 5,
+        "thread_cpu_ns": 612896247
+      },
+      "epoch_ns": 29371639805,
+      "host_gaps": {
+        "completed_inside": 28,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": {
+          "completed_inside": 28,
+          "lateness_ns": 1352210276,
+          "misses": 0,
+          "scheduled": 28,
+          "wake_ns": 652388872715
+        },
+        "observed": 1,
+        "scheduled": 28,
+        "with_progress": 1
+      },
+      "source_run_sha256": "593d5b0e6be0fc0f93a89eb9a27823281aa4232a75d950a69e23b6c7c23e4e6a",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 23880,
+            "late": 120
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 23972,
+            "late": 24,
+            "unknown": 4
+          }
+        }
+      }
+    },
+    "pair-05/fixed": {
+      "archive_sha256": "4fb5cbb92bccc42eb9af1354fa27fdff421dd7b8dbd94b025a0a201a534e2038",
+      "clock_uncertainty_ns": 684271,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 31065310805,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "e123acafd3c25ba3d8a7b4c0b9202c2bde281d0cf7e83333f5132c41ced085c8",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-05/optimized": {
+      "archive_sha256": "5ebaba6149028dd99044447d2614f916bf6878e2a6012a0ec288e8094e2a5798",
+      "clock_uncertainty_ns": 870771,
+      "engine": {
+        "cpu_fraction": 0.847657,
+        "elapsed_ns": 122254459,
+        "observed": 1,
+        "thread_cpu_ns": 103629875
+      },
+      "epoch_ns": 31765892514,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "520d882f193692a7fe23f85d80c6769d20f619da8cf877a525db04865fb45f36",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 23976,
+            "late": 24
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-06/fixed": {
+      "archive_sha256": "a21bb0a939dbe949273c650cfb4f6de0975c46176128832d796e55aaae565944",
+      "clock_uncertainty_ns": 1055667,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 29049787804,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "41465436b26ef565274b33bdeba8c13ab6926c108a3b146f245ab66db045633c",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-06/optimized": {
+      "archive_sha256": "cacc5f79672c119d244a514c119e93a6160d2d4cd1253d956f38740ef147c939",
+      "clock_uncertainty_ns": 759251,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28204675908,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "81512e02fdc34c048320fdea8975cdd9a44da9d5eb990c5804f0cf613676f643",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-07/fixed": {
+      "archive_sha256": "26f7ece89bbeb998a011b7036996ae5ab8f66af3db4bcd86c8eac41de7997f2b",
+      "clock_uncertainty_ns": 718396,
+      "engine": {
+        "cpu_fraction": 0.919264,
+        "elapsed_ns": 248822333,
+        "observed": 2,
+        "thread_cpu_ns": 228733455
+      },
+      "epoch_ns": 30711563055,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "fe291ccb3d72fd715c45d7aff0b1d78bdb43aeda1cfe61161226d9152201d8c7",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 23974,
+            "late": 26
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-07/optimized": {
+      "archive_sha256": "52ded7a8eea79fd391ae8b2e9f0ab489c9eddbc7b63efb716a0edf3084d3e8bb",
+      "clock_uncertainty_ns": 833667,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 29228881242,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "a9dd373db1f14cfc9036394f0ec66c28c0ae8acdebd64e5326b6f6d81ea54ff8",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-08/fixed": {
+      "archive_sha256": "47ad4c73d1590a463d098493bd9503ccde760ecf32106a4640b62dbbf7366c1a",
+      "clock_uncertainty_ns": 859313,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28879609326,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "c6193f23baebb1391ebb4e6c01f53d5717c7b5a39f81f634a0da7d86713d33b0",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-08/optimized": {
+      "archive_sha256": "e959b40fe1c16e177fd581227b810eab4f1bb97c3675ab6581d20c8da4f0807e",
+      "clock_uncertainty_ns": 865417,
+      "engine": {
+        "cpu_fraction": 0.881687,
+        "elapsed_ns": 142296250,
+        "observed": 1,
+        "thread_cpu_ns": 125460790
+      },
+      "epoch_ns": 28087279242,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "74c3407f87b448bbf51a15baa5d9e5572ca54ba0e9e7e2d866ec6fbcb9962340",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 23976,
+            "late": 24
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-09/fixed": {
+      "archive_sha256": "9b395bc5c6bd15dc4370ecba486eab69881440a1ffeca04c577ec3017712b041",
+      "clock_uncertainty_ns": 813771,
+      "engine": {
+        "cpu_fraction": 0.999724,
+        "elapsed_ns": 104490917,
+        "observed": 1,
+        "thread_cpu_ns": 104462124
+      },
+      "epoch_ns": 28278585325,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "1be60b7d60416e0670645281d570f252eb0c423c3bfab88de9957eadc5b0e25c",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 23976,
+            "late": 24
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-09/optimized": {
+      "archive_sha256": "80dfacfd8502a9030e11392b4e1111bf3924cebaa5b7ca10b52dbe4a81ba736b",
+      "clock_uncertainty_ns": 964313,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 29667852410,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "d4896d6fba3ea5b79a5db8481ac8ae0459b4642e3d0110ade76863857c64ce32",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-10/fixed": {
+      "archive_sha256": "c13ac53e84169cba277acedb7a42b08665328b315e66f425a54b8231e9ee8b53",
+      "clock_uncertainty_ns": 849042,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 29560031867,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "6db2617e4fae8ec6fd13eabeb360200178e974bcbe2c33c6febda17bf641a1c1",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 23976,
+            "late": 24
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-10/optimized": {
+      "archive_sha256": "0164c3af77428ba544f94732c358b4a6c8e2abed82770846e495a34f1598363c",
+      "clock_uncertainty_ns": 544417,
+      "engine": {
+        "cpu_fraction": 0.998537,
+        "elapsed_ns": 150615250,
+        "observed": 1,
+        "thread_cpu_ns": 150394829
+      },
+      "epoch_ns": 30983875763,
+      "host_gaps": {
+        "completed_inside": 4,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": {
+          "completed_inside": 4,
+          "lateness_ns": 150013969,
+          "misses": 0,
+          "scheduled": 4,
+          "wake_ns": 863122059305
+        },
+        "observed": 1,
+        "scheduled": 4,
+        "with_progress": 1
+      },
+      "source_run_sha256": "8c78cc41d16a608bd282ee5dcfbcde07ac9cdad8af6cf254c77fa3fe1c28573b",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 23974,
+            "late": 26
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 23976,
+            "late": 24
+          }
+        }
+      }
+    },
+    "pair-11/fixed": {
+      "archive_sha256": "f85e179b3b6bf9715c5986f2cf970db286d162f43608264395fe35661aa8ece6",
+      "clock_uncertainty_ns": 855604,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28275311929,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "e10045610ca0587d23b530d117abb474a2a97f4ae6ab124ed57d53d473b1d024",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-11/optimized": {
+      "archive_sha256": "346b45076d19933dfcbd626b29e696e080b63c40e0be0c1caa08ad96649ad566",
+      "clock_uncertainty_ns": 939792,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28716617909,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "a74fba9a3ea23e5399e0747156fb72f856af448d45fff65a91c0a608f97814b8",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-12/fixed": {
+      "archive_sha256": "4c833ac647d44945379988c06327b9ec8a63de041383269026016bdd955fbb47",
+      "clock_uncertainty_ns": 1146771,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28964578784,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "8b08d8cb8934079a979501886e8c48aa4bd84c157f924a41b796de37fb506b3e",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-12/optimized": {
+      "archive_sha256": "8bea4f0733c638c45bfc728801f39579822893a9e231db8b27af515930bc669f",
+      "clock_uncertainty_ns": 837000,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28470752429,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "16e31845c77d199dae8442691273ac58aff43eee5b7b31f1008388ea4388c5d9",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-13/fixed": {
+      "archive_sha256": "727ba68f6f1048a392bd40391d7ad8b68a151dd9bba590c2aff5c82ef7b8eea0",
+      "clock_uncertainty_ns": 852938,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28538832659,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "752772e7b6aa87e3eed675fa7bf74ecb36cb52aca50c2dc8979d53212c71f2ab",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-13/optimized": {
+      "archive_sha256": "8582813e12804c1f303051bdfc088a89fab44e57b07e7239700b790e7c60ae85",
+      "clock_uncertainty_ns": 878459,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28096115720,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "a4dbd5415782c9ae17c87268cf7653466a62380cde17831b8f1ff5ddf4a5cbf0",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-14/fixed": {
+      "archive_sha256": "d39260644491fb8580af9c95304b118585f20fad2e7951757a1f9576beaf0df5",
+      "clock_uncertainty_ns": 1046375,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28204964492,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "70aa6a62db3b652692c32aee0e04787c3fedf18f1b3c13b886571cbd966590c7",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-14/optimized": {
+      "archive_sha256": "05f703439829d8e48cb87ea6b8e73099fc17b5fce2bfbdf1cad8d68168665ff9",
+      "clock_uncertainty_ns": 942625,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28199144055,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "9de63f2a233251e926fb4b1ff396ea4c62951c0edfdacf4e49587abd777899e6",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-15/fixed": {
+      "archive_sha256": "434c6b9c6cd8fd09efa7a07191746001f43b5ad1398036e924c89a203dbb0264",
+      "clock_uncertainty_ns": 947146,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28234255803,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "faaf1f45c4e2a5798bd67342098db927a119a34b87b3fcef06716e6e16f3824a",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-15/optimized": {
+      "archive_sha256": "215e1bbea43e8dada8e558e30b6389f3fd5926fff0a769094e2a5b3da5898ffc",
+      "clock_uncertainty_ns": 647063,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28530735783,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "3eaffa684187aa59665dbbfbd69f9bec3f2ae04b310d9e78a9ef6c28e3030781",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-16/fixed": {
+      "archive_sha256": "188b61f7b2b17f3d675bddf25874bf944de9f9d023735ae364bb357facf87468",
+      "clock_uncertainty_ns": 981959,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28586414284,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "1b77cf278ad4085371f6530a9773831a0a4dc20d0ecaca5e17db06058c42b080",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-16/optimized": {
+      "archive_sha256": "f84ac449650d06cd2dbbbbd8077285d93179f7c364c3431395a2b817e881e2e4",
+      "clock_uncertainty_ns": 890542,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28212290242,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "ec44f53cbe2818d93ff306b133023890ee27505ba05f771898e345a50ff3d4ae",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-17/fixed": {
+      "archive_sha256": "d451bb97419e565a93292eabb1c680f6077fcc639ff99ff643e03395d8429a19",
+      "clock_uncertainty_ns": 838563,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28334317575,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "8dde128104fc372a1d4606d60021e28c415c42b27890848504d87cb5be86683b",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-17/optimized": {
+      "archive_sha256": "bbcc0f40785829870e4653278033e9ad6b16480c9d0858ed09cbe6c264b06812",
+      "clock_uncertainty_ns": 895542,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28294650742,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "edcd74f0382f047aec73a59f98a361e4feff93de7ce3efd094beb036d213d1be",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-18/fixed": {
+      "archive_sha256": "b3ab4ffc088754c42c0d8544af2bd0d152a02c9a6cb3dcd1caf40a82294317ae",
+      "clock_uncertainty_ns": 922854,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28389667053,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "aba9ec99decc4e925e5bd29cfe790f709b6d77321caa8d0ef7099d562b79c1c0",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-18/optimized": {
+      "archive_sha256": "185df611e88a316da449e3da9b323fd6e94225abe7f28a8ae0d001f01a3394f2",
+      "clock_uncertainty_ns": 930938,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28242440242,
+      "host_gaps": {
+        "completed_inside": 2,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": {
+          "completed_inside": 2,
+          "lateness_ns": 112367769,
+          "misses": 0,
+          "scheduled": 2,
+          "wake_ns": 1306828195441
+        },
+        "observed": 1,
+        "scheduled": 2,
+        "with_progress": 1
+      },
+      "source_run_sha256": "92032a6b46df7ddad02dfd135c4e9c1a8047b25db268584aed430141ea2e41ee",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 23976,
+            "late": 24
+          }
+        }
+      }
+    },
+    "pair-19/fixed": {
+      "archive_sha256": "860f08ddb9f80019fd937f7692014d36abd1769f0c793880f9ed4fce307d34de",
+      "clock_uncertainty_ns": 846146,
+      "engine": {
+        "cpu_fraction": 0.734965,
+        "elapsed_ns": 865080166,
+        "observed": 6,
+        "thread_cpu_ns": 635803580
+      },
+      "epoch_ns": 28237820262,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "e0bdc7c9cc94c8b9bab241c5486b48c6c13329b89efc5e8875e822ea02e48fbb",
+      "timers": {
+        "engine_loop": {
+          "missed": {
+            "late": 11
+          },
+          "scheduled": {
+            "below": 23950,
+            "late": 50
+          }
+        },
+        "guest": {
+          "missed": {
+            "below": 11
+          },
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {
+            "below": 11
+          },
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-19/optimized": {
+      "archive_sha256": "ae6a233b5708dca621f275cb797d7c1234c177864969b4c568af1a0d069b48a4",
+      "clock_uncertainty_ns": 708167,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 36625666287,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "e0433558775e3e053c80ee3fc4d1cc4b62c8e8f3553cdbc83d69fd9309e2fc3e",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-20/fixed": {
+      "archive_sha256": "8597fdf49740474abd99ed916c2e713a247dbd9d14a9617b3a10b8e66a815723",
+      "clock_uncertainty_ns": 919917,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28515790159,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "2c0f2a87f3e5854be7acb12d0cee75ef1d696ceedd6252f760fddddb87348004",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "pair-20/optimized": {
+      "archive_sha256": "c0ac58be8d7c344326f4cbb211e9749cb625e550124d18460ccc07e60686b3cb",
+      "clock_uncertainty_ns": 629251,
+      "engine": {
+        "cpu_fraction": 0.784542,
+        "elapsed_ns": 9413852170,
+        "observed": 54,
+        "thread_cpu_ns": 7385563763
+      },
+      "epoch_ns": 29719886930,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "edae410da57440702abbb387dad2cf97bb58f0f99a23d2f54fc82851a057c019",
+      "timers": {
+        "engine_loop": {
+          "missed": {
+            "below": 2,
+            "late": 20
+          },
+          "scheduled": {
+            "below": 23134,
+            "late": 866
+          }
+        },
+        "guest": {
+          "missed": {
+            "below": 13,
+            "late": 9
+          },
+          "scheduled": {
+            "below": 23876,
+            "late": 124
+          }
+        },
+        "host": {
+          "missed": {
+            "below": 22
+          },
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    },
+    "repeat-1/optimized": {
+      "archive_sha256": "2f4fa5bcf72020ab5a0c19ea31fdc88574392b73ed3ff873e3cf08f66d927985",
+      "clock_uncertainty_ns": 867396,
+      "engine": {
+        "cpu_fraction": 0.999966,
+        "elapsed_ns": 106901791,
+        "observed": 1,
+        "thread_cpu_ns": 106898208
+      },
+      "epoch_ns": 29082243076,
+      "host_gaps": {
+        "completed_inside": 8,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": {
+          "completed_inside": 8,
+          "lateness_ns": 434945307,
+          "misses": 0,
+          "scheduled": 8,
+          "wake_ns": 1172926109220
+        },
+        "observed": 1,
+        "scheduled": 8,
+        "with_progress": 1
+      },
+      "source_run_sha256": "bf354c824d4be6d9bcbc9ccb122441ae08c53db0d14d52319ef806ede6c1b225",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 23976,
+            "late": 24
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 23976,
+            "late": 24
+          }
+        }
+      }
+    },
+    "repeat-2/optimized": {
+      "archive_sha256": "4a6a851dfd85fa654a2e69f0c68b2a4eeabf70e1a3e94ed4da90ee0a0fe1fa49",
+      "clock_uncertainty_ns": 892188,
+      "engine": {
+        "cpu_fraction": null,
+        "elapsed_ns": 0,
+        "observed": 0,
+        "thread_cpu_ns": 0
+      },
+      "epoch_ns": 28689965096,
+      "host_gaps": {
+        "completed_inside": 0,
+        "guard_ns": 5000000,
+        "local_misses": 0,
+        "longest": null,
+        "observed": 0,
+        "scheduled": 0,
+        "with_progress": 0
+      },
+      "source_run_sha256": "ab63c5d7a88c0a82e63ff788409bab8989f73e59aea62a60410de2b17757eddc",
+      "timers": {
+        "engine_loop": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "guest": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        },
+        "host": {
+          "missed": {},
+          "scheduled": {
+            "below": 24000
+          }
+        }
+      }
+    }
+  },
+  "isolated": false,
+  "summary": {
+    "engine": {
+      "elapsed_ns": 12666534545,
+      "observed": 78,
+      "thread_cpu_ns": 10216204409
+    },
+    "guests": 42,
+    "host_gaps": {
+      "completed_inside": 42,
+      "local_misses": 0,
+      "observed": 4,
+      "scheduled": 42,
+      "with_progress": 4
+    },
+    "timers": {
+      "engine_loop": {
+        "missed": {
+          "below": 2,
+          "late": 34
+        },
+        "scheduled": {
+          "below": 1006694,
+          "late": 1306
+        }
+      },
+      "guest": {
+        "missed": {
+          "below": 25,
+          "late": 11
+        },
+        "scheduled": {
+          "below": 1007828,
+          "late": 172
+        }
+      },
+      "host": {
+        "missed": {
+          "below": 36
+        },
+        "scheduled": {
+          "below": 1007900,
+          "late": 96,
+          "unknown": 4
+        }
+      }
+    }
+  }
+}

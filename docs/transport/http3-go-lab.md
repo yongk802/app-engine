@@ -18,7 +18,43 @@ hop whose release performance and security parity remain to be qualified.
 | `APP_ENGINE_HTTP3_EDGE_BINARY` | Path to the separately built `app-engine-http3-edge` executable. |
 | `APP_ENGINE_HTTP3_CERT_FILE`, `APP_ENGINE_HTTP3_KEY_FILE` | HTTPS certificate and key for the lab origin. Configure the client to trust the issuer. |
 
-The Go build pins Go 1.27.2 and quic-go 0.67.0. The Python profile requires
+Current lab builds use Go 1.27.5 and quic-go 0.67.0. All three local QUIC
+modules require at least that Go patch. Use the exact patch for qualification.
+The [Go release history](https://go.dev/doc/devel/release) records certificate
+and HTTP security fixes since the earlier measurements. Keep the historical
+compiler and measurements at their original revisions. Rebuild both the edge
+and every probe before comparing new results.
+
+Use a side-by-side [Go distribution](https://go.dev/dl/) on the operator
+host. Verify its published hash before extraction. Point PATH at that
+directory in the lab shell only. For example, on Apple Silicon with the
+distribution extracted under the user SDK directory, run
+
+```sh
+export PATH="$HOME/sdk/go1.27.5/bin:$PATH"
+export GOTOOLCHAIN=local GOWORK=off GOPROXY=off
+test "$(go env GOVERSION)" = go1.27.5
+(cd scripts/http3-edge && go mod verify && go test -mod=readonly ./...)
+```
+
+For a private Linux ARM64 policy check, supply the official Linux ARM64
+archive to the host runner. It checks SHA-256 before staging regular files
+in temporary storage using the pinned Debian and client images. No Go
+image pull is needed. The [prior measurements](http3-private-policy.md)
+retain their original three-image setup.
+
+```sh
+for mode in provider policy; do
+  .venv/bin/python -B scripts/run_linux_provider.py "$mode" \
+    --go-archive "$GO_ARCHIVE" || exit 1
+done
+```
+
+The supported rollback is the conventional Uvicorn path. Do not substitute
+the old binary for a failed policy check. These build steps have no effect on
+the running service.
+
+The Python profile requires
 Uvicorn's `ssl_context_factory`, verified with the repository's 0.54.0 lock,
 and uses the existing FastAPI application. Per-launch private trust anchors
 authenticate both peers over TLS 1.3 on an ephemeral loopback port. The Go child

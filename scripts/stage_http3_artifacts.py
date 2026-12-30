@@ -148,7 +148,7 @@ def installed(env, src, pins, filename):
 
 def build_info(text, rev, system, machine):
     lines = text.splitlines()
-    require(len(lines) > 2 and lines[0].endswith(" go1.27.2")
+    require(len(lines) > 2 and lines[0].endswith(" go1.27.5")
             and lines[1].split() == ["path", "app-engine-http3-edge"])
     require(any(row.split()[:3] == ["dep", "github.com/quic-go/quic-go", "v0.67.0"] for row in lines))
     for entry in [f"GOOS={system}", f"GOARCH={machine}", "CGO_ENABLED=0", f"vcs.revision={rev}", "vcs.modified=false"]:
@@ -192,7 +192,7 @@ def stage(out, curl, report):
     tools["uv"] = run("uv", "--version").split()[1]
     tools["go"] = run("go", "env", "GOVERSION")
     report["tools"] = tools
-    require(tools["go"] == "go1.27.2" and re.fullmatch(r"0\.13\.\d+", tools["uv"]))
+    require(tools["go"] == "go1.27.5" and re.fullmatch(r"0\.13\.\d+", tools["uv"]))
     new_folder(out, ROOT)
     src = out / "source"
     report["stage"] = "archive"

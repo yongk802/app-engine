@@ -16,7 +16,7 @@ def linux():
 
 
 def test_sealed_container_arguments(linux, tmp_path):
-    for role in ("debian", "go", "client"):
+    for role in ("debian", "client"):
         cid = tmp_path / "cid"
         cmd = linux.container(role, cid, "/bin/sh")
         for flag in ("--pull=never", "--rm", "--network=none", "--read-only", "--cap-drop=ALL",
@@ -27,6 +27,8 @@ def test_sealed_container_arguments(linux, tmp_path):
         assert len(cmd[-1]) == 71 and cmd[-1].startswith("sha256:")
     with pytest.raises(KeyError):
         linux.container("other", cid, "/bin/sh")
+    with pytest.raises(KeyError):
+        linux.container("go", cid, "/bin/sh")
 
 
 def test_local_pins_and_complete_engine_input(linux):
@@ -38,6 +40,33 @@ def test_local_pins_and_complete_engine_input(linux):
     for url in ("unix://relative", "tcp://127.0.0.1", "ssh://host", "unix:///tmp/path\nextra"):
         with pytest.raises(ValueError):
             linux.local_docker(url)
+
+
+def test_toolchain_extracts_only_verified_linux_inputs(linux, tmp_path, monkeypatch):
+    import io
+    import tarfile
+
+    path = tmp_path / "go-arm64.tgz"
+    rows = {"go/bin/go": b"go", "go/VERSION": b"go1.27.5\n", "go/src/a.go": b"file"}
+    with tarfile.open(path, "w:gz") as bundle:
+        for name, raw in rows.items():
+            entry = tarfile.TarInfo(name)
+            entry.size = len(raw)
+            bundle.addfile(entry, io.BytesIO(raw))
+    require_sha = linux.digest(path)
+    with tarfile.open(tmp_path / "output", "w") as out:
+        with pytest.raises(ValueError):
+            linux.add_compiler(out, path, "policy")
+        assert not out.getmembers()
+        monkeypatch.setattr(linux, "GO_ARCHIVE", require_sha)
+        linux.add_compiler(out, path, "policy")
+        assert {e.name for e in out.getmembers()} == {"usr/local/go/bin/go", "usr/local/go/VERSION"}
+    with tarfile.open(tmp_path / "full", "w") as out:
+        linux.add_compiler(out, path, "provider")
+        assert {e.name for e in out.getmembers()} == {"usr/local/" + name for name in rows}
+    path.write_bytes(b"unverified")
+    with tarfile.open(tmp_path / "changed", "w") as out, pytest.raises(ValueError):
+        linux.add_compiler(out, path, "provider")
 
 
 def test_exclusive_files_and_pinned_modules(linux):
@@ -66,6 +95,8 @@ def test_invalid_output_never_surfaces(linux, raw):
 def sample_report(linux, mode, monkeypatch):
     root = linux.ROOT / "benchmarks/results/2026-12-30-readiness"
     sample = json.loads((root / f"{mode}-60731af.json").read_bytes())
+    # This in-memory parser fixture describes the current compiler, never rewrite archived observations.
+    sample.get("versions", sample)["go"] = "1.27.5"
     # The original sources can evolve after this frozen schema example.
     base = linux.ROOT if mode == "policy" else linux.EDGE
     pins = {(base / name).resolve(): sha for name, sha in sample["source_sha256"].items()}
@@ -104,6 +135,10 @@ def test_parser_accepts_known_shape_but_rejects_unmatched_sources(linux, mode, m
     hashes = {key: versions[key]["sha256"] for key in ("edge", "h3_probe") if key in versions}
     rev = "60731af230feb3bcbc82aa1994a3aac3d877a509"
     assert linux.parse(json.dumps(sample).encode(), mode, rev, hashes)["release"] == "BLOCKED"
+    stale = json.loads(json.dumps(sample))
+    stale.get("versions", stale)["go"] = "1.27.2"
+    with pytest.raises(ValueError):
+        linux.parse(json.dumps(stale).encode(), mode, rev, hashes)
     bad = json.loads(json.dumps(sample))
     bad["results"]["extra"] = "unused"
     with pytest.raises(ValueError):

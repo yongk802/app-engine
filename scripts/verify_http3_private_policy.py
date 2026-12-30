@@ -21,6 +21,8 @@ import uvicorn
 from http3_private_fixture import Blocked, build, deploy, listing, require, scan, service
 from http3_private_observer import CIPHERS, HOST, HYBRID
 
+COMPILER = "1.27.5"
+
 
 def frontend(diagnostic, version, expected):
     # Use curl only for the synthetic browser GET, with no cookies, body or authorization.
@@ -223,7 +225,7 @@ def exercise(root, edge, curl, client):
 def go_build(binary, target):
     meta = deploy.command("go", "version", "-m", binary)
     revision = re.search(r"build\s+vcs.revision=([a-f0-9]{40})\b", meta)
-    require(revision and meta.splitlines()[0].endswith(" go1.27.2") and "vcs.modified=false" in meta
+    require(revision and meta.splitlines()[0].endswith(" go" + COMPILER) and "vcs.modified=false" in meta
             and meta.splitlines()[1].split() == ["path", target] and "CGO_ENABLED=0" in meta
             and re.search(r"dep\s+github.com/quic-go/quic-go\s+v0\.67\.0\s", meta),
             "expected clean pinned Go build")
@@ -237,7 +239,7 @@ def versions(edge, curl, h3_client):
     client = deploy.command(curl, "-q", "--version")
     require("HTTP3" in client and "HTTP2" in client and "OpenSSL/" in client, "need an OpenSSL H3 curl")
     nginx = subprocess.run(["nginx", "-V"], check=True, capture_output=True, text=True, timeout=5).stderr
-    return {"go": "1.27.2", "quic_go": "0.67.0", "edge": server, "h3_probe": probe,
+    return {"go": COMPILER, "quic_go": "0.67.0", "edge": server, "h3_probe": probe,
             "python": platform.python_version(), "python_tls": ssl.OPENSSL_VERSION, "uvicorn": uvicorn.__version__,
             "host": [platform.system(), platform.machine()], "curl": client.split()[1],
             "curl_tls": re.search(r"OpenSSL/([\d.]+)", client)[1], "nginx": re.search(r"nginx/([\d.]+)", nginx)[1],

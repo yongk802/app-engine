@@ -13,6 +13,7 @@ from pathlib import Path
 EDGE = Path(__file__).resolve().parent / "http3-edge"
 APP = "app-engine-http3-edge"
 PROVIDER = "github.com/quic-go/quic-go"
+COMPILER = "1.27.5"
 IDLE = "TestHybridPolicyIdleReclaimsConnection"
 SCOPE = "TestHybridPolicyScopeAcrossMigrationAndReconnect"
 # Exact top-level names and the expected number of subtests in this pinned version.
@@ -110,7 +111,7 @@ def summarize(rows):
 
 
 def main():
-    require(go("env", "GOVERSION").strip() == "go1.27.2", "expected Go 1.27.2")
+    require(go("env", "GOVERSION").strip() == "go" + COMPILER, "expected Go " + COMPILER)
     module = json.loads(go("list", "-mod=readonly", "-m", "-json", PROVIDER))
     require(module["Path"] == PROVIDER and module["Version"] == "v0.67.0" and "Replace" not in module
             and module["Sum"] == "h1:Hkbp3hI0oyGE3yAo/+HlqLNnxhoxwdW397waplyrXCQ=", "unexpected provider")
@@ -126,7 +127,7 @@ def main():
                *(str(path.relative_to(EDGE)) for path in sorted((EDGE / "cmd/policy-client").glob("*.go"))))
     report = {"schema": "http3-provider-policy.v1", "host": [platform.system(), platform.machine()],
               "scope": "loopback-synthetic-and-provider-tests", "release": "BLOCKED", "go_default": False,
-              "go": "1.27.2", "quic_go": module["Version"], "module_sum": module["Sum"],
+              "go": COMPILER, "quic_go": module["Version"], "module_sum": module["Sum"],
               "source_sha256": {path: hashlib.sha256((EDGE / path).read_bytes()).hexdigest() for path in sources},
               "results": results}
     print(json.dumps(report, sort_keys=True, indent=2))

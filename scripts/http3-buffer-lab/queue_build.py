@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "go1.27.2"
+VERSION = "go1.27.5"
 
 
 def expected(revision):

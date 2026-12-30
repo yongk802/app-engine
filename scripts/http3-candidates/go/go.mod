@@ -1,6 +1,6 @@
 module app-engine-http3-candidate
 
-go 1.26.0
+go 1.27.5
 
 require github.com/quic-go/quic-go v0.67.0
 

@@ -63,9 +63,11 @@ def test_preflight_rejects_dirty_mismatched_or_unstamped_binaries(monkeypatch, k
               "GOOS": "linux", "CGO_ENABLED": "0"}
 
     def render():
-        return "bin: go1.27.2\n" + "\n".join(f"\tbuild\t{k}={v}" for k, v in fields.items())
+        return "bin: go1.27.5\n" + "\n".join(f"\tbuild\t{k}={v}" for k, v in fields.items())
 
     assert provenance.checked(render(), revision)["vcs.revision"] == revision
+    with pytest.raises(ValueError):
+        provenance.checked(render().replace("go1.27.5", "go1.27.2"), revision)
     fields[key] = "true" if key == "vcs.modified" else "wrong"
     with pytest.raises(ValueError):
         provenance.checked(render(), revision)

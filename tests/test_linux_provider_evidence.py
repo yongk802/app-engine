@@ -42,10 +42,11 @@ def test_both_hosts_keep_the_same_role_and_handshake_decisions():
     assert receipt("policy-tests-2a3df21")["source"] == AFTER
     mac = receipt("macos-policy-2a3df21")
     report = receipt("linux-policy-2a3df21-1")
-    assert report["source"] == AFTER and report["images"] == linux.IMAGES
+    original = {**linux.IMAGES, "go": "sha256:70a9a9d1429b04747ba42c11bd9927904f51443a4d3c4bfd0b0e87166c755f54"}
+    assert report["source"] == AFTER and report["images"] == original
     assert (report["stage"], report["status"], report["exit"]) == ("complete", "PASS", 0)
     deb = report["evidence"]
-    linux.verify_private(deb, AFTER, report["binaries"])
+    linux.verify_private(deb, AFTER, report["binaries"], compiler="1.27.2")
     assert mac["source_sha256"] == deb["source_sha256"]
     assert mac["versions"]["host"] == ["Darwin", "arm64"]
     assert (mac["versions"]["nginx"], deb["versions"]["nginx"]) == ("1.31.7", "1.26.3")
@@ -71,5 +72,5 @@ def test_linux_provider_verified_separately_from_the_gateway():
     report = receipt("linux-provider-b946952-1")
     assert report["source"] == BEFORE and report["mode"] == "provider"
     assert (report["stage"], report["status"], report["exit"]) == ("complete", "PASS", 0)
-    linux.verify_provider(report["evidence"])
+    linux.verify_provider(report["evidence"], compiler="1.27.2")
     linux.schema(report["evidence"], "provider")

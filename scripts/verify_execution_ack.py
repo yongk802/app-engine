@@ -25,7 +25,7 @@ from http3_mcp_lab import clean_output, listening
 from http3_mcp_wire import LOCAL, MACHINE, CheckFailed, require
 from http3_private_fixture import build, configure_gateway, deploy
 from http3_private_observer import CIPHERS, HYBRID, MAX_ROWS
-from verify_http3_private_policy import go_build
+from verify_http3_private_policy import COMPILER, go_build
 from verify_standard_mcp import READ, WRITE, tool
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -426,7 +426,7 @@ def inputs(edge):
     require(arch in {"arm64", "aarch64", "x86_64"} and version, "unsupported environment")
     return {"source": revision, "edge_sha256": meta["sha256"], "os": sys.platform, "arch": arch,
             "python": ".".join(map(str, sys.version_info[:3])), "openssl": list(ssl.OPENSSL_VERSION_INFO),
-            "nginx": version[1].decode(), "go": "1.27.2", "quic_go": "0.67.0"}
+            "nginx": version[1].decode(), "go": COMPILER, "quic_go": "0.67.0"}
 
 
 def exercise(edge, report):

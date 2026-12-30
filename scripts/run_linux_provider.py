@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -24,12 +25,14 @@ SOURCES = ("scripts", "app_engine", "knowledge", "engine.py", "app.schema.json",
            "pyproject.toml", "launcher.html", "requirements.txt")
 IMAGES = {
     "debian": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff",
-    "go": "sha256:70a9a9d1429b04747ba42c11bd9927904f51443a4d3c4bfd0b0e87166c755f54",
     "client": "sha256:8c0ec383696f98e8467fe3e8641eeca8e2a7191d29021618de1c69c9e3f91485",
 }
 CURL = ("usr/local/bin/curl", "lib/ld-musl-aarch64.so.1", "usr/lib/libnghttp3.so.9",
         "usr/lib/libnghttp2.so.14", "usr/lib/libssl.so.3", "usr/lib/libcrypto.so.3", "usr/lib/libz.so.1")
 LOCK = "d5c9ece0dcd53e28cab6af9a5482ccf88bf2a9bc7236e24500d4bd5bc41e972c"
+COMPILER = "1.27.5"
+# Published SHA-256 for go1.27.5.linux-arm64.tar.gz at https://go.dev/dl/
+GO_ARCHIVE = "6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb"
 REFERENCE = {
     "policy": "da9c6cd3be9cdba66241bc1ce3524af940f4e4f207995cc97f9a3a0529ed316b",
     "provider": "7a7c6da9ab0afc4d677eac44d6a3ea367c9a1afa3d2a7e8e1406a830b1c038de",
@@ -116,14 +119,41 @@ def add_cache(archive, env):
             archive.add(path, arcname=f"gomod/{rel}{suffix}", recursive=False)
 
 
-def stage(docker, file, work, mode, rev):
+def add_compiler(archive, path, mode):
+    """Take the pinned release bytes once. Pass only regular files to the disposable container."""
+    require(mode in ("policy", "provider") and not path.is_symlink() and path.is_file())
+    limit = 80 * 1024**2
+    with path.open("rb") as src:
+        raw = src.read(limit + 1)
+    require(len(raw) <= limit and hashlib.sha256(raw).hexdigest() == GO_ARCHIVE)
+    needed = {"go/bin/go", "go/VERSION"}
+    names = set()
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as bundle:
+        for row in bundle:
+            name = row.name
+            require((name.startswith("go/") or (name == "go" and row.isdir())) and
+                    ".." not in name.split("/") and (row.isdir() or row.isfile()))
+            if row.isdir() or (mode == "policy" and name not in needed):
+                continue
+            require(name not in names)
+            names.add(name)
+            item = tarfile.TarInfo("usr/local/" + name)
+            item.size = row.size
+            item.mode = 0o700 if row.mode & 0o111 else 0o600
+            with bundle.extractfile(row) as extracted:
+                archive.addfile(item, extracted)
+    require(needed <= names)
+
+
+def stage(docker, file, work, mode, rev, go_archive):
     env = {**os.environ, **ENV}
     require(len(modules()) == 10)
-    require(output("go", "env", "GOVERSION", cwd=EDGE, env=env) == "go1.27.2")
+    require(output("go", "env", "GOVERSION", cwd=EDGE, env=env) == "go" + COMPILER)
     require(output("go", "mod", "verify", cwd=EDGE, env=env) == "all modules verified")
     cmd("git", "archive", "--format=tar", "--prefix=ae/", rev, "--", *SOURCES, stdout=file)
     hashes = {}
     with tarfile.open(fileobj=file, mode="w", dereference=True) as archive:
+        add_compiler(archive, go_archive, mode)
         if mode == "provider":
             add_cache(archive, env)
         else:
@@ -136,11 +166,8 @@ def stage(docker, file, work, mode, rev):
                 hashes[target] = digest(binary)
                 archive.add(binary, arcname=target, recursive=False)
     file.flush()
-    paths = ("usr/local/go",) if mode == "provider" else ("usr/local/go/bin/go", "usr/local/go/VERSION")
-    for role, names in (("go", paths), ("client", CURL)):
-        if role == "client" and mode != "policy":
-            continue
-        done = run_container(docker, work, role, "/bin/tar", ["-chf", "-", *names], dst=file)
+    if mode == "policy":
+        done = run_container(docker, work, "client", "/bin/tar", ["-chf", "-", *CURL], dst=file)
         require(done.returncode == 0)
     require(0 < file.tell() < 600 * 1024 * 1024 and identity() == rev)
     return hashes
@@ -152,10 +179,10 @@ def unique(items):
     return data
 
 
-def verify_private(data, rev, hashes):
+def verify_private(data, rev, hashes, *, compiler=COMPILER):
     versions = data["versions"]
     require(versions["host"] == ["Linux", "aarch64"] and versions["python"] == "3.15.2")
-    require(versions["go"] == "1.27.2" and versions["quic_go"] == "0.67.0" and versions["curl"] == "8.23.0")
+    require(versions["go"] == compiler and versions["quic_go"] == "0.67.0" and versions["curl"] == "8.23.0")
     for key in ("edge", "h3_probe"):
         require(versions[key] == {"revision": rev, "sha256": hashes[key]})
     current = data["results"]["hybrid_required"]
@@ -169,8 +196,8 @@ def verify_private(data, rev, hashes):
     require(set(data["results"]) == {"compatibility", "hybrid_required", "renewed_strict"})
 
 
-def verify_provider(data):
-    require(data["host"] == ["Linux", "aarch64"] and data["go"] == "1.27.2" and data["quic_go"] == "v0.67.0")
+def verify_provider(data, *, compiler=COMPILER):
+    require(data["host"] == ["Linux", "aarch64"] and data["go"] == compiler and data["quic_go"] == "v0.67.0")
     outcome = data["results"]
     require(outcome["idle"]["reconnect"] == 200 and outcome["scope"]["effects"] == 1)
     for version in ("quic_v1", "quic_v2"):
@@ -243,7 +270,7 @@ def parse(raw, mode, rev, hashes):
         raise ValueError("invalid Linux evidence") from None
 
 
-def exercise(mode, report):
+def exercise(mode, report, go_archive):
     report["stage"] = "preflight"
     rev = report["source"] = identity()
     require(platform.system() == "Darwin" and platform.machine() == "arm64" and os.getuid() != 0)
@@ -260,7 +287,8 @@ def exercise(mode, report):
         root = Path(folder)
         with tempfile.TemporaryFile(dir=root) as tar:
             report["stage"] = "tools"
-            hashes = report["binaries"] = stage(docker, tar, root, mode, rev)
+            hashes = report["binaries"] = stage(docker, tar, root, mode, rev, go_archive)
+            report["compiler_archive_sha256"] = GO_ARCHIVE
             tar.seek(0)
             report["stage"] = "container"
             done = run_container(docker, root, "debian", "/bin/bash",
@@ -286,6 +314,7 @@ def interrupted(signum, frame):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["provider", "policy"])
+    parser.add_argument("--go-archive", type=Path, required=True, help="verified go1.27.5.linux-arm64.tar.gz")
     args = parser.parse_args()
     os.umask(0o077)
     signal.signal(signal.SIGTERM, interrupted)
@@ -293,8 +322,8 @@ def main():
               "scope": "linux-arm64-offline-container", "schema": "app-engine.linux-policy.v1"}
     start = time.monotonic()
     try:
-        exercise(args.mode, result)
-    except (KeyboardInterrupt, OSError, subprocess.SubprocessError, TypeError, ValueError) as error:
+        exercise(args.mode, result, args.go_archive)
+    except (KeyboardInterrupt, OSError, subprocess.SubprocessError, tarfile.TarError, TypeError, ValueError) as error:
         result["error"] = type(error).__name__
     result["seconds"] = round(time.monotonic() - start, 3)
     print(json.dumps(result, indent=2, sort_keys=True))

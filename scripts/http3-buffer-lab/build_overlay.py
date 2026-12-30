@@ -104,7 +104,7 @@ def create_overlay(destination, *, queues=False, joint=False, dispatch=False, ch
         raise ValueError('joint observer requires the queue instrumentation')
     version = go("env", "GOVERSION")
     revision = go("list", "-m", "-f", "{{.Version}}", "github.com/quic-go/quic-go")
-    if (version, revision) != ("go1.27.2", "v0.67.0"):
+    if (version, revision) != ("go1.27.5", "v0.67.0"):
         raise ValueError(f"unsupported provider versions: {version}, {revision}")
     tls = Path(go("env", "GOROOT")) / "src/crypto/tls"
     pinned_quic = Path(go("env", "GOMODCACHE")) / f"github.com/quic-go/quic-go@{revision}"

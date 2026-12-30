@@ -276,8 +276,11 @@ def test_only_explicit_tcp_refusal_and_udp_rebind_can_confirm_release(drain, mon
     assert data["tcp_refused"] == 3 and data["udp_rebound"] == 1
     for failed_code in (0, errno.ETIMEDOUT, errno.ENETUNREACH):
         code = failed_code
+        contacted.clear()
+        udp.clear()
         with pytest.raises(drain.CheckFailed, match="TCP release"):
             drain.released(tmp_path, 21, ports, True)
+        assert contacted == [("127.0.0.1", port) for port in ports] and udp == [contacted[0]]
 
 
 @pytest.mark.asyncio

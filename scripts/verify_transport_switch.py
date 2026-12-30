@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import errno
 import hashlib
 import json
 import logging
@@ -523,12 +522,8 @@ def released(root, mode, log, owner, child, ports, hidden):
             require(stream["outcome"] == "terminal_send_returned" and stream["status"] == 200
                     and match["protocol"] == "h3" and match["outcome"] == "ok")
     require(len(set(ports)) == len(ports))
-    for port in ports:
-        with socket.socket() as tcp:
-            tcp.settimeout(0.2)
-            require(tcp.connect_ex((LOCAL, port)) == errno.ECONNREFUSED)
-    with udp_reservation(ports[0]):
-        pass
+    tcp, udp = drain.probe_listeners(ports, timeout=0.2)
+    require(tcp == ["refused"] * len(ports) and udp == "rebound")
 
 
 def go_clients(options, root, mode, port, cell):

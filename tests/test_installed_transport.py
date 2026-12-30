@@ -12,6 +12,35 @@ def installed(monkeypatch):
     return verify_installed_transport
 
 
+@pytest.mark.parametrize("failure", [0, OSError("synthetic"), 110])
+def test_release_checks_all_known_ports_even_on_first_tcp_failure(installed, monkeypatch, failure):
+    from contextlib import nullcontext
+    import errno
+    import socket
+    from types import SimpleNamespace
+
+    attempts = []
+
+    def connect(address):
+        attempts.append(("tcp", address))
+        if len(attempts) == 1:
+            if isinstance(failure, OSError):
+                raise failure
+            return failure
+        return errno.ECONNREFUSED
+
+    def create_socket(family=socket.AF_INET, kind=socket.SOCK_STREAM):
+        if kind == socket.SOCK_DGRAM:
+            return nullcontext(SimpleNamespace(bind=lambda addr: attempts.append(("udp", addr))))
+        return nullcontext(SimpleNamespace(connect_ex=connect, settimeout=lambda _: None))
+
+    monkeypatch.setattr(socket, "socket", create_socket)
+    with pytest.raises(ValueError):
+        installed.retired([5001, 5002])
+    assert attempts == [("tcp", ("127.0.0.1", 5001)), ("tcp", ("127.0.0.1", 5002)),
+                        ("udp", ("127.0.0.1", 5001))]
+
+
 def test_good_response_requires_static_bytes_and_right_protocol(installed):
     expected = b"synthetic bytes"
     done = expected + b'\n200\t3\t0\th3=":3401"; ma=60'

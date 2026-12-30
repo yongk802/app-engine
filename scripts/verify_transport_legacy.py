@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import base64
-import errno
 import hashlib
 import importlib.util
 import ipaddress
@@ -16,7 +15,6 @@ import re
 import secrets
 import shutil
 import signal
-import socket
 import ssl
 import subprocess
 import sys
@@ -38,6 +36,7 @@ import transport_benchmark_tls as tls
 import verify_transport_drain as drain
 import verify_transport_switch as switch
 from http3_mcp_wire import BROWSER as HOST, LOCAL, MACHINE, PROTOCOLS, config_line
+from verify_transport_drain import probe_listeners as retired
 from verify_transport_switch import CheckFailed, require
 
 APP = managed.APP
@@ -322,25 +321,6 @@ def ready(owner, log, port, private):
             return backend
         time.sleep(.025)
     raise CheckFailed
-
-
-def retired(ports):
-    """Observe all recorded listeners even when an earlier check failed."""
-    tcp = []
-    for port in ports:
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as check:
-                check.settimeout(.25)
-                result = check.connect_ex((LOCAL, port))
-            tcp.append({errno.ECONNREFUSED: "refused", 0: "listening"}.get(result, "error"))
-        except OSError:
-            tcp.append("error")
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
-            udp.bind((LOCAL, ports[0]))
-    except OSError:
-        return tcp, "error"
-    return tcp, "rebound"
 
 
 def release_ports(ports, go, log, child_log, cell):

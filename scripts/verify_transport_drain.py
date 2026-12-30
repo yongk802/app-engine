@@ -229,19 +229,36 @@ def await_exits(engine, groups, trigger, edge):
     return elapsed
 
 
+def probe_listeners(ports, *, udp=True, timeout=0.25):
+    """Check every owned listener independently, even when the first check fails."""
+    tcp = []
+    for port in ports:
+        try:
+            # TIME_WAIT can block a new bind after a listener has closed.
+            # Only an explicit refusal proves this TCP check.
+            with socket.socket() as check:
+                check.settimeout(timeout)
+                result = check.connect_ex((LOCAL, port))
+            tcp.append({errno.ECONNREFUSED: "refused", 0: "listening"}.get(result, "error"))
+        except OSError:
+            tcp.append("error")
+    if not udp:
+        return tcp, None
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.bind((LOCAL, ports[0]))
+    except OSError:
+        return tcp, "error"
+    return tcp, "rebound"
+
+
 def released(root, owner, ports, edge):
     require(diagnostics.owned_ledger(root, owner) is None, "managed ledger did not drain")
     require(len(set(ports)) == len(ports) == 2 + int(edge) and all(1024 <= p <= 65535 for p in ports),
             "incomplete listener inventory")
-    for port in ports:
-        with socket.socket() as tcp:
-            # The private backhaul deliberately omits SO_REUSEADDR. A kernel
-            # TIME_WAIT entry may outlive the listener and prevent rebinding.
-            tcp.settimeout(0.2)
-            require(tcp.connect_ex((LOCAL, port)) == errno.ECONNREFUSED, "TCP release unconfirmed")
-    if edge:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
-            udp.bind((LOCAL, ports[0]))
+    tcp, udp = probe_listeners(ports, udp=edge, timeout=0.2)
+    require(tcp == ["refused"] * len(ports), "TCP release unconfirmed")
+    require(not edge or udp == "rebound", "UDP release unconfirmed")
     return {"tcp_refused": len(ports), "udp_rebound": int(edge), "ledger_entries": 0, "live_process_groups": 0}
 
 

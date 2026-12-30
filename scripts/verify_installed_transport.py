@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import errno
 import hashlib
 import json
 import logging
@@ -109,12 +108,8 @@ def probe(curl, root, port, ca, protocol):
 
 
 def retired(ports):
-    for port in ports:
-        with socket.socket() as check:
-            check.settimeout(0.25)
-            require(check.connect_ex((LOCAL, port)) == errno.ECONNREFUSED)
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
-        udp.bind((LOCAL, ports[0]))
+    tcp, udp = drain.probe_listeners(ports)
+    require(tcp == ["refused"] * len(ports) and udp == "rebound")
 
 
 def cleanup(owner, ports, known, result):

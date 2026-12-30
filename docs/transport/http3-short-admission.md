@@ -41,3 +41,43 @@ and run digests and recount every short slot, including the adjacent
 warm-up and boundary offers. Recomputing the original transport and
 queue observations requires the private raw run or a fresh isolated
 guest. Only the redacted summaries are included here.
+
+## Sustained comparison with the same six workers
+
+The two predeclared guests each warmed for 300 seconds and measured
+1,200 seconds. Each passed all 1,501 placement checks. Both used the
+fixed reader and the same 0.5% loss rule per direction. The
+[control](../../benchmarks/results/2026-12-30-readiness/slot-sustained-control-1-summary.json.gz)
+completed 43,621 of 43,622 measured requests. The
+[wait variant](../../benchmarks/results/2026-12-30-readiness/slot-sustained-wait-1-summary.json.gz)
+completed all 43,680 requests. Neither guest recorded a late wake
+beyond the 100 ms cutoff, a late dispatch, a 502 or a corrupt success.
+
+| Client | Protocol | Offered | Attempted | Completed | Busy | Worker p95 (ms) | Due to completion p95 (ms) | Due to completion p99.9 (ms) | Upload p95 (ms) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | H2 | 12,000 | 12,000 | 12,000 | 0 | 19.570 | 21.765 | 331.275 | 113.322 |
+| Control | H3 | 12,000 | 11,999 | 11,999 | 1 | 22.045 | 24.070 | 340.153 | 122.167 |
+| Wait | H2 | 12,000 | 12,000 | 12,000 | 0 | 21.978 | 23.901 | 235.685 | 119.229 |
+| Wait | H3 | 12,000 | 12,000 | 12,000 | 0 | 24.494 | 26.088 | 216.224 | 129.913 |
+
+The short latency columns use successful requests only. Each upload cell
+includes 240 completed uploads. Upload p95 increased 5.21% for H2 and
+6.34% for H3. Short p95 also increased while p99.9 fell. One ordered
+pair with different event-stream counts cannot establish a change in
+the underlying latency distribution.
+
+At 735.1 seconds into measurement the control woke 0.176 ms after the
+H3 offer was due. All six other client workers were busy. Their response
+end stamps fell 0.743, 0.808, 25.928, 213.531, 245.058 and 245.161 ms
+after that due time. The missing offer never left the client. The maximum
+nearby scheduling lateness was 128.718 ms on the engine loop, 23.501 ms
+in the guest and 12.488 ms on the host. These clocks do not isolate why
+the earlier workers remained busy. A response end can precede slot release.
+
+**No request in the wait guest encountered a full lane.** At most three
+earlier workers were visible at a wake. Therefore zero offers waited,
+expired, were admitted after a wait or completed after a wait. This
+comparison alone gives no evidence of a rescue. The original missed
+offers remain in their respective denominators. Keep the change
+experimental and separate from [the reader comparison](http3-isolated-client.md)
+and managed P04.

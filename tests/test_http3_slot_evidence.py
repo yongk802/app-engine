@@ -11,6 +11,8 @@ RESULTS = Path(__file__).resolve().parents[1] / "benchmarks/results/2026-12-30-r
 SOURCE = "9589f65c40949a3ed2d305f96f1dba2dc4c067bd"
 STEP = 100_000_000
 SHA = {
+    "slot-sustained-control-1-summary.json.gz": "647aee253157b24db17b75f2e79f09e8d61617fb1ef695ac1239da8b673d0bda",
+    "slot-sustained-wait-1-summary.json.gz": "c3296e0caf021179cbb37a334edc269c7ee5be251fd2784ac8c0f69460548355",
     "slot-control-9589f65.json": "a38a8864c6acbca8ecc598806cfbe7a572697f73c795e2ca87cf487408364098",
     "slot-wait-9589f65.json": "8ec47ea362c776ad093fc37cea2864d42c04888aafc008edaa3b02a4f0449783",
     "slot-smoke-control-1-summary.json.gz": "f408b8046607d5f68cffefeb836dcc9855a52819d363377d43473889ba97868a",
@@ -134,3 +136,46 @@ def test_slot_smoke_no_observed_contention(arm, count):
     for lane in report["lanes"].values():
         assert lane["all"]["observed_full"] == 0 and not lane["misses"]
         assert lane["measured"]["delivered"] == 200
+
+@pytest.mark.parametrize("arm,offers,p95", [
+    ("control", 43622, (113.322, 122.167)),
+    ("wait", 43680, (119.229, 129.913)),
+])
+def test_sustained_slots_preserve_every_short_and_one_control_refusal(arm, offers, p95):
+    result = replay(arm, False)
+    control = arm == "control"
+    counts = result["outcomes"]
+    assert counts["measured_offered"] == offers
+    assert counts["measured_ok"] == offers - int(control)
+    assert counts["all_unexpected"] == int(control)
+    assert counts["all_failures"] == ({"h3/short/client_queue_full/0": 1} if control else {})
+    assert counts["invalid_successes"] == counts["all_502"] == 0
+    assert result["placement"]["audits"] == 1501
+    for protocol, upload in zip(("h2", "h3"), p95, strict=True):
+        lane = result["lanes"][protocol]
+        full = int(control and protocol == "h3")
+        assert lane["upload"]["latency_ms"]["p95"] == upload
+        assert lane["all"]["observed_full"] == lane["measured"]["observed_full"] == full
+        assert lane["all"]["waited"] == lane["all"]["attempt_late"] == lane["all"]["wake_late"] == 0
+        assert lane["measured"]["attempted"] == lane["measured"]["delivered"] == 12000 - full
+        assert len(lane["misses"]) == full
+    if not control:
+        # Empty wait cohorts cannot demonstrate a successful rescue.
+        assert all(lane["measured"]["peak_visible_slots"] == 3 for lane in result["lanes"].values())
+        return
+    lane = result["lanes"]["h3"]
+    failure, = lane["misses"]
+    due = result["epoch_ns"] + 10351 * STEP
+    assert failure["due_ns"] == due and not failure["attempted"]
+    rows = [dict(zip(result["short_fields"], row, strict=True)) for row in lane["short_rows"]]
+    missed = rows[10350]
+    assert missed["due"] == due and missed["visible_at_wake"] == 6
+    assert missed["outcome"] == "client_queue_full" and missed["send"] is None
+    wake = missed["wake"]
+    assert wake - due == failure["wake_lag_ns"] < 1_000_000
+    ends = sorted(r["end"] - due for r in rows[:10350] if r["end"] > wake)
+    assert len(ends) == 6 and sum(v < 1_000_000 for v in ends) == 2
+    assert [round(v / 1e6, 3) for v in ends[:2]] == [0.743, 0.808]
+    assert failure["max_lateness_ns"] == {
+        "guest": 23501494, "engine_loop": 128717589, "host": 12487875,
+    }

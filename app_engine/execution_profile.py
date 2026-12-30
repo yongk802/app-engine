@@ -85,6 +85,7 @@ class ExecutionProfile:
             raise ValueError("invalid secret names")
         if (not _number(obj["cpu_percent"], 1, 800)
                 or not _number(obj["memory_bytes"], 2**20, 2**40)
+                or obj["memory_bytes"] % 65536
                 or not _number(obj["tasks"], 1, 4096)
                 or not _number(obj["deadline_seconds"], 1, 604800)
                 or not _number(obj["shutdown_seconds"], 1, 5)):

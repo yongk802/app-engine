@@ -63,6 +63,7 @@ def test_explicit_v3_target_has_one_managed_interface(tmp_path, payload):
     ("targets.web.execution.secrets", ["*"]), ("targets.web.execution.secrets", "TOKEN"),
     ("targets.web.execution.cpu_percent", True), ("targets.web.execution.tasks", -1),
     ("targets.web.execution.memory_bytes", 2 ** 60),
+    ("targets.web.execution.memory_bytes", 134217729),
     ("targets.web.execution.shutdown_seconds", 6), ("targets.web.execution.deadline_seconds", 1),
     ("targets.web.execution", None),
 ])

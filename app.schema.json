@@ -244,7 +244,7 @@
           "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,62}$" }
         },
         "cpu_percent": { "type": "integer", "minimum": 1, "maximum": 800 },
-        "memory_bytes": { "type": "integer", "minimum": 1048576, "maximum": 1099511627776 },
+        "memory_bytes": { "type": "integer", "minimum": 1048576, "maximum": 1099511627776, "multipleOf": 65536 },
         "tasks": { "type": "integer", "minimum": 1, "maximum": 4096 },
         "deadline_seconds": { "type": "integer", "minimum": 2, "maximum": 604800 },
         "shutdown_seconds": { "type": "integer", "minimum": 1, "maximum": 5 },

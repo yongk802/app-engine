@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import subprocess
 
+from .execution_profile import ExecutionProfile
+
 
 @dataclass(frozen=True)
 class ResourceLimits:
@@ -66,11 +68,26 @@ class ResourceLimits:
                     or not 0 < size.f_files <= self.disk_inodes):
                 raise ValueError('app storage volume exceeds resource budget')
 
-    def unit_properties(self, app_id: str, phase: str) -> tuple[str, ...]:
+    def unit_properties(self, app_id: str, phase: str,
+                        profile: ExecutionProfile | None = None) -> tuple[str, ...]:
         seconds = self.preparation_seconds if phase in {'install', 'build'} else self.service_seconds
+        stop = 5
+        reductions = ()
+        if profile is not None:
+            if (phase != "start" or profile.deadline_seconds > self.service_seconds
+                    or profile.cpu_percent > self.cpu_percent or profile.tasks > self.tasks
+                    or profile.memory_bytes > self.memory_bytes):
+                raise ValueError("resource request exceeds root policy")
+            seconds = profile.deadline_seconds
+            stop = profile.shutdown_seconds
+            # The parent app slice remains shared by all running user scopes.
+            reductions = (f"--property=CPUQuota={profile.cpu_percent}%",
+                          f"--property=MemoryMax={profile.memory_bytes}",
+                          f"--property=TasksMax={profile.tasks}")
         return (f'--slice={self.slice_name(app_id)}',
+                *reductions,
                 f'--property=RuntimeMaxSec={seconds}',
-                '--property=TimeoutStopSec=5', '--property=KillMode=control-group',
+                f'--property=TimeoutStopSec={stop}', '--property=KillMode=control-group',
                 '--property=SendSIGKILL=yes', '--property=OOMPolicy=kill',
                 '--property=LimitCORE=0', '--property=LimitNOFILE=1024',
                 # PrivateTmp must not provide an unbounded host /tmp escape.

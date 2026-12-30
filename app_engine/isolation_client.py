@@ -7,9 +7,11 @@ import json
 import os
 import socket
 import struct
+from dataclasses import asdict
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from .execution_grants import ExecutionGrant
 from .isolation_wire import MAX_EVENT_BYTES, MAX_REQUEST_BYTES
 
 BROKER_SOCKET = "/run/app-engine-runner.sock"
@@ -57,6 +59,17 @@ def command_request(*, app_id: str, phase: str, app_root: Path,
         "build_dir": str(build_dir),
         "plan": {"version": 1, "argv": arguments, "cwd": str(unit_cwd),
                  "env": environment},
+    }
+
+
+def managed_request(*, grant: ExecutionGrant, app_root: Path, data_dir: Path,
+                    build_dir: Path, argv: tuple[str, ...], port: int, proxy_token: str,
+                    secret_values: dict[str, str]) -> dict[str, Any]:
+    """Separate wire version so an old broker always refuses a v3 package."""
+    return {
+        "version": 2, "app_id": grant.app_id, "phase": "start", "grant": asdict(grant),
+        "app_root": str(app_root), "data_dir": str(data_dir), "build_dir": str(build_dir),
+        "plan": grant.command_plan(argv, port, proxy_token, secret_values),
     }
 
 

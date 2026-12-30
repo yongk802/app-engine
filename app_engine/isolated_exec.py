@@ -9,6 +9,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from app_engine.code_approval import tree_digest
 from app_engine.network_guard import restrict_network
 
 _MAX_PLAN_BYTES = 256 * 1024
@@ -22,6 +23,26 @@ class CommandPlan:
     env: dict[str, str]
     bind_ports: tuple[int, ...] = ()
     connect_ports: tuple[int, ...] = ()
+    package_sha256: str | None = None
+
+
+def verify_package(plan: CommandPlan, workspace: Path) -> None:
+    """Hash as the isolated UID after mounting the package, never as root."""
+    if plan.package_sha256 is not None and tree_digest(workspace) != plan.package_sha256:
+        raise ValueError("managed package no longer matches its grant")
+
+
+def _plan_digest(value: object) -> str | None:
+    if not isinstance(value, dict) or type(value.get("version")) is not int:
+        raise ValueError("invalid command plan shape")
+    required = {"version", "argv", "cwd", "env"}
+    if value["version"] == 1 and required <= value.keys() <= required | {"network"}:
+        return None
+    digest = value.get("package_sha256")
+    if (value["version"] != 2 or value.keys() != required | {"network", "package_sha256"}
+            or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)):
+        raise ValueError("invalid command plan shape")
+    return digest
 
 
 def decode_plan(raw: bytes, *, roots: tuple[Path, ...]) -> CommandPlan:
@@ -31,11 +52,7 @@ def decode_plan(raw: bytes, *, roots: tuple[Path, ...]) -> CommandPlan:
         value = json.loads(raw.decode("utf-8"))
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError("invalid command plan") from exc
-    if (not isinstance(value, dict)
-            or not {"version", "argv", "cwd", "env"} <= set(value)
-            or set(value) - {"version", "argv", "cwd", "env", "network"}
-            or type(value["version"]) is not int or value["version"] != 1):
-        raise ValueError("invalid command plan shape")
+    package_sha256 = _plan_digest(value)
 
     argv = value["argv"]
     if (not isinstance(argv, list) or not 1 <= len(argv) <= 128
@@ -70,7 +87,8 @@ def decode_plan(raw: bytes, *, roots: tuple[Path, ...]) -> CommandPlan:
                    or any(type(port) is not int or not 0 <= port <= 65535 for port in network[key])
                    for key in network) or 0 in network['connect']):
         raise ValueError("invalid command network policy")
-    return CommandPlan(tuple(argv), resolved, env, tuple(network['bind']), tuple(network['connect']))
+    return CommandPlan(tuple(argv), resolved, env, tuple(network['bind']),
+                       tuple(network['connect']), package_sha256)
 
 
 def main() -> int:
@@ -79,6 +97,7 @@ def main() -> int:
         plan = decode_plan(raw, roots=(Path("/workspace"), Path("/app-data"),
                                        Path("/app-build")))
         restrict_network(plan.bind_ports, plan.connect_ports)
+        verify_package(plan, Path("/workspace"))
         os.chdir(plan.cwd)
         null = os.open(os.devnull, os.O_RDONLY)
         os.dup2(null, 0)

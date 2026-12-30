@@ -374,3 +374,25 @@ async def test_two_grants_use_separate_data_and_secrets(lab):
     assert one["data_dir"] != two["data_dir"] and one["build_dir"] != two["build_dir"]
     assert one["plan"]["env"]["APP_SECRET_TOKEN"] == "fixture-canary"
     assert two["plan"]["env"]["APP_SECRET_TOKEN"] == "second"
+
+
+async def test_guest_probe_checks_normal_dispatcher_and_live_session_revocation(lab, monkeypatch):
+    from security_tests.managed_v3 import exercise
+
+    class Body(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"managed demo\n"
+
+    async def echo(request):
+        assert request.headers["X-App-Proxy-Token"] == lab.units[0].request["plan"]["env"]["APP_PROXY_TOKEN"]
+        return httpx.Response(200, stream=Body())
+
+    async def revoke():
+        lab.grants.clear()
+
+    monkeypatch.setattr(lab.host, "_trusted_roots", ())
+    async with httpx.AsyncClient(transport=httpx.MockTransport(echo)) as local:
+        monkeypatch.setattr(lab.runtime.gateway, "_client", local)
+        await exercise(lab.runtime, revoke)
+        await exercise(lab.runtime, None)
+        assert not lab.manager.active_launch_ids() and len(lab.units) == 1

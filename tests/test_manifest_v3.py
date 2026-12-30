@@ -2,7 +2,10 @@
 
 from dataclasses import replace
 import json
+import os
 from pathlib import Path
+import runpy
+import socket
 
 import pytest
 
@@ -97,6 +100,42 @@ def test_editor_schema_covers_profile(payload):
     execution = schema["definitions"]["executionProfile"]
     assert execution["additionalProperties"] is False
     assert set(execution["required"]) == execution["properties"].keys() == payload["targets"]["web"]["execution"].keys()
+
+
+@pytest.mark.parametrize("path,token,expected", [
+    ("/ready", "fixture-token", 204), ("/", "fixture-token", 200), ("/", "wrong", 403),
+])
+def test_managed_fixture_checks_the_proxy_token_without_a_listener(monkeypatch, path, token, expected):
+    root = Path(__file__).parent / "fixtures/managed-v3"
+    declared = parse_manifest(root).manifest.targets[0].runtime.start.argv[1]
+    assert (root / declared).is_file()
+    monkeypatch.setenv("APP_PROXY_TOKEN", "fixture-token")
+    handler = runpy.run_path(str(root / declared))["Handler"]
+    client, server = socket.socketpair()
+    with client, server:
+        client.settimeout(1)
+        server.settimeout(1)
+        client.sendall(f"GET {path} HTTP/1.0\r\nX-App-Proxy-Token: {token}\r\n\r\n".encode())
+        handler(server, ("127.0.0.1", 12345), None)
+        response = client.recv(4096)
+        assert int(response.split()[1]) == expected
+        assert b"fixture-token" not in response
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX file mode digest")
+def test_guest_probe_accepts_only_the_reviewed_fixture_and_refuses_ordinary_hosts(tmp_path, monkeypatch):
+    from app_engine.code_approval import tree_digest
+    from security_tests import managed_v3
+
+    root = Path(__file__).parent / "fixtures/managed-v3"
+    for name in ("app.json", "server.py"):
+        (tmp_path / name).write_bytes((root / name).read_bytes())
+        (tmp_path / name).chmod(0o644)
+    assert tree_digest(tmp_path) == managed_v3.FIXTURE_DIGEST
+    monkeypatch.setattr("sys.platform", "darwin")
+    monkeypatch.setattr("sys.argv", ["probe", "denied"])
+    with pytest.raises(RuntimeError, match="marked disposable"):
+        managed_v3.main()
 
 
 @pytest.mark.asyncio

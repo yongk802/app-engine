@@ -6,9 +6,11 @@ import asyncio
 from dataclasses import replace
 from datetime import datetime, timezone
 import hashlib
+import importlib
 import json
 import os
 from pathlib import Path
+import shutil
 from types import SimpleNamespace
 
 import pytest
@@ -304,6 +306,39 @@ async def test_scope_symlink_does_not_change_permissions_or_open_a_process(lab, 
     assert not lab.units and not lab.manager.active_launch_ids()
 
 
+@pytest.mark.parametrize("restart", [False, True], ids=["activate", "restart"])
+@pytest.mark.parametrize("stage", ["port", "dirs", "request"])
+async def test_pre_spawn_failure_reclaims_capacity_and_credentials(lab, monkeypatch, restart, stage):
+    if restart:
+        handle = await lab.manager.launch(lab.request, None)
+        record = lab.manager._records[handle.launch_id]
+
+    def fail(*args, **kwargs):
+        if stage == "request":
+            raise ConfigurationError("invalid_scoped_secret", "The scoped configuration is invalid.")
+        raise OSError("setup-canary")
+
+    with monkeypatch.context() as fail_setup:
+        if stage == "request":
+            fail_setup.setattr("app_engine.lifecycle.managed_request", fail)
+        else:
+            fail_setup.setattr(lab.manager, "_free_port" if stage == "port" else "_runtime_dirs", fail)
+        if restart:
+            lab.units[0].exit(70)
+            await asyncio.wait_for(record.watcher, 3)
+        else:
+            with pytest.raises(ConfigurationError if stage == "request" else LaunchError):
+                await lab.manager.launch(lab.request, None)
+            (record,) = lab.manager._records.values()
+    assert len(lab.units) == int(restart)
+    assert record.state is RuntimeState.FAILED
+    assert not record.configuration.values and not record.execution_reserved
+    assert record.endpoint is None or record.endpoint.proxy_token is None
+    assert not lab.manager._active_executions and not lab.manager.active_launch_ids()
+    assert "canary" not in repr(lab.host.recorded_events)
+    assert (await lab.manager.launch(lab.request, None)).initial_state is RuntimeState.READY
+
+
 def _api(lab, **options):
     app = FastAPI()
     app.include_router(create_app_engine_router(lab.runtime, authenticate=lambda: lab.request.subject,
@@ -335,12 +370,61 @@ async def test_v3_http_preview_and_open_show_permissions_without_secret_values(l
 async def test_http_approval_rechecks_grant_before_recording_trust(lab, monkeypatch):
     monkeypatch.setattr(lab.host, "_trusted_roots", ())
     recorded = []
-    async with _api(lab, record_app_approval=recorded.append) as client:
+    async with _api(lab, record_app_approval=recorded.append, record_package_approval=recorded.append) as client:
         plan = (await client.post("apps/demo/preview", json={})).json()
         lab.grants.clear()
         stale = await client.post(f"plans/{plan['fingerprint']}/approve")
         assert stale.status_code == 409
         assert not recorded and not lab.units
+
+
+@pytest.mark.parametrize("legacy_approved", [False, True])
+async def test_duplicate_id_approves_only_the_catalog_selected_package(lab, monkeypatch, legacy_approved):
+    # Classic discovery lists the first app as incompatible. The managed
+    # catalog skips it and selects the independently granted v3 package.
+    other = lab.app.parent / "a-legacy"
+    other.mkdir()
+    (other / "index.html").write_text("legacy")
+    (other / "app.json").write_text(json.dumps({
+        "id": "demo", "label": "Older", "icon": "D", "min_engine_version": "999.0.0",
+    }))
+    monkeypatch.setenv("APP_ENGINE_STATE_DIR", str(lab.state))
+    monkeypatch.setenv("APP_ENGINE_APPS_DIR", str(lab.app.parent))
+    import engine
+    module = importlib.reload(engine)
+    monkeypatch.setattr(module, "_review_refusal", lambda *a, **kw: None)
+    runtime = module._app_runtime
+    await runtime.start()
+    try:
+        assert module.discover()["demo"].root == str(other)
+        assert runtime.catalog.snapshot(runtime.catalog_key).apps[0].manifest.root == lab.app
+        wrong = module._managed_code_fingerprint("demo")
+        if legacy_approved:
+            module._record_code_approval(wrong)
+        transport = httpx.ASGITransport(app=module.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://localhost/api/app-engine/",
+                                     headers={"x-app-engine-admin": module._admin_capability}) as client:
+            preview = await client.post("apps/demo/preview", json={})
+            assert preview.status_code == 200, preview.text
+            assert preview.json()["approval_required"] is True
+            result = await client.post(f"plans/{preview.json()['fingerprint']}/approve")
+            assert result.status_code == 204
+            assert module._code_approved(wrong) is legacy_approved
+            assert not (await runtime.lifecycle.preview(lab.request)).approval_required
+            script = lab.app / "server.py"
+            approved_code = script.read_bytes()
+            script.write_text("# changed at the same root")
+            lab.grants[:] = [replace(lab.grant, package_sha256=tree_digest(lab.app))]
+            assert (await runtime.lifecycle.preview(lab.request)).approval_required
+            script.write_bytes(approved_code)
+            lab.grants[:] = [lab.grant]
+            replacement = lab.app.parent / "b-managed"
+            shutil.copytree(lab.app, replacement)
+            await runtime.catalog.refresh(runtime.catalog_key)
+            assert runtime.catalog.snapshot(runtime.catalog_key).apps[0].manifest.root == replacement
+            assert (await runtime.lifecycle.preview(lab.request)).approval_required
+    finally:
+        await runtime.close(1)
 
 
 async def test_http_profile_cannot_override_host_app_visibility(lab):
@@ -361,6 +445,107 @@ async def test_http_secret_flags_require_boolean_true(lab):
         form = await client.get(path)
         assert "canary" not in form.text and form.json()["values"][0]["configured"] is True
         assert not lab.units
+
+
+async def _declare_two_secrets(lab):
+    path = lab.app / "app.json"
+    raw = json.loads(path.read_text())
+    raw["targets"]["web"]["execution"]["secrets"] = ["TOKEN", "OTHER"]
+    path.write_text(json.dumps(raw))
+    await lab.runtime.catalog.refresh(lab.runtime.catalog_key)
+    lab.grants[:] = [replace(lab.grant, package_sha256=tree_digest(lab.app),
+                            execution=replace(lab.grant.execution, secrets=("TOKEN", "OTHER")))]
+
+
+async def test_studio_blank_save_retains_declared_secrets_only(lab):
+    async with _api(lab) as client:
+        response = await client.put("apps/demo/configuration", json={"values": []})
+        assert response.status_code == 200
+        assert "canary" not in response.text
+    saved = await lab.host.configuration(lab.request.subject, lab.request.app_id)
+    assert saved.values == (ConfigurationValue("TOKEN", "fixture-canary", True),)
+    await lab.manager.launch(lab.request, None)
+    assert lab.units[0].request["plan"]["env"]["APP_SECRET_TOKEN"] == "fixture-canary"
+
+
+async def test_studio_rotates_one_of_two_secrets_with_flags_intact(lab):
+    await _declare_two_secrets(lab)
+    async with _api(lab) as client:
+        path = "apps/demo/configuration"
+        payload = {"values": [{"key": "TOKEN", "value": "new-canary", "secret": True}]}
+        response = await client.put(path, json=payload)
+        assert response.status_code == 200
+        form = await client.get(path)
+        assert "canary" not in response.text + form.text
+        assert {item["key"] for item in form.json()["values"] if item["configured"]} == {"TOKEN", "OTHER"}
+    saved = await lab.host.configuration(lab.request.subject, lab.request.app_id)
+    assert saved.values == (ConfigurationValue("TOKEN", "new-canary", True),
+                            ConfigurationValue("OTHER", "unrelated-canary", True))
+    await lab.manager.launch(lab.request, None)
+    env = lab.units[0].request["plan"]["env"]
+    assert env["APP_SECRET_TOKEN"] == "new-canary"
+    assert env["APP_SECRET_OTHER"] == "unrelated-canary"
+
+
+@pytest.mark.parametrize("existing", [
+    ConfigurationValue("OTHER", "unmarked-canary", False),
+    ConfigurationValue("OTHER", "invalid\x00canary", True),
+    ConfigurationValue("OTHER", "a" * 16385, True),
+], ids=["unmarked", "nul", "oversized"])
+async def test_studio_refuses_invalid_retained_secrets_without_writing(lab, existing):
+    await _declare_two_secrets(lab)
+    original = (ConfigurationValue("TOKEN", "current-canary", True), existing)
+    await lab.host.save_configuration(lab.request.subject, lab.request.app_id, original)
+    async with _api(lab) as client:
+        payload = {"values": [{"key": "TOKEN", "value": "new-canary", "secret": True}]}
+        response = await client.put("apps/demo/configuration", json=payload)
+        assert response.status_code == 400
+        assert "canary" not in response.text
+    assert (await lab.host.configuration(lab.request.subject, lab.request.app_id)).values == original
+
+
+@pytest.mark.parametrize("invalid", ["", "\x00", "\ud800", "x" * 16385], ids=["empty", "nul", "utf8", "oversized"])
+async def test_invalid_replacement_preserves_configured_secret(lab, invalid):
+    subject, app_id = lab.request.subject, lab.request.app_id
+    original = await lab.host.configuration(subject, app_id)
+    with pytest.raises(ConfigurationError):
+        await lab.runtime.studio.save_configuration(subject, app_id, (ConfigurationValue("TOKEN", invalid, True),))
+    assert await lab.host.configuration(subject, app_id) == original
+
+
+async def test_concurrent_secret_rotations_retain_both_changes(lab, monkeypatch):
+    await _declare_two_secrets(lab)
+    read = lab.host.configuration
+
+    async def yield_after_read(*args):
+        previous = await read(*args)
+        await asyncio.sleep(0)
+        return previous
+
+    monkeypatch.setattr(lab.host, "configuration", yield_after_read)
+    rotated = (ConfigurationValue("TOKEN", "new-token", True), ConfigurationValue("OTHER", "new-other", True))
+    subject, app_id = lab.request.subject, lab.request.app_id
+    await asyncio.gather(*(lab.runtime.studio.save_configuration(subject, app_id, (item,)) for item in rotated))
+    assert (await read(subject, app_id)).values == rotated
+
+
+@pytest.mark.parametrize("malformed", [
+    [{"key": "TOKEN", "value": "bad-canary", "secret": "false"}],
+    [{"key": "TOKEN", "value": 7, "secret": True}],
+    [{"key": "TOKEN", "value": "first", "secret": True}, {"key": "TOKEN", "value": "second", "secret": True}],
+], ids=["flag", "value", "duplicate"])
+async def test_malformed_stored_secret_cannot_be_promoted_by_blank_save(lab, malformed):
+    path = lab.host._configuration_path(lab.request.subject, lab.request.app_id)
+    original = json.dumps({"values": malformed})
+    path.write_text(original)
+    async with _api(lab) as client:
+        response = await client.put("apps/demo/configuration", json={"values": []})
+        assert response.status_code == 400
+        assert "canary" not in response.text
+    assert path.read_text() == original
+    with pytest.raises(ConfigurationError):
+        await lab.manager.launch(lab.request, None)
+    assert not lab.units
 
 
 async def test_two_grants_use_separate_data_and_secrets(lab):

@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 import stat
 
-from .execution_profile import ExecutionProfile
+from .execution_profile import ExecutionProfile, valid_secret_value
 
 
 _POLICY = Path("/etc/app-engine-grants.json")
@@ -52,8 +52,7 @@ class ExecutionGrant:
         """Construct the entire permitted child environment from explicit inputs."""
         if (type(port) is not int or not 1024 <= port <= 65535
                 or set(self.execution.secrets) != secret_values.keys()
-                or any(not isinstance(value, str) or not 1 <= len(value) <= 16384 or "\x00" in value
-                       for value in (proxy_token, *secret_values.values()))):
+                or not all(valid_secret_value(value) for value in (proxy_token, *secret_values.values()))):
             raise ValueError("invalid managed service configuration")
         env = {
             "APP_ID": self.app_id, "PORT": str(port), "APP_PROXY_TOKEN": proxy_token,

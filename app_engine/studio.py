@@ -20,6 +20,7 @@ import time
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
+from weakref import WeakValueDictionary
 
 from .contracts import (
     AppCatalog,
@@ -54,6 +55,7 @@ from .contracts import (
     ToolchainInventory,
     ToolchainReport,
 )
+from .execution_profile import valid_secret_value
 from .manifest import APP_ID_RE, parse_manifest
 from .providers import ProviderRegistry
 
@@ -350,6 +352,7 @@ class PortableStudioService(StudioService):
         self._toolchain_inventory: ToolchainInventory | None = None
         self._toolchain_checked_monotonic = 0.0
         self._toolchain_lock = asyncio.Lock()
+        self._configuration_locks: WeakValueDictionary[tuple[str, AppId], asyncio.Lock] = WeakValueDictionary()
         self._inspection_subject_hint: HostSubject | None = None
 
     def _all_templates(self) -> tuple[ProjectTemplate, ...]:
@@ -800,10 +803,22 @@ class PortableStudioService(StudioService):
     async def save_configuration(
         self, subject: HostSubject, app_id: AppId, values: tuple[ConfigurationValue, ...]
     ) -> ConfigurationResult:
+        # Studio submits changes only. Serialize read/merge/replace for one
+        # subject and app without holding idle locks or blocking unrelated apps.
+        lock = self._configuration_locks.setdefault((subject.subject_id, app_id), asyncio.Lock())
+        async with lock:
+            return await self._save_configuration(subject, app_id, values)
+
+    async def _save_configuration(
+        self, subject: HostSubject, app_id: AppId, values: tuple[ConfigurationValue, ...]
+    ) -> ConfigurationResult:
         manifest = self._catalog_manifest(app_id)
         declared = frozenset(field.key for field in manifest.configuration)
         resolved = await self._host.configuration(subject, app_id)
         existing = tuple(value for value in resolved.values if value.key in declared)
+        effective = {value.key: value for value in existing}
+        if resolved.app_id != app_id or len(existing) != len(effective):
+            raise ConfigurationError("invalid_configuration", "The stored app configuration is ambiguous.")
         keys = tuple(value.key for value in values)
         if len(set(keys)) != len(keys):
             raise ConfigurationError(
@@ -818,18 +833,18 @@ class PortableStudioService(StudioService):
                 context=tuple(("key", key) for key in undeclared),
             )
         by_key = {field.key: field for field in manifest.configuration}
-        supplied = {value.key: value for value in values}
-        effective = {value.key: value for value in existing}
-        effective.update(supplied)
-        for key, value in supplied.items():
+        effective.update((value.key, value) for value in values)
+        for key, value in effective.items():
             field = by_key[key]
             self._validate_configuration_value(field.value_type, field.choices, value)
-            if field.value_type is ConfigurationType.SECRET and not value.secret:
+            if field.value_type is ConfigurationType.SECRET and value.secret is not True:
                 raise ConfigurationError(
                     "secret_flag_required",
                     f"Configuration value {key!r} must be stored as a secret.",
                     context=(("key", key),),
                 )
+            if manifest.manifest_version == 3 and not valid_secret_value(value.value):
+                raise ConfigurationError("invalid_scoped_secret", "A declared secret is invalid.")
         missing = tuple(
             field.key
             for field in manifest.configuration
@@ -846,10 +861,7 @@ class PortableStudioService(StudioService):
                 "Required configuration values are missing.",
                 context=tuple(("key", key) for key in missing),
             )
-        result = await self._host.save_configuration(
-            subject, manifest.app_id, values
-        )
-        return result
+        return await self._host.save_configuration(subject, manifest.app_id, tuple(effective.values()))
 
     @staticmethod
     def _validate_configuration_value(

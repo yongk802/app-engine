@@ -96,6 +96,7 @@ def test_fallback_needs_actual_udp_attempt_and_real_tls_alert(policy, lab, monke
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sink:
         sink.bind(("127.0.0.1", 0))
         assert policy.attempted_udp(sink, "no_cache") == 0
+        assert policy.attempted_udp(sink, "cached_http2_control") == 0
         with pytest.raises(policy.Blocked):
             policy.attempted_udp(sink, "cached")
     timeout = SimpleNamespace(returncode=28, stdout=b"000 0 1", stderr=b"timed out")

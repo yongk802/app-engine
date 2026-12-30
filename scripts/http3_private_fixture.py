@@ -157,12 +157,13 @@ def service(lab, *, gateway=None, retired=None):
         require(process.returncode == 0, "unclean lab shutdown")
 
 
-def listing(lab, *, expected, token=None):
+def listing(lab, *, expected, token=None, machine=None):
     """Use the authorized synthetic machine role through the real nginx site. No DNS."""
     ca = lab.bundle / "atrium"
+    identity = (machine or lab).bundle / "atrium"
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.load_verify_locations(cafile=ca / "ca.crt")
-    context.load_cert_chain(ca / "atrium-client.crt", ca / "atrium-client.key")
+    context.load_cert_chain(identity / "atrium-client.crt", identity / "atrium-client.key")
     context.set_alpn_protocols(["http/1.1"])
     # The public MCP role has its own compatibility policy.
     context.set_groups("X25519")
@@ -178,7 +179,8 @@ def listing(lab, *, expected, token=None):
                 and tls.client_sigalg() == tls.server_sigalg() == "rsa_pss_rsae_sha256"
                 and not tls.session_reused, "unexpected machine TLS policy")
         outer = {"tls": tls.version(), "group": "X25519", "alpn": tls.selected_alpn_protocol(),
-                 "cipher": tls.cipher()[0], "authentication": tls.server_sigalg(), "mtls": True}
+                 "cipher": tls.cipher()[0], "authentication": tls.server_sigalg(),
+                 "client_cert_presented": True}
         connection.request("POST", "/api/mcp", body, {
             "Host": deploy.MCP_HOST, "Authorization": f"Bearer {token}", "Content-Type": "application/json",
             "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": deploy.MCP_VERSIONS[0],
@@ -186,6 +188,7 @@ def listing(lab, *, expected, token=None):
         response = connection.getresponse()
         raw = response.read(1 << 20)
         require(response.status == expected, "unexpected machine request outcome")
+        outer["machine_accepted"] = response.status != 400
         if expected == 200:
             require("tools" in json.loads(raw)["result"], "invalid MCP listing")
         return outer

@@ -120,12 +120,16 @@ def gateway(lab, *, retired=None):
     if retired is not None:
         before = lab.events
         with service(lab, gateway=retired):
-            listing(lab, expected=502)
+            outer = listing(lab, expected=502)
         require(lab.events == before, "retired gateway reached application dispatch")
-        result["retired_gateway"] = {"status": 502, "dispatches": 0}
+        result["retired_gateway"] = {"machine": outer, "status": 502, "dispatches": 0}
     with service(lab, gateway=lab, retired=retired):
         denied = [("invalid_bearer", 401, None)]
         if retired is not None:
+            before = lab.events
+            outer = listing(lab, expected=400, machine=retired)
+            require(lab.events == before, "retired machine reached application dispatch")
+            result["retired_machine"] = {"machine": outer, "status": 400, "dispatches": 0}
             denied.append(("retired_bearer", 401, retired.token))
         for label, status, token in (*denied, ("listing", 200, None)):
             before = lab.events
@@ -146,8 +150,10 @@ def attempted_udp(sink, mode):
             break
         require(peer[0] == HOST, "unexpected UDP source")
         packets += 1
-    require(packets == 0 if mode == "no_cache" else 0 < packets < 128,
-            f"unexpected UDP attempt count ({mode}, {packets} datagrams)")
+    require(packets < 128, "excessive UDP attempts")
+    if mode != "cached_http2_control":
+        require(packets == 0 if mode == "no_cache" else packets > 0,
+                f"unexpected UDP attempt count ({mode}, {packets} datagrams)")
     return packets
 
 
@@ -156,6 +162,9 @@ def fallback(lab, curl, cache, sink):
     results = {}
     for mode, option, expected, group in (
         ("no_cache", None, "2", HYBRID),
+        # Record the historical forced-H2 command separately. It does not
+        # satisfy either of the two required positive fallback observations.
+        ("cached_http2_control", "--http2", "2", HYBRID),
         ("fresh", "--http3", "2", HYBRID),
         ("cached", None, "2", HYBRID),
         ("classical", "--http3", "handshake", "X25519"),

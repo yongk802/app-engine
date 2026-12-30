@@ -39,7 +39,7 @@ def expected(report, inputs):
         if name == "default":
             cell.update(advertisement="none", http="1.1", save_written=True, udp_available=True)
         elif name == "tcp_only":
-            cell.update(h3={"exit": 28, "status": 0}, udp_attempts=between(observed["udp_attempts"], 65535))
+            cell.update(h3={"exit": 28, "status": 0}, udp_attempts=between(observed["udp_attempts"], 127))
         elif name == "advertised":
             cell.update(cached=response("3", "h3"), save_verified=True, advertisement_seconds=60, events=24,
                         events_at_probe=between(observed["events_at_probe"], 23), bytes_verified=197462,
@@ -47,7 +47,7 @@ def expected(report, inputs):
         elif name == "rollback":
             cell.update(after_clear=response("2", "clear"), after_clear_udp_attempts=0,
                         cached=response("2", "clear"), fresh=response("1.1", "clear"), fresh_udp_attempts=0,
-                        grant_revoked=True, prior_udp_attempts=between(observed["prior_udp_attempts"], 65535),
+                        grant_revoked=True, prior_udp_attempts=between(observed["prior_udp_attempts"], 127),
                         same_authority=True, save_verified=True)
             if cell["release_ns"] > intervals["restored_release_ns"]:
                 raise ValueError("inconsistent retirement")

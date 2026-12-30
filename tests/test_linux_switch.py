@@ -100,6 +100,7 @@ def test_expected_switch_has_six_modes_and_independent_times(lab):
     assert expected["rollback_ns"] == 900
     check.require_match(expected, {"source": "b" * 40})
     for path, replacement in [(("rollback", "prior_udp_attempts"), 0), (("tcp_only", "udp_attempts"), True),
+                              (("rollback", "prior_udp_attempts"), 128), (("tcp_only", "udp_attempts"), 128),
                               (("hidden_h3", "tcp_closed"), 0), (("advertised", "events_at_probe"), 24),
                               (("advertised", "drain_ns"), 100), (("rollback", "extra"), "unexpected"),
                               (("default", "managed_child_released"), 1), (("default", "release_ns"), 10**11)]:
@@ -109,3 +110,33 @@ def test_expected_switch_has_six_modes_and_independent_times(lab):
             check.require_match(damaged, {"source": "b" * 40})
     with pytest.raises(ValueError):
         check.require_match(expected, {"source": "c" * 40})
+
+
+def test_only_an_ordered_marker_trace_qualifies(lab):
+    nginx = b"a" * 64
+    good = (b"AE_SWITCH guard\nAE_SWITCH locks\nAE_SWITCH inputs\nAE_NGINX " + nginx
+            + b"\nAE_SWITCH exercise\nAE_SWITCH finished\n")
+    assert lab.markers(good) == nginx
+    early = good.splitlines(keepends=True)
+    early[2], early[3] = early[3], early[2]
+    for bad in (good + b"extra\n", b"extra\n" + good, good[1:], good[:-1], good + good, b"".join(early),
+                good.replace(b"locks", b"guard"), good.replace(nginx, nginx[:-1])):
+        with pytest.raises(ValueError):
+            lab.markers(bad)
+
+
+@pytest.mark.parametrize("stage", ["fixture", "integrity", "advertised", "rollback"])
+def test_inner_failures_remain_failures(lab, stage):
+    raw = json.dumps({"stage": stage, "status": "FAIL"}).encode()
+    report = {"exit": 1, "status": "BLOCKED"}
+    with pytest.raises(ValueError):
+        lab.accepted(raw, b"unverified\n", {}, {}, report)
+    assert report["status"] == "FAIL"
+    assert "unverified" not in json.dumps(report)
+
+
+def test_sensitive_stderr_is_never_published(lab):
+    report = {"exit": 0, "status": "BLOCKED"}
+    with pytest.raises(ValueError):
+        lab.accepted(b"{}", b"authorization: synthetic", {}, {}, report)
+    assert report["status"] == "FAIL" and "synthetic" not in json.dumps(report)

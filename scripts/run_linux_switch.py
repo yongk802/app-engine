@@ -141,19 +141,32 @@ def stage(docker, work, tar, proof, root):
     return digests
 
 
+def markers(stderr):
+    lines = [b"AE_SWITCH " + stage.encode() + b"\n" for stage in STAGES]
+    match = re.fullmatch(b"".join(lines[:3]) + rb"AE_NGINX ([0-9a-f]{64})\n" + b"".join(lines[3:]), stderr)
+    require(match)
+    return match[1]
+
+
 def accepted(stdout, stderr, proof, digests, report):
     steps = re.findall(rb"^AE_SWITCH (guard|locks|inputs|exercise|finished)$", stderr, re.MULTILINE)
     report["markers"] = [m.decode() for m in steps[:len(STAGES)]]
     report["stdout_sha256"] = sha(stdout)
+    if linux.SECRET.search(stderr) or linux.SECRET.search(stdout):
+        report["status"] = "FAIL"
+        raise ValueError("unsafe process output")
+    require(0 < len(stdout) <= 16384)
     report["disposition"] = disposition(stdout)
-    require(0 < len(stdout) <= 16384 and not linux.SECRET.search(stdout) and
+    value = json.loads(stdout, object_pairs_hook=unique)
+    if isinstance(value, dict) and value.get("status") == "FAIL":
+        report["status"] = "FAIL"
+    require(len(stderr) < 1024 and
             report["markers"] == STAGES and len(steps) == len(STAGES) and report["exit"] == 0)
-    nginx, = re.findall(rb"^AE_NGINX ([0-9a-f]{64})$", stderr, re.MULTILINE)
+    nginx = markers(stderr)
     inputs = {'os': "linux", 'arch': "aarch64", 'python': "3.15.2", 'source': proof["source"],
                   'openssl': [3, 5, 0, 10, 0], 'files_checked': proof["file_count"], 'curl': "8.23.0", 'nginx': "1.26.3",
                   'manifest_sha256': digests["manifest.json"], 'edge_sha256': digests["edge"],
                   'curl_sha256': digests["wrapper"], 'nginx_sha256': nginx.decode()}
-    value = json.loads(stdout, object_pairs_hook=unique)
     records.require_match(value, inputs)
     return value
 

@@ -120,12 +120,16 @@ def gateway(lab, *, retired=None):
     if retired is not None:
         before = lab.events
         with service(lab, gateway=retired):
-            listing(lab, expected=502)
+            outer = listing(lab, expected=502)
         require(lab.events == before, "retired gateway reached application dispatch")
-        result["retired_gateway"] = {"status": 502, "dispatches": 0}
+        result["retired_gateway"] = {"machine": outer, "status": 502, "dispatches": 0}
     with service(lab, gateway=lab, retired=retired):
         denied = [("invalid_bearer", 401, None)]
         if retired is not None:
+            before = lab.events
+            outer = listing(lab, expected=400, machine=retired)
+            require(lab.events == before, "retired machine reached application dispatch")
+            result["retired_machine"] = {"machine": outer, "status": 400, "dispatches": 0}
             denied.append(("retired_bearer", 401, retired.token))
         for label, status, token in (*denied, ("listing", 200, None)):
             before = lab.events

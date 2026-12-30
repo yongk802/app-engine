@@ -150,8 +150,10 @@ def attempted_udp(sink, mode):
             break
         require(peer[0] == HOST, "unexpected UDP source")
         packets += 1
-    require(packets == 0 if mode == "no_cache" else 0 < packets < 128,
-            f"unexpected UDP attempt count ({mode}, {packets} datagrams)")
+    require(packets < 128, "excessive UDP attempts")
+    if mode != "cached_http2_control":
+        require(packets == 0 if mode == "no_cache" else packets > 0,
+                f"unexpected UDP attempt count ({mode}, {packets} datagrams)")
     return packets
 
 
@@ -160,6 +162,9 @@ def fallback(lab, curl, cache, sink):
     results = {}
     for mode, option, expected, group in (
         ("no_cache", None, "2", HYBRID),
+        # Record the historical forced-H2 command separately. It does not
+        # satisfy either of the two required positive fallback observations.
+        ("cached_http2_control", "--http2", "2", HYBRID),
         ("fresh", "--http3", "2", HYBRID),
         ("cached", None, "2", HYBRID),
         ("classical", "--http3", "handshake", "X25519"),

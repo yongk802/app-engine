@@ -1,0 +1,35 @@
+{
+  "cpus": 4,
+  "directory_shares": 0,
+  "disks": "two read-only",
+  "elapsed_s": 4.984,
+  "environment": {
+    "bpf": true,
+    "cgroup": true,
+    "host": "aarch64",
+    "kernel": "6.18.60-0-virt",
+    "landlock": 7,
+    "locked": true,
+    "network_devices": 0,
+    "python": "3.15.2",
+    "seccomp": true,
+    "shares": 0,
+    "systemd": 257
+  },
+  "host": "macOS-26.5.1-arm64-arm-64bit",
+  "host_exit": 0,
+  "inputs": {
+    "boot": "c44ca96219010e9a4ca25e8a8e8bf3c4ea88faff6d072032f5ef39943b9f4207",
+    "initrd": "a455c5759f95a0582aab90fffb8cf9be1e3e21036d740b53b76d93b1503ee0cd",
+    "kernel": "cd05fed9e617b5df93dc62ece9b78c422fd94e9b432a2f7c092714b139d5eef4",
+    "launcher": "b45e96f1f7ecda46ff27d6fd45a09fae07596b36bb305e8ea6abaf9e3b85190e",
+    "payload": "6bcba2601735c1c006b4f350a6889c5003635732ced91b0c6b7e3f14aec69fe7",
+    "root": "b70d2c9804f8f2f35c09f7b3e0146e9180dd6d80d813f8002a5dca64dd2e952f"
+  },
+  "network_devices": 0,
+  "ram_gib": 6,
+  "role": "inventory",
+  "source": "38e85e1b7e74b00be0ce7e449868c0a04f160423",
+  "stage": "systemd",
+  "status": "BLOCKED"
+}

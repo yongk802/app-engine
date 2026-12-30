@@ -115,9 +115,10 @@ the v3 dispatcher, two principals, stale approvals, restart, shutdown,
 mount and network policy, quota generation, package changes and installer
 imports. One Starlette TestClient deprecation warning remained. The strict
 manifest CLI passed. The v3 tests simulated Linux process startup and used
-a socket pair for the handler. They did not qualify live systemd, Landlock,
-network filtering or cgroup enforcement. The guest procedure below remains
-a separate acceptance step.
+a socket pair for the handler. The [subsequent integration run](../../benchmarks/results/2026-12-30-readiness/manifest-tests-7234bec.json)
+passed 255 tests, including the legacy manifests and registry, approval,
+permission, state and guest checks. The [live guest](#measured-systemd-smoke)
+separately tested the broker, process identity, dispatch and quota settings.
 
 Reproduce the new contract checks from the checkout with
 
@@ -189,3 +190,48 @@ Missing output or a timeout is inconclusive. Discard the guest on every
 outcome. This check covers live dispatch and quota settings. Browser login,
 public traffic, TLS and independent kernel filesystem and egress checks
 remain separate.
+
+## Measured systemd smoke
+
+Revision `3a409935113338d6bea64b7758a81449bfe4e351` ran on an Apple Silicon
+host with one fresh offline Linux AArch64 guest at a time. Each had four
+vCPUs, 6 GiB RAM, two read-only block devices, no network device and no
+host directory shares. Debian systemd 257 booted Linux 6.18.60-0-virt.
+CPython 3.15.2 matched the active dependency pins. The kernel reported
+Landlock ABI 7. These availability checks alone cannot establish policy
+enforcement.
+
+The [first inventory](../../benchmarks/results/2026-12-30-readiness/linux-inventory-1.json)
+stopped at the systemd marker even though environment data arrived. The
+host correctly rejected that incomplete sequence. We added explicit line
+boundaries around boot records, retained only allowlisted marker names
+and verified the [parser tests](../../benchmarks/results/2026-12-30-readiness/guest-tests-3a40993.json).
+The [second inventory](../../benchmarks/results/2026-12-30-readiness/linux-inventory-2.json)
+passed with all required markers. A new [permissions guest](../../benchmarks/results/2026-12-30-readiness/linux-permissions-1.json)
+then verified refusal without a grant, independent approval, token-checked
+dispatch, a distinct dynamic UID, seccomp, live control group membership,
+25% CPU, 128 MiB and 16 tasks. Revocation blocked new opens. The prior
+session remained usable until explicit closure. Cleanup left zero fixture
+units. This is one application with one synthetic principal. The separate
+two-app isolation and public-role requirements still apply.
+
+To reproduce, use an unprivileged Apple Silicon lab account, Swift with
+Virtualization.framework and a private directory with no credential inputs.
+Use the cached kernel, initrd and exported `source/root.tar` matching the
+digests in the receipt. The [preparation recipe](../../scripts/http3-buffer-lab/isolated/prepare.sh)
+describes the local assets. A new tar export might have a different digest.
+Treat that as a new input requiring review. The [launcher](../../scripts/transport-guest/run.py)
+checks ownership, permissions and the digests of staged private copies.
+Only files from the verified checkout enter the payload. Use a clean tree
+and record output outside it. Stop on a nonzero exit.
+
+```sh
+set -eu
+umask 077
+nice -n 17 .venv/bin/python -B scripts/transport-guest/run.py "$SCRATCH" inventory > "$OUT/inventory.json"
+nice -n 17 .venv/bin/python -B scripts/transport-guest/run.py "$SCRATCH" permissions > "$OUT/permissions.json"
+```
+
+The guest launcher creates the account and marker inside each disposable
+permissions guest, discards writable state and reports only approved fields.
+Do not run the guest provisioning scripts directly on an installed host.

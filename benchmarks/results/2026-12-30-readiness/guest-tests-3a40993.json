@@ -1,0 +1,11 @@
+{
+  "command": "nice -n 18 .venv/bin/python -B -m pytest -q -o asyncio_default_fixture_loop_scope=function --tb=short tests/test_qualification_guest.py",
+  "log_sha256": "b2b9a235c99e3ff978ddabd40460affe2a792e7dac8b71a24d0bbb51fb09fd16",
+  "platform": "macOS-26.5.1-arm64-arm-64bit",
+  "pytest": "9.2.0",
+  "python": "3.12.15",
+  "result": "16 passed in 0.52s",
+  "source": "3a409935113338d6bea64b7758a81449bfe4e351",
+  "tree": "e86f24f1d4ca37497fd244cf5784860871a7109c",
+  "unchanged_source": true
+}

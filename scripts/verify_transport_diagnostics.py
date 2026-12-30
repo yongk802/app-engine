@@ -11,6 +11,7 @@ import re
 import ssl
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import httpx
@@ -56,6 +57,22 @@ def prepare_and_retry(wires, key, hidden, root):
             and json.loads(path.read_text()) == write["state"], "effect replay changed owner state")
 
 
+async def managed_work(suite, hidden):
+    session, _ = await suite.open_session()
+    pid = None
+    try:
+        hidden.extend([session["session_id"], session["launch_id"]])
+        pid = await suite.child_pid(session)
+        upload = await suite.upload(session)
+        events = await suite.stream(session, 10, 12)
+        cancellation = await suite.cancellation(session, 4, pid)
+    finally:
+        cleanup = await suite.release_sessions([session], pid)
+    return {"verified_upload_bytes": upload["bytes"], "events": events["event_count"],
+            "cancel_observed_ms": cancellation["upstream_cancel_ms"],
+            "same_child": cancellation["same_child_after_abort"], "launch": cleanup["launch_state"]}
+
+
 async def managed_fixture(root, port, ca, curl, hidden):
     base = ("https" if ca else "http") + f"://{LOCAL}:{port}"
     trust = ssl.create_default_context(cafile=ca) if ca else True
@@ -68,25 +85,16 @@ async def managed_fixture(root, port, ca, curl, hidden):
         })
         grant = suite.checked(key, 200, "temporary write grant").json()
         hidden.extend([grant["key"], grant["id"]])
-        session, _ = await suite.open_session()
-        hidden.extend([session["session_id"], session["launch_id"]])
-        pid = await suite.child_pid(session)
-        upload = await suite.upload(session)
-        events = await suite.stream(session, 10, 12)
-        cancellation = await suite.cancellation(session, 4, pid)
-        cleanup = await suite.release_sessions([session], pid)
+        result = await managed_work(suite, hidden)
         versions = ("1.1", "2", "3") if ca else ("1.1",) * 3
         wires = [Wire(curl, base + "/api/mcp", protocol, ca) for protocol in versions]
         prepare_and_retry(wires, grant["key"], hidden, root)
-        result = await client.delete(f"{managed.KEYS}/{grant['id']}", headers=suite.admin_headers)
-        require(result.status_code == 204, "cannot revoke fixture grant")
+        revoked = await client.delete(f"{managed.KEYS}/{grant['id']}", headers=suite.admin_headers)
+        require(revoked.status_code == 204, "cannot revoke fixture grant")
         exchange_rpc(wires[-1], grant["key"], PING, VERSION, expected=401)
         health = await client.get("/api/engine?hidden=" + MARK, headers={"X-Request-ID": MARK})
         require(health.status_code == 200, "engine probe failed")
-        return {"verified_upload_bytes": upload["bytes"], "events": events["event_count"],
-                "cancel_observed_ms": cancellation["upstream_cancel_ms"],
-                "same_child": cancellation["same_child_after_abort"], "launch": cleanup["launch_state"],
-                "unchanged_repeat": True, "post_revocation": 401}
+        return {**result, "unchanged_repeat": True, "post_revocation": 401}
 
 
 def parse(path, *, edge):
@@ -103,6 +111,8 @@ def parse(path, *, edge):
             "invalid request IDs")
     captured = [json.loads(line.removeprefix(EDGE_PREFIX)) for line in lines if line.startswith(EDGE_PREFIX)]
     require(len(captured) == int(edge), "edge diagnostic collection")
+    if edge:
+        edge_pairs(captured[0])
     return engine, (captured[0] if edge else None)
 
 
@@ -122,31 +132,93 @@ def lifecycle(engine, role):
     return writes, by_id
 
 
+def edge_pairs(edge):
+    require(isinstance(edge, dict) and edge.get("schema") == "app-engine.edge.diagnostics.v1"
+            and 1 <= len(edge["traces"]) <= 32, "edge schema or sample limit")
+    require(all(edge["pressure"][name]["active"] == 0 for name in ("connections", "exchanges")),
+            "edge did not drain")
+    pairs, connections, streams = {}, {}, set()
+    for row in edge["traces"]:
+        require(set(row) == {"connection_id", "stream_ordinal", "request_id", "protocol",
+                             "frontend", "backhaul", "duration_us", "outcome"}, "unexpected edge fields")
+        for name in ("frontend", "backhaul"):
+            require(isinstance(row[name], dict) and set(row[name]) == {"version", "alpn", "cipher", "group", "resumed"}
+                    and row[name]["version"] == "TLS1.3" and row[name]["group"] == "X25519MLKEM768"
+                    and row[name]["alpn"] in ("none", "http/1.1", "h2", "h3")
+                    and row[name]["cipher"] in ("TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384",
+                                               "TLS_CHACHA20_POLY1305_SHA256") and row[name]["resumed"] is False,
+                    "unverified strict parameters")
+        conn, ordinal, trace = row["connection_id"], row["stream_ordinal"], row["request_id"]
+        require(type(conn) is type(ordinal) is int and conn > 0 and ordinal > 0 and (conn, ordinal) not in streams,
+                "repeated or invalid edge stream")
+        require(row["protocol"] in ("http/1.1", "h2", "h3")
+                and connections.setdefault(conn, row["protocol"]) == row["protocol"], "connection changed protocol")
+        require(isinstance(trace, str) and ID.fullmatch(trace) and trace not in pairs, "missing or repeated edge ID")
+        require(row["outcome"] in ("ok", "cancelled", "rejected", "error", "busy")
+                and type(row["duration_us"]) is int and row["duration_us"] >= 0, "invalid edge outcome")
+        streams.add((conn, ordinal))
+        pairs[trace] = row
+    return pairs
+
+
 def join(engine, edge, role):
     writes, by_id = lifecycle(engine, role)
     result = []
-    if edge:
-        require(edge["schema"] == "app-engine.edge.diagnostics.v1" and len(edge["traces"]) <= 32,
-                "edge schema or sample limit")
-        require(all(edge["pressure"][name]["active"] == 0 for name in ("connections", "exchanges")),
-                "edge did not drain")
-    pairs = {row["request_id"]: row for row in edge["traces"] if row["request_id"]} if edge else {}
-    require(not edge or len(pairs) == len(edge["traces"]), "missing or repeated edge trace ID")
+    pairs = edge_pairs(edge) if role == "edge" else {}
     for operation, expected in zip(writes, ("http/1.1", "h2", "h3"), strict=True):
         identity = operation["request_id"]
         row = by_id[identity]
         require(row["status"] == 200 and row["outcome"] == "terminal_send_returned", "bad ASGI result")
         record = {"event": operation["event"], "execution": operation["execution"], "engine": row}
-        if edge:
+        if role == "edge":
             pair = pairs[identity]
             require(pair["protocol"] == expected and pair["outcome"] == "ok"
                     and pair["connection_id"] > 0 and pair["stream_ordinal"] > 0, "edge stream correlation")
-            require(all(pair[name]["version"] == "TLS1.3" and pair[name]["group"] == "X25519MLKEM768"
-                        for name in ("frontend", "backhaul")), "unverified strict group")
             require(pair["frontend"]["alpn"] == expected, "unexpected application protocol")
             record["edge"] = pair
         result.append(record)
     return result
+
+
+async def recover_fixture(root, owner):
+    """A hard engine exit can strand a legacy child in a distinct process group."""
+    processes = root / "state/runtime/processes"
+    ledgers = list(processes.glob("*.json"))
+    if not ledgers:
+        return
+    # Use only this fixture's own ledger, including an exact owner and child
+    # start-time check in recover(). Never signal a PID from a response.
+    require(owner and len(ledgers) == 1 and not ledgers[0].is_symlink()
+            and processes.resolve().is_relative_to(root.resolve())
+            and json.loads(ledgers[0].read_bytes())["engine"]["pid"] == owner, "fixture owner mismatch")
+    sys.path.insert(0, str(ROOT))
+    from app_engine.runtime import DefaultAppEngineRuntime, LocalHostAdapter
+
+    host = LocalHostAdapter(apps_roots=(root / "apps",), state_root=root / "state")
+    runtime = DefaultAppEngineRuntime(host=host, subject=host.subject, runtime_root=processes.parent)
+    try:
+        reaped = await runtime.lifecycle.recover()
+        require(len(reaped) == runtime.lifecycle.recovery_attempts and not list(processes.glob("*.json")),
+                "managed child exit unconfirmed")
+    finally:
+        await runtime.close(0)
+    raise CheckFailed("abnormal engine exit required managed process recovery")
+
+
+@contextmanager
+def launch(env, root, hidden):
+    owner = None
+    try:
+        with serving(env, root, ROOT, hidden) as owner:
+            yield
+    finally:
+        try:
+            asyncio.run(recover_fixture(root, owner))
+        finally:
+            processes = root / "state/runtime/processes"
+            if list(processes.glob("*.json")):
+                hold = Path(tempfile.mkdtemp(prefix="app-engine-incomplete-"))
+                processes.rename(hold / "processes")
 
 
 def local(root, role, options):
@@ -158,7 +230,7 @@ def local(root, role, options):
                APP_ENGINE_ASGI_ADAPTER="1" if role == "asgi" else "0")
     hidden = [MARK]
     managed.seed_fixture(root)
-    with serving(env, root, ROOT, hidden):
+    with launch(env, root, hidden):
         workload = asyncio.run(managed_fixture(root, port, ca, options.curl, hidden))
     engine, report = parse(root / "fixture.log", edge=bool(edge))
     sample = join(engine, report, role)

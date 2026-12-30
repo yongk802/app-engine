@@ -7,7 +7,6 @@ import json
 import os
 import platform
 import re
-import resource
 import socket
 import ssl
 import statistics
@@ -144,6 +143,8 @@ def process_sample(pid: int) -> tuple[int, int]:
 
 
 def handshake_cost(ca: Path, port: int, pid: int, alpn: str, groups: tuple[str, ...]) -> dict:
+    import resource  # POSIX measurement only, keep shared protocol fixtures importable.
+
     ticks_per_second = os.sysconf("SC_CLK_TCK")
     samples = {group: [] for group in groups}
     for repeat in range(SAMPLES):

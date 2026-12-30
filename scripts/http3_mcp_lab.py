@@ -115,7 +115,7 @@ def serving(env, root, source, secrets):
                     time.sleep(0.04)
                 else:
                     raise ValueError('standalone MCP fixture failed to start')
-                yield
+                yield child.pid
                 require(child.poll() is None, 'engine exited during the probe')
             finally:
                 if child.poll() is None:

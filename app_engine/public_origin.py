@@ -5,8 +5,8 @@ example ``https://play.example.com``). Then:
 
 * apps live at ``https://<id>.<public host>`` next to the familiar ``<id>.localhost``;
 * every request must carry the owner's session cookie, obtained by signing in at
-  ``/admin`` with the admin secret (``APP_ENGINE_ADMIN_SECRET``, or one generated and
-  printed once on first start and kept only as a hash);
+  ``/admin`` with the admin secret (provision ``APP_ENGINE_ADMIN_SECRET`` privately,
+  only its hash is stored by the engine);
 * proxy headers are honoured only when ``APP_ENGINE_TRUST_PROXY=1`` and the peer is
   loopback, so a reverse proxy on the same machine can terminate TLS.
 
@@ -267,7 +267,7 @@ class Accounts:
     @account_transaction
     def ensure_admin_secret(self, configured: str | None) -> str | None:
         """Adopt the configured secret, or mint one if none exists. Returns a freshly minted
-        secret exactly once so the operator can be told; otherwise None."""
+        secret once to the caller. Never send it to logs or stdout."""
         if configured:
             if not self.has_admin_secret or not self.verify_admin_secret(configured):
                 self.set_admin_secret(configured)

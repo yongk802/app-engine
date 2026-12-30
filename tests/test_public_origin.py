@@ -34,8 +34,10 @@ def load_engine(tmp_path, monkeypatch, **env):
     for key, value in env.items():
         monkeypatch.setenv(key, value)
     make_app(tmp_path / "apps")
-    import engine
-    return importlib.reload(engine)
+    # Importing and immediately reloading would consume first-start state twice.
+    if "engine" in sys.modules:
+        return importlib.reload(sys.modules["engine"])
+    return importlib.import_module("engine")
 
 
 LAUNCHER = "https://play.example.com"
@@ -240,12 +242,16 @@ def test_everything_needs_the_owner_session_in_public_mode(tmp_path, monkeypatch
         assert client.get(f"{LAUNCHER}/api/apps").status_code == 401, "sign-out revoked the session on the server"
 
 
-def test_first_start_mints_a_secret_once_and_keeps_only_its_hash(tmp_path, monkeypatch):
+def test_first_start_mints_a_secret_once_and_keeps_only_its_hash(tmp_path, monkeypatch, capsys, caplog):
     module = load_engine(tmp_path, monkeypatch, APP_ENGINE_PUBLIC_ORIGIN=PUBLIC)
     minted = module._minted_admin_secret
     assert minted and len(minted) >= 24
     with public_client(module) as client:
         assert sign_in(client, minted).status_code == 303
+    captured = capsys.readouterr()
+    if minted in captured.out + captured.err + caplog.text:
+        pytest.fail("first startup exposed an owner credential", pytrace=False)
+    assert "APP_ENGINE_ADMIN_SECRET" in captured.out
     again = importlib.reload(module)
     assert again._minted_admin_secret is None, "a restart reuses the stored hash"
     with public_client(again) as client:
@@ -254,6 +260,8 @@ def test_first_start_mints_a_secret_once_and_keeps_only_its_hash(tmp_path, monke
     with public_client(rotated) as client:
         assert sign_in(client, minted).status_code == 403, "a configured secret replaces the minted one and revokes sessions"
         assert sign_in(client, "a-new-configured-secret").status_code == 303
+    captured = capsys.readouterr()
+    assert "a-new-configured-secret" not in captured.out + captured.err + caplog.text
 
 
 def test_rehearsal_origin_under_localhost_keeps_app_hosts_apart(tmp_path, monkeypatch):

@@ -395,7 +395,7 @@ route and falls back to its own backend proxy on hosts without it.
 | `APP_ENGINE_HOST` / `APP_ENGINE_PORT` | `127.0.0.1` / `8770` | bind address |
 | `APP_ENGINE_MULTIPLAYER_SERVER` | *(unset: run one per app)* | relay room commands to a shared room service instead |
 | `APP_ENGINE_PUBLIC_ORIGIN` | *(unset: loopback product)* | the launcher's public origin, e.g. `https://play.example.com`; turns on [public-origin mode](#public-origin-mode-reaching-your-engine-from-anywhere) |
-| `APP_ENGINE_ADMIN_SECRET` | *(minted on first public start)* | the owner's sign-in secret; setting a new value rotates it and signs every session out |
+| `APP_ENGINE_ADMIN_SECRET` | *(random inaccessible default on first public start)* | Provision privately for first owner sign-in. Setting a new value rotates it and signs every session out. |
 | `APP_ENGINE_TRUST_PROXY` | `0` | honour `X-Forwarded-Proto`/`X-Forwarded-For` from a loopback reverse proxy |
 | `APP_ENGINE_APP_ORIGINS` | `subdomain` | where apps live on a public server: `subdomain` (`<id>.<host>`, isolated, needs wildcard DNS + certificate) or `same` (`<host>/apps/<id>/`, for a single host name) |
 | `APP_ENGINE_TRUST_SAME_ORIGIN_APPS` | `0` | set to `1` to permit `same` layout only when every app is trusted with launcher/owner privileges |
@@ -421,6 +421,10 @@ reason. **Public-origin mode** changes both, so one engine on a server can be
 used by its owner from any browser — and, once player accounts land, by
 invited friends who meet at the multiplayer tables it hosts.
 
+Provision `APP_ENGINE_ADMIN_SECRET` through a protected environment file or
+your service manager before the first public start. Keep it out of shell
+history. See the [deployment guide](docs/deploy-vps.md).
+
 ```bash
 APP_ENGINE_PUBLIC_ORIGIN=https://play.example.com \
 APP_ENGINE_TRUST_PROXY=1 \
@@ -434,9 +438,11 @@ What changes when the variable is set:
   app URLs from that origin, not from the request. Use the public names even on
   the server itself: the session cookie belongs to the public domain, so
   `127.0.0.1` and `<id>.localhost` are not signed in.
-- **Every request needs the owner's session.** The engine mints an admin
-  secret on first start (printed once, stored only as a hash in
-  `players.json` under the state directory) or adopts `APP_ENGINE_ADMIN_SECRET`.
+- **Every request needs the owner's session.** The engine stores only the
+  secret hash in `players.json`. If a fresh public install started without
+  a configured secret, it generated an undisclosed credential. Set
+  `APP_ENGINE_ADMIN_SECRET` privately and restart to rotate it. Existing
+  installations with a known secret can continue using it.
   Sign in at `https://play.example.com/admin`; the session cookie (`HttpOnly`,
   `Secure`, `SameSite=Lax`, domain-wide so app subdomains carry it) lasts 90
   days and is revoked by **Sign out** or by rotating the secret. The engine

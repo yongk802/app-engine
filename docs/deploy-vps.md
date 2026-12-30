@@ -166,8 +166,11 @@ DNS-01 wildcard becomes possible.
 
 ## 4. First sign-in and players
 
-1. `https://play.srv123.provider.example/admin` — the admin secret from the
-   service log (or the one you configured). Open Night City Table once and
+1. Sign in at `https://play.srv123.provider.example/admin` with the secret
+   provisioned in the protected service environment. First-start logs no
+   longer contain credentials. If an older installation printed a secret,
+   rotate it in the service environment and restart under change control.
+   Rotation revokes existing sessions. Open Night City Table once and
    approve its launch plan; that approval stands for players.
 2. Invite players from the launcher's **Players** panel or
    `sudo -u appengine -H env APP_ENGINE_STATE_DIR=/home/appengine/state APP_ENGINE_PUBLIC_ORIGIN=https://play.srv123.provider.example /home/appengine/app-engine/.venv/bin/app-engine-players invite --username rook --apps cyberpunk-tcg`.

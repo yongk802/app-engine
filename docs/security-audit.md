@@ -106,7 +106,10 @@ Nothing found.
 ### 4. Key and secret file handling
 - `players.json`, `audit.log` and `chat` are written `0600` through `os.open`.
 - `APP_ENGINE_MCP_PROXY_SECRET` must be at least 32 characters.
-- The admin secret is printed once to the journal and kept only as a hash.
+- At audit time, the admin secret was printed once to the journal. The
+  current launcher suppresses it. Provision the owner secret through the
+  protected service environment and rotate any previously logged value.
+  Engine state retains only its hash.
 - `gitleaks` scanned 161 commits and found no secrets.
 
 ### 5. Storage at rest

@@ -19,6 +19,12 @@ def test_executable_startup_uses_local_ai_configuration(monkeypatch, tmp_path, c
     output = capsys.readouterr().out
     assert "Local AI" in output
     assert "http://127.0.0.1:11434" in output
+    from app_engine.transport_logging import AccessFilter, access_log_config
+
+    log_config = called.pop("log_config")
+    assert log_config == access_log_config()
+    assert "safe_access" in log_config["loggers"]["uvicorn.access"]["filters"]
+    assert log_config["filters"]["safe_access"]["()"] is AccessFilter
     assert called == {"host": "127.0.0.1", "port": 8770, "proxy_headers": False, "forwarded_allow_ips": None, "timeout_graceful_shutdown": 3}
 
 

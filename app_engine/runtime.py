@@ -30,7 +30,7 @@ from .contracts import (
     ShutdownReport,
     StudioRoot,
 )
-from .gateway import DefaultAppGateway
+from .gateway import DefaultAppGateway, _finish_cleanup
 from .lifecycle import ProcessLifecycleManager
 from .manifest import APP_ID_RE
 from .providers import ProviderRegistry
@@ -284,9 +284,12 @@ class DefaultAppEngineRuntime(AppEngineRuntime):
     async def close(self, grace_seconds: float) -> ShutdownReport:
         if self._closed:
             return ShutdownReport((), ())
-        stopped = await self.gateway.shutdown(grace_seconds=grace_seconds)
-        # Launches the gateway never tracked (autostart) stop here as well.
-        remaining = await self.lifecycle.shutdown()
+        try:
+            stopped = await self.gateway.shutdown(grace_seconds=grace_seconds)
+        finally:
+            # Autostarts have no gateway lease. Always join their shutdown
+            # before propagating a gateway error or caller cancellation.
+            remaining = await _finish_cleanup(self.lifecycle.shutdown())
         stopped += tuple(item for item in remaining if item not in stopped)
         active = self.lifecycle.active_launch_ids()
         incomplete = tuple(item for item in active if item not in stopped)

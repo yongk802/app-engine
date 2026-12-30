@@ -1,0 +1,173 @@
+{
+  "build": {
+    "artifact_sha256": "a3cfbc0823131633a1ed3ea8c539f23423522dc2e1eeca9f5d1c2a976545c2a4",
+    "builder_sha256": "7f9aad3a15e026c95f7da1acd8e791b22f9d69849b744f689f6c00a74f7ab834",
+    "consumer_sha256": "cddba626ae1f2aa54dab9947798f0c028e23f6d401755d1e09f4cb44b162de59",
+    "status": "BUILT",
+    "test_id": "Q-L02",
+    "transport_sha256": "25aefde418cf7401ae48e7e8c9aea355383b11e30cd0dc7cc4fa58bc710bcb19"
+  },
+  "clean_source": true,
+  "platform": "macOS-26.5.1-arm64-arm-64bit",
+  "repeated_build_equal": true,
+  "runs": [
+    {
+      "artifact_sha256": "a3cfbc0823131633a1ed3ea8c539f23423522dc2e1eeca9f5d1c2a976545c2a4",
+      "cancelled_producers": 1,
+      "cleanups": 1,
+      "closed_after_first_event": true,
+      "context": {
+        "absent": "none",
+        "additive": "accepted",
+        "duplicate": "refused_before_dispatch",
+        "malformed": "InvalidTransportContext",
+        "unknown_major": "UnsupportedContextVersion"
+      },
+      "dependencies": {
+        "anyio": "4.16.0",
+        "fastapi": "0.163.2",
+        "h11": "0.16.0",
+        "httpcore": "1.0.9",
+        "httpx": "0.28.1",
+        "starlette": "1.10.0",
+        "uvicorn": "0.54.0"
+      },
+      "distinct_correlated_ids": 5,
+      "exchanges": [
+        {
+          "active": 1,
+          "outcome": "terminal_send_returned",
+          "request_bytes": 0,
+          "response_bytes": 22,
+          "role": "refusal",
+          "status": 403
+        },
+        {
+          "active": 1,
+          "outcome": "terminal_send_returned",
+          "request_bytes": 15,
+          "response_bytes": 13,
+          "role": "initial",
+          "status": 200
+        },
+        {
+          "active": 2,
+          "outcome": "terminal_send_returned",
+          "request_bytes": 15,
+          "response_bytes": 13,
+          "role": "sibling",
+          "status": 200
+        },
+        {
+          "active": 1,
+          "outcome": "peer_lost",
+          "request_bytes": 0,
+          "response_bytes": 13,
+          "role": "stream",
+          "status": 200
+        },
+        {
+          "active": 1,
+          "outcome": "terminal_send_returned",
+          "request_bytes": 15,
+          "response_bytes": 13,
+          "role": "followup",
+          "status": 200
+        }
+      ],
+      "interface": "1.0",
+      "ipc": "unix",
+      "lifespan": [
+        "started",
+        "closed"
+      ],
+      "python": "3.12.15",
+      "remaining_connections": 0,
+      "remaining_server_tasks": 0,
+      "status": "PASS",
+      "test_id": "Q-L02",
+      "transport_identity": "absent"
+    },
+    {
+      "artifact_sha256": "a3cfbc0823131633a1ed3ea8c539f23423522dc2e1eeca9f5d1c2a976545c2a4",
+      "cancelled_producers": 1,
+      "cleanups": 1,
+      "closed_after_first_event": true,
+      "context": {
+        "absent": "none",
+        "additive": "accepted",
+        "duplicate": "refused_before_dispatch",
+        "malformed": "InvalidTransportContext",
+        "unknown_major": "UnsupportedContextVersion"
+      },
+      "dependencies": {
+        "anyio": "4.16.0",
+        "fastapi": "0.163.2",
+        "h11": "0.16.0",
+        "httpcore": "1.0.9",
+        "httpx": "0.28.1",
+        "starlette": "1.10.0",
+        "uvicorn": "0.54.0"
+      },
+      "distinct_correlated_ids": 5,
+      "exchanges": [
+        {
+          "active": 1,
+          "outcome": "terminal_send_returned",
+          "request_bytes": 0,
+          "response_bytes": 22,
+          "role": "refusal",
+          "status": 403
+        },
+        {
+          "active": 1,
+          "outcome": "terminal_send_returned",
+          "request_bytes": 15,
+          "response_bytes": 13,
+          "role": "initial",
+          "status": 200
+        },
+        {
+          "active": 2,
+          "outcome": "terminal_send_returned",
+          "request_bytes": 15,
+          "response_bytes": 13,
+          "role": "sibling",
+          "status": 200
+        },
+        {
+          "active": 1,
+          "outcome": "peer_lost",
+          "request_bytes": 0,
+          "response_bytes": 13,
+          "role": "stream",
+          "status": 200
+        },
+        {
+          "active": 1,
+          "outcome": "terminal_send_returned",
+          "request_bytes": 15,
+          "response_bytes": 13,
+          "role": "followup",
+          "status": 200
+        }
+      ],
+      "interface": "1.0",
+      "ipc": "unix",
+      "lifespan": [
+        "started",
+        "closed"
+      ],
+      "python": "3.15.2",
+      "remaining_connections": 0,
+      "remaining_server_tasks": 0,
+      "status": "PASS",
+      "test_id": "Q-L02",
+      "transport_identity": "absent"
+    }
+  ],
+  "scope": "Independent FastAPI consumer over Unix-domain socket, two offline rebuilds",
+  "source": "7b413424441f00811da590eb929c968f5c0dc42e",
+  "test_id": "Q-L02",
+  "tree": "317fa51cb94c5b7e94a664b2e58fa476708266aa"
+}

@@ -106,3 +106,17 @@ No Uvicorn tasks, connections or fixture socket remained.
 This covers the independent reuse check on local POSIX IPC. It makes no
 claim about native Windows IPC, HTTP/3, TLS, network cancellation latency
 or any other qualification cell.
+
+## Reviewed build
+
+The [initial repeat](../../benchmarks/results/2026-12-30-readiness/consumer-2a227bf.json)
+and the [reviewed run](../../benchmarks/results/2026-12-30-readiness/consumer-7b41342.json)
+each built two byte-identical copies from a clean checkout. Revision
+`7b413424441f00811da590eb929c968f5c0dc42e` moves version refusal before
+event loop creation and atomically publishes the completed archive.
+The new artifact SHA-256 is
+`a3cfbc0823131633a1ed3ea8c539f23423522dc2e1eeca9f5d1c2a976545c2a4`.
+CPython 3.12.15 and 3.15.2 each ran this same archive over Unix IPC.
+Both observed the five exchanges above, one cancelled producer, one cleanup
+and zero remaining server tasks and connections. All [four focused tests](../../benchmarks/results/2026-12-30-readiness/consumer-tests-7b41342.json)
+passed. The imported public helper hash was unchanged.

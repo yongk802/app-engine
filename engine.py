@@ -1793,8 +1793,11 @@ if __name__ == "__main__":
 
         run_lab(serving_app, **lab)
     else:
+        from app_engine.transport_logging import access_log_config
+
         uvicorn.run(
             serving_app,
+            log_config=access_log_config(),
             host=bind_host,
             port=int(os.environ.get("APP_ENGINE_PORT", "8770")),
             # A loopback reverse proxy may report the real scheme and client; nobody else.

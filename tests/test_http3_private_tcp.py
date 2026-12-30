@@ -133,6 +133,7 @@ def test_audit_detects_an_unset_private_socket_without_fixing_the_observation():
 
 def test_mcp_location_uses_the_private_tls_nodelay_branch():
     template = (ROOT / "scripts/http3-edge/nginx-mcp-backhaul.conf.example").read_text()
+    assert template.splitlines().count("proxy_http_version 1.1;") == 1
     for directive in ("tcp_nodelay on;", "proxy_ssl_session_reuse on;", "proxy_ssl_verify on;",
                       "proxy_ssl_protocols TLSv1.3;"):
         assert directive in template.splitlines()

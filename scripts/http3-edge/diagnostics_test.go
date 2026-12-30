@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/quic-go/quic-go/http3"
@@ -126,17 +127,16 @@ func TestDiagnosticsBridgeIdentityAndOutcome(t *testing.T) {
 	bad := diagnosticRequest(d.connection(t.Context()))
 	bad.Method = http.MethodConnect
 	bridge.ServeHTTP(httptest.NewRecorder(), bad)
-	var line bytes.Buffer
 	credits := new(creditCounters)
 	credits.uploadWaits.Add(9)
 	credits.invalid.Add(2)
-	d.write(&line, &resourceGate{limit: maxFrontendConnections}, bridge.exchanges, credits)
+	line := string(d.line(&resourceGate{limit: maxFrontendConnections}, bridge.exchanges, credits))
 	for _, secret := range []string{"secret-", testGeneration, "private.invalid", "127.0.0.2", "Bearer", "canceled"} {
-		if strings.Contains(line.String(), secret) {
+		if strings.Contains(line, secret) {
 			t.Fatalf("diagnostics leaked %q", secret)
 		}
 	}
-	report := parseDiagnostics(t, line.String())
+	report := parseDiagnostics(t, line)
 	if report.Completed != 7 || report.Protocols["h2"] != 7 || len(report.Traces) != 7 || len(ids) != 5 ||
 		report.Pressure.Exchanges.Refused != 1 || report.Pressure.Exchanges.Peak != 1 || report.Pressure.UploadWaits != 9 || report.Pressure.CreditInvalid != 2 {
 		t.Fatal("incorrect accounting")
@@ -178,9 +178,7 @@ func TestDiagnosticsInterruptedCopy(t *testing.T) {
 				return &http.Response{Request: r, StatusCode: 200, Body: io.NopCloser(body)}, nil
 			}))
 			bridge.ServeHTTP(test.writer, diagnosticRequest(conn))
-			var line bytes.Buffer
-			d.write(&line, &resourceGate{}, bridge.exchanges, new(creditCounters))
-			report := parseDiagnostics(t, line.String())
+			report := parseDiagnostics(t, string(d.line(&resourceGate{}, bridge.exchanges, new(creditCounters))))
 			if report.Outcomes["error"] != report.Completed || report.Completed == 0 {
 				t.Fatal("incomplete response counted as delivered")
 			}
@@ -215,9 +213,7 @@ func TestDiagnosticsBoundedTail(t *testing.T) {
 	for range 36 {
 		request()
 	}
-	var line bytes.Buffer
-	d.write(&line, connections, bridge.exchanges, new(creditCounters))
-	report := parseDiagnostics(t, line.String())
+	report := parseDiagnostics(t, string(d.line(connections, bridge.exchanges, new(creditCounters))))
 	if report.Completed != 40 || len(report.Traces) != 32 || report.Outcomes["ok"] != 40 || report.Protocols["h2"] != 40 {
 		t.Fatal("bounded tail did not preserve totals")
 	}
@@ -228,19 +224,68 @@ func TestDiagnosticsBoundedTail(t *testing.T) {
 	}
 }
 
+func TestDiagnosticsSharedDeadline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		reader, writer := io.Pipe()
+		defer reader.Close()
+		defer writer.Close()
+		done := make(chan struct{})
+		start := time.Now()
+		go func() {
+			defer close(done)
+			writeShutdownReports(writer, []byte("resources"), []byte("diagnostics"))
+		}()
+		// Spend most of the shared budget on the first line.
+		time.Sleep(75 * time.Millisecond)
+		var buf [32]byte
+		if n, err := reader.Read(buf[:]); err != nil || string(buf[:n]) != "resources" {
+			t.Fatal("resources were not written first")
+		}
+		<-done
+		if elapsed := time.Since(start); elapsed != 100*time.Millisecond {
+			t.Fatalf("second line exceeded the shared budget: %s", elapsed)
+		}
+	})
+}
+
 func TestDiagnosticsBlockedPipe(t *testing.T) {
-	in, out := io.Pipe()
-	defer in.Close()
-	defer out.Close()
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		newEdgeDiagnostics().write(out, &resourceGate{}, &resourceGate{}, new(creditCounters))
-	}()
-	select {
-	case <-done:
-	case <-time.After(time.Second):
-		t.Fatal("optional diagnostics blocked shutdown on an unread pipe")
+	for _, mode := range []string{"off", "enabled", "after-resources"} {
+		t.Run(mode, func(t *testing.T) {
+			cfg, target, _ := tlsFixture(t, tls.RequireAndVerifyClientCert, http.StatusOK)
+			cfg.Diagnostics = mode != "off"
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			in, ready := io.Pipe()
+			defer in.Close()
+			reader, reports := io.Pipe()
+			defer reader.Close()
+			defer reports.Close()
+			done := make(chan error, 1)
+			go func() {
+				defer ready.Close()
+				done <- runWithReports(ctx, cfg, target, ready, reports)
+			}()
+			var msg readyMessage
+			if err := json.NewDecoder(in).Decode(&msg); err != nil || msg.State != "ready" {
+				t.Fatalf("no readiness: %v", err)
+			}
+			cancel()
+			if mode == "after-resources" {
+				defer time.AfterFunc(time.Second, func() { _ = reader.Close() }).Stop()
+				line, err := bufio.NewReader(reader).ReadString('\n')
+				if err != nil || !strings.HasPrefix(line, "app-engine edge resources ") {
+					t.Fatalf("expected resources first: %v", err)
+				}
+			}
+			select {
+			case err := <-done:
+				if err != nil {
+					t.Fatal(err)
+				}
+			case <-time.After(time.Second):
+				t.Fatal("unread reports blocked edge shutdown")
+			}
+		})
 	}
 }
 
@@ -343,7 +388,7 @@ func TestDiagnosticsGracefulShutdown(t *testing.T) {
 					line += output
 				}
 			}
-			if resources != 1 || (mode == "off" && line != "") {
+			if resources != 1 || !strings.HasPrefix(logs.String(), "app-engine edge resources ") || (mode == "off" && line != "") {
 				t.Fatal("unexpected shutdown output")
 			}
 			if mode == "failed-report" {

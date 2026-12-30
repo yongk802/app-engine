@@ -201,7 +201,7 @@ func (obs *observation) finish(ctx context.Context) {
 
 // A forced drain can leave handlers unwinding. Freeze the counters and the
 // completion-ordered tail together, and never hold the lock during stderr I/O.
-func (d *edgeDiagnostics) write(out io.Writer, connections, exchanges *resourceGate, credits *creditCounters) {
+func (d *edgeDiagnostics) line(connections, exchanges *resourceGate, credits *creditCounters) []byte {
 	d.mu.Lock()
 	report := d.report
 	report.Pressure.Connections = connections.snapshot()
@@ -217,17 +217,7 @@ func (d *edgeDiagnostics) write(out io.Writer, connections, exchanges *resourceG
 	data, err := json.Marshal(report)
 	d.mu.Unlock()
 	if err != nil {
-		return
+		return nil
 	}
-	// A full stderr pipe cannot hold up the owner. This is the sole optional
-	// write at process exit. After the deadline a partial line must be ignored.
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		fmt.Fprintf(out, "app-engine edge diagnostics %s\n", data)
-	}()
-	select {
-	case <-done:
-	case <-time.After(100 * time.Millisecond):
-	}
+	return fmt.Appendf(nil, "app-engine edge diagnostics %s\n", data)
 }

@@ -121,13 +121,14 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 		if cfg.CreditDir != "" {
 			report.Credits = credits.snapshot(budget)
 		}
-		data, err := json.Marshal(report)
-		if err == nil {
-			fmt.Fprintf(reports, "app-engine edge resources %s\n", data)
+		var resourceLine, diagnosticLine []byte
+		if data, err := json.Marshal(report); err == nil {
+			resourceLine = fmt.Appendf(nil, "app-engine edge resources %s\n", data)
 		}
 		if normalShutdown && diagnostics != nil {
-			diagnostics.write(reports, connections, handler.exchanges, credits)
+			diagnosticLine = diagnostics.line(connections, handler.exchanges, credits)
 		}
+		writeShutdownReports(reports, resourceLine, diagnosticLine)
 	}()
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
@@ -213,6 +214,33 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 	case <-serveErrors:
 		shutdown(tcp, h3)
 		return errors.New("edge listener stopped")
+	}
+}
+
+// At process exit even the first line can block on an unread stderr pipe.
+// Give both writes one budget. Never start the second after a partial or
+// expired first write. A blocked writer is left to process teardown.
+func writeShutdownReports(out io.Writer, resources, diagnostics []byte) {
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for _, line := range [][]byte{resources, diagnostics} {
+			if len(line) == 0 {
+				continue
+			}
+			if ctx.Err() != nil {
+				return
+			}
+			if n, err := out.Write(line); err != nil || n != len(line) {
+				return
+			}
+		}
+	}()
+	select {
+	case <-done:
+	case <-ctx.Done():
 	}
 }
 

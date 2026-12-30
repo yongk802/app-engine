@@ -14,6 +14,18 @@ def builder(monkeypatch):
     return importlib.import_module("build_short_slot_wait")
 
 
+def test_wait_diagnostic_cannot_enter_a_standard_result(monkeypatch):
+    monkeypatch.syspath_prepend(str(LAB.parent))
+    import summarize_http3_resource_policy as report
+
+    row = {"op": "short", "lane": "h3", "start_s": 310.0, "end_s": 310.003, "outcome": "ok",
+           "status": 200, "protocol": "HTTP/3", "alpn": "h3", "group": "X25519MLKEM768"}
+    assert report.workload([row], 300, 1500)["completed_ok"] == 1
+    row["short_slot_wait_v1_ns"] = {"wait": 310000000000}
+    with pytest.raises(ValueError, match="short slot wait"):
+        report.workload([row], 300, 1500)
+
+
 def test_never_reuse_a_build_directory(builder, tmp_path):
     with pytest.raises(FileExistsError):
         builder.build(tmp_path)

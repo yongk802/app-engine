@@ -2,12 +2,17 @@
 
 This client is a separate offline diagnostic. It never qualifies the original
 series. From a clean standalone checkout, use a fresh private scratch directory
-with cached Go 1.27.2 dependencies.
+with cached Go 1.27.5 dependencies. The original comparison remains at
+its registered Go 1.27.2 revision and keeps the existing nonwaiting client.
+The resource policy summary rejects the alternate timing field to prevent
+an experimental run from being scored as a standard qualification.
 
 ```sh
 set -eu
 umask 077
 export GOMAXPROCS=1 GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOWORK=off CGO_ENABLED=0
+export PATH="$HOME/sdk/go1.27.5/bin:$PATH"
+test "$(go env GOVERSION)" = go1.27.5
 scratch=$(mktemp -d /private/tmp/app-engine-slot.XXXXXXXX)
 dest="$scratch/build"
 variant=$(nice -n 18 .venv/bin/python -B scripts/http3-buffer-lab/build_short_slot_wait.py "$dest")

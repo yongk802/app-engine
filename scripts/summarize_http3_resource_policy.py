@@ -41,7 +41,12 @@ def quantiles(samples):
 
 
 def workload(records, start, end):
-    observed = [row for row in records if start <= row["start_s"] < end]
+    observed = []
+    for row in records:
+        if "short_slot_wait_v1_ns" in row:
+            raise ValueError("short slot wait diagnostics require a separate delivery analysis")
+        if start <= row["start_s"] < end:
+            observed.append(row)
     success = [row for row in observed if row["outcome"] == "ok"]
     first_events = [
         (row["first_event_s"] - row["start_s"]) * 1000

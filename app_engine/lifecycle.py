@@ -21,18 +21,20 @@ import subprocess
 import uuid
 from collections import deque
 from collections.abc import AsyncIterator
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from . import managed_execution
 from .code_approval import tree_digest
 from .contracts import (
     PROXY_TOKEN_ENV,
     PROXY_TOKEN_HEADER,
     AppCatalog,
+    AppEngineError,
     AppId,
     AppManifest,
     ApprovalReceipt,
@@ -71,7 +73,8 @@ from .contracts import (
     TargetSpec,
     ToolchainError,
 )
-from .isolation_client import IsolatedProcess, command_request
+from .isolation_client import IsolatedProcess, command_request, managed_request
+from .managed_execution import GrantedPlan
 from .process_isolation import IsolationMode, ProcessIsolationPolicy
 
 _SAFE_PARENT_ENVIRONMENT = (
@@ -171,6 +174,8 @@ class _LaunchRecord:
     manifest: AppManifest
     target: TargetSpec
     configuration: ResolvedConfiguration
+    approval: ApprovalReceipt | None = None
+    execution_deadline: float | None = None
     process: asyncio.subprocess.Process | IsolatedProcess | None = None
     process_group_id: int | None = None
     state: RuntimeState = RuntimeState.STARTING
@@ -350,6 +355,17 @@ class ProcessLifecycleManager(LifecycleManager):
             os.replace(temporary, path)
         except OSError:
             _log.warning("Could not record app processes in %s", path, exc_info=True)
+
+    def _cache_status(self, request: LaunchRequest, scope: ScopeKey, root: Path,
+                      fingerprint: PlanFingerprint, steps: tuple[ResolvedStep, ...]) -> CacheStatus:
+        if request.force_rebuild:
+            return CacheStatus.DIRTY
+        if fingerprint in self._prepared and self._outputs_exist(root, steps):
+            return CacheStatus.HIT
+        if (str(scope.app_id), str(scope.target_id)) in self._latest_fingerprint:
+            return CacheStatus.DIRTY
+        return CacheStatus.MISS
+
     async def preview(self, request: LaunchRequest) -> LaunchPlan:
         if self._isolation_policy.is_blocked(str(request.app_id)):
             raise LaunchError(
@@ -358,8 +374,6 @@ class ProcessLifecycleManager(LifecycleManager):
                 remediation="Ask the operator to remove the app launch block.",
             )
         manifest, target = self._resolve_target(request)
-        if manifest.manifest_version == 3:
-            raise AuthorizationError("execution_denied", "A matching operator grant is required.")
         runtime = target.runtime
         if runtime is None or runtime.driver != "process":
             raise LaunchError(
@@ -369,9 +383,16 @@ class ProcessLifecycleManager(LifecycleManager):
             )
 
         scope_key = self._scope_key(request, target.target_id, runtime.scope)
+        grant = None
+        if manifest.manifest_version == 3:
+            grant = await asyncio.to_thread(
+                managed_execution.current_grant, request, manifest, target, self._isolation_policy,
+            )
         configuration = await self._host.configuration(
             request.subject, manifest.app_id
         )
+        if grant:
+            configuration = managed_execution.scoped_configuration(grant, configuration)
         if configuration.missing_required:
             raise ConfigurationError(
                 "missing_configuration",
@@ -402,17 +423,10 @@ class ProcessLifecycleManager(LifecycleManager):
         fingerprint = self._fingerprint(
             manifest, target, scope_key, configuration, tuple(steps)
         )
-        cache_key = (str(manifest.app_id), str(target.target_id))
-        if request.force_rebuild:
-            cache_status = CacheStatus.DIRTY
-        elif fingerprint in self._prepared and self._outputs_exist(
-            manifest.root, tuple(steps)
-        ):
-            cache_status = CacheStatus.HIT
-        elif cache_key in self._latest_fingerprint:
-            cache_status = CacheStatus.DIRTY
-        else:
-            cache_status = CacheStatus.MISS
+        if grant:
+            fingerprint = PlanFingerprint(hashlib.sha256(
+                (str(fingerprint) + grant.package_sha256).encode()).hexdigest())
+        cache_status = self._cache_status(request, scope_key, manifest.root, fingerprint, tuple(steps))
 
         provisional = LaunchPlan(
             request=request,
@@ -420,10 +434,13 @@ class ProcessLifecycleManager(LifecycleManager):
             scope_key=scope_key,
             steps=tuple(steps),
             required_configuration=manifest.configuration,
-            requested_capabilities=manifest.browser.permissions,
+            requested_capabilities=(managed_execution.capabilities(grant)
+                                    if grant else manifest.browser.permissions),
             cache_status=cache_status,
             approval_required=False,
         )
+        if grant:
+            provisional = GrantedPlan(**vars(provisional), grant=grant, manifest=manifest)
         authorization = await self._host.authorize(request.subject, provisional)
         if not authorization.allowed:
             raise AuthorizationError(
@@ -431,7 +448,7 @@ class ProcessLifecycleManager(LifecycleManager):
                 authorization.reason or "The host denied this launch plan.",
                 remediation="Review host policy or choose a permitted app.",
             )
-        if authorization.approval_required:
+        if authorization.approval_required and not grant:
             try:
                 content = await asyncio.to_thread(tree_digest, manifest.root)
             except (OSError, ValueError) as exc:
@@ -439,16 +456,27 @@ class ProcessLifecycleManager(LifecycleManager):
                                   remediation="Use a bounded app package without links.") from exc
             fingerprint = PlanFingerprint(hashlib.sha256(
                 (str(fingerprint) + content).encode()).hexdigest())
-        return LaunchPlan(
-            request=request,
-            fingerprint=fingerprint,
-            scope_key=scope_key,
-            steps=tuple(steps),
-            required_configuration=manifest.configuration,
-            requested_capabilities=manifest.browser.permissions,
-            cache_status=cache_status,
-            approval_required=authorization.approval_required,
-        )
+        return replace(provisional, fingerprint=fingerprint,
+                       approval_required=authorization.approval_required)
+
+    async def _recheck_grant(self, plan: LaunchPlan) -> None:
+        if isinstance(plan, GrantedPlan):
+            manifest, _ = self._resolve_target(plan.request)
+            await asyncio.to_thread(managed_execution.recheck_grant, plan, manifest, self._isolation_policy)
+
+    async def _reuse(self, existing: _LaunchRecord, plan: LaunchPlan,
+                     configuration: ResolvedConfiguration) -> LaunchHandle | None:
+        async with existing.stop_lock:
+            if (existing.state is not RuntimeState.READY or existing.process is None
+                    or existing.process.returncode is not None or existing.fingerprint != plan.fingerprint
+                    or existing.configuration != configuration or plan.request.force_rebuild):
+                return None
+            await self._recheck_grant(plan)
+            deadline = existing.execution_deadline
+            if deadline is not None and asyncio.get_running_loop().time() >= deadline:
+                return None
+            self._disarm_idle(existing)
+            return LaunchHandle(existing.launch_id, existing.scope_key, existing.state)
 
     async def launch(
         self, request: LaunchRequest, approval: ApprovalReceipt | None
@@ -459,34 +487,30 @@ class ProcessLifecycleManager(LifecycleManager):
         async with lock:
             # Re-preview under the single-flight lock so filesystem content and
             # approval binding cannot change between authorization and spawn.
-            plan = await self.preview(request)
+            locked = await self.preview(request)
+            if ((isinstance(plan, GrantedPlan) or isinstance(locked, GrantedPlan))
+                    and plan.fingerprint != locked.fingerprint):
+                raise AuthorizationError("execution_changed", "The managed plan changed during launch.")
+            plan = locked
             self._validate_approval(plan, request, approval)
             configuration = await self._host.configuration(
                 request.subject, plan.request.app_id
             )
+            if isinstance(plan, GrantedPlan):
+                configuration = managed_execution.scoped_configuration(plan.grant, configuration)
             existing_id = self._active.get(plan.scope_key)
             if existing_id is not None:
                 existing = self._records.get(existing_id)
                 if existing is not None:
-                    async with existing.stop_lock:
-                        if (
-                            existing.state is RuntimeState.READY
-                            and existing.process is not None
-                            and existing.process.returncode is None
-                            and existing.fingerprint == plan.fingerprint
-                            and existing.configuration == configuration
-                            and not request.force_rebuild
-                        ):
-                            self._disarm_idle(existing)
-                            return LaunchHandle(
-                                launch_id=existing.launch_id,
-                                scope_key=existing.scope_key,
-                                initial_state=existing.state,
-                            )
-                if existing is not None:
+                    reused = await self._reuse(existing, plan, configuration)
+                    if reused is not None:
+                        return reused
                     await self._stop_for_replacement(existing)
 
             manifest, target = self._resolve_target(request)
+            if (manifest.manifest_version == 3) != isinstance(plan, GrantedPlan):
+                raise AuthorizationError("execution_changed", "The managed contract changed during launch.")
+            await self._recheck_grant(plan)
             reserved = self._reserve_execution(plan.scope_key.app_id)
             try:
                 await self._prepare(plan, manifest, configuration)
@@ -504,14 +528,14 @@ class ProcessLifecycleManager(LifecycleManager):
                 manifest=manifest,
                 target=target,
                 configuration=configuration,
+                approval=approval if isinstance(plan, GrantedPlan) else None,
                 execution_reserved=reserved,
             )
             self._records[launch_id] = record
             self._active[plan.scope_key] = launch_id
             try:
                 await self._transition(record, RuntimeState.STARTING, "Starting app")
-                await self._spawn(record, plan, manifest, target, configuration)
-                await self._wait_for_health(record, target)
+                await self._activate(record)
                 await self._transition(record, RuntimeState.READY, "App is ready")
             except asyncio.CancelledError:
                 await self._terminate_process(record)
@@ -526,9 +550,9 @@ class ProcessLifecycleManager(LifecycleManager):
                 )
                 self._remove_active(record)
                 raise
-            except (HealthCheckError, LaunchError) as exc:
+            except (HealthCheckError, LaunchError, AuthorizationError) as exc:
                 await self._terminate_process(record)
-                if isinstance(exc, LaunchError):
+                if isinstance(exc, (LaunchError, AuthorizationError)):
                     failure = RuntimeFailure(exc.code, exc.message, exc.remediation)
                 else:
                     failure = RuntimeFailure(
@@ -1056,6 +1080,7 @@ class ProcessLifecycleManager(LifecycleManager):
         configuration: ResolvedConfiguration,
     ) -> None:
         self._check_isolation(plan, "start")
+        await self._recheck_grant(plan)
         runtime = target.runtime
         assert runtime is not None
         start = next(step for step in plan.steps if step.phase == "start")
@@ -1072,21 +1097,26 @@ class ProcessLifecycleManager(LifecycleManager):
             "APP_BUILD_DIR": str(build_dir),
             "APP_BASE_URL": base_url,
         }
-        environment = self._environment(start.command, configuration, reserved)
         try:
-            if self._isolation_policy.mode_for(str(manifest.app_id)) is IsolationMode.ENFORCE:
+            if isinstance(plan, GrantedPlan):
+                process = await IsolatedProcess.start(managed_request(
+                    grant=plan.grant, app_root=manifest.root, data_dir=data_dir, build_dir=build_dir,
+                    argv=start.command.argv, port=port, proxy_token=proxy_token,
+                    secret_values={item.key: item.value for item in configuration.values},
+                ))
+            elif self._isolation_policy.mode_for(str(manifest.app_id)) is IsolationMode.ENFORCE:
                 process = await IsolatedProcess.start(command_request(
                     app_id=str(manifest.app_id), phase="start", app_root=manifest.root,
                     data_dir=data_dir, build_dir=build_dir,
                     executable=start.executable, argv=start.command.argv,
-                    cwd=start.cwd, env=environment,
+                    cwd=start.cwd, env=self._environment(start.command, configuration, reserved),
                 ))
             else:
                 process = await asyncio.create_subprocess_exec(
                     str(start.executable),
                     *start.command.argv[1:],
                     cwd=str(start.cwd),
-                    env=environment,
+                    env=self._environment(start.command, configuration, reserved),
                     stdin=asyncio.subprocess.DEVNULL,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
@@ -1118,6 +1148,25 @@ class ProcessLifecycleManager(LifecycleManager):
             asyncio.create_task(self._capture(record, "stdout", process.stdout)),
             asyncio.create_task(self._capture(record, "stderr", process.stderr)),
         ]
+
+    async def _activate(self, record: _LaunchRecord) -> None:
+        if not isinstance(record.plan, GrantedPlan):
+            await self._activate_once(record)
+            return
+        loop = asyncio.get_running_loop()
+        if record.execution_deadline is None:
+            record.execution_deadline = loop.time() + record.plan.grant.execution.deadline_seconds
+        try:
+            await asyncio.wait_for(self._activate_once(record), record.execution_deadline - loop.time())
+        except asyncio.TimeoutError:
+            raise LaunchError("execution_deadline", "The managed execution deadline expired.") from None
+
+    async def _activate_once(self, record: _LaunchRecord) -> None:
+        if record.restart_count:
+            await self._authorize_restart(record)
+        await self._spawn(record, record.plan, record.manifest, record.target, record.configuration)
+        await self._wait_for_health(record, record.target)
+        await self._recheck_grant(record.plan)
 
     def _check_isolation(self, plan: LaunchPlan, phase: str) -> None:
         decision = self._isolation_policy.decide(phase, str(plan.scope_key.app_id))
@@ -1153,6 +1202,8 @@ class ProcessLifecycleManager(LifecycleManager):
 
     def _runtime_dirs(self, plan: LaunchPlan,
                       manifest: AppManifest) -> tuple[Path, Path]:
+        if isinstance(plan, GrantedPlan):
+            return managed_execution.runtime_dirs(self._runtime_root, plan.grant)
         scope_digest = hashlib.sha256(repr(plan.scope_key).encode()).hexdigest()[:16]
         data_dir = self._runtime_root / "data" / str(manifest.app_id) / scope_digest
         build_dir = self._runtime_root / "build" / str(manifest.app_id) / scope_digest
@@ -1265,6 +1316,12 @@ class ProcessLifecycleManager(LifecycleManager):
         stream_name: str,
         reader: asyncio.StreamReader,
     ) -> None:
+        if isinstance(record.plan, GrantedPlan):
+            # A managed service can print credentials split across chunks.
+            # Keep draining for backpressure, but never retain its raw output.
+            while await reader.read(16 * 1024):
+                pass
+            return
         pending = bytearray()
         while True:
             chunk = await reader.read(16 * 1024)
@@ -1309,11 +1366,33 @@ class ProcessLifecycleManager(LifecycleManager):
         )
         record.log_bytes += size
 
+    async def _authorize_restart(self, record: _LaunchRecord) -> None:
+        if not isinstance(record.plan, GrantedPlan):
+            return
+        request = record.plan.request
+        try:
+            fresh = await self.preview(request)
+            self._validate_approval(fresh, request, record.approval)
+            if not isinstance(fresh, GrantedPlan) or fresh.fingerprint != record.fingerprint:
+                raise AuthorizationError("execution_changed", "The launch plan changed.")
+            configuration = await self._host.configuration(request.subject, request.app_id)
+            if managed_execution.scoped_configuration(fresh.grant, configuration) != record.configuration:
+                raise AuthorizationError("execution_changed", "The configuration changed.")
+        except (AppEngineError, OSError, ValueError):
+            raise LaunchError("restart_denied", "The managed launch requires fresh authorization.") from None
+
     async def _watch(self, record: _LaunchRecord) -> None:
         process = record.process
         if process is None:
             return
-        return_code = await process.wait()
+        deadline = record.execution_deadline
+        if deadline is None:
+            return_code = await process.wait()
+        else:
+            try:
+                return_code = await asyncio.wait_for(process.wait(), deadline - asyncio.get_running_loop().time())
+            except asyncio.TimeoutError:
+                return_code = None
         async with record.stop_lock:
             await self._terminate_process(record)
             await self._drain_streams(record)
@@ -1322,6 +1401,10 @@ class ProcessLifecycleManager(LifecycleManager):
             idle_task = record.idle_task
             if idle_task is not None and idle_task is not asyncio.current_task():
                 idle_task.cancel()
+            if deadline is not None and (return_code is None or asyncio.get_running_loop().time() >= deadline):
+                await self._fail(record, RuntimeFailure("execution_deadline", "The managed execution deadline expired."))
+                self._remove_active(record)
+                return
             if (
                 record.restart_count < self._max_crash_restarts
                 and self._active.get(record.scope_key) == record.launch_id
@@ -1334,15 +1417,8 @@ class ProcessLifecycleManager(LifecycleManager):
                     f"Restarting app after unexpected exit {return_code}",
                 )
                 try:
-                    await self._spawn(
-                        record,
-                        record.plan,
-                        record.manifest,
-                        record.target,
-                        record.configuration,
-                    )
-                    await self._wait_for_health(record, record.target)
-                except (HealthCheckError, LaunchError) as exc:
+                    await self._activate(record)
+                except (HealthCheckError, LaunchError, AuthorizationError) as exc:
                     await self._terminate_process(record)
                     await self._drain_streams(record)
                     await self._fail(

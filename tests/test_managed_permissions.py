@@ -1,0 +1,300 @@
+"""Ordinary v3 lifecycle paths with only the privileged OS transition simulated."""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import replace
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import pytest_asyncio
+
+from app_engine import execution_grants
+from app_engine.code_approval import tree_digest
+from app_engine.contracts import (
+    AppId, ApprovalReceipt, AuthorizationError, ConfigurationError, ConfigurationValue,
+    HostSubject, LaunchError, LaunchRequest, OpenAppRequest, RuntimeState, StopReason,
+)
+from app_engine.isolated_units import UnitBoundary
+from app_engine.isolation_broker import decode_request
+from app_engine.isolation_client import IsolatedProcess
+from app_engine.process_isolation import ProcessIsolationPolicy
+from app_engine.runtime import DefaultAppEngineRuntime, LocalHostAdapter
+
+
+pytestmark = [pytest.mark.asyncio, pytest.mark.skipif(os.name == "nt", reason="Unix runner")]
+
+
+class UnitFixture(IsolatedProcess):
+    """The process end of a Linux unit. No service or host command is started."""
+
+    def __init__(self, request):
+        self.request = request
+        self.stdout, self.stderr = asyncio.StreamReader(), asyncio.StreamReader()
+        self.returncode = None
+        self.finished = asyncio.Event()
+
+    def exit(self, code):
+        self.returncode = code
+        self.stdout.feed_eof()
+        self.stderr.feed_eof()
+        self.finished.set()
+
+    async def wait(self):
+        await self.finished.wait()
+        return self.returncode
+
+    async def stop(self):
+        if self.returncode is None:
+            self.exit(0)
+
+
+@pytest_asyncio.fixture
+async def lab(tmp_path, monkeypatch):
+    monkeypatch.setenv("APP_ENGINE_PROCESS_ISOLATION", "enforce")
+    monkeypatch.setenv("USERPROFILE", "must-not-inherit")
+    monkeypatch.setattr("platform.system", lambda: "Linux")
+    monkeypatch.setattr("platform.machine", lambda: "aarch64")
+    app = tmp_path / "apps/demo"
+    app.mkdir(parents=True)
+    raw = json.loads((Path(__file__).parent / "fixtures/managed-v3/app.json").read_text())
+    profile = raw["targets"]["web"]["execution"]
+    profile.update(secrets=["TOKEN"], loopback_tcp=[18081], data="read-write")
+    (app / "app.json").write_text(json.dumps(raw))
+    (app / "server.py").write_text("# no host execution")
+    state = tmp_path / "state"
+    for kind in ("data", "build"):
+        (state / kind / "demo").mkdir(parents=True)
+    host = LocalHostAdapter(apps_roots=(app.parent,), state_root=state, trusted_roots=(app.parent,),
+                            subject_policy=lambda s: s.role == "admin")
+    await host.save_configuration(host.subject, AppId("demo"), (
+        ConfigurationValue("TOKEN", "fixture-canary", True),
+        ConfigurationValue("OTHER", "unrelated-canary", True),
+    ))
+    runtime = DefaultAppEngineRuntime(host=host, subject=host.subject, runtime_root=state,
+                                      max_active_executions_per_app=1)
+    grant = execution_grants.ExecutionGrant.parse({
+        "app_id": "demo", "target_id": "web", "execution": profile,
+        "subject_sha256": hashlib.sha256(host.subject.subject_id.encode()).hexdigest(),
+        "package_sha256": tree_digest(app),
+    })
+    request = LaunchRequest(AppId("demo"), None, host.subject)
+    grants, units, probes = [grant], [], []
+    monkeypatch.setattr(execution_grants, "operator_grants", lambda: tuple(grants))
+    boundary = UnitBoundary((app.parent,), state, os.getuid(), "appengine",
+                            service_ports=(("demo", (18081, 18082)),))
+
+    async def start(request):
+        unit = decode_request(json.dumps(request).encode()).unit
+        boundary.command("ae-demo-start-123", boundary.prepare_request(unit), "app-engine-runner@7.service")
+        process = UnitFixture(request)
+        units.append(process)
+        return process
+
+    def health(url, token):
+        probes.append((url, token))
+        return 200
+
+    monkeypatch.setattr(IsolatedProcess, "start", start)
+    monkeypatch.setattr(runtime.lifecycle, "_health_status", health)
+    await runtime.start()
+    try:
+        yield SimpleNamespace(runtime=runtime, manager=runtime.lifecycle, app=app, state=state,
+                              grants=grants, grant=grant, request=request, host=host,
+                              units=units, probes=probes)
+    finally:
+        await runtime.close(1)
+
+
+async def test_trusted_code_still_needs_exact_subject_target_and_package_grant(lab):
+    lab.grants.clear()
+    with pytest.raises(AuthorizationError):
+        await lab.manager.preview(lab.request)
+    with pytest.raises(AuthorizationError):
+        await lab.runtime.gateway.open(OpenAppRequest(lab.request))
+    lab.grants.append(lab.grant)
+    with pytest.raises(AuthorizationError):
+        await lab.manager.launch(replace(lab.request, subject=HostSubject("other", "admin")), None)
+    lab.grants[:] = [replace(lab.grant, target_id="api")]
+    with pytest.raises(AuthorizationError):
+        await lab.manager.launch(lab.request, None)
+    lab.grants[:] = [lab.grant]
+    (lab.app / "undeclared.py").write_text("# changed")
+    with pytest.raises(AuthorizationError):
+        await lab.manager.launch(lab.request, None)
+    assert lab.units == [] and not list((lab.state / "data/demo").iterdir())
+
+
+@pytest.mark.parametrize("mode", ["legacy", "audit"])
+async def test_no_fallback_to_host_process(lab, mode, monkeypatch):
+    monkeypatch.setattr(lab.manager, "_isolation_policy", ProcessIsolationPolicy.from_value(mode))
+    with pytest.raises(AuthorizationError, match="isolated"):
+        await lab.manager.launch(lab.request, None)
+    assert not lab.units
+
+
+async def test_no_unsupported_platform_fallback(lab, monkeypatch):
+    monkeypatch.setattr("platform.system", lambda: "Darwin")
+    with pytest.raises(AuthorizationError, match="isolated"):
+        await lab.manager.launch(lab.request, None)
+    assert not lab.units
+
+
+async def test_approved_gateway_open_is_scoped_reusable_and_silent(lab):
+    preview = await lab.manager.preview(lab.request)
+    assert not preview.approval_required
+    assert {"secret:TOKEN", "loopback_tcp:18081", "data:read-write"} <= set(preview.requested_capabilities)
+    first = await lab.runtime.gateway.open(OpenAppRequest(lab.request))
+    reused = await lab.runtime.gateway.open(OpenAppRequest(lab.request))
+    assert first.launch_id == reused.launch_id and len(lab.units) == 1
+    unit = lab.units[0]
+    env = unit.request["plan"]["env"]
+    assert env["APP_SECRET_TOKEN"] == "fixture-canary"
+    assert "USERPROFILE" not in env and "unrelated-canary" not in repr(unit.request)
+    assert Path(unit.request["data_dir"]).name == lab.grant.scope_digest
+    assert lab.probes == [(env["APP_BASE_URL"] + "ready", env["APP_PROXY_TOKEN"])]
+    unit.stdout.feed_data(b"fixture-")
+    unit.stdout.feed_data(b"canary\n")
+    unit.stderr.feed_data(env["APP_PROXY_TOKEN"].encode() + b"\n")
+    lab.grants.clear()
+    with pytest.raises(AuthorizationError):
+        await lab.runtime.gateway.open(OpenAppRequest(lab.request))
+    await lab.runtime.gateway.close(reused.session_id)
+    await lab.runtime.gateway.close(first.session_id)
+    await lab.manager.stop(first.launch_id, StopReason.USER)
+    assert (await lab.manager.logs(first.launch_id, None, 20)).records == ()
+    assert "canary" not in repr(lab.host.recorded_events)
+    assert not lab.manager.active_launch_ids()
+
+
+async def test_grant_cannot_substitute_for_code_approval(lab, monkeypatch):
+    monkeypatch.setattr(lab.host, "_trusted_roots", ())
+    plan = await lab.manager.preview(lab.request)
+    assert plan.approval_required
+    with pytest.raises(AuthorizationError) as missing:
+        await lab.manager.launch(lab.request, None)
+    assert missing.value.code == "approval_required"
+    receipt = ApprovalReceipt(plan.fingerprint, lab.request.subject.subject_id, datetime.now(timezone.utc))
+    handle = await lab.manager.launch(lab.request, receipt)
+    assert handle.initial_state is RuntimeState.READY
+    lab.grants.clear()
+    with pytest.raises(AuthorizationError):
+        await lab.manager.launch(lab.request, receipt)
+
+
+async def test_revocation_during_activation_stops_and_releases_capacity(lab, monkeypatch):
+    def revoke(*_args):
+        lab.grants.clear()
+        return 200
+
+    monkeypatch.setattr(lab.manager, "_health_status", revoke)
+    with pytest.raises(AuthorizationError):
+        await lab.manager.launch(lab.request, None)
+    assert len(lab.units) == 1 and lab.units[0].returncode is not None
+    assert not lab.manager.active_launch_ids()
+    lab.grants.append(lab.grant)
+    monkeypatch.setattr(lab.manager, "_health_status", lambda *_: 200)
+    assert (await lab.manager.launch(lab.request, None)).initial_state is RuntimeState.READY
+
+
+@pytest.mark.parametrize("change", ["revoke", "code", "secret", "none"])
+async def test_watch_rechecks_before_automatic_restart(lab, change):
+    handle = await lab.manager.launch(lab.request, None)
+    if change == "revoke":
+        lab.grants.clear()
+    elif change == "code":
+        (lab.app / "server.py").write_text("# changed")
+    elif change == "secret":
+        await lab.host.save_configuration(lab.request.subject, lab.request.app_id,
+                                          (ConfigurationValue("TOKEN", "rotated", True),))
+    watcher = lab.manager._records[handle.launch_id].watcher
+    lab.units[0].exit(70)
+    await asyncio.wait_for(watcher, 3)
+    current = await lab.manager.status(handle.launch_id)
+    if change == "none":
+        assert len(lab.units) == 2 and current.state is RuntimeState.READY
+    else:
+        assert current.state is RuntimeState.FAILED and len(lab.units) == 1
+        assert not lab.manager.active_launch_ids()
+
+
+async def test_watch_enforces_one_deadline_across_an_approved_restart(lab):
+    path = lab.app / "app.json"
+    raw = json.loads(path.read_text())
+    raw["targets"]["web"]["execution"]["deadline_seconds"] = 2
+    raw["targets"]["web"]["runtime"]["health"]["timeout_seconds"] = 1
+    path.write_text(json.dumps(raw))
+    await lab.runtime.catalog.refresh(lab.runtime.catalog_key)
+    lab.grants[:] = [replace(lab.grant, package_sha256=tree_digest(lab.app),
+                             execution=replace(lab.grant.execution, deadline_seconds=2))]
+    handle = await lab.manager.launch(lab.request, None)
+    record = lab.manager._records[handle.launch_id]
+    original = record.execution_deadline
+    lab.units[0].exit(70)
+    await asyncio.wait_for(record.watcher, 3)
+    assert len(lab.units) == 2 and record.execution_deadline == original
+    await asyncio.wait_for(record.watcher, 4)
+    assert record.state is RuntimeState.FAILED
+    assert record.failure.code == "execution_deadline"
+    assert not lab.manager.active_launch_ids() and lab.units[1].returncode is not None
+
+
+async def test_revoke_during_second_preview_blocks_warm_reuse(lab, monkeypatch):
+    await lab.manager.launch(lab.request, None)
+    original = lab.host.authorize
+    calls = 0
+
+    async def change(subject, plan):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            lab.grants.clear()
+        return await original(subject, plan)
+
+    monkeypatch.setattr(lab.host, "authorize", change)
+    with pytest.raises(AuthorizationError):
+        await lab.manager.launch(lab.request, None)
+    assert calls == 2 and len(lab.units) == 1
+
+
+async def test_revoked_host_subject_cannot_be_restarted(lab, monkeypatch):
+    handle = await lab.manager.launch(lab.request, None)
+    watcher = lab.manager._records[handle.launch_id].watcher
+    monkeypatch.setattr(lab.host, "subject", HostSubject("changed", "operator"))
+    monkeypatch.setattr(lab.host, "_subject_policy", None)
+    lab.units[0].exit(70)
+    await asyncio.wait_for(watcher, 3)
+    assert (await lab.manager.status(handle.launch_id)).state is RuntimeState.FAILED
+    assert len(lab.units) == 1 and not lab.manager.active_launch_ids()
+
+
+async def test_mislabelled_configuration_is_neither_echoed_nor_injected(lab):
+    await lab.host.save_configuration(lab.request.subject, lab.request.app_id,
+                                      (ConfigurationValue("TOKEN", "unmarked-canary", False),))
+    form = await lab.runtime.studio.configuration_form(lab.request.subject, lab.request.app_id)
+    assert not form.values
+    with pytest.raises(ConfigurationError):
+        await lab.manager.launch(lab.request, None)
+    assert not lab.units
+
+
+async def test_missing_secret_refuses_before_creating_state_or_spawning(lab):
+    await lab.host.save_configuration(lab.request.subject, lab.request.app_id, ())
+    with pytest.raises(ConfigurationError):
+        await lab.manager.preview(lab.request)
+    assert not lab.units and not list((lab.state / "data/demo").iterdir())
+
+
+async def test_scope_symlink_does_not_change_permissions_or_open_a_process(lab, tmp_path):
+    victim = tmp_path / "other"
+    victim.mkdir(mode=0o700)
+    (lab.state / "data/demo" / lab.grant.scope_digest).symlink_to(victim, target_is_directory=True)
+    with pytest.raises(LaunchError):
+        await lab.manager.launch(lab.request, None)
+    assert victim.stat().st_mode & 0o777 == 0o700
+    assert not lab.units and not lab.manager.active_launch_ids()

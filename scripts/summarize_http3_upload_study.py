@@ -20,6 +20,8 @@ ORDER = (
 COUNT = 20
 METRICS = ("p50", "p95", "mean")
 ROOT = Path(__file__).resolve().parents[1]
+QUALIFICATION_SHA256 = "5925ddd3c92b8f4cd20135f59240cdf8fb2ef22f38527aa3332d539418b3de21"
+ARCHIVE_SHA256 = "bb9dd91449701f87732a779535301178196c014bb757a03a2d85968357b92477"
 # Independent incident receipts only. Never infer invalidity from a workload result.
 INCIDENTS = {}
 
@@ -168,6 +170,13 @@ def full_runs(root, report, pairs):
     return {"guests": guests, "blocks": [block(guests, traces, a, b) for a, b in pairs]}
 
 
+def verify_series(root, guests):
+    """Pin the completed study independently of its self-reported outcome."""
+    require(p.joint.digest(root/"p04.json") == QUALIFICATION_SHA256, "changed qualification evidence")
+    hashes = {name: row["compact_sha256"] for name, row in guests.items()}
+    require(diag.POLICY.sha_table(hashes) == ARCHIVE_SHA256, "changed upload archive")
+
+
 def diagnostic_guests(root, *, partial, archives=None):
     folder = root/"diagnostic"
     paths = {}
@@ -196,6 +205,8 @@ def diagnostic_guests(root, *, partial, archives=None):
         traces[name] = row["trace"]
         guests[name] = {**guest_summary(row, traces[name]), **record, "archive_sha256": diag.POLICY.sha_table(row["files"]),
                         "compact_sha256": p.joint.digest(paths[name])}
+    if not partial:
+        verify_series(root, guests)
     return plan, guests, traces
 
 

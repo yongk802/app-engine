@@ -116,7 +116,8 @@ def test_private_build_metadata_requires_unambiguous_go_fields(policy, monkeypat
     edge = tmp_path / "edge"
     edge.write_bytes(b"synthetic")
     target = "app-engine-http3-edge"
-    clean = (f"edge: go1.27.5\n\tpath\t{target}\n\tdep\tgithub.com/quic-go/quic-go\tv0.67.0\th1:fake\n"
+    clean = (f"edge: go1.27.5\n\tpath\t{target}\n"
+             "\tdep\tgithub.com/quic-go/quic-go\tv0.67.0\th1:Hkbp3hI0oyGE3yAo/+HlqLNnxhoxwdW397waplyrXCQ=\n"
              f"\tbuild\tvcs=git\n\tbuild\tvcs.revision={revision}\n\tbuild\tvcs.modified=false\n\tbuild\tCGO_ENABLED=0\n")
     command = Mock(return_value=clean)
     monkeypatch.setattr(policy.deploy, "command", command)
@@ -127,3 +128,44 @@ def test_private_build_metadata_requires_unambiguous_go_fields(policy, monkeypat
         command.return_value = metadata
         with pytest.raises(policy.Blocked):
             policy.go_build(edge, target)
+
+
+@pytest.mark.parametrize("caller", ["edge", "client", "linux-edge", "linux-client", "package"])
+def test_normal_builds_require_the_single_locked_provider_and_no_replacements(caller, policy, monkeypatch, tmp_path):
+    import run_linux_provider as linux
+    import stage_http3_artifacts as package
+
+    pin, = [line.split() for line in (ROOT / "http3-edge/go.sum").read_text().splitlines()
+            if line.split()[:2] == ["github.com/quic-go/quic-go", "v0.67.0"]]
+    dep = "\tdep\t" + "\t".join(pin)
+    target = "app-engine-http3-edge" + ("/cmd/policy-client" if caller.endswith("client") else "")
+    revision = "b" * 40
+    binary = tmp_path / "tool"
+    binary.write_bytes(b"synthetic")
+    good = (f"tool: go1.27.5\n\tpath\t{target}\n{dep}\n\tbuild\tvcs=git\n\tbuild\tvcs.revision={revision}\n"
+            "\tbuild\tvcs.modified=false\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOOS=linux\n\tbuild\tGOARCH=arm64\n")
+
+    def verify(text):
+        if caller == "package":
+            return package.build_info(text, revision, "linux", "arm64")
+        if caller.startswith("linux-"):
+            return linux.check_policy_build(text, revision, target)
+        monkeypatch.setattr(policy.deploy, "command", lambda *_: text)
+        return policy.go_build(binary, target)
+
+    verify(good)
+    for replacement in ("", dep.rsplit("\t", 1)[0], dep.replace(pin[2], "h1:wrong"), dep + "\textra",
+                        dep.replace(pin[2], "h1:EsGfq90HtWYx4/Spn8YTmFdqUXf0XeyR9nsm+Yz4/LU="),
+                        dep + "\n" + dep, dep + "\n" + dep.replace(pin[1], "v0.67.1"),
+                        dep + "\n\t=>\t../local", dep + "\n\tdep\tother\tv1.0.0\n\t=>\t../other"):
+        with pytest.raises((ValueError, policy.Blocked)):
+            verify(good.replace(dep, replacement))
+    with pytest.raises((ValueError, policy.Blocked)):
+        verify(good.replace(target, "wrong-role"))
+    if caller.startswith("linux-") or caller == "package":
+        for conflict in ("CGO_ENABLED=1", "GOOS=darwin", "GOARCH=amd64", "vcs=other", "vcs.modified=true",
+                         "vcs.revision=" + "a" * 40, "GOARCH=arm64"):
+            with pytest.raises(ValueError):
+                verify(good + "\tbuild\t" + conflict + "\n")
+            with pytest.raises(ValueError):
+                verify(good.replace("\tbuild\t" + conflict.split("=")[0] + "=", "\tbuild\tother="))

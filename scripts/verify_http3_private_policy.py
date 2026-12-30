@@ -22,6 +22,7 @@ from http3_private_fixture import Blocked, build, deploy, listing, require, scan
 from http3_private_observer import CIPHERS, HOST, HYBRID
 
 COMPILER = "1.27.5"
+QUIC = ["dep", "github.com/quic-go/quic-go", "v0.67.0", "h1:Hkbp3hI0oyGE3yAo/+HlqLNnxhoxwdW397waplyrXCQ="]
 
 
 def frontend(diagnostic, version, expected):
@@ -224,19 +225,20 @@ def exercise(root, edge, curl, client):
 
 def go_build(binary, target):
     lines = deploy.command("go", "version", "-m", binary).splitlines()
+    rows = [line.split() for line in lines[1:]]
+    require([row for row in rows if row[:2] == QUIC[:2]] == [QUIC] and not any(row[:1] == ["=>"] for row in rows),
+            "expected one pinned Go provider without replacements")
     settings = {}
-    for line in lines:
-        fields = line.split()
-        if len(fields) == 2 and fields[0] == "build":
+    for fields in rows:
+        if len(fields) >= 2 and fields[0] == "build":
             key, _, value = fields[1].partition("=")
             if key in {"vcs", "vcs.revision", "vcs.modified", "CGO_ENABLED"}:
-                require(key not in settings, "ambiguous Go build metadata")
+                require(len(fields) == 2 and key not in settings, "ambiguous Go build metadata")
                 settings[key] = value
     revision = settings.get("vcs.revision", "")
-    require(len(lines) >= 3 and lines[0].endswith(" go" + COMPILER) and lines[1].split() == ["path", target]
+    require(lines[0].endswith(" go" + COMPILER) and rows[0] == ["path", target]
             and re.fullmatch("[a-f0-9]{40}", revision)
-            and settings == {"vcs": "git", "vcs.revision": revision, "vcs.modified": "false", "CGO_ENABLED": "0"}
-            and any(line.split()[:3] == ["dep", "github.com/quic-go/quic-go", "v0.67.0"] for line in lines),
+            and settings == {"vcs": "git", "vcs.revision": revision, "vcs.modified": "false", "CGO_ENABLED": "0"},
             "expected clean pinned Go build")
     return {"revision": revision, "sha256": hashlib.sha256(binary.read_bytes()).hexdigest()}
 

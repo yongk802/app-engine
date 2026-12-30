@@ -23,6 +23,8 @@ WHEEL = ("app_engine", "engine.py", "knowledge", "README.md", "LICENSE", "pyproj
          "model-registry.json", "launcher.html", "MANIFEST.in")
 TARGETS = (("darwin", "arm64"), ("linux", "arm64"), ("linux", "amd64"), ("windows", "amd64"))
 EPOCH = "1735689600"
+# Normal artifacts have no observer overlays. The source lock is verified in the offline tests.
+QUIC = ["dep", "github.com/quic-go/quic-go", "v0.67.0", "h1:Hkbp3hI0oyGE3yAo/+HlqLNnxhoxwdW397waplyrXCQ="]
 
 
 def require(test):
@@ -148,11 +150,15 @@ def installed(env, src, pins, filename):
 
 def build_info(text, rev, system, machine):
     lines = text.splitlines()
-    require(len(lines) > 2 and lines[0].endswith(" go1.27.5")
-            and lines[1].split() == ["path", "app-engine-http3-edge"])
-    require(any(row.split()[:3] == ["dep", "github.com/quic-go/quic-go", "v0.67.0"] for row in lines))
-    for entry in [f"GOOS={system}", f"GOARCH={machine}", "CGO_ENABLED=0", f"vcs.revision={rev}", "vcs.modified=false"]:
-        require(sum(line.split() == ["build", entry] for line in lines) == 1)
+    rows = [line.split() for line in lines[1:]]
+    require(re.fullmatch("[0-9a-f]{40}", rev) and rows and lines[0].endswith(" go1.27.5")
+            and rows[0] == ["path", "app-engine-http3-edge"] and not any(row[:1] == ["=>"] for row in rows))
+    require([row for row in rows if row[:2] == QUIC[:2]] == [QUIC])
+    expected = {"GOOS": system, "GOARCH": machine, "CGO_ENABLED": "0", "vcs": "git",
+                "vcs.revision": rev, "vcs.modified": "false"}
+    for key, value in expected.items():
+        matches = [row for row in rows if len(row) >= 2 and row[0] == "build" and row[1].partition("=")[0] == key]
+        require(matches == [["build", f"{key}={value}"]])
 
 
 def edges(out, rev):

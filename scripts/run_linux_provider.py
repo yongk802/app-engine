@@ -145,6 +145,20 @@ def add_compiler(archive, path, mode):
     require(needed <= names)
 
 
+def check_policy_build(text, rev, target):
+    lines = text.splitlines()
+    rows = [line.split() for line in lines[1:]]
+    require(re.fullmatch("[0-9a-f]{40}", rev) and rows and lines[0].endswith(" go" + COMPILER)
+            and rows[0] == ["path", target] and not any(row[:1] == ["=>"] for row in rows))
+    provider = "github.com/quic-go/quic-go"
+    require([row for row in rows if row[:2] == ["dep", provider]] == [["dep", provider, *modules()[provider]]])
+    expected = {"GOOS": "linux", "GOARCH": "arm64", "CGO_ENABLED": "0", "vcs": "git",
+                "vcs.revision": rev, "vcs.modified": "false"}
+    for key, value in expected.items():
+        matches = [row for row in rows if len(row) >= 2 and row[0] == "build" and row[1].partition("=")[0] == key]
+        require(matches == [["build", f"{key}={value}"]])
+
+
 def stage(docker, file, work, mode, rev, go_archive):
     env = {**os.environ, **ENV}
     require(len(modules()) == 10)
@@ -161,8 +175,7 @@ def stage(docker, file, work, mode, rev, go_archive):
                 binary = work / target
                 cmd("go", "build", "-mod=readonly", "-trimpath", "-p", "1", "-o", binary, package, cwd=EDGE, env=env)
                 meta = output("go", "version", "-m", binary, cwd=EDGE, env=env)
-                for field in ("vcs.revision=" + rev, "vcs.modified=false", "GOOS=linux", "GOARCH=arm64"):
-                    require(field in meta)
+                check_policy_build(meta, rev, "app-engine-http3-edge" + package.removeprefix("."))
                 hashes[target] = digest(binary)
                 archive.add(binary, arcname=target, recursive=False)
     file.flush()

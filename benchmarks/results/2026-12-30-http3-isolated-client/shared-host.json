@@ -1,0 +1,5948 @@
+{
+  "arms": {
+    "fixed": {
+      "guests": 20,
+      "invalid_clocks": 0,
+      "next": {
+        "16to32": {
+          "client_queue_full": 11,
+          "offered": 105786,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 10676,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 363330,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 208,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 11,
+          "offered": 105800,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 10676,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 363524,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 11,
+          "offered": 103182,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 10356,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 360812,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 5650,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 11,
+          "offered": 103220,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 10356,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 361264,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 5160,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "optimized": {
+      "guests": 20,
+      "invalid_clocks": 0,
+      "next": {
+        "16to32": {
+          "client_queue_full": 9,
+          "offered": 124212,
+          "other_failure": 0,
+          "schedule_miss": 2
+        },
+        "32to64": {
+          "client_queue_full": 8,
+          "offered": 20392,
+          "other_failure": 0,
+          "schedule_miss": 6
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 335148,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 248,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 9,
+          "offered": 124168,
+          "other_failure": 0,
+          "schedule_miss": 2
+        },
+        "32to64": {
+          "client_queue_full": 8,
+          "offered": 20650,
+          "other_failure": 0,
+          "schedule_miss": 6
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 335182,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 9,
+          "offered": 121534,
+          "other_failure": 0,
+          "schedule_miss": 2
+        },
+        "32to64": {
+          "client_queue_full": 8,
+          "offered": 19812,
+          "other_failure": 0,
+          "schedule_miss": 6
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 332970,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 5684,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 9,
+          "offered": 121546,
+          "other_failure": 0,
+          "schedule_miss": 2
+        },
+        "32to64": {
+          "client_queue_full": 8,
+          "offered": 20050,
+          "other_failure": 0,
+          "schedule_miss": 6
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 333162,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 5242,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    }
+  },
+  "guests": {
+    "pair-01/fixed": {
+      "archive_sha256": "5695c928917f1250e08a6159ad5c0dc1f1f92900c8eae19a8a42e82deb0ec73d",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 9262,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 404,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 14334,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 9258,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 404,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 14338,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 8822,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 364,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 13920,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 894,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 8818,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 364,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 13938,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 880,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-01/optimized": {
+      "archive_sha256": "c4bcfbc5c6907804222585674b09b7b8c76bfa69f2dacc4664716dc371366e04",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 804,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23196,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 806,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23194,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 764,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23144,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 92,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 766,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23154,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 80,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-02/fixed": {
+      "archive_sha256": "3bedf5a86e1d391c73e3a358e5dc2784061dff06bd87a336996f33838171a459",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 4026,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 19946,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 28,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 4024,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 19976,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 3866,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 19766,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 368,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 3864,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 19816,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 320,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-02/optimized": {
+      "archive_sha256": "4f30d156b59411ecccaa0023961446f8512aa78e6d4fb0ee6503a53ee3c4e281",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 12052,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 2216,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 9732,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 11854,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 2214,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 9932,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 11912,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 2136,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 9672,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 280,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 11714,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 2134,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 9872,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 280,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-03/fixed": {
+      "archive_sha256": "6f0ca216b9d5610e969417d64d2ed8420277d99578b298d417a71474294dbd91",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 1810,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22190,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 1810,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22190,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 1770,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22142,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 88,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 1770,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22150,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 80,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-03/optimized": {
+      "archive_sha256": "88263c64cb231f076f9ba5815c1ad1979ad8125c085b881f9d1cd6d5388238ea",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 1,
+          "offered": 16312,
+          "other_failure": 0,
+          "schedule_miss": 2
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 7688,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 1,
+          "offered": 16292,
+          "other_failure": 0,
+          "schedule_miss": 2
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 7708,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 1,
+          "offered": 15992,
+          "other_failure": 0,
+          "schedule_miss": 2
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 7366,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 642,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 1,
+          "offered": 15990,
+          "other_failure": 0,
+          "schedule_miss": 2
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 7408,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 602,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-04/fixed": {
+      "archive_sha256": "969c2311edc017346a130ac9ccbc855ea73f73aa0cf8fd90c85c22380be0d895",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 16312,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 4220,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 3436,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 32,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 16142,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 4220,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 3638,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 15952,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 4180,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 3140,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 728,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 15802,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 4180,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 3338,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 680,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-04/optimized": {
+      "archive_sha256": "ba6f9774a162ffa0cfc9a7a42f4ef8696ceef0211f3f674e429b60bddbb60fdd",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 19178,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 1814,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 3008,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 19376,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 1816,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 2808,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 18958,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 1694,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 2900,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 448,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 19156,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 1696,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 2708,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 440,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-05/fixed": {
+      "archive_sha256": "4fb5cbb92bccc42eb9af1354fa27fdff421dd7b8dbd94b025a0a201a534e2038",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 4642,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 19322,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 36,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 4848,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 19152,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 4422,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 19082,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 496,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 4628,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 18932,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 440,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-05/optimized": {
+      "archive_sha256": "5ebaba6149028dd99044447d2614f916bf6878e2a6012a0ec288e8094e2a5798",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 11484,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 200,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 12288,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 28,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 11482,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 202,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 12316,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 11244,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 160,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 12068,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 528,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 11242,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 162,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 12116,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 480,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-06/fixed": {
+      "archive_sha256": "a21bb0a939dbe949273c650cfb4f6de0975c46176128832d796e55aaae565944",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 8292,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 15684,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 24,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 8270,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 15730,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 8072,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 15484,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 444,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 8050,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 15510,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 440,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-06/optimized": {
+      "archive_sha256": "cacc5f79672c119d244a514c119e93a6160d2d4cd1253d956f38740ef147c939",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 5238,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 18762,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 5232,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 18768,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 4958,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 18482,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 560,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 4952,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 18488,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 560,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-07/fixed": {
+      "archive_sha256": "26f7ece89bbeb998a011b7036996ae5ab8f66af3db4bcd86c8eac41de7997f2b",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 12488,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 11508,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 4,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 12494,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 11506,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 12328,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 11328,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 344,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 12334,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 11346,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 320,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-07/optimized": {
+      "archive_sha256": "52ded7a8eea79fd391ae8b2e9f0ab489c9eddbc7b63efb716a0edf3084d3e8bb",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 5688,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 804,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 17508,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 5836,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 858,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 17306,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 5508,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 764,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 17352,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 376,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 5636,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 798,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 17166,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 400,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-08/fixed": {
+      "archive_sha256": "47ad4c73d1590a463d098493bd9503ccde760ecf32106a4640b62dbbf7366c1a",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 4226,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 1208,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 18556,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 10,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 4226,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 1208,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 18566,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 4106,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 1128,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 18496,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 270,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 4106,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 1128,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 18526,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 240,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-08/optimized": {
+      "archive_sha256": "e959b40fe1c16e177fd581227b810eab4f1bb97c3675ab6581d20c8da4f0807e",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 3824,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 20176,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 3826,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 20174,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 3744,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 20096,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 160,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 3746,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 20094,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 160,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-09/fixed": {
+      "archive_sha256": "9b395bc5c6bd15dc4370ecba486eab69881440a1ffeca04c577ec3017712b041",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 19156,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 4844,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 19156,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 4844,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 18996,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 4684,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 320,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 18996,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 4684,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 320,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-09/optimized": {
+      "archive_sha256": "80dfacfd8502a9030e11392b4e1111bf3924cebaa5b7ca10b52dbe4a81ba736b",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 6440,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 1666,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 15880,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 14,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 6252,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 1868,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 15880,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 6240,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 1606,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 15760,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 394,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 6072,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 1808,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 15760,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 360,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-10/fixed": {
+      "archive_sha256": "c13ac53e84169cba277acedb7a42b08665328b315e66f425a54b8231e9ee8b53",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 10290,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 13680,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 30,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 10494,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 13506,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 10110,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 13480,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 410,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 10314,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 13326,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 360,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-10/optimized": {
+      "archive_sha256": "0164c3af77428ba544f94732c358b4a6c8e2abed82770846e495a34f1598363c",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 16924,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 7040,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 36,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 16962,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 7038,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 16784,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 6920,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 296,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 16842,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 6918,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 240,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-11/fixed": {
+      "archive_sha256": "f85e179b3b6bf9715c5986f2cf970db286d162f43608264395fe35661aa8ece6",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 3416,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 20574,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 10,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 3414,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 20586,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 3376,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 20514,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 110,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 3374,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 20546,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 80,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-11/optimized": {
+      "archive_sha256": "346b45076d19933dfcbd626b29e696e080b63c40e0be0c1caa08ad96649ad566",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 13278,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 10710,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 12,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 13278,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 10722,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 13238,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 10650,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 112,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 13238,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 10682,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 80,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-12/fixed": {
+      "archive_sha256": "4c833ac647d44945379988c06327b9ec8a63de041383269026016bdd955fbb47",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 404,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23572,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 24,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 402,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23598,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 324,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23472,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 204,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 322,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23518,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 160,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-12/optimized": {
+      "archive_sha256": "8bea4f0733c638c45bfc728801f39579822893a9e231db8b27af515930bc669f",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 2214,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 21776,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 10,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 2214,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 21786,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 2094,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 21636,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 270,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 2094,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 21666,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 240,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-13/fixed": {
+      "archive_sha256": "727ba68f6f1048a392bd40391d7ad8b68a151dd9bba590c2aff5c82ef7b8eea0",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 602,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23398,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 602,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23398,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 522,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23300,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 178,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 522,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23318,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 160,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-13/optimized": {
+      "archive_sha256": "8582813e12804c1f303051bdfc088a89fab44e57b07e7239700b790e7c60ae85",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 1208,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22780,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 12,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 1016,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22984,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 1088,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22680,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 232,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 916,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22884,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 200,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-14/fixed": {
+      "archive_sha256": "d39260644491fb8580af9c95304b118585f20fad2e7951757a1f9576beaf0df5",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 402,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23594,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 4,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 402,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23598,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 362,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23534,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 104,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 362,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23558,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 80,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-14/optimized": {
+      "archive_sha256": "05f703439829d8e48cb87ea6b8e73099fc17b5fce2bfbdf1cad8d68168665ff9",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 1886,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22114,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 2088,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 21912,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 1866,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22084,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 50,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 2068,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 21892,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 40,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-15/fixed": {
+      "archive_sha256": "434c6b9c6cd8fd09efa7a07191746001f43b5ad1398036e924c89a203dbb0264",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23984,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 16,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-15/optimized": {
+      "archive_sha256": "215e1bbea43e8dada8e558e30b6389f3fd5926fff0a769094e2a5b3da5898ffc",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23984,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 16,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-16/fixed": {
+      "archive_sha256": "188b61f7b2b17f3d675bddf25874bf944de9f9d023735ae364bb357facf87468",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23996,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 4,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23976,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 24,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-16/optimized": {
+      "archive_sha256": "f84ac449650d06cd2dbbbbd8077285d93179f7c364c3431395a2b817e881e2e4",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 400,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23600,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 402,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23598,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 360,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23560,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 80,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 362,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23558,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 80,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-17/fixed": {
+      "archive_sha256": "d451bb97419e565a93292eabb1c680f6077fcc639ff99ff643e03395d8429a19",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23980,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 20,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-17/optimized": {
+      "archive_sha256": "bbcc0f40785829870e4653278033e9ad6b16480c9d0858ed09cbe6c264b06812",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-18/fixed": {
+      "archive_sha256": "b3ab4ffc088754c42c0d8544af2bd0d152a02c9a6cb3dcd1caf40a82294317ae",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23994,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 6,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-18/optimized": {
+      "archive_sha256": "185df611e88a316da449e3da9b323fd6e94225abe7f28a8ae0d001f01a3394f2",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 23986,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 14,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-19/fixed": {
+      "archive_sha256": "860f08ddb9f80019fd937f7692014d36abd1769f0c793880f9ed4fce307d34de",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 11,
+          "offered": 1816,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22182,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 2,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 11,
+          "offered": 1816,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22184,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 11,
+          "offered": 1776,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22122,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 102,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 11,
+          "offered": 1776,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22144,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 80,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-19/optimized": {
+      "archive_sha256": "ae6a233b5708dca621f275cb797d7c1234c177864969b4c568af1a0d069b48a4",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 3020,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 20844,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 136,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 3022,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 20978,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 2860,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 20664,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 476,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 2862,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 20818,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 320,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-20/fixed": {
+      "archive_sha256": "8597fdf49740474abd99ed916c2e713a247dbd9d14a9617b3a10b8e66a815723",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 8642,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 15358,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 8442,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 15558,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 8378,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 15098,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 524,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 8182,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 15298,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 520,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "pair-20/optimized": {
+      "archive_sha256": "c0ac58be8d7c344326f4cbb211e9749cb625e550124d18460ccc07e60686b3cb",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 8,
+          "offered": 4262,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 8,
+          "offered": 6652,
+          "other_failure": 0,
+          "schedule_miss": 6
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 13086,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 8,
+          "offered": 4230,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 8,
+          "offered": 6654,
+          "other_failure": 0,
+          "schedule_miss": 6
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 13116,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 8,
+          "offered": 3924,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 8,
+          "offered": 6532,
+          "other_failure": 0,
+          "schedule_miss": 6
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 12886,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 658,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 8,
+          "offered": 3890,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 8,
+          "offered": 6534,
+          "other_failure": 0,
+          "schedule_miss": 6
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 12896,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 680,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "repeat-1/optimized": {
+      "archive_sha256": "2f4fa5bcf72020ab5a0c19ea31fdc88574392b73ed3ff873e3cf08f66d927985",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 1076,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22924,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 1280,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22720,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 1016,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22864,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 120,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 1220,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 22660,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 120,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    },
+    "repeat-2/optimized": {
+      "archive_sha256": "4a6a851dfd85fa654a2e69f0c68b2a4eeabf70e1a3e94ed4da90ee0a0fe1fa49",
+      "invalid_clock": false,
+      "next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_next": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      },
+      "stable_previous": {
+        "16to32": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "32to64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "ge64": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "lt16": {
+          "client_queue_full": 0,
+          "offered": 24000,
+          "other_failure": 0,
+          "schedule_miss": 0
+        },
+        "unknown": {
+          "client_queue_full": 0,
+          "offered": 0,
+          "other_failure": 0,
+          "schedule_miss": 0
+        }
+      }
+    }
+  },
+  "isolated": false,
+  "overall": {
+    "guests": 42,
+    "invalid_clocks": 0,
+    "next": {
+      "16to32": {
+        "client_queue_full": 20,
+        "offered": 231074,
+        "other_failure": 0,
+        "schedule_miss": 2
+      },
+      "32to64": {
+        "client_queue_full": 8,
+        "offered": 31068,
+        "other_failure": 0,
+        "schedule_miss": 6
+      },
+      "ge64": {
+        "client_queue_full": 0,
+        "offered": 0,
+        "other_failure": 0,
+        "schedule_miss": 0
+      },
+      "lt16": {
+        "client_queue_full": 0,
+        "offered": 745402,
+        "other_failure": 0,
+        "schedule_miss": 0
+      },
+      "unknown": {
+        "client_queue_full": 0,
+        "offered": 456,
+        "other_failure": 0,
+        "schedule_miss": 0
+      }
+    },
+    "previous": {
+      "16to32": {
+        "client_queue_full": 20,
+        "offered": 231248,
+        "other_failure": 0,
+        "schedule_miss": 2
+      },
+      "32to64": {
+        "client_queue_full": 8,
+        "offered": 31326,
+        "other_failure": 0,
+        "schedule_miss": 6
+      },
+      "ge64": {
+        "client_queue_full": 0,
+        "offered": 0,
+        "other_failure": 0,
+        "schedule_miss": 0
+      },
+      "lt16": {
+        "client_queue_full": 0,
+        "offered": 745426,
+        "other_failure": 0,
+        "schedule_miss": 0
+      },
+      "unknown": {
+        "client_queue_full": 0,
+        "offered": 0,
+        "other_failure": 0,
+        "schedule_miss": 0
+      }
+    },
+    "stable_next": {
+      "16to32": {
+        "client_queue_full": 20,
+        "offered": 225732,
+        "other_failure": 0,
+        "schedule_miss": 2
+      },
+      "32to64": {
+        "client_queue_full": 8,
+        "offered": 30168,
+        "other_failure": 0,
+        "schedule_miss": 6
+      },
+      "ge64": {
+        "client_queue_full": 0,
+        "offered": 0,
+        "other_failure": 0,
+        "schedule_miss": 0
+      },
+      "lt16": {
+        "client_queue_full": 0,
+        "offered": 740646,
+        "other_failure": 0,
+        "schedule_miss": 0
+      },
+      "unknown": {
+        "client_queue_full": 0,
+        "offered": 11454,
+        "other_failure": 0,
+        "schedule_miss": 0
+      }
+    },
+    "stable_previous": {
+      "16to32": {
+        "client_queue_full": 20,
+        "offered": 225986,
+        "other_failure": 0,
+        "schedule_miss": 2
+      },
+      "32to64": {
+        "client_queue_full": 8,
+        "offered": 30406,
+        "other_failure": 0,
+        "schedule_miss": 6
+      },
+      "ge64": {
+        "client_queue_full": 0,
+        "offered": 0,
+        "other_failure": 0,
+        "schedule_miss": 0
+      },
+      "lt16": {
+        "client_queue_full": 0,
+        "offered": 741086,
+        "other_failure": 0,
+        "schedule_miss": 0
+      },
+      "unknown": {
+        "client_queue_full": 0,
+        "offered": 10522,
+        "other_failure": 0,
+        "schedule_miss": 0
+      }
+    }
+  },
+  "scope": "exploratory, one-minute load only, no causal claim or exclusions"
+}

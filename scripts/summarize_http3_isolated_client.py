@@ -5,6 +5,7 @@ from pathlib import Path
 
 import http3_client_placement as placement
 import http3_dispatch_context as context
+import http3_host_load as host
 import http3_short_dispatch as short
 import summarize_http3_upload_study as study
 from http3_dispatch_analysis import LANES, require
@@ -14,6 +15,8 @@ PREFLIGHT = "cf1c56813fe1850fda4a86345a0092607df34cdb2a00b53794a44a0ffbd3b4a4"
 ORIGINAL = "3c5736aab3d390f73b603a6c818aac27431346085daee2ea17494586bc8b5797"
 SHARED = "8443d3c81523c44d0c4902ea8e4357617472cab0104721c5204e4bf469f07f32"
 SHARED_CLOCKS = "4518a19947a7fb1ee0c05c18eea4ea922c999f24fe2f171c968fad0d6eed3494"
+SHARED_HOST = "84c50567b55991c0beef719807e7f30a6f4e73468a16ea33bcb6b7e80180ede4"
+SERIES = None  # Final publication requires independent verification of the complete series.
 ROOT = study.ROOT/"benchmarks/results/2026-12-30-http3-isolated-client"
 
 
@@ -28,6 +31,55 @@ def previous():
 
 def shared_audit():
     return verified(ROOT/"shared-shorts.json", SHARED)
+
+
+def series_digest(root):
+    """Bind all 42 original compact receipts and three independently replayed audits."""
+    folder = root/"diagnostic"
+    require(folder.is_dir() and not folder.is_symlink(), "missing isolated evidence")
+    paths = {folder/(name+".json.gz") for name in study.labels()}
+    discovered = set()
+    for item in folder.rglob("*"):
+        require(not item.is_symlink() and (item.is_file() or item.is_dir()), "invalid isolated evidence")
+        if item.is_file():
+            discovered.add(item)
+    require(paths == discovered, "incomplete or extra isolated evidence")
+    paths.update(root/("isolated-"+tag+".json") for tag in ("clocks", "host", "shorts"))
+    require(all(not path.is_symlink() and path.is_file() for path in paths), "missing audit")
+    return study.diag.POLICY.sha_table({path.relative_to(root).as_posix(): p.joint.digest(path) for path in paths})
+
+
+def verify_series(root, digest):
+    require(series_digest(root) == digest, "isolated archive content changed")
+    return digest
+
+
+def check_host(observations, audit):
+    guests = observations["guests"]
+    require(guests.keys() == audit["guests"].keys() == set(study.labels())
+            and observations["isolated"] is audit["isolated"], "mismatched host cohort")
+    for name, record in guests.items():
+        original = audit["guests"][name]
+        require(record["archive_sha256"] == original["archive_sha256"] and type(record["invalid_clock"]) is bool,
+                "host observation input mismatch")
+        counts = [lane["by_due"] for lane in original["lanes"].values()]
+        expected = {k: sum(c.get(k, 0) for c in counts) for k in short.LOCAL}
+        expected["offered"] = sum(sum(c.values()) for c in counts)
+        expected["other_failure"] = sum(n for c in counts for k, n in c.items() if k not in short.LOCAL | {"ok"})
+        require(expected["offered"] == 24000, "incomplete short schedule")
+        for view in host.MODES:
+            table = record[view]
+            require(table.keys() == set(host.BINS) and all(
+                row.keys() == expected.keys() and all(type(n) is int and n >= 0 for n in row.values())
+                and sum(n for key, n in row.items() if key != "offered") <= row["offered"]
+                for row in table.values()), "invalid host load counters")
+            require(all(sum(r[k] for r in table.values()) == n for k, n in expected.items())
+                    and (not record["invalid_clock"] or table["unknown"]["offered"] == 24000),
+                    "host load view lost or added an outcome")
+    arms = {arm: host.total({k: v for k, v in guests.items() if k.startswith("pair-") and k.endswith("/"+arm)})
+            for arm in ("optimized", "fixed")}
+    require(host.total(guests) == observations["overall"] and observations["arms"] == arms, "changed host total")
+    return observations["overall"]
 
 
 def paired(report):
@@ -132,6 +184,11 @@ def finalize(root, result, report):
     isolated = p.read(root/"isolated-shorts.json")
     require(isolated["isolated"] is True and shared["isolated"] is False, "wrong delivery cohort")
     delivery = check_counts(isolated, report)
+    result["host_load"] = {
+        "scope": "one-minute host load, descriptive only, no corrections or exclusions",
+        "historical": check_host(verified(root/"shared-host.json", SHARED_HOST), shared),
+        "isolated": check_host(p.read(root/"isolated-host.json"), isolated),
+    }
     result["clocks"] = {
         "historical": check_clocks(verified(root/"shared-clocks.json", SHARED_CLOCKS), shared),
         "isolated": check_clocks(p.read(root/"isolated-clocks.json"), isolated),
@@ -144,6 +201,8 @@ def finalize(root, result, report):
 
 
 def summarize(root, *, archives=None, partial=False):
+    if not partial:
+        verify_series(root, SERIES)
     start = verified(root/"preflight.json", PREFLIGHT)
     require(start["status"] == "PASS" and start == placement.preflights(root), "unverified preflight")
     plan, guests, traces = study.diagnostic_guests(root, partial=partial, archives=archives, isolate_client=True)
@@ -163,7 +222,9 @@ def summarize(root, *, archives=None, partial=False):
     }
     if partial:
         return result
-    return finalize(root, result, report)
+    completed = finalize(root, result, report)
+    completed["series_sha256"] = verify_series(root, SERIES)
+    return completed
 
 
 def main():

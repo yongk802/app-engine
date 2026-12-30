@@ -83,3 +83,56 @@ def test_comparison_counts_only_complete_matching_guests(report):
     bad["lanes"]["h2"]["scheduled"] -= 1
     with pytest.raises(ValueError):
         report.compare(prior, bad)
+
+
+def test_host_views_reconcile_each_neighbor_with_the_offer_census(report):
+    old = report.shared_audit()
+    host = report.verified(HERE/"shared-host.json", report.SHARED_HOST)
+    assert report.check_host(host, old)["previous"]["lt16"]["offered"] == 745426
+    for key in ("previous", "next", "stable_previous", "stable_next"):
+        bad = deepcopy(host)
+        bad["guests"]["pair-01/fixed"][key]["lt16"]["client_queue_full"] += 1
+        bad["overall"] = report.host.total(bad["guests"])
+        with pytest.raises(ValueError):
+            report.check_host(bad, old)
+    for field in ("archive_sha256", "invalid_clock"):
+        bad = deepcopy(host)
+        bad["guests"]["pair-01/fixed"][field] = 0
+        with pytest.raises(ValueError):
+            report.check_host(bad, old)
+    for change in ("isolated", "arms", "overall"):
+        bad = deepcopy(host)
+        bad[change] = True
+        with pytest.raises(ValueError):
+            report.check_host(bad, old)
+
+
+def test_series_pin_requires_exact_inputs(report, tmp_path):
+    root = tmp_path/"results"
+    labels = report.study.labels()
+    files = [root/"diagnostic"/(name+".json.gz") for name in labels]
+    files.extend(root/("isolated-"+tag+".json") for tag in ("clocks", "host", "shorts"))
+    for path in files:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(path.relative_to(root).as_posix().encode())
+    expected = report.study.diag.POLICY.sha_table({
+        path.relative_to(root).as_posix(): report.p.joint.digest(path) for path in files})
+    assert report.series_digest(root) == expected
+    with pytest.raises(ValueError):
+        report.verify_series(root, "0"*64)
+    assert report.verify_series(root, expected) == expected
+    extra = root/"diagnostic"/"pair-33"/"extra.txt"
+    extra.parent.mkdir()
+    extra.touch()
+    with pytest.raises(ValueError):
+        report.series_digest(root)
+    extra.unlink()
+    for path in (files[0], files[-1]):
+        data = path.read_bytes()
+        path.write_bytes(data+b"x")
+        with pytest.raises(ValueError):
+            report.verify_series(root, expected)
+        path.unlink()
+        with pytest.raises(ValueError):
+            report.series_digest(root)
+        path.write_bytes(data)

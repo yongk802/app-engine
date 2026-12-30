@@ -10,6 +10,13 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "benchmarks/results/2026-12-30-readiness"
 PINS = {
+    "asgi-package-e9502dd.json": "db70a17ebfaa9e8ab7252becda804a9d22a1388117f6d552c7b28742bc9e52fd",
+    "amd-provider-preflight-dd7cccc.json": "0f9e1be65ffcfa9d2941f591290a9ee5417fa1b5a243685e2e7f6fcf759a46de",
+    "amd-provider-e9502dd.json": "81170cbcc9c0691d0e88f6a6c407da4898a363dd7d71b5cd0ee0e5721b783dae",
+    "amd-provider-tests-1b882c0.json": "1c365fafd93ca2611c5156f2aef4718edd13548ef0532e1a967245d6e8d1a1f5",
+    "linux-wheel-tests-dcf1f54.json": "1945e70058e1112c80aff31763bffb6b174b5bb6b91726ac7cf79f7764b8fff6",
+    "linux-wheel-e9502dd.json": "cd1b69f6819c6574cad5d79a4d94b0a80c1242d4fb0a840245deec5f82a2ead2",
+    "consumer-7b41342.json": "412929ce94df3a8dd331b0f7f09a51470c75b01cddce3895dd981dda0312ea76",
     "package-inventory-e9502dd.json": "c22d9e3c024a82d97e5448aa1d0e3326070d09a6dc8dfcdf801fc6885df510cf",
     "python-advisories-e9502dd.json": "2f4c6d4d0b0ba2fdced38507af53ae13e302deb67f12f3c69528a7c4e599b433",
     "replay-tests-a139dae.json": "2482f09f4a960f6f82791b901e6a3e2dc38fa9f85f2f9daabed61dab215f07c9",
@@ -258,6 +265,62 @@ def test_focused_checks():
         suite = read(key)
         assert suite["source"].startswith(key[-7:]) and suite["unchanged_source"]
         assert suite["result"].startswith(f"{count} passed") and suite["python"] == "3.15.2"
+
+
+def test_linux_install_and_independent_consumer_match_the_same_wheel():
+    package = read("package-e9502dd")
+    check = read("linux-wheel-e9502dd")
+    helper = read("asgi-package-e9502dd")
+    for row in check, helper:
+        passing(row)
+        assert row["proof_sha256"] == PINS["package-e9502dd.json"]
+    assert check["runner"] == read("linux-wheel-tests-dcf1f54")["source"]
+    assert check["teardown"] == "absent" and check["exit"] == 0 and check["stage"] == "complete"
+    assert check["source"] == helper["package_source"] == package["source"]
+    evidence = check["evidence"]
+    assert evidence["wheel_sha256"] == package["wheel"]["sha256"] == helper["wheel_sha256"]
+    assert evidence["platform"] == ["Linux", "aarch64"]
+    assert evidence["edge_sha256"] == package["edges"]["linux-arm64"]["sha256"]
+    assert evidence["install"]["installed_sha256"] == check["tools"]["installed_sha256"]
+    assert evidence["install"]["files"] == package["install"]["installed_files_verified"] == 107
+    assert len(evidence["install"]["distributions"]) == 21
+    for launch in ("console", "module"):
+        default, strict = [evidence["modes"][launch + "_" + m] for m in ("default", "strict")]
+        for mode in (default, strict):
+            assert mode["stage"] == "complete" and mode["runtime_active"] == 0
+            assert mode["udp_rebound"] and mode["cleanup_ns"] <= 10_000_000_000
+        assert default["default_udp_unused"] and set(default["responses"]) == {"1.1"}
+        assert strict["edge_observed"] == {"http/1.1": 3, "h2": 3, "h3": 3}
+        assert set(strict["responses"]) == {"1.1", "2", "3"}
+        for obs in strict["responses"].values():
+            assert obs["identity"] and obs["launcher"] and obs["payload_bytes"] == 1048576
+            assert obs["handshake"]["group"] == "X25519MLKEM768"
+            assert obs["handshake"]["tls"] == "TLSv1.3" and obs["handshake"]["key"] == "id-ecPublicKey"
+    sample = read("consumer-7b41342")
+    assert sample["source"] == helper["consumer_source"]
+    assert sample["build"]["artifact_sha256"] == helper["consumer_archive_sha256"]
+    assert sample["build"]["transport_sha256"] == helper["module_sha256"]
+
+
+def test_emulated_x86_provider_credit_is_explicitly_limited():
+    preflight = read("amd-provider-preflight-dd7cccc")
+    assert preflight["status"] == "BLOCKED" and preflight["stage"] == "daemon"
+    row = read("amd-provider-e9502dd")
+    passing(row)
+    assert row["runner"] == read("amd-provider-tests-1b882c0")["source"]
+    assert row["scope"] == "linux-amd64-emulated-providers-only"
+    assert row["exit"] == 0 and row["teardown"] == "absent" and row["stage"] == "complete"
+    assert row["native_credit"] is row["browser_credit"] is row["h3_application_credit"] is False
+    assert row["proof_sha256"] == PINS["package-e9502dd.json"]
+    edge = read("package-e9502dd")["edges"]["linux-amd64"]
+    assert row["evidence"]["edge_sha256"] == edge["sha256"]
+    strict = row["evidence"]["lanes"]["hybrid-required"]
+    assert strict["openssl"]["quic"]["verified"] and strict["openssl"]["quic"]["group"] == "X25519MLKEM768"
+    assert strict["openssl"]["quic"]["tls"] == "QUICv1"
+    assert not strict["openssl"]["x25519_only"]["verified"]
+    assert strict["private_mcp"]["X25519MLKEM768"]["verified"] and not strict["private_mcp"]["X25519"]["verified"]
+    assert strict["debian_curl"] == ["200 1.1", "200 2"]
+    assert strict["stock_strict"]["refused_before_binding"]
 
 
 def test_package_version_screening(monkeypatch):

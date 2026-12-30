@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 import httpx
@@ -277,9 +278,10 @@ def audit(engine, edge, resources, profile):
     require(counters["response_buffers_allocated"] == counters["response_buffers_idle"] > 0,
             "outstanding edge response buffers")
     result["processes_exited"].append("edge")
-    result.update(frontend_alpn=protocol, private_alpn=pair["backhaul"]["alpn"],
-                  frontend_group=pair["frontend"]["group"], private_group=pair["backhaul"]["group"],
-                  edge_active=0, busy_response_buffers=0, edge_exchanges=len(pairs))
+    for label, hop in (("frontend", "frontend"), ("private", "backhaul")):
+        for key in ("alpn", "version", "group", "cipher", "resumed"):
+            result[f"{label}_{key}"] = pair[hop][key]
+    result.update(edge_active=0, busy_response_buffers=0, edge_exchanges=len(pairs))
     return result
 
 
@@ -299,7 +301,7 @@ def inspect_exit(root, owner, child, ports, profile, hidden):
     return signals
 
 
-async def exercise(root, engine, port, ca, curl, profile, hidden, evidence):
+async def exercise(root, engine, port, ca, curl, profile, hidden, evidence, groups):
     origin = f"{'https' if ca else 'http'}://{LOCAL}:{port}"
     trust = ssl.create_default_context(cafile=ca) if ca else True
     async with httpx.AsyncClient(base_url=origin, verify=trust, trust_env=False, timeout=10) as client:
@@ -309,33 +311,94 @@ async def exercise(root, engine, port, ca, curl, profile, hidden, evidence):
         session, _ = await suite.open_session()
         hidden.extend([session["session_id"], session["launch_id"]])
         child = await suite.child_pid(session)
-        groups = owned_groups(root, engine.pid, child, bool(ca))
+        groups[:] = owned_groups(root, engine.pid, child, bool(ca))
         # Hold the lease throughout. Releasing it would exercise idle expiry
         # instead of the engine's application lifespan shutdown.
         trigger = await stream(root, engine, curl, suite, session, port, ca, PROFILES[profile], hidden, evidence)
-    return trigger, groups
+    return trigger
 
 
-def emergency_stop(engine, root):
-    # Never signal an app PID supplied by a response. Only the new session and
-    # the manager's identity-checked ledger can authorize exceptional cleanup.
-    if engine.poll() is None:
-        engine.terminate()
+@contextmanager
+def defer_interrupts():
+    """Finish acquiring or retiring an owned process before handling a signal."""
+    previous = {}
+    pending = None
+
+    def defer(signum, _frame):
+        nonlocal pending
+        pending = signum
+
+    try:
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            previous[sig] = signal.signal(sig, defer)
+        yield
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+    if pending is not None:
+        if pending == signal.SIGINT:
+            raise KeyboardInterrupt
+        raise SystemExit(128 + pending)
+
+
+def reap_owner(engine):
+    if engine.poll() is not None:
+        return
+    try:
+        with suppress(ProcessLookupError):
+            engine.terminate()
+    finally:
         try:
             engine.wait(timeout=4)
         except subprocess.TimeoutExpired:
-            if engine.poll() is None:
-                os.killpg(engine.pid, signal.SIGKILL)
-            engine.wait(timeout=2)
+            try:
+                # This Popen is the sole waiter. An unreaped session leader
+                # still reserves its PID. Never kill a group after reaping it.
+                with suppress(ProcessLookupError):
+                    if engine.poll() is None and os.getpgid(engine.pid) == engine.pid:
+                        os.killpg(engine.pid, signal.SIGKILL)
+            finally:
+                engine.wait(timeout=2)
+
+
+def join_groups(engine, groups):
+    # The Go edge can still be draining after an unexpected owner exit.
+    # Probe only, even when a group number may have been recycled.
+    deadline = time.monotonic_ns() + 4 * SECOND
+    while engine.poll() is None or not all(map(gone, groups)):
+        if time.monotonic_ns() >= deadline:
+            return False
+        time.sleep(0.02)
+    return True
+
+
+def emergency_stop(engine, root, groups, receipt):
+    receipt.update(owner_reaped=False, groups_gone=False, ledger_preserved=False)
+    owned = None
     try:
-        asyncio.run(asyncio.wait_for(diagnostics.recover_fixture(root, engine.pid), timeout=8))
+        reap_owner(engine)
     finally:
-        owned = diagnostics.owned_ledger(root, engine.pid)
-        if owned:
-            path, content = owned
-            hold = Path(tempfile.mkdtemp(prefix="app-engine-incomplete-"))
-            with (hold / path.name).open("xb") as sink:
-                sink.write(content)
+        try:
+            owned = diagnostics.owned_ledger(root, engine.pid)
+            receipt["owner_reaped"] = engine.poll() is not None
+            if receipt["owner_reaped"] and owned:
+                # Recovery revalidates recorded start times. A response PID
+                # alone never authorizes a signal to a managed process.
+                receipt["recovery_attempted"] = True
+                asyncio.run(asyncio.wait_for(diagnostics.recover_fixture(root, engine.pid), timeout=8))
+        finally:
+            try:
+                receipt["groups_gone"] = join_groups(engine, groups)
+                receipt["owner_reaped"] = engine.poll() is not None
+            finally:
+                remaining = diagnostics.owned_ledger(root, engine.pid)
+                if remaining or (owned and not receipt["groups_gone"]):
+                    path, content = remaining or owned
+                    hold = Path(tempfile.mkdtemp(prefix="app-engine-incomplete-"))
+                    with (hold / path.name).open("xb") as sink:
+                        sink.write(content)
+                    receipt["ledger_preserved"] = True
+    require(receipt["groups_gone"] and not receipt["ledger_preserved"], "failure cleanup unconfirmed")
 
 
 def check_times(evidence):
@@ -364,18 +427,28 @@ def run_profile(profile, options, evidence):
         launcher.write_text(script.rstrip() + " 2>../../managed.log\n")
         log = root / "fixture.log"
         with log.open("xb") as output:
-            engine = subprocess.Popen([sys.executable, "-B", "-m", "app_engine"], cwd=ROOT, env=env,
-                                      stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
-                                      start_new_session=True)
+            engine = None
             try:
+                with defer_interrupts():
+                    engine = subprocess.Popen([sys.executable, "-B", "-m", "app_engine"], cwd=ROOT, env=env,
+                                              stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
+                                              start_new_session=True)
+                    groups = [engine.pid]
                 ports = ready(engine, log, port, edge)
-                trigger, groups = asyncio.run(asyncio.wait_for(
-                    exercise(root, engine, port, ca, options.curl, profile, hidden, evidence), timeout=30))
+                trigger = asyncio.run(asyncio.wait_for(
+                    exercise(root, engine, port, ca, options.curl, profile, hidden, evidence, groups), timeout=30))
                 evidence["drain_ns"] = await_exits(engine, groups, trigger, edge)
                 evidence["engine_exit"] = engine.returncode
                 evidence["resources"] = inspect_exit(root, engine.pid, groups[1], ports, profile, hidden)
             except BaseException:
-                emergency_stop(engine, root)
+                if engine is not None:
+                    cleanup = evidence["failure_cleanup"] = {}
+                    try:
+                        with defer_interrupts():
+                            emergency_stop(engine, root, groups, cleanup)
+                    except (Exception, SystemExit, KeyboardInterrupt, asyncio.CancelledError) as error:
+                        cleanup["error"] = type(error).__name__
+                        logging.error("Q-R03 failure cleanup (%s)", cleanup["error"])
                 raise
     evidence["cleanup_ns"] = time.monotonic_ns() - trigger
     require(not root.exists(), "temporary fixture retained")
@@ -403,9 +476,11 @@ def measure(options):
             current = None
         require(inputs(options) == report["inputs"], "drain inputs changed during trial")
         report["status"] = "PASS"
-    except Exception as exc:
+    except (Exception, SystemExit, KeyboardInterrupt, asyncio.CancelledError) as exc:
         # Never print exception text from HTTP clients, logs or subprocesses.
         reason = str(exc) if isinstance(exc, CheckFailed) else type(exc).__name__
+        if isinstance(exc, (SystemExit, KeyboardInterrupt, asyncio.CancelledError)):
+            reason = "interrupted"
         report.update(status="FAIL" if current is not None else "BLOCKED", reason=reason)
         logging.error("Q-R03 active drain %s (%s)", report["status"], type(exc).__name__)
         if current is not None:

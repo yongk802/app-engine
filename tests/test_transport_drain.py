@@ -178,6 +178,10 @@ def test_only_the_correlated_terminal_stream_can_pass(drain):
     audit = drain.audit(engine, edge, resources, "edge-h3")
     assert audit["edge_active"] == audit["runtime_active"] == audit["busy_response_buffers"] == 0
     assert audit["frontend_alpn"] == "h3" and "request_id" not in str(audit)
+    for prefix in ("frontend", "private"):
+        assert audit[prefix + "_version"] == "TLS1.3"
+        assert audit[prefix + "_cipher"] == "TLS_AES_128_GCM_SHA256"
+        assert audit[prefix + "_resumed"] is False
     with pytest.raises(drain.CheckFailed):
         drain.audit(engine, edge, resources, "edge-h2")
     for target, key, value in (
@@ -186,6 +190,8 @@ def test_only_the_correlated_terminal_stream_can_pass(drain):
         (engine["traces"][0], "response_bytes", 0), (engine["reports"], "active", 1),
         (edge["traces"][0], "request_id", "4" * 32), (edge["traces"][0], "outcome", "error"),
         (edge["traces"][0]["frontend"], "alpn", "h2"), (edge["traces"][0]["backhaul"], "group", "unknown"),
+        (edge["traces"][0]["frontend"], "version", "TLS1.2"), (edge["traces"][0]["backhaul"], "resumed", True),
+        (edge["traces"][0]["frontend"], "cipher", "unknown"),
         (edge["pressure"]["exchanges"], "active", 1), (resources[0]["connections"], "active", 1),
         (resources[0], "response_buffers_idle", 0),
     ):
@@ -322,3 +328,147 @@ async def test_first_frame_precedes_probe_and_signal_without_secrets_on_argv(dra
     assert secret.encode() in transfer.stdin.write.call_args.args[0]
     assert secret not in json.dumps(evidence) and session["session_id"] not in json.dumps(evidence)
     assert evidence["events"] == 24 and evidence["sent_ns"] >= 0
+
+
+@pytest.mark.parametrize("fault", ["kill_race", "final_wait", "live_owner", "recovery_failure"])
+def test_escalation_failure_cannot_bypass_recovery_or_preservation(drain, monkeypatch, tmp_path, fault):
+    owner, child = 1111, 2222
+    directory = tmp_path / "state/runtime/processes"
+    directory.mkdir(parents=True)
+    path = directory / ("a" * 32 + ".json")
+    content = json.dumps({"engine": {"pid": owner, "started": "earlier"}, "groups": {str(child): "then"}})
+    path.write_text(content)
+    recovered, waits, kills, receipt = [], [], [], {}
+    engine = SimpleNamespace(pid=owner, returncode=None, terminate=Mock())
+    engine.poll = lambda: engine.returncode
+
+    def wait(timeout):
+        waits.append(timeout)
+        if timeout == 2 and fault != "live_owner":
+            engine.returncode = 0
+            if fault != "final_wait":
+                return 0
+        raise drain.subprocess.TimeoutExpired("private", timeout)
+
+    def kill(group, sig):
+        kills.append((group, sig))
+        if fault == "kill_race":
+            raise ProcessLookupError
+
+    async def recover(root, pid):
+        recovered.append(pid)
+        if fault == "recovery_failure":
+            raise RuntimeError("private")
+        path.unlink()
+
+    def preserve(prefix):
+        folder = tmp_path / prefix
+        folder.mkdir()
+        return str(folder)
+
+    engine.wait = wait
+    monkeypatch.setattr(drain, "signal", SimpleNamespace(SIGKILL=9))
+    monkeypatch.setattr(drain, "os", SimpleNamespace(killpg=kill, getpgid=lambda pid: pid))
+    monkeypatch.setattr(drain, "gone", lambda group: not path.exists())
+    monkeypatch.setattr(drain, "tempfile", SimpleNamespace(mkdtemp=preserve))
+    monkeypatch.setattr(drain.diagnostics, "recover_fixture", recover)
+    ticks = iter((0, 5 * drain.SECOND))
+    monkeypatch.setattr(drain, "time", SimpleNamespace(monotonic_ns=lambda: next(ticks)))
+    if fault == "kill_race":
+        drain.emergency_stop(engine, tmp_path, [owner, child], receipt)
+    else:
+        expected = RuntimeError if fault == "recovery_failure" else drain.subprocess.TimeoutExpired
+        with pytest.raises(expected):
+            drain.emergency_stop(engine, tmp_path, [owner, child], receipt)
+    assert waits == [4, 2] and kills == [(owner, 9)]
+    assert recovered == ([] if fault == "live_owner" else [owner])
+    assert receipt["owner_reaped"] == (fault != "live_owner")
+    assert receipt["groups_gone"] == (fault in ("kill_race", "final_wait"))
+    assert receipt["ledger_preserved"] == (fault in ("live_owner", "recovery_failure"))
+    if receipt["ledger_preserved"]:
+        assert (tmp_path / "app-engine-incomplete-" / path.name).read_text() == content
+    assert "earlier" not in json.dumps(receipt)
+
+
+@pytest.mark.parametrize("lingers", [True, False])
+def test_dead_owner_group_is_only_probed_until_deadline(drain, monkeypatch, tmp_path, lingers):
+    owner = 1111
+    engine = SimpleNamespace(pid=owner, poll=lambda: 0, terminate=Mock())
+    probes = []
+
+    def killpg(group, sig):
+        probes.append((group, sig))
+        if len(probes) == 2 and not lingers:
+            raise ProcessLookupError
+
+    ticks = iter((0, drain.SECOND, 5 * drain.SECOND))
+    monkeypatch.setattr(drain, "time", SimpleNamespace(monotonic_ns=lambda: next(ticks), sleep=lambda _: None))
+    monkeypatch.setattr(drain, "os", SimpleNamespace(killpg=killpg))
+    receipt = {}
+    if lingers:
+        with pytest.raises(drain.CheckFailed, match="unconfirmed"):
+            drain.emergency_stop(engine, tmp_path, [owner], receipt)
+    else:
+        drain.emergency_stop(engine, tmp_path, [owner], receipt)
+    assert probes == [(owner, 0)] * 2 and receipt["groups_gone"] == (not lingers)
+    engine.terminate.assert_not_called()
+
+
+@pytest.mark.parametrize("interrupt", ["term", "keyboard", "cancel", "ordinary"])
+def test_interruption_and_cleanup_errors_keep_earlier_receipts(drain, monkeypatch, interrupt):
+    original = drain.run_profile
+    events = []
+    handlers = {signal.SIGINT: None, signal.SIGTERM: None}
+
+    def signal_handler(number, handler):
+        old = handlers[number]
+        handlers[number] = handler
+        return old
+
+    def run(profile, options, evidence):
+        events.append(profile)
+        if profile == "direct":
+            evidence["events"] = 24
+            return
+        original(profile, options, evidence)
+
+    def ready(*args):
+        if interrupt == "term":
+            drain.managed.terminate_benchmark(signal.SIGTERM, None)
+        if interrupt == "keyboard":
+            raise KeyboardInterrupt("private")
+        if interrupt == "cancel":
+            raise asyncio.CancelledError("private")
+        raise drain.CheckFailed("original failure")
+
+    def cleanup(engine, root, groups, receipt):
+        assert groups == [engine.pid] and root.is_dir()
+        handlers[signal.SIGTERM](signal.SIGTERM, None)
+        events.append("reaped")
+        receipt["groups_gone"] = True
+        if interrupt == "ordinary":
+            raise RuntimeError("private")
+
+    monkeypatch.setattr(drain, "signal", SimpleNamespace(SIGINT=signal.SIGINT, SIGTERM=signal.SIGTERM,
+                                                        signal=signal_handler))
+    monkeypatch.setattr(drain, "sys", SimpleNamespace(platform="linux", executable="/synthetic/python"))
+    monkeypatch.setattr(drain, "subprocess", SimpleNamespace(Popen=Mock(return_value=SimpleNamespace(pid=1122)),
+                                                            DEVNULL=-3, STDOUT=-2))
+    monkeypatch.setattr(drain, "inputs", lambda _: {"revision": "a" * 40})
+    monkeypatch.setattr(drain.diagnostics.deploy, "free_ports", lambda count: [7878])
+    monkeypatch.setattr(drain, "environment", lambda *_: ({}, None))
+    monkeypatch.setattr(drain, "run_profile", run)
+    monkeypatch.setattr(drain, "ready", ready)
+    monkeypatch.setattr(drain, "emergency_stop", cleanup)
+    report = drain.measure(SimpleNamespace(edge="edge", curl="curl"))
+    assert events == ["direct", "asgi", "reaped"]
+    assert report["status"] == "FAIL"
+    assert report["reason"] == ("original failure" if interrupt == "ordinary" else "interrupted")
+    rows = report["profiles"]
+    assert [row["status"] for row in rows.values()] == ["PASS", "FAIL"] + ["NOT TESTED"] * 3
+    assert rows["direct"]["evidence"] == {"events": 24}
+    cleanup_result = rows["asgi"]["evidence"]["failure_cleanup"]
+    assert cleanup_result["groups_gone"]
+    assert cleanup_result["error"] == ("RuntimeError" if interrupt == "ordinary" else "SystemExit")
+    assert handlers == {signal.SIGINT: None, signal.SIGTERM: None}
+    assert "private" not in json.dumps(report) and "1122" not in json.dumps(rows)

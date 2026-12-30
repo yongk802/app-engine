@@ -42,6 +42,8 @@ a new temporary home, state, fixture, process groups and listener ports.
    ASGI exchange. For Go require its request ID to match the edge's
    normal shutdown record with the selected protocol and ALPN, verified
    TLS 1.3 hybrid parameters on both hops and successful delivery.
+   Record only the validated version, cipher, group, ALPN and resumption
+   fields for each TLS hop.
 5. Require client completion, engine exit and both process groups gone
    by **5 seconds** from that same trigger. Group disappearance includes
    the supervised Go child. Record the conservative time at which all
@@ -77,11 +79,19 @@ nice -n 18 "$lab_python" -B scripts/verify_transport_drain.py \
 Only the fresh local CA is trusted for the HTTPS fixture. Curl receives
 the disposable URL through stdin with proxy use disabled. Raw logs,
 session identifiers, PIDs, certificates and payloads stay out of the
-receipt. The verifier rejects oversized or sensitive logs. On exceptional
-cleanup a remaining identity-checked process ledger is preserved privately
-for recovery. Keep every failed or blocked receipt. Later profiles remain
-untested after a failed attempt. A changed source or binary invalidates
-the run.
+receipt. The verifier rejects oversized or sensitive logs. A handled
+interruption retains earlier profile results and marks the active attempt
+failed. Later profiles remain untested. Keep every failed or blocked
+receipt. A changed source or binary invalidates the run.
+
+Failure cleanup defers further interrupts during process reaping. Once
+the supervisor exits, the verifier checks its group for a lingering Go
+child without sending a termination signal to a potentially recycled
+group. It attempts managed recovery only after confirming owner exit.
+If ownership or exit remains uncertain, it preserves the validated
+ledger privately for recovery. The receipt records cleanup uncertainty
+separately from the original failure. These additional checks cannot
+extend the measured deadlines or convert a failure to a pass.
 
 The receipt records observed offsets in nanoseconds relative to the signal
 request, the workload, build identities and resource checks. Join it to the

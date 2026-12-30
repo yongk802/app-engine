@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import tempfile
+from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -87,6 +88,7 @@ class LocalHostAdapter(HostAdapter):
         subject_policy: Callable[[HostSubject], bool] | None = None,
         approved_code: Callable[[str], bool] | None = None,
         approved_package: Callable[[str], bool] | None = None,
+        event_sink: Callable[[RuntimeEvent], None] | None = None,
     ) -> None:
         self.subject = subject or HostSubject("local", "admin")
         self._subject_policy = subject_policy
@@ -100,7 +102,8 @@ class LocalHostAdapter(HostAdapter):
             for root in self._apps_roots
         )
         self._studio_roots = studio_roots if studio_roots is not None else default_studio
-        self.recorded_events: list[RuntimeEvent] = []
+        self.recorded_events: deque[RuntimeEvent] = deque(maxlen=256)
+        self._event_sink = event_sink
 
     async def sources(self, subject: HostSubject) -> tuple[AppSource, ...]:
         self._require_subject(subject)
@@ -180,6 +183,8 @@ class LocalHostAdapter(HostAdapter):
 
     async def record_event(self, event: RuntimeEvent) -> None:
         self.recorded_events.append(event)
+        if self._event_sink is not None:
+            self._event_sink(event)
 
     async def resolve_app_state(
         self, subject: HostSubject, app_id: AppId
@@ -267,6 +272,7 @@ class DefaultAppEngineRuntime(AppEngineRuntime):
         )
         self._started = False
         self._closed = False
+        self.reaped_on_start = 0
 
     async def start(self) -> None:
         if self._started:
@@ -277,7 +283,7 @@ class DefaultAppEngineRuntime(AppEngineRuntime):
             self.catalog_key, await self.host.sources(self.subject)
         )
         self._started = True
-        await self.lifecycle.recover()
+        self.reaped_on_start = len(await self.lifecycle.recover())
         for app in self.catalog.snapshot(self.catalog_key).apps:
             for target in app.manifest.targets:
                 if target.runtime is None or not target.runtime.autostart:

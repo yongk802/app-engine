@@ -412,6 +412,7 @@ def run_lab(
     mcp_backhaul: MCPBackhaul | None = None,
     credit_directory: Path | None = None,
     private_nodelay: bool = True,
+    diagnostics=None,
 ) -> None:
     """Run the explicitly selected loopback lab from the standalone launcher."""
     from .http3_lab_asgi import authenticated_lab_app, authenticated_mcp_app
@@ -433,8 +434,9 @@ def run_lab(
         mcp_listener = _bind(listeners, mcp_backhaul.port, nodelay=private_nodelay) if mcp_backhaul else None
         listener = _bind(listeners, 0, nodelay=private_nodelay)
         backend_port = listener.getsockname()[1]
+        browser_app = diagnostics.wrap(app, "edge") if diagnostics is not None else app
         browser_config = _uvicorn_config(
-            authenticated_lab_app(app, generation), backend_port, credentials.server_context,
+            authenticated_lab_app(browser_app, generation), backend_port, credentials.server_context,
             timeout_graceful_shutdown, lifespan="auto",
         )
         if credit_directory is not None:
@@ -447,8 +449,9 @@ def run_lab(
         server = _LabServer(browser_config)
         mcp = None
         if mcp_backhaul and mcp_context and mcp_listener:
+            mcp_app = diagnostics.wrap(app, "gateway") if diagnostics is not None else app
             mcp_config = _uvicorn_config(
-                authenticated_mcp_app(app, mcp_backhaul.host), mcp_backhaul.port, mcp_context,
+                authenticated_mcp_app(mcp_app, mcp_backhaul.host), mcp_backhaul.port, mcp_context,
                 timeout_graceful_shutdown, lifespan="off",
             )
             mcp = (_MCPServer(mcp_config, server), mcp_listener)
@@ -469,6 +472,8 @@ def run_lab(
 
         if credit_directory is not None:
             bootstrap["credit_directory"] = str(credit_directory)
+        if diagnostics is not None:
+            bootstrap["diagnostics"] = True
         if tls_profile == HYBRID_REQUIRED:
             bootstrap["tls_profile"] = tls_profile
 

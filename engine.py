@@ -119,6 +119,7 @@ from app_engine.request_limits import RequestLimits
 from app_engine.response_headers import Nosniff
 from app_engine.routes import create_app_engine_router
 from app_engine.runtime import DefaultAppEngineRuntime, LocalHostAdapter
+from app_engine.diagnostics import configured_signals
 from app_engine.search import category_counts, search_apps
 from app_engine.speech import SpeechService, SpeechSettings, SpeechUnavailable
 from app_engine.store_bridge import StoreBridge
@@ -238,6 +239,7 @@ _sign_in_limiter = SignInLimiter()
 
 _assistant_approved_plans: set[str] = set()
 
+_signals = configured_signals(os.environ) if __name__ == "__main__" else None
 _runtime_subject = HostSubject("local", "admin")
 _runtime_host = LocalHostAdapter(
     apps_roots=(APPS_DIR, STORE_APPS_DIR),
@@ -250,6 +252,7 @@ _runtime_host = LocalHostAdapter(
     ),
     approved_code=lambda app_id: _managed_code_approved(app_id),
     approved_package=lambda fingerprint: _code_approved(fingerprint),
+    event_sink=_signals.runtime_event if _signals else None,
 )
 _app_runtime = DefaultAppEngineRuntime(
     host=_runtime_host,
@@ -284,6 +287,8 @@ async def lifespan(_: FastAPI):
         _audit.record("engine.start", origin=_PUBLIC.origin, layout=_PUBLIC.layout)
     try:
         await _app_runtime.start()
+        if _signals is not None:
+            _signals.reaped = _app_runtime.reaped_on_start
         if _atrium_status_probe is not None:
             _atrium_status_probe.start()
         yield
@@ -1782,10 +1787,15 @@ if __name__ == "__main__":
         public_origin=bool(_PUBLIC), mcp_proxy=bool(_MCP_PROXY_SECRET), trust_proxy=_TRUST_PROXY,
     )
     serving_app = app
+    if _signals is not None:
+        if lab is not None:
+            lab["diagnostics"] = _signals
+        else:
+            serving_app = _signals.wrap(app, "asgi" if asgi_mode == "1" else "direct")
     if asgi_mode == "1":
         from app_engine.transport import wrap_asgi
 
-        serving_app = wrap_asgi(app)
+        serving_app = wrap_asgi(serving_app)
         print("app-engine -> ASGI adapter enabled", flush=True)
     print(f"app-engine -> apps from {APPS_DIR}")
     print(f"            state in {STATE_DIR}")

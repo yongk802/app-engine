@@ -124,7 +124,8 @@ def read_context(scope: Scope) -> RequestContextV1 | None:
     return RequestContextV1(version, request_id, connection_id, stream_id, peer, deadline, capabilities)
 
 
-class _Exchange:
+class ObservedExchange:
+    """Account for one scope with the same outcome semantics at every ingress."""
     def __init__(self, request_id: str, active: int, scope: Scope, receive: Receive, send: Send):
         self.request_id = request_id
         self.active = active
@@ -140,6 +141,18 @@ class _Exchange:
         self.pending_terminal_sends = 0
         self._receive = receive
         self._send = send
+
+    async def run(self, app: ASGIApp, scope: Scope) -> None:
+        try:
+            await app(scope, self.receive, self.send)
+        except asyncio.CancelledError:
+            if self.outcome is None:
+                self.outcome = "cancelled"
+            raise
+        except Exception:
+            if self.outcome is None:
+                self.outcome = "application_error"
+            raise
 
     async def receive(self) -> Message:
         message = await self._receive()
@@ -208,18 +221,10 @@ def wrap_asgi(app: ASGIApp, *, observe: Callable[[ExchangeObservation], None] | 
             return
         loop = asyncio.get_running_loop()
         count = active.get(loop, 0) + 1
-        exchange = _Exchange(request_id, count, scope, receive, send)
+        exchange = ObservedExchange(request_id, count, scope, receive, send)
         active[loop] = count
         try:
-            await app(adapted, exchange.receive, exchange.send)
-        except asyncio.CancelledError:
-            if exchange.outcome is None:
-                exchange.outcome = "cancelled"
-            raise
-        except Exception:
-            if exchange.outcome is None:
-                exchange.outcome = "application_error"
-            raise
+            await exchange.run(app, adapted)
         finally:
             if active[loop] == 1:
                 del active[loop]

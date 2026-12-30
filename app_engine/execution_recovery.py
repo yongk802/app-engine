@@ -6,6 +6,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Literal
 
+from .diagnostics import record_write
+
 
 _UNKNOWN = "Write outcome unknown. Check the saved state before deciding on a new write."
 _STALE = "App state changed. Read it again and prepare a new write."
@@ -44,9 +46,11 @@ class PreparedWrites:
             del self._writes[key]
         if (len(self._writes) >= self.CAPACITY or
                 sum(write.owner == owner for write in self._writes.values()) >= self.PER_OWNER):
+            record_write(None, "full")
             raise ValueError("Prepared write limit reached. Wait for existing receipts to expire.")
         execution_id = secrets.token_hex(16)
         self._writes[execution_id] = _Write(owner, app_id, revision, now + self.TTL_SECONDS)
+        record_write(execution_id, "prepared")
         return {"execution_id": execution_id, "execution_version": self.VERSION,
                 "expires_in_seconds": self.TTL_SECONDS}
 
@@ -55,6 +59,7 @@ class PreparedWrites:
         write = self._writes.get(execution_id)
         if (write is None or write.owner != owner or write.app_id != app_id
                 or self._clock() >= write.deadline or write.outcome == "unknown"):
+            record_write(None, "unknown")
             raise ValueError(_UNKNOWN)
         if revision != write.revision or (write.proposed is not None and proposed != write.proposed):
             raise ValueError("Write execution conflicts with the supplied revision or state.")
@@ -64,11 +69,14 @@ class PreparedWrites:
             write.proposed = proposed
             if cancel:
                 write.outcome = "cancelled"
+                record_write(execution_id, "cancelled")
             else:
                 if current_revision() != revision:
                     write.outcome = "stale"
+                    record_write(execution_id, "stale")
                     raise ValueError(_STALE)
                 if self._clock() >= write.deadline:
+                    record_write(execution_id, "unknown")
                     raise ValueError(_UNKNOWN)
                 # A failure may follow os.replace. Mark uncertainty *before*
                 # invoking storage, including when cancellation escapes.
@@ -76,8 +84,12 @@ class PreparedWrites:
                 try:
                     publish()
                 except Exception:
+                    record_write(execution_id, "unknown")
                     raise ValueError(_UNKNOWN) from None
                 write.outcome = "committed"
+                record_write(execution_id, "committed")
+        else:
+            record_write(execution_id, "reused")
         receipt = {"execution_id": execution_id, "execution_version": self.VERSION,
                    "outcome": write.outcome}
         if write.outcome == "cancelled":

@@ -12,6 +12,7 @@ from app_engine.app_tools import AppTools
 from app_engine.contracts import HostSubject, ProxyRequest
 from app_engine.gateway import DefaultAppGateway
 from app_engine.routes import _streaming_proxy_response
+from app_engine.runtime import DefaultAppEngineRuntime
 from test_gateway_service import _body, _Catalog, _Lifecycle, _manifest, _open_request
 
 
@@ -196,3 +197,182 @@ async def test_interrupted_managed_write_with_valid_json_prefix_is_uncertain(tmp
         assert lifecycle.release_calls == [lifecycle.launch_id]
     finally:
         await gateway.shutdown()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stage", ["headers", "abandoned", "reading"])
+@pytest.mark.parametrize("action", ["shutdown", "session_close"])
+async def test_explicit_teardown_cancels_owned_work_before_releasing_lease(tmp_path, stage, action):
+    events = []
+    waiting = asyncio.Event()
+
+    class Lifecycle(_Lifecycle):
+        async def release(self, launch_id):
+            events.append("release")
+            await super().release(launch_id)
+
+    class Stalled(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            waiting.set()
+            await asyncio.Event().wait()
+            yield b"unreachable"
+
+        async def aclose(self):
+            await asyncio.sleep(0)
+            events.append("closed")
+
+    async def upstream(_request):
+        if stage == "headers":
+            waiting.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                events.append("closed")
+        return httpx.Response(200, stream=Stalled())
+
+    lifecycle = Lifecycle()
+    gateway = gateway_for(tmp_path, upstream, lifecycle)
+    session = await gateway.open(_open_request())
+    pending = None
+    try:
+        if stage == "headers":
+            pending = asyncio.create_task(gateway.proxy(session, request()))
+        else:
+            result = await gateway.proxy(session, request())
+            if stage == "reading":
+                pending = asyncio.create_task(anext(result.body))
+        if pending is not None:
+            await asyncio.wait_for(waiting.wait(), 2)
+        if action == "shutdown":
+            await asyncio.wait_for(gateway.shutdown(grace_seconds=0.01), 2)
+        else:
+            await asyncio.wait_for(gateway.close(session.session_id), 2)
+        assert events == ["closed", "release"]
+        if pending is not None:
+            with pytest.raises(asyncio.CancelledError):
+                await asyncio.wait_for(pending, 2)
+        else:
+            assert result.body.interrupted
+            assert [item async for item in result.body] == []
+        assert lifecycle.leases[session.launch_id] == 0
+        assert not gateway._sessions
+    finally:
+        if pending is not None:
+            pending.cancel()
+            await asyncio.gather(pending, return_exceptions=True)
+        await gateway.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_runtime_grace_allows_a_finite_stream_to_drain_before_child_exit(tmp_path):
+    reading, finish = asyncio.Event(), asyncio.Event()
+    events = []
+
+    class Lifecycle(_Lifecycle):
+        async def release(self, launch_id):
+            events.append("release")
+            await super().release(launch_id)
+
+        async def stop(self, launch_id, reason):
+            events.append("stop")
+            return await super().stop(launch_id, reason)
+
+        async def shutdown(self):
+            return ()
+
+        def active_launch_ids(self):
+            return ()
+
+    class Finite(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"first"
+            reading.set()
+            await finish.wait()
+            yield b"last"
+
+        async def aclose(self):
+            events.append("closed")
+
+    async def collect(stream):
+        async for chunk in stream:
+            events.append(chunk)
+
+    lifecycle = Lifecycle()
+    gateway = gateway_for(tmp_path, lambda req: httpx.Response(200, stream=Finite()), lifecycle)
+    session = await gateway.open(_open_request())
+    result = await gateway.proxy(session, request())
+    runtime = SimpleNamespace(gateway=gateway, lifecycle=lifecycle, _closed=False)
+    reader = asyncio.create_task(collect(result.body))
+    await asyncio.wait_for(reading.wait(), 2)
+    closing = asyncio.create_task(DefaultAppEngineRuntime.close(runtime, grace_seconds=1.0))
+    try:
+        await asyncio.sleep(0)
+        assert gateway._shutdown
+        assert events == [b"first"]
+    finally:
+        finish.set()
+        _, report = await asyncio.wait_for(asyncio.gather(reader, closing), 2)
+    assert events == [b"first", b"last", "closed", "release", "stop"]
+    assert report.stopped_launch_ids == (session.launch_id,)
+    assert report.incomplete_launch_ids == ()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stage", ["drain", "cleanup"])
+async def test_cancelled_shutdown_finishes_owned_cleanup_before_propagating(tmp_path, stage):
+    entered, finish = asyncio.Event(), asyncio.Event()
+    events = []
+
+    class Open(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"pending"
+
+        async def aclose(self):
+            entered.set()
+            await finish.wait()
+            events.append("closed")
+
+    lifecycle = _Lifecycle()
+    gateway = gateway_for(tmp_path, lambda req: httpx.Response(200, stream=Open()), lifecycle)
+    session = await gateway.open(_open_request())
+    await gateway.proxy(session, request())
+    closing = asyncio.create_task(gateway.shutdown(grace_seconds=2 if stage == "drain" else 0))
+    if stage == "cleanup":
+        await asyncio.wait_for(entered.wait(), 2)
+    else:
+        await asyncio.sleep(0)
+        assert gateway._shutdown
+    closing.cancel()
+    finish.set()
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(closing, 2)
+    assert events == ["closed"]
+    assert lifecycle.release_calls == [session.launch_id]
+    assert len(lifecycle.stop_calls) == 1
+    assert not gateway._sessions and gateway._client.is_closed
+
+
+@pytest.mark.asyncio
+async def test_close_failure_is_reported_after_remaining_work_is_reclaimed(tmp_path):
+    events = []
+
+    class Broken(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"pending"
+
+        async def aclose(self):
+            events.append("attempted")
+            if len(events) == 1:
+                raise httpx.ReadError("lost backend")
+
+    lifecycle = _Lifecycle()
+    gateway = gateway_for(tmp_path, lambda req: httpx.Response(200, stream=Broken()), lifecycle)
+    for _ in range(2):
+        session = await gateway.open(_open_request())
+        await gateway.proxy(session, request())
+    with pytest.raises(httpx.ReadError):
+        await gateway.shutdown()
+    assert len(events) == 2
+    assert lifecycle.release_calls == [session.launch_id] * 2
+    assert len(lifecycle.stop_calls) == 1
+    assert not gateway._sessions and gateway._client.is_closed

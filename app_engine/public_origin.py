@@ -314,7 +314,10 @@ class Accounts:
         """The session for a live token (owner or player), refreshing its sliding expiry."""
         if not token or not isinstance(token, str) or len(token) > 256:
             return None
-        self.refresh()
+        # An outer resolve just forced a read under the file lock. Nested
+        # callers may have skipped refresh or have unsaved changes.
+        if self._transaction_depth != 1:
+            self.refresh()
         digest = _digest(token)
         now = int(time.time())
         holders = [(self.data["admin"], Session("admin", "admin", "owner"))]

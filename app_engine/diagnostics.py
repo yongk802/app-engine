@@ -82,8 +82,11 @@ class _LifecycleOutput:
         self.submit(None)
         loop = asyncio.get_running_loop()
         deadline = loop.time() + 0.1
-        while self.worker.is_alive() and loop.time() < deadline:
-            await asyncio.sleep(0.002)
+        while self.worker.is_alive():
+            remaining = deadline - loop.time()
+            if remaining <= 0:
+                break
+            await asyncio.sleep(min(0.002, remaining))
 
 
 @dataclass(slots=True)

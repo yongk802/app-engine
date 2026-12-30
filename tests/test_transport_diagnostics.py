@@ -226,6 +226,61 @@ async def test_terminal_snapshot_is_drained_before_server_may_exit(monkeypatch, 
 
 
 @pytest.mark.asyncio
+async def test_cancelled_final_drain_propagates_without_ack_or_second_drain(monkeypatch):
+    from app_engine import diagnostics
+
+    draining = asyncio.Event()
+    calls = []
+
+    class Blocked:
+        def submit(self, raw):
+            calls.append(json.loads(raw.removeprefix(b"app-engine diagnostics "))["phase"])
+
+        async def finish(self):
+            calls.append("finish")
+            assert calls.count("finish") == 1
+            draining.set()
+            await asyncio.Event().wait()
+
+    async def application(scope, read, emit):
+        await emit({"type": "lifespan.shutdown.complete"})
+
+    async def acknowledge(message):
+        pytest.fail("terminal message delivered after cancelled drain")
+
+    monkeypatch.setattr(diagnostics, "_LifecycleOutput", Blocked)
+    task = asyncio.create_task(Signals().wrap(application, "direct")({"type": "lifespan"}, receive, acknowledge))
+    try:
+        await asyncio.wait_for(draining.wait(), 1)
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert calls == ["stopped", "finish"]
+
+
+@pytest.mark.asyncio
+async def test_lifespan_writer_polls_only_within_a_single_budget(monkeypatch):
+    from types import SimpleNamespace
+    from app_engine import diagnostics
+
+    now, waits, sentinels = 0.0, [], []
+
+    async def wait(seconds):
+        nonlocal now
+        waits.append(seconds)
+        assert len(waits) <= 2
+        now += seconds + (0.0975 if len(waits) == 1 else 0)
+
+    loop = SimpleNamespace(time=lambda: now)
+    writer = SimpleNamespace(submit=sentinels.append, worker=SimpleNamespace(is_alive=lambda: True))
+    monkeypatch.setattr(diagnostics, "asyncio", SimpleNamespace(sleep=wait, get_running_loop=lambda: loop))
+    await diagnostics._LifecycleOutput.finish(writer)
+    assert sentinels == [None]
+    assert waits == pytest.approx([0.002, 0.0005])
+
+
+@pytest.mark.asyncio
 async def test_one_lifespan_transparent_signals_and_bounded_shutdown_log(capfd):
     signals = Signals()
     seen = []

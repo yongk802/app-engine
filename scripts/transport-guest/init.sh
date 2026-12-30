@@ -15,7 +15,7 @@ mount -t devtmpfs devtmpfs /dev
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 grep -qw rdinit=/lab-init /proc/cmdline
-grep -Eq '(^| )ae_disposable=(inventory|permissions)( |$)' /proc/cmdline
+grep -Eq '(^| )ae_disposable=(inventory|permissions|separation)( |$)' /proc/cmdline
 [ "$(ls /sys/class/net)" = lo ]
 ip link set dev lo up
 hostname app-engine-guest

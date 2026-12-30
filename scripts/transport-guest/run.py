@@ -20,11 +20,23 @@ PROJECT = HERE.parents[1]
 ISOLATED = HERE.parent / "http3-buffer-lab/isolated"
 ROOT_IMAGE = "b70d2c9804f8f2f35c09f7b3e0146e9180dd6d80d813f8002a5dca64dd2e952f"
 BOOT = ("init", "disks", "image", "payload", "systemd", "services")
-GRANTS = ("provision", "permissions")
+GRANTS = ("provision", "permissions", "separation")
 PHASES = {"guard", "staging", "broker", "no_grant", "grant", "dispatch", "systemd", "cgroup", "revocation", "cleanup"}
 EXPECTED = {"status": "PASS", "phase": "complete", "no_grant": True, "approval_required": True, "approved": True,
             "proxied": True, "active_units": 1, "systemd": True, "cgroup": True, "revoked": True,
             "prior_session": True, "remaining_units": 0}
+
+SEPARATION_PHASES = {"guard", "staging", "dispatch", "canaries", "initial", "rotated", "stopped", "unavailable", "cleanup"}
+SEPARATION = {
+    "status": "PASS", "phase": "complete", "mode": "enforce", "apps": 2, "principals": 2,
+    "granted_scopes": 3, "grant_refusals": 2, "approval_required": 5, "cross_approval_refused": 5,
+    "cross_session_refused": 4, "state_scopes": 3, "read_only_source": True, "other_state_denied": True,
+    "same_app_other_principal_denied": True, "outside_file_link_denied": True,
+    "service_allowed": 6, "service_denied": 6,
+    "scoped_secrets": True, "rotations": 1, "stale_session_refused": True, "distinct_live_owners": 3,
+    "quota_snapshots": 2, "starts": 4, "unavailable_refused": True, "unavailable_starts": 0,
+    "remaining_units": 0,
+}
 
 
 def digest(path: Path) -> str:
@@ -66,9 +78,12 @@ def source_disk(target: Path, role: str):
     # Stage just checked-in program files. No checkout metadata, ambient
     # credentials, editable venv, diagnostic logs or host directory grants.
     files = ["requirements.txt", "scripts/transport-guest"]
+    if role in ("permissions", "separation"):
+        files += ["app_engine", "scripts/install-isolated-runner.py", "scripts/systemd"]
     if role == "permissions":
-        files += ["app_engine", "scripts/install-isolated-runner.py", "scripts/systemd",
-                  "security_tests/managed_v3.py", "security_tests/run_managed_v3.sh", "tests/fixtures/managed-v3"]
+        files += ["security_tests/managed_v3.py", "security_tests/run_managed_v3.sh", "tests/fixtures/managed-v3"]
+    elif role == "separation":
+        files += ["security_tests/separation.py", "tests/fixtures/managed-separation"]
     with target.open("xb") as out:
         subprocess.run(["git", "-C", PROJECT, "archive", "--format=tar", "HEAD", "--", *files],
                        stdout=out, check=True, timeout=20)
@@ -137,12 +152,13 @@ def _one(lines, label):
     return json.loads(rows[0], object_pairs_hook=_unique)
 
 
-def _permissions(lines):
+def _permissions(lines, role):
+    expected, phases = (SEPARATION, SEPARATION_PHASES) if role == "separation" else (EXPECTED, PHASES)
     value = _one(lines, b"AE_V3_RESULT ")
-    if json.dumps(value, sort_keys=True) == json.dumps(EXPECTED, sort_keys=True):
+    if json.dumps(value, sort_keys=True) == json.dumps(expected, sort_keys=True):
         return value
     if (isinstance(value, dict) and set(value) == {"status", "phase"}
-            and value["status"] in {"FAIL", "BLOCKED"} and value["phase"] in PHASES):
+            and value["status"] in {"FAIL", "BLOCKED"} and value["phase"] in phases):
         return value
     raise ValueError
 
@@ -173,18 +189,18 @@ def parse(console: bytes, role: str) -> dict:
     try:
         labels = _markers(lines, report)
         meta = report["environment"] = _facts(_one(lines, b"AE_GUEST_META "))
-        if role not in ("inventory", "permissions"):
+        if role not in ("inventory", "permissions", "separation"):
             raise ValueError
         required = [*BOOT, "AE_GUEST_META"]
-        if role == "permissions":
-            required.extend((*GRANTS, "AE_V3_RESULT"))
+        if role in ("permissions", "separation"):
+            required.extend(("provision", role, "AE_V3_RESULT"))
         if labels != [*required, "AE_GUEST_EXIT"]:
             raise ValueError
         exit_code = _one(lines, b"AE_GUEST_EXIT ")
         if type(exit_code) is not int or exit_code not in (0, 1):
             raise ValueError
-        if role == "permissions":
-            message = report["permissions"] = _permissions(lines)
+        if role in ("permissions", "separation"):
+            message = report[role] = _permissions(lines, role)
             if message["status"] != "PASS" and exit_code == 1:
                 report["status"] = message["status"]
                 return report
@@ -235,7 +251,7 @@ def run(scratch: Path, role: str) -> dict:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scratch", type=Path)
-    parser.add_argument("role", choices=["inventory", "permissions"])
+    parser.add_argument("role", choices=["inventory", "permissions", "separation"])
     args = parser.parse_args()
     os.umask(0o077)
     report = run(args.scratch.resolve(strict=True), args.role)

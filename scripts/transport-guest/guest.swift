@@ -11,7 +11,7 @@ final class Guest: NSObject, VZVirtualMachineDelegate {
 }
 
 let args = CommandLine.arguments
-guard args.count == 5, VZVirtualMachine.isSupported, ["inventory", "permissions"].contains(args[4]) else {
+guard args.count == 5, VZVirtualMachine.isSupported, ["inventory", "permissions", "separation"].contains(args[4]) else {
     fputs("Expected boot directory, image, payload and guest role.\n", stderr)
     exit(2)
 }

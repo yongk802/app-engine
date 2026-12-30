@@ -306,7 +306,7 @@ async def lifespan(_: FastAPI):
         for note in startup_warnings(os.environ.get("APP_ENGINE_HOST", "127.0.0.1"), _PUBLIC, _TRUST_PROXY):
             print(f"            warning: {note}", flush=True)
         if _PUBLIC_APPS:
-            print(f"            hosting: {', '.join(sorted(_PUBLIC_APPS))}", flush=True)
+            print(f"            Configured public apps ({len(_PUBLIC_APPS)})", flush=True)
         else:
             print("            warning: APP_ENGINE_PUBLIC_APPS is not set, so every app in the collection is listed; each one needs its own name in the certificate.", flush=True)
         _audit.record("engine.start", origin=_PUBLIC.origin, layout=_PUBLIC.layout)

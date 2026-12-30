@@ -644,11 +644,14 @@ class DefaultAppGateway(AppGateway):
         pending = [(state, launch_id) for _, state in scopes for launch_id in tuple(state.launch_ids)]
         results = await asyncio.gather(*(
             self._lifecycle.stop(launch_id, StopReason.SHUTDOWN) for _, launch_id in pending
-        ))
+        ), return_exceptions=True)
         for (state, launch_id), result in zip(pending, results):
-            if result.stopped:
+            if not isinstance(result, BaseException) and result.stopped:
                 state.launch_ids.discard(launch_id)
                 stopped.append(launch_id)
+        # Retire successes before reporting failures so a shutdown retry
+        # targets only the launches still owned by the gateway.
+        _check_cleanup(results)
 
     async def _forget_stopped(self, scopes) -> None:
         async with self._map_lock:

@@ -78,7 +78,7 @@ app, target and subject. Missing, malformed, ambiguous or stale policy denies
 execution. No environment variable, HTTP approval, code trust or manifest can
 grant these rights.
 
-The example below is only for the pinned local fixture. For another package,
+The [example grant](../../security_tests/run_managed_v3.sh) is only for the pinned local fixture. For another package,
 independently review each requested field and the full immutable release.
 Compute `package_sha256` with `app_engine.code_approval.tree_digest` on the
 actual package, including file modes. Compute `subject_sha256` as SHA-256 of
@@ -123,7 +123,7 @@ Reproduce the new contract checks from the checkout with
 
 ```bash
 nice -n 18 .venv/bin/python -m pytest -q tests/test_manifest_v3.py \
-  tests/test_execution_grants.py tests/test_managed_permissions.py
+  tests/test_execution_grants.py tests/test_managed_permissions.py tests/test_managed_guest.py
 nice -n 18 .venv/bin/python -m app_engine.manifest --strict tests/fixtures/managed-v3
 ```
 
@@ -136,136 +136,56 @@ reject v3's version-2 command wire. A new broker rejects legacy wire for v3.
 
 ## Offline check in a fresh guest
 
-Use a **new disposable systemd Linux guest** with its own private disk, no
-host mounts, no external network, no credentials, no existing App Engine
-units or state, and working loopback. Leave the frozen transport guests and
-their snapshots untouched. Provision a root-owned, non-writable-by-others
-source tree at `/opt/ae-v3`, including the fixture with LF line endings,
-an offline `.venv` with the project's locked dependencies, system
-`/usr/bin/python3` 3.10 or newer, Bash, util-linux, and an unprivileged
-`appengine` user and group. Require the kernel features listed above.
-The guest owner must explicitly mark only this disposable guest with an empty
-root-owned `/run/app-engine-v3-disposable`. Run the following blocks in order
-in one root Bash shell **inside that guest only**. They never start the
-standard price gateway or an engine HTTP server.
+Run [the guest script](../../security_tests/run_managed_v3.sh) only in a **new
+single-use AArch64 systemd VM**. Use private storage, no host shares, no NIC,
+no credentials, no existing App Engine units or state and only working
+loopback. Leave the frozen transport guests and snapshots untouched. The
+kernel needs the facilities in the supported contract above. Have the guest
+launcher supply both `rdinit=/lab-init` and `ae_disposable=permissions` at boot.
+The init handoff must leave systemd as PID 1 with cgroup v2 available.
+
+Stage a root-controlled checkout at `/opt/ae-v3` with `app_engine/`, `scripts/`,
+`security_tests/` and the unchanged LF files in `tests/fixtures/managed-v3/`.
+Link its `.venv` to a root-controlled offline `/opt/hybrid-python` with the
+project dependencies. Provision system `/usr/bin/python3` 3.10 or later,
+Bash, coreutils, findutils, util-linux, awk, grep and an unprivileged
+`appengine` account with primary group `appengine`. The account needs read and
+traverse access to the release and Python environment. The guest owner
+must create an empty regular file `/run/app-engine-v3-disposable`, owned by
+`root:root`, mode `0600`, with one link. Never create this marker on a host.
+
+Have a root oneshot service **inside that guest** execute
 
 ```bash
-set -euo pipefail
-cd /opt/ae-v3
-LAB=/var/lib/app-engine-v3-audit
-test "$(id -u)" = 0
-test "$(cat /proc/1/comm)" = systemd
-test -f /sys/fs/cgroup/cgroup.controllers
-test -f /run/app-engine-v3-disposable
-test ! -L /run/app-engine-v3-disposable
-test "$(stat -c %u /run/app-engine-v3-disposable)" = 0
-test "$(id -u appengine)" != 0
-test "$(id -gn appengine)" = appengine
-for item in "$LAB" /etc/app-engine-runner.json /etc/app-engine-grants.json \
-    /etc/app-engine-grants.json.new /run/app-engine-runner.sock \
-    /usr/local/libexec/app-engine /var/lib/app-engine-runner \
-    /etc/systemd/system/app-engine-runner.socket /etc/systemd/system/app-engine-runner@.service
-do
-    test ! -e "$item" && test ! -L "$item" || exit 1
-done
-install -d -m 0755 "$LAB" "$LAB/apps"
-install -d -m 0755 -o appengine -g appengine "$LAB/apps/demo" \
-    "$LAB/state" "$LAB/state/runtime" "$LAB/state/multiplayer"
-install -m 0644 -o appengine -g appengine tests/fixtures/managed-v3/{app.json,server.py} "$LAB/apps/demo/"
-for kind in data build; do
-    volume="$LAB/state/runtime/$kind/demo"
-    install -d -m 0755 "$volume"
-    mount -t tmpfs -o "size=16M,nr_inodes=4096,nodev,nosuid,uid=0,gid=$(id -g appengine),mode=0770" \
-        tmpfs "$volume"
-done
+/bin/bash /opt/ae-v3/security_tests/run_managed_v3.sh
 ```
 
-Stage only the runner modules, executor and socket units with the release
-installer's file checks. The test uses temporary, root-owned, separate
-bounded filesystems in place of persistent production volumes.
+The script checks the boot, marker, interfaces, mounts and fresh state before
+writing. It stages only the broker, executor and socket units with
+`_install_release`. It uses separate bounded 16 MiB tmpfs mounts for the
+fixture's data and build volumes. The [unprivileged probe](../../security_tests/managed_v3.py)
+uses the ordinary ASGI router with a synthetic local owner and isolation set
+to `enforce`. No engine HTTP listener or price gateway starts.
 
-```bash
-nice -n 18 /usr/bin/python3 -I -B - <<'PY'
-from pathlib import Path
-import importlib.util
-import json
+1. Without a grant, opening the fixture must return `execution_denied`.
+2. Root atomically installs the reviewed literal fixture grant. A new open
+   must still return `approval_required` for the previewed fingerprint. After
+   approval, token-checked readiness and a proxied GET must succeed.
+3. While the session remains open, root checks one running fixture unit,
+   dynamic credentials, no new privileges, a ten-minute runtime, three-second
+   stop timeout and the declared resource settings. The main PID must belong
+   to the unit's cgroup, have a distinct non-root effective UID and report
+   no new privileges with seccomp filtering. Its live CPU quota must be 25%, memory limit
+   134217728 bytes and task limit 16.
+4. Root withdraws the grant. A new open must fail while the existing session
+   still proxies successfully. The probe closes that session and explicitly
+   stops its launch. A fresh probe checks refusal again. The script verifies
+   zero running fixture units, stops the socket and unmounts both volumes.
 
-spec = importlib.util.spec_from_file_location("installer", "scripts/install-isolated-runner.py")
-i = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(i)
-lab = Path("/var/lib/app-engine-v3-audit")
-files = {i.LIB / "app_engine" / n: i.REPO / "app_engine" / n for n in i.MODULES}
-files[i.LIB / "isolated_exec.py"] = i.REPO / "app_engine/isolated_exec.py"
-for name in ("app-engine-runner.socket", "app-engine-runner@.service"):
-    files[i.SYSTEMD / name] = i.REPO / "scripts/systemd" / name
-policy = {"engine_user": "appengine", "engine_group": "appengine",
-          "apps_roots": [str(lab / "apps")], "state_root": str(lab / "state/runtime"),
-          "multiplayer_root": str(lab / "state/multiplayer")}
-i._install_release(files, json.dumps(policy).encode(), "appengine", "appengine")
-PY
-systemctl daemon-reload
-systemctl start app-engine-runner.socket
-probe_v3() {
-    runuser -u appengine -- env -i HOME="$LAB/state" PATH=/usr/bin:/bin \
-        APP_ENGINE_PROCESS_ISOLATION=enforce nice -n 18 \
-        /opt/ae-v3/.venv/bin/python -B -m security_tests.managed_v3 "$1"
-}
-probe_v3 denied
-```
-
-The first probe must refuse the launch without a grant. Install the explicit
-fixture-only grant below. Do not derive it from user-provided declarations.
-
-```bash
-install -m 0640 -o root -g appengine /dev/null /etc/app-engine-grants.json.new
-cat > /etc/app-engine-grants.json.new <<'JSON'
-{
-  "version": 1,
-  "grants": [{
-    "app_id": "demo", "target_id": "web",
-    "subject_sha256": "25bf8e1a2393f1108d37029b3df5593236c755742ec93465bbafa9b290bddcf6",
-    "package_sha256": "64d1e3971b4569c2f8d2986af7316965801b15b08b8e05a8433ccbd3a0d1c8c5",
-    "execution": {
-      "isolation": "linux-systemd", "workspace": "read-only", "data": "none",
-      "loopback_tcp": [], "secrets": [], "cpu_percent": 25,
-      "memory_bytes": 134217728, "tasks": 16, "deadline_seconds": 600,
-      "shutdown_seconds": 3, "readiness": "health", "streaming": "http"
-    }
-  }]
-}
-JSON
-mv /etc/app-engine-grants.json.new /etc/app-engine-grants.json
-probe_v3 granted > "$LAB/dispatch.log" &
-probe_pid=$!
-for attempt in {1..60}; do
-    if grep -qx READY "$LAB/dispatch.log"; then break; fi
-    kill -0 "$probe_pid"
-    sleep 1
-done
-grep -qx READY "$LAB/dispatch.log"
-unit=$(systemctl list-units 'ae-demo-start-*.service' --state=running --no-legend --no-pager \
-    | awk 'NR==1 {print $1}')
-test -n "$unit"
-cg=$(systemctl show "$unit" -p ControlGroup --value)
-test -n "$cg"
-test "$(cat "/sys/fs/cgroup$cg/memory.max")" = 134217728
-test "$(cat "/sys/fs/cgroup$cg/pids.max")" = 16
-read -r quota period < "/sys/fs/cgroup$cg/cpu.max"
-test "$((quota * 4))" = "$period"
-systemctl show "$unit" -p CPUQuotaPerSecUSec -p TasksMax -p MemoryMax \
-    -p RuntimeMaxUSec -p TimeoutStopUSec -p DynamicUser -p NoNewPrivileges
-mv /etc/app-engine-grants.json "$LAB/revoked-grants.json"
-wait "$probe_pid"
-cat "$LAB/dispatch.log"
-test -z "$(systemctl list-units 'ae-demo-start-*.service' --state=running --no-legend --no-pager)"
-probe_v3 denied
-```
-
-Expected evidence is one managed unit with the stated quotas, a successful
-token-checked readiness request and proxied GET, a denied new open after
-withdrawal, the prior session still live until stop, and zero remaining
-running fixture units. The probe uses an in-process ASGI dispatcher with a
-synthetic local owner. It does not test browser login, public traffic or
-TLS. Save only the non-secret results. On refusal or any failed assertion,
-record the failure and discard the guest. This smoke test cannot substitute
-for independent kernel-level filesystem and egress checks.
+Keep only the single `AE_V3_RESULT ` JSON line and the exit status. Success
+requires exit zero, `status=PASS`, `phase=complete` and all checks above.
+`BLOCKED` identifies a refused preflight. `FAIL` gives the failed phase.
+Missing output or a timeout is inconclusive. Discard the guest on every
+outcome. This check covers live dispatch and quota settings. Browser login,
+public traffic, TLS and independent kernel filesystem and egress checks
+remain separate.

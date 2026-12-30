@@ -1,0 +1,743 @@
+{
+  "go_default": false,
+  "release": "BLOCKED",
+  "results": {
+    "compatibility": {
+      "invalid_bearer": {
+        "machine": {
+          "alpn": "http/1.1",
+          "authentication": "rsa_pss_rsae_sha256",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "client_cert_presented": true,
+          "group": "X25519",
+          "machine_accepted": true,
+          "tls": "TLSv1.3"
+        },
+        "private": {
+          "alpn": null,
+          "authentication": {
+            "client": "rsa_pss_rsae_sha256",
+            "server": "rsa_pss_rsae_sha256"
+          },
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "group": "X25519MLKEM768",
+          "http": "1.1",
+          "mtls": true,
+          "resumed": false,
+          "role": "gateway",
+          "status": 401,
+          "tls": "TLSv1.3"
+        }
+      },
+      "listing": {
+        "machine": {
+          "alpn": "http/1.1",
+          "authentication": "rsa_pss_rsae_sha256",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "client_cert_presented": true,
+          "group": "X25519",
+          "machine_accepted": true,
+          "tls": "TLSv1.3"
+        },
+        "private": {
+          "alpn": null,
+          "authentication": {
+            "client": "rsa_pss_rsae_sha256",
+            "server": "rsa_pss_rsae_sha256"
+          },
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "group": "X25519MLKEM768",
+          "http": "1.1",
+          "mtls": true,
+          "resumed": false,
+          "role": "gateway",
+          "status": 200,
+          "tls": "TLSv1.3"
+        }
+      },
+      "socket_pair_controls": {
+        "edge": {
+          "X25519": {
+            "alpn": "http/1.1",
+            "authentication": {
+              "client": "ecdsa_secp256r1_sha256",
+              "server": "ecdsa_secp256r1_sha256"
+            },
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "group": "X25519",
+            "mtls": true,
+            "resumed": false,
+            "role": "edge",
+            "tls": "TLSv1.3"
+          },
+          "X25519MLKEM768": {
+            "alpn": "http/1.1",
+            "authentication": {
+              "client": "ecdsa_secp256r1_sha256",
+              "server": "ecdsa_secp256r1_sha256"
+            },
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "group": "X25519MLKEM768",
+            "mtls": true,
+            "resumed": false,
+            "role": "edge",
+            "tls": "TLSv1.3"
+          }
+        },
+        "gateway": {
+          "X25519": {
+            "alpn": "http/1.1",
+            "authentication": {
+              "client": "rsa_pss_rsae_sha256",
+              "server": "rsa_pss_rsae_sha256"
+            },
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "group": "X25519",
+            "mtls": true,
+            "resumed": false,
+            "role": "gateway",
+            "tls": "TLSv1.3"
+          },
+          "X25519MLKEM768": {
+            "alpn": "http/1.1",
+            "authentication": {
+              "client": "rsa_pss_rsae_sha256",
+              "server": "rsa_pss_rsae_sha256"
+            },
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "group": "X25519MLKEM768",
+            "mtls": true,
+            "resumed": false,
+            "role": "gateway",
+            "tls": "TLSv1.3"
+          }
+        }
+      },
+      "x25519_front": {
+        "front": {
+          "alpn": "h2",
+          "authentication": "RSASSA-PSS",
+          "cipher": "TLS_AES_128_GCM_SHA256",
+          "group": "X25519",
+          "tls": "TLSv1.3"
+        },
+        "http": "2",
+        "private": {
+          "alpn": null,
+          "authentication": {
+            "client": "ecdsa_secp256r1_sha256",
+            "server": "ecdsa_secp256r1_sha256"
+          },
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "group": "X25519MLKEM768",
+          "http": "1.1",
+          "mtls": true,
+          "resumed": false,
+          "role": "edge",
+          "status": 200,
+          "tls": "TLSv1.3"
+        },
+        "status": 200,
+        "verified": true
+      },
+      "x25519_h3": {
+        "front": {
+          "alpn": "h3",
+          "certificate_key": "RSA",
+          "cipher": "TLS_AES_128_GCM_SHA256",
+          "early_data": false,
+          "group": "X25519",
+          "http": 3,
+          "quic": {
+            "idle_ms": 30000,
+            "initial_packet_bytes": 1280,
+            "receive_bytes": 393216,
+            "remote_settings": 1,
+            "request_stream_receive_bytes": 131072,
+            "request_streams": 16,
+            "retries": 1,
+            "retry_confirmed": true,
+            "retry_packet_bytes": 134
+          },
+          "resumed": false,
+          "status": 200,
+          "tls": "TLSv1.3"
+        },
+        "private": {
+          "alpn": null,
+          "authentication": {
+            "client": "ecdsa_secp256r1_sha256",
+            "server": "ecdsa_secp256r1_sha256"
+          },
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "group": "X25519MLKEM768",
+          "http": "1.1",
+          "mtls": true,
+          "resumed": false,
+          "role": "edge",
+          "status": 200,
+          "tls": "TLSv1.3"
+        }
+      }
+    },
+    "hybrid_required": {
+      "go_h3": {
+        "front": {
+          "alpn": "h3",
+          "certificate_key": "RSA",
+          "cipher": "TLS_AES_128_GCM_SHA256",
+          "early_data": false,
+          "group": "X25519MLKEM768",
+          "http": 3,
+          "quic": {
+            "idle_ms": 30000,
+            "initial_packet_bytes": 2560,
+            "receive_bytes": 393216,
+            "remote_settings": 1,
+            "request_stream_receive_bytes": 131072,
+            "request_streams": 16,
+            "retries": 1,
+            "retry_confirmed": true,
+            "retry_packet_bytes": 127
+          },
+          "resumed": false,
+          "status": 200,
+          "tls": "TLSv1.3"
+        },
+        "private": {
+          "alpn": null,
+          "authentication": {
+            "client": "ecdsa_secp256r1_sha256",
+            "server": "ecdsa_secp256r1_sha256"
+          },
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "group": "X25519MLKEM768",
+          "http": "1.1",
+          "mtls": true,
+          "resumed": false,
+          "role": "edge",
+          "status": 200,
+          "tls": "TLSv1.3"
+        }
+      },
+      "h2": {
+        "front": {
+          "alpn": "h2",
+          "authentication": "RSASSA-PSS",
+          "cipher": "TLS_AES_128_GCM_SHA256",
+          "group": "X25519MLKEM768",
+          "tls": "TLSv1.3"
+        },
+        "http": "2",
+        "private": {
+          "alpn": null,
+          "authentication": {
+            "client": "ecdsa_secp256r1_sha256",
+            "server": "ecdsa_secp256r1_sha256"
+          },
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "group": "X25519MLKEM768",
+          "http": "1.1",
+          "mtls": true,
+          "resumed": false,
+          "role": "edge",
+          "status": 200,
+          "tls": "TLSv1.3"
+        },
+        "status": 200,
+        "verified": true
+      },
+      "h3": {
+        "front": {
+          "authentication": "RSASSA-PSS",
+          "cipher": "TLS_AES_128_GCM_SHA256",
+          "group": "X25519MLKEM768",
+          "tls": "TLSv1.3"
+        },
+        "http": "3",
+        "private": {
+          "alpn": null,
+          "authentication": {
+            "client": "ecdsa_secp256r1_sha256",
+            "server": "ecdsa_secp256r1_sha256"
+          },
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "group": "X25519MLKEM768",
+          "http": "1.1",
+          "mtls": true,
+          "resumed": false,
+          "role": "edge",
+          "status": 200,
+          "tls": "TLSv1.3"
+        },
+        "status": 200,
+        "verified": true
+      },
+      "invalid_bearer": {
+        "machine": {
+          "alpn": "http/1.1",
+          "authentication": "rsa_pss_rsae_sha256",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "client_cert_presented": true,
+          "group": "X25519",
+          "machine_accepted": true,
+          "tls": "TLSv1.3"
+        },
+        "private": {
+          "alpn": null,
+          "authentication": {
+            "client": "rsa_pss_rsae_sha256",
+            "server": "rsa_pss_rsae_sha256"
+          },
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "group": "X25519MLKEM768",
+          "http": "1.1",
+          "mtls": true,
+          "resumed": false,
+          "role": "gateway",
+          "status": 401,
+          "tls": "TLSv1.3"
+        }
+      },
+      "listing": {
+        "machine": {
+          "alpn": "http/1.1",
+          "authentication": "rsa_pss_rsae_sha256",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "client_cert_presented": true,
+          "group": "X25519",
+          "machine_accepted": true,
+          "tls": "TLSv1.3"
+        },
+        "private": {
+          "alpn": null,
+          "authentication": {
+            "client": "rsa_pss_rsae_sha256",
+            "server": "rsa_pss_rsae_sha256"
+          },
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "group": "X25519MLKEM768",
+          "http": "1.1",
+          "mtls": true,
+          "resumed": false,
+          "role": "gateway",
+          "status": 200,
+          "tls": "TLSv1.3"
+        }
+      },
+      "socket_pair_controls": {
+        "edge": {
+          "X25519": {
+            "rejected": "NO_SUITABLE_KEY_SHARE"
+          },
+          "X25519MLKEM768": {
+            "alpn": "http/1.1",
+            "authentication": {
+              "client": "ecdsa_secp256r1_sha256",
+              "server": "ecdsa_secp256r1_sha256"
+            },
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "group": "X25519MLKEM768",
+            "mtls": true,
+            "resumed": false,
+            "role": "edge",
+            "tls": "TLSv1.3"
+          }
+        },
+        "gateway": {
+          "X25519": {
+            "rejected": "NO_SUITABLE_KEY_SHARE"
+          },
+          "X25519MLKEM768": {
+            "alpn": "http/1.1",
+            "authentication": {
+              "client": "rsa_pss_rsae_sha256",
+              "server": "rsa_pss_rsae_sha256"
+            },
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "group": "X25519MLKEM768",
+            "mtls": true,
+            "resumed": false,
+            "role": "gateway",
+            "tls": "TLSv1.3"
+          }
+        }
+      },
+      "x25519_front": {
+        "dispatches": 0,
+        "exit": 35,
+        "observed": "handshake",
+        "status": 0
+      },
+      "x25519_h3": {
+        "dispatches": 0,
+        "front": {
+          "quic": {
+            "idle_ms": 0,
+            "initial_packet_bytes": 1280,
+            "receive_bytes": 0,
+            "remote_settings": 0,
+            "request_stream_receive_bytes": 0,
+            "request_streams": 0,
+            "retries": 1,
+            "retry_confirmed": false,
+            "retry_packet_bytes": 129
+          },
+          "tls_alert": "handshake_failure"
+        }
+      }
+    },
+    "renewed_strict": {
+      "fallback": {
+        "cached": {
+          "front": {
+            "alpn": "h2",
+            "authentication": "RSASSA-PSS",
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "group": "X25519MLKEM768",
+            "tls": "TLSv1.3"
+          },
+          "http": "2",
+          "private": {
+            "alpn": null,
+            "authentication": {
+              "client": "ecdsa_secp256r1_sha256",
+              "server": "ecdsa_secp256r1_sha256"
+            },
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "group": "X25519MLKEM768",
+            "http": "1.1",
+            "mtls": true,
+            "resumed": false,
+            "role": "edge",
+            "status": 200,
+            "tls": "TLSv1.3"
+          },
+          "status": 200,
+          "udp_attempts": 2,
+          "verified": true
+        },
+        "cached_classical": {
+          "dispatches": 0,
+          "exit": 28,
+          "observed": "handshake",
+          "status": 0,
+          "udp_attempts": 2
+        },
+        "cached_http2_control": {
+          "front": {
+            "alpn": "h2",
+            "authentication": "RSASSA-PSS",
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "group": "X25519MLKEM768",
+            "tls": "TLSv1.3"
+          },
+          "http": "2",
+          "private": {
+            "alpn": null,
+            "authentication": {
+              "client": "ecdsa_secp256r1_sha256",
+              "server": "ecdsa_secp256r1_sha256"
+            },
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "group": "X25519MLKEM768",
+            "http": "1.1",
+            "mtls": true,
+            "resumed": false,
+            "role": "edge",
+            "status": 200,
+            "tls": "TLSv1.3"
+          },
+          "status": 200,
+          "udp_attempts": 0,
+          "verified": true
+        },
+        "classical": {
+          "dispatches": 0,
+          "exit": 28,
+          "observed": "handshake",
+          "status": 0,
+          "udp_attempts": 2
+        },
+        "fresh": {
+          "front": {
+            "alpn": "h2",
+            "authentication": "RSASSA-PSS",
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "group": "X25519MLKEM768",
+            "tls": "TLSv1.3"
+          },
+          "http": "2",
+          "private": {
+            "alpn": null,
+            "authentication": {
+              "client": "ecdsa_secp256r1_sha256",
+              "server": "ecdsa_secp256r1_sha256"
+            },
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "group": "X25519MLKEM768",
+            "http": "1.1",
+            "mtls": true,
+            "resumed": false,
+            "role": "edge",
+            "status": 200,
+            "tls": "TLSv1.3"
+          },
+          "status": 200,
+          "udp_attempts": 2,
+          "verified": true
+        },
+        "h3_only": {
+          "dispatches": 0,
+          "exit": 28,
+          "observed": "timeout",
+          "status": 0,
+          "udp_attempts": 4
+        },
+        "no_cache": {
+          "front": {
+            "alpn": "h2",
+            "authentication": "RSASSA-PSS",
+            "cipher": "TLS_AES_128_GCM_SHA256",
+            "group": "X25519MLKEM768",
+            "tls": "TLSv1.3"
+          },
+          "http": "2",
+          "private": {
+            "alpn": null,
+            "authentication": {
+              "client": "ecdsa_secp256r1_sha256",
+              "server": "ecdsa_secp256r1_sha256"
+            },
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "group": "X25519MLKEM768",
+            "http": "1.1",
+            "mtls": true,
+            "resumed": false,
+            "role": "edge",
+            "status": 200,
+            "tls": "TLSv1.3"
+          },
+          "status": 200,
+          "udp_attempts": 0,
+          "verified": true
+        }
+      },
+      "h1": {
+        "front": {
+          "alpn": "http/1.1",
+          "authentication": "RSASSA-PSS",
+          "cipher": "TLS_AES_128_GCM_SHA256",
+          "group": "X25519MLKEM768",
+          "tls": "TLSv1.3"
+        },
+        "http": "1.1",
+        "private": {
+          "alpn": null,
+          "authentication": {
+            "client": "ecdsa_secp256r1_sha256",
+            "server": "ecdsa_secp256r1_sha256"
+          },
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "group": "X25519MLKEM768",
+          "http": "1.1",
+          "mtls": true,
+          "resumed": false,
+          "role": "edge",
+          "status": 200,
+          "tls": "TLSv1.3"
+        },
+        "status": 200,
+        "verified": true
+      },
+      "invalid_bearer": {
+        "machine": {
+          "alpn": "http/1.1",
+          "authentication": "rsa_pss_rsae_sha256",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "client_cert_presented": true,
+          "group": "X25519",
+          "machine_accepted": true,
+          "tls": "TLSv1.3"
+        },
+        "private": {
+          "alpn": null,
+          "authentication": {
+            "client": "rsa_pss_rsae_sha256",
+            "server": "rsa_pss_rsae_sha256"
+          },
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "group": "X25519MLKEM768",
+          "http": "1.1",
+          "mtls": true,
+          "resumed": false,
+          "role": "gateway",
+          "status": 401,
+          "tls": "TLSv1.3"
+        }
+      },
+      "listing": {
+        "machine": {
+          "alpn": "http/1.1",
+          "authentication": "rsa_pss_rsae_sha256",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "client_cert_presented": true,
+          "group": "X25519",
+          "machine_accepted": true,
+          "tls": "TLSv1.3"
+        },
+        "private": {
+          "alpn": null,
+          "authentication": {
+            "client": "rsa_pss_rsae_sha256",
+            "server": "rsa_pss_rsae_sha256"
+          },
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "group": "X25519MLKEM768",
+          "http": "1.1",
+          "mtls": true,
+          "resumed": false,
+          "role": "gateway",
+          "status": 200,
+          "tls": "TLSv1.3"
+        }
+      },
+      "retired_bearer": {
+        "machine": {
+          "alpn": "http/1.1",
+          "authentication": "rsa_pss_rsae_sha256",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "client_cert_presented": true,
+          "group": "X25519",
+          "machine_accepted": true,
+          "tls": "TLSv1.3"
+        },
+        "private": {
+          "alpn": null,
+          "authentication": {
+            "client": "rsa_pss_rsae_sha256",
+            "server": "rsa_pss_rsae_sha256"
+          },
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "group": "X25519MLKEM768",
+          "http": "1.1",
+          "mtls": true,
+          "resumed": false,
+          "role": "gateway",
+          "status": 401,
+          "tls": "TLSv1.3"
+        }
+      },
+      "retired_browser_root": {
+        "dispatches": 0,
+        "exit": 60,
+        "observed": "trust",
+        "status": 0
+      },
+      "retired_gateway": {
+        "dispatches": 0,
+        "machine": {
+          "alpn": "http/1.1",
+          "authentication": "rsa_pss_rsae_sha256",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "client_cert_presented": true,
+          "group": "X25519",
+          "machine_accepted": true,
+          "tls": "TLSv1.3"
+        },
+        "status": 502
+      },
+      "retired_machine": {
+        "dispatches": 0,
+        "machine": {
+          "alpn": "http/1.1",
+          "authentication": "rsa_pss_rsae_sha256",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "client_cert_presented": true,
+          "group": "X25519",
+          "machine_accepted": false,
+          "tls": "TLSv1.3"
+        },
+        "status": 400
+      },
+      "socket_pair_controls": {
+        "edge": {
+          "X25519": {
+            "rejected": "NO_SUITABLE_KEY_SHARE"
+          },
+          "X25519MLKEM768": {
+            "alpn": "http/1.1",
+            "authentication": {
+              "client": "ecdsa_secp256r1_sha256",
+              "server": "ecdsa_secp256r1_sha256"
+            },
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "group": "X25519MLKEM768",
+            "mtls": true,
+            "resumed": false,
+            "role": "edge",
+            "tls": "TLSv1.3"
+          }
+        },
+        "gateway": {
+          "X25519": {
+            "rejected": "NO_SUITABLE_KEY_SHARE"
+          },
+          "X25519MLKEM768": {
+            "alpn": "http/1.1",
+            "authentication": {
+              "client": "rsa_pss_rsae_sha256",
+              "server": "rsa_pss_rsae_sha256"
+            },
+            "cipher": "TLS_AES_256_GCM_SHA384",
+            "group": "X25519MLKEM768",
+            "mtls": true,
+            "resumed": false,
+            "role": "gateway",
+            "tls": "TLSv1.3"
+          }
+        }
+      }
+    }
+  },
+  "schema": "http3-private-policy.v1",
+  "scope": "loopback-synthetic",
+  "source_sha256": {
+    "app_engine/http3_lab.py": "4a85b1bf6e1d9d0e2c48817b1c4ad6deafd721abeca072d09aed93f1e1e8865d",
+    "app_engine/http3_lab_asgi.py": "9844f7955e5fc55320b8b16d7dc918f8fb8eb99ff648e8a130fac331be6e694d",
+    "engine.py": "bc6803bf712e97b9d3dde76fcac2b43c14ec857061379add5a36537050b9c61e",
+    "scripts/http3-edge/cmd/policy-client/main.go": "8210df426e98e1f6febf2b2a79e0e654ecdb2edc3a4ba96b1873727970689896",
+    "scripts/http3-edge/nginx-mcp-backhaul.conf.example": "f8763205acfd913e920612ad3b9d10a6cff0b60c3914af6aa021b10c0f245fad",
+    "scripts/http3_private_fixture.py": "605e8694bb64f95a9d5ffe143e76786d4d68d687eb56381812d18444cab9d9d9",
+    "scripts/http3_private_observer.py": "06dff60e31815b752b32aeea3bca6d8fd5640a02508268d7b6982e930e345176",
+    "scripts/setup-mtls.sh": "ec5c984f3a8b0d20e459e9bb22aad53485bbdb2e7913fe2c79cd651e7ce38138",
+    "scripts/verify_http3_deployment_tls.py": "4eef1222f9ca50d83c4fa9f5d6e04ff05a1093187efc78dcf7120314e5630271",
+    "scripts/verify_http3_private_policy.py": "d3a0feab743a442422f09bd064dfd97eb04adda29e0af020e6732e38c4f5dc71"
+  },
+  "versions": {
+    "curl": "8.23.0",
+    "curl_tls": "4.1.0",
+    "edge": {
+      "revision": "2a3df21319d62e2f8cb7dafeaf0ae667d2c253d8",
+      "sha256": "ef85f44a87d283e7788f75b95308bdd2e53717b442a6b9d5a091296d1d61246a"
+    },
+    "go": "1.27.2",
+    "h3_probe": {
+      "revision": "2a3df21319d62e2f8cb7dafeaf0ae667d2c253d8",
+      "sha256": "a23a3a3d50b3071b8923008b02de7b6a78ffacfa49adf3db5bbbf8c51f3426b7"
+    },
+    "host": [
+      "Darwin",
+      "arm64"
+    ],
+    "nginx": "1.31.7",
+    "nginx_tls": [
+      "4.0.3",
+      "4.1.0"
+    ],
+    "python": "3.15.2",
+    "python_tls": "OpenSSL 4.1.0 23 Oct 2026",
+    "quic_go": "0.67.0",
+    "uvicorn": "0.54.0"
+  }
+}

@@ -157,11 +157,72 @@ tests with their default source paths. Only the two lab executables use
 `-trimpath`. The provider verifier selects four unmodified upstream test
 files for the simulated 0-RTT case to avoid unrelated HTTP test dependencies.
 
+## Linux and macOS provider comparison
+
+On December 30 the same policy verifier passed on both ARM64 stacks at
+`2a3df21319d62e2f8cb7dafeaf0ae667d2c253d8`. Each ran on loopback with
+Go 1.27.2, quic-go 0.67.0, CPython 3.15.2, Uvicorn 0.54.0 and curl 8.23.0.
+
+| Environment and receipt | nginx | Runtime OpenSSL | Strict H3 and private mTLS | X25519-only strict front | MCP private HTTP |
+| --- | --- | --- | --- | --- | --- |
+| [Debian 13 container](../../benchmarks/results/2026-12-30-readiness/linux-policy-2a3df21-1.json) | 1.26.3 | 3.5.10 | Hybrid on both | Zero dispatches | 1.1 |
+| [macOS](../../benchmarks/results/2026-12-30-readiness/macos-policy-2a3df21.json) | 1.31.7 | 4.1.0 | Hybrid on both | Zero dispatches | 1.1 |
+
+The [first Linux attempt](../../benchmarks/results/2026-12-30-readiness/linux-policy-b946952-1.json)
+stopped before Docker startup because the CLI was missing from the test path.
+On the [next attempt](../../benchmarks/results/2026-12-30-readiness/linux-policy-b946952-2.json)
+the child returned zero, but the evidence comparison failed. Seven gateway
+observations reported HTTP/1.0 on Debian where macOS reported HTTP/1.1.
+The [lab template](../../scripts/http3-edge/nginx-mcp-backhaul.conf.example)
+now sets `proxy_http_version 1.1` explicitly. The verifier still requires the
+same role, TLS, authentication, HTTP, refusal, and cleanup outcomes.
+
+The independent curl client completed strict H3 with verified TLS 1.3 and
+`X25519MLKEM768`. A Go client separately observed ALPN `h3`, Retry and
+no early data. Both private listeners refused X25519-only socket-pair
+controls. The dedicated machine listener still accepts its existing
+classical client credential with a valid bearer. Fresh and cached UDP
+fallback each observed two datagrams followed by verified hybrid H2.
+The TCP control observed zero datagrams. The retired gateway and machine
+identities made zero private dispatches. These observations concern key
+establishment and role enforcement. All certificate signatures were classical.
+
+The [separate Linux provider run](../../benchmarks/results/2026-12-30-readiness/linux-provider-b946952-1.json)
+at `b946952` exercised quic-go independently of nginx. The live scope
+test observed eight requests, three refusals, one effect and zero tickets.
+Idle close took 30,008 ms and the next request returned 200. Both runs
+within that check ended with zero active connections, exchanges and busy
+buffers. Early packet counts come from the provider simulator.
+
+To reproduce, use clean standalone worktrees at the receipt revisions on
+macOS ARM64 with a local Linux ARM64 Docker engine, the three pinned images
+already in the local cache, pinned Go modules, and the offline environment
+above. Put the local Docker CLI on PATH. Leave DOCKER_HOST and DOCKER_CONTEXT
+unset. Each Linux command stages tracked sources into a new networkless,
+unprivileged container without shared directories or published ports.
+
+```sh
+# At b946952 for the independent provider run
+nice -n 18 .venv/bin/python -B scripts/run_linux_provider.py provider
+# At 2a3df21 for the policy run, repeat the macOS commands above here too
+nice -n 18 .venv/bin/python -B scripts/run_linux_provider.py policy
+# At the reporting revision for offline receipt checks
+nice -n 18 .venv/bin/python -B -m pytest -q tests/test_linux_provider_evidence.py
+```
+
+The [runner checks](../../benchmarks/results/2026-12-30-readiness/linux-runner-tests-b946952.json)
+passed 15 tests. The [policy checks](../../benchmarks/results/2026-12-30-readiness/policy-tests-2a3df21.json)
+passed 85 tests. The two-stack comparison completes the lab policy
+implementation evidence for `atrium-yzhv0r.12`. Keep Go off. A stock Debian
+Python 3.13 cannot enforce the required group and must fail closed. The
+Go edge still requires TLS 1.3, so keep the conventional listener for any
+client relying on the incumbent TLS 1.2 support.
+
 ## Remaining evidence and rollback
 
-Repeat the commands on each target Linux provider stack with a matching
-strict-capable Python environment and independent H3 client. Retain both
-JSON files and the exact build revision for each platform. The earlier
+Native Linux x86-64 and an independent native Linux ARM64 installation still
+need system-level qualification. The container alone covers neither host.
+Leave S05 open across platforms. The earlier
 [Debian deployment check](http3-deployment-tls.md),
 [public-chain browser result](http3-browser-trust.md#5090-public-chain-result),
 [managed identity limit](http3-identity-admission.md) and

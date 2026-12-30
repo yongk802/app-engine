@@ -1,0 +1,23 @@
+{
+  "binaries": {
+    "edge": "827ea8f55b872d0a9994bdd06c464e918b7cd4ccfc7336c73e17669886b0cfdc",
+    "h3_probe": "a60ff71e5f158c4a8080d07ee0cb82c014278b20b9bde1b2d5fbeb9e06d144f1"
+  },
+  "daemon": "linux aarch64 29.9.2",
+  "error": "ValueError",
+  "exit": 0,
+  "go_default": false,
+  "images": {
+    "client": "sha256:8c0ec383696f98e8467fe3e8641eeca8e2a7191d29021618de1c69c9e3f91485",
+    "debian": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff",
+    "go": "sha256:70a9a9d1429b04747ba42c11bd9927904f51443a4d3c4bfd0b0e87166c755f54"
+  },
+  "mode": "policy",
+  "release": "BLOCKED",
+  "schema": "app-engine.linux-policy.v1",
+  "scope": "linux-arm64-offline-container",
+  "seconds": 17.463,
+  "source": "b946952ae0f80b49e285193bcbe32d5b2397c36b",
+  "stage": "receipt",
+  "status": "BLOCKED"
+}

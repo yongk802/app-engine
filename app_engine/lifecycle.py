@@ -358,6 +358,8 @@ class ProcessLifecycleManager(LifecycleManager):
                 remediation="Ask the operator to remove the app launch block.",
             )
         manifest, target = self._resolve_target(request)
+        if manifest.manifest_version == 3:
+            raise AuthorizationError("execution_denied", "A matching operator grant is required.")
         runtime = target.runtime
         if runtime is None or runtime.driver != "process":
             raise LaunchError(

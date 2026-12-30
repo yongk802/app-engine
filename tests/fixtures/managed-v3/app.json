@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "id": "demo",
+  "version": "1.0.0",
+  "label": "Demo",
+  "icon": "D",
+  "description": "A prebuilt managed web service.",
+  "categories": ["developer"],
+  "targets": {
+    "web": {
+      "kind": "web",
+      "runtime": {
+        "driver": "process",
+        "scope": "per_user",
+        "start": {"argv": ["/usr/bin/python3", "server.py"]},
+        "health": {"kind": "http", "path": "/ready", "timeout_seconds": 5}
+      },
+      "execution": {
+        "isolation": "linux-systemd",
+        "workspace": "read-only",
+        "data": "none",
+        "loopback_tcp": [],
+        "secrets": [],
+        "cpu_percent": 25,
+        "memory_bytes": 134217728,
+        "tasks": 16,
+        "deadline_seconds": 600,
+        "shutdown_seconds": 3,
+        "readiness": "health",
+        "streaming": "http"
+      }
+    }
+  }
+}

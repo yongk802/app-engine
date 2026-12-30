@@ -447,6 +447,10 @@ class App:
     multiplayer: dict | None = None  # {rules, ai, protocol} when the app plays through the host
 
 
+class _ManagedOnlyApp(App):
+    """A v3 package has no static fallback, including its source files."""
+
+
 def inspect_apps() -> tuple[dict[str, App], list[dict]]:
     """Scan local and store-installed app roots, preferring local app IDs.
 
@@ -465,8 +469,8 @@ def inspect_apps() -> tuple[dict[str, App], list[dict]]:
         if not manifest.is_file():
             continue
         try:
-            m = json.loads(manifest.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, UnicodeError, OSError) as exc:
+            m = _manifest.decode_manifest(manifest.read_text(encoding="utf-8"))
+        except (ValueError, OSError) as exc:
             rejected.append({"dir": d.name, "reason": f"invalid app.json: {exc}"})
             continue
         has_index = (d / "index.html").is_file()
@@ -484,7 +488,8 @@ def inspect_apps() -> tuple[dict[str, App], list[dict]]:
         if refusal:
             rejected.append({"dir": d.name, "app_id": app_id, "reason": refusal, "review": True})
             continue
-        out[app_id] = App(
+        app_type = _ManagedOnlyApp if m.get("manifest_version") == 3 else App
+        out[app_id] = app_type(
             id=app_id,
             label=n["label"],
             icon=n["icon"],
@@ -1140,7 +1145,7 @@ async def serve_app(app_id: str, request: Request, path: str = "") -> Response:
     _require_app_access(_session(request), app_id)
     apps = discover()
     app_obj = apps.get(app_id)
-    if not app_obj:
+    if not app_obj or isinstance(app_obj, _ManagedOnlyApp):
         raise HTTPException(404)
     if not _served_on_app_origin(request, app_id):
         raise HTTPException(403, "app must be opened on its isolated origin")

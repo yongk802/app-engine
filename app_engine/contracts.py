@@ -12,6 +12,8 @@ from enum import Enum
 from pathlib import Path
 from typing import AsyncIterator, NewType
 
+from .execution_profile import ExecutionProfile
+
 
 AppId = NewType("AppId", str)
 TargetId = NewType("TargetId", str)
@@ -168,6 +170,14 @@ class TargetSpec:
     kind: str
     runtime: RuntimeSpec | None
     entry_point: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class ManagedTargetSpec(TargetSpec):
+    """v3 only. Legacy TargetSpec serialization is part of the approval hash."""
+
+    execution: ExecutionProfile
+    manifest_sha256: str
 
 
 @dataclass(frozen=True)

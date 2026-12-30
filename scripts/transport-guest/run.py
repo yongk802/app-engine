@@ -1,0 +1,204 @@
+"""Boot one new no-share Apple Silicon Linux guest. Discard all writable state."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+import platform
+import re
+import stat
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PROJECT = HERE.parents[1]
+ISOLATED = HERE.parent / "http3-buffer-lab/isolated"
+ROOT_IMAGE = "b70d2c9804f8f2f35c09f7b3e0146e9180dd6d80d813f8002a5dca64dd2e952f"
+STAGES = {"init", "disks", "image", "payload", "systemd", "services", "provision", "permissions"}
+PHASES = {"guard", "staging", "broker", "no_grant", "grant", "dispatch", "systemd", "cgroup", "revocation", "cleanup"}
+EXPECTED = {"status": "PASS", "phase": "complete", "no_grant": True, "approval_required": True, "approved": True,
+            "proxied": True, "active_units": 1, "systemd": True, "cgroup": True, "revoked": True,
+            "prior_session": True, "remaining_units": 0}
+
+
+def digest(path: Path) -> str:
+    with path.open("rb") as stream:
+        h = hashlib.sha256()
+        while chunk := stream.read(1024 * 1024):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def check_input(path: Path, expected: str) -> None:
+    info = path.lstat()
+    if (os.name != "posix" or not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+            or info.st_mode & 0o022 or digest(path) != expected):
+        raise ValueError("untrusted guest input")
+
+
+def git(*args) -> str:
+    return subprocess.check_output(["git", "-C", PROJECT, *args], text=True, timeout=20).strip()
+
+
+def bootloader():
+    spec = importlib.util.spec_from_file_location("fixed_boot", ISOLATED / "private_vm.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def source_disk(target: Path, role: str):
+    # Stage just checked-in program files. No checkout metadata, ambient
+    # credentials, editable venv, diagnostic logs or host directory grants.
+    files = ["requirements.txt", "scripts/transport-guest"]
+    if role == "permissions":
+        files += ["app_engine", "scripts/install-isolated-runner.py", "scripts/systemd",
+                  "security_tests/managed_v3.py", "security_tests/run_managed_v3.sh", "tests/fixtures/managed-v3"]
+    with target.open("xb") as out:
+        subprocess.run(["git", "-C", PROJECT, "archive", "--format=tar", "HEAD", "--", *files],
+                       stdout=out, check=True, timeout=20)
+    if target.stat().st_size % 512:
+        raise ValueError("invalid block image")
+
+
+def stage(scratch: Path, private: Path, role: str) -> dict:
+    vm = bootloader()
+    raw = scratch / "source/root.tar"
+    kernel = scratch / "kernel"
+    initrd = scratch / "initrd"
+    if raw.resolve() != raw or raw.stat().st_size % 512:
+        raise ValueError("invalid input directory")
+    check_input(kernel, vm.KERNEL)
+    check_input(initrd, vm.INITRD)
+    check_input(raw, ROOT_IMAGE)
+    (private / "Image").write_bytes(vm.image_from_kernel(kernel.read_bytes()))
+    ram = initrd.read_bytes()
+    extra = vm.entrypoint((HERE / "init.sh").read_bytes())
+    (private / "initrd").write_bytes(ram + bytes(-len(ram) % 4) + extra)
+    source_disk(private / "stage.tar", role)
+    return {"kernel": vm.KERNEL, "initrd": vm.INITRD, "root": ROOT_IMAGE,
+            "boot": digest(private / "initrd"), "payload": digest(private / "stage.tar")}
+
+
+def compile_guest(work: Path):
+    binary = work / "guest"
+    env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(work), "TMPDIR": str(work)}
+    subprocess.run(["xcrun", "swiftc", "-j", "1", "-module-cache-path", str(work / "modules"),
+                    "-o", binary, HERE / "guest.swift"], check=True, env=env, timeout=150)
+    subprocess.run(["codesign", "--sign", "-", "--force", "--entitlements", ISOLATED / "virtualization.plist",
+                    binary], check=True, env=env, timeout=15)
+    subprocess.run(["codesign", "--verify", "--strict", binary], check=True, env=env, timeout=15)
+    return binary
+
+
+def _facts(meta):
+    if not isinstance(meta, dict):
+        raise ValueError
+    version = re.compile(r"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}([-+][0-9a-z.-]{1,32})?")
+    if (not version.fullmatch(meta["kernel"]) or not version.fullmatch(meta["python"])
+            or meta["host"] != "aarch64"):
+        raise ValueError
+    if any(type(meta[k]) is not int or not 0 <= meta[k] < 1000
+           for k in ("network_devices", "shares", "landlock", "systemd")):
+        raise ValueError
+    if any(type(meta[k]) is not bool for k in ("bpf", "seccomp", "cgroup", "locked")) or len(meta) != 11:
+        raise ValueError
+    return meta
+
+
+def _one(lines, label):
+    rows = [row[len(label):] for row in lines if row.startswith(label)]
+    if len(rows) != 1 or len(rows[0]) > 2048:
+        raise ValueError
+    return json.loads(rows[0])
+
+
+def _permissions(lines):
+    value = _one(lines, b"AE_V3_RESULT ")
+    if json.dumps(value, sort_keys=True) == json.dumps(EXPECTED, sort_keys=True):
+        return value
+    if (isinstance(value, dict) and set(value) == {"status", "phase"}
+            and value["status"] in {"FAIL", "BLOCKED"} and value["phase"] in PHASES):
+        return value
+    raise ValueError
+
+
+def parse(console: bytes, role: str) -> dict:
+    report = {"status": "BLOCKED", "stage": "boot"}
+    if len(console) > 262144:
+        return report
+    lines = console.splitlines()
+    for stage in lines:
+        if stage.startswith(b"AE_GUEST_STAGE "):
+            value = stage.split(b" ", 1)[1].decode("ascii", errors="replace")
+            if value in STAGES:
+                report["stage"] = value
+    try:
+        meta = report["environment"] = _facts(_one(lines, b"AE_GUEST_META "))
+        if role == "permissions":
+            message = report["permissions"] = _permissions(lines)
+            if message["status"] != "PASS":
+                report["status"] = message["status"]
+                return report
+        if role not in ("inventory", "permissions"):
+            raise ValueError
+        exit_code = _one(lines, b"AE_GUEST_EXIT ")
+        if type(exit_code) is not int or exit_code != 0:
+            raise ValueError
+    except (TypeError, ValueError, KeyError, RecursionError):
+        return report
+    if (meta["network_devices"] or meta["shares"] or meta["landlock"] < 4
+            or not all(meta[k] for k in ("bpf", "seccomp", "cgroup", "locked"))):
+        return report
+    return {**report, "status": "PASS", "stage": "complete"}
+
+
+def run(scratch: Path, role: str) -> dict:
+    if platform.system() != "Darwin" or platform.machine() != "arm64" or os.getuid() == 0:
+        raise ValueError("requires an unprivileged Apple Silicon lab owner")
+    if (scratch.stat().st_mode & 0o077 or scratch.stat().st_uid != os.getuid()
+            or any(scratch.glob("input-*")) or git("status", "--porcelain")):
+        raise ValueError("requires an idle private scratch and clean checkout")
+    source = git("rev-parse", "HEAD")
+    with tempfile.TemporaryDirectory(prefix="verified-guest-", dir=scratch) as directory:
+        private = Path(directory)
+        inputs = stage(scratch, private, role)
+        binary = compile_guest(private)
+        inputs["launcher"] = digest(binary)
+        start = time.monotonic()
+        with tempfile.TemporaryFile(dir=private) as console:
+            try:
+                done = subprocess.run(
+                    [binary, private, scratch / "source/root.tar", private / "stage.tar", role],
+                    env={"PATH": "/usr/bin:/bin", "HOME": str(private), "TMPDIR": str(private)},
+                    stdout=console, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=210,
+                )
+                status = done.returncode
+            except subprocess.TimeoutExpired:
+                status = "timeout"
+            console.seek(0)
+            report = parse(console.read(262145), role)
+        if status != 0 or source != git("rev-parse", "HEAD") or git("status", "--porcelain"):
+            report["status"] = "BLOCKED"
+        return {**report, "role": role, "source": source, "inputs": inputs, "host_exit": status,
+                "elapsed_s": round(time.monotonic() - start, 3), "cpus": 4, "ram_gib": 6, "disks": "two read-only",
+                "network_devices": 0, "directory_shares": 0, "host": platform.platform()}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("scratch", type=Path)
+    parser.add_argument("role", choices=["inventory", "permissions"])
+    args = parser.parse_args()
+    os.umask(0o077)
+    report = run(args.scratch.resolve(strict=True), args.role)
+    print(json.dumps(report, sort_keys=True, indent=2))
+    return 0 if report["status"] == "PASS" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

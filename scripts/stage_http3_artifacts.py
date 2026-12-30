@@ -89,7 +89,12 @@ def collect(root, paths):
 
 
 def inventory(src, expected, paths=FILES):
-    require(collect(src, paths) == expected)
+    require(not src.is_symlink() and collect(src, paths) == expected)
+
+
+def edge_inputs(root, pins):
+    inventory(root, {k: v for k, v in pins.items() if k.startswith("scripts/http3-edge/")},
+              ("scripts/http3-edge",))
 
 
 def env_digest(root):
@@ -204,7 +209,9 @@ def stage(out, curl, report):
     report["stage"] = "install"
     report["install"] = installed(out / "env", src, pins, out / name)
     report["stage"] = "binaries"
+    edge_inputs(ROOT, pins)
     report["edges"] = edges(out, rev)
+    edge_inputs(ROOT, pins)
     report["stage"] = "check"
     require(sha(out / name) == digest and identity() == rev)
     inventory(src, pins)

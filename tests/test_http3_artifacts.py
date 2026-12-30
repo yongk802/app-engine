@@ -112,3 +112,42 @@ def test_incomplete_stage_has_no_operator_success(artifact, monkeypatch, tmp_pat
     report = artifact.measure(tmp_path, tmp_path)
     assert report["status"] == report["release"] == "BLOCKED" and report["go_default"] is False
     assert "unsanitized" not in str(report)
+
+
+def test_ignored_go_input_is_still_an_extra_file(artifact, tmp_path):
+    folder = tmp_path / "scripts/http3-edge"
+    folder.mkdir(parents=True)
+    (folder / "main.go").write_bytes(b"source")
+    pins = {"scripts/http3-edge/main.go": hashlib.sha256(b"source").hexdigest(), "engine.py": "other"}
+    artifact.edge_inputs(tmp_path, pins)
+    (folder / "ignored.go").write_bytes(b"ignored")
+    with pytest.raises(ValueError):
+        artifact.edge_inputs(tmp_path, pins)
+
+
+def test_unrecorded_library_and_top_level_module_are_rejected(artifact, tmp_path):
+    import transport_install_records as records
+    lib = tmp_path / "lib"
+    lib.mkdir()
+    expected = lib / "engine.py"
+    expected.write_bytes(b"fixture")
+    records.check_library(lib, {expected})
+    extra = lib / "unknown.py"
+    extra.write_bytes(b"unrecorded")
+    with pytest.raises(ValueError):
+        records.check_library(lib, {expected})
+    with pytest.raises(ValueError):
+        records.app_member(extra, lib, tmp_path)
+    nested = lib / "app_engine"
+    nested.mkdir()
+    (nested / "added.py").write_bytes(b"also unrecorded")
+    with pytest.raises(ValueError):
+        records.check_library(lib, {expected, extra})
+
+
+def test_only_declared_entry_points_are_permitted(artifact, tmp_path):
+    import transport_install_records as records
+    for name in ("app-engine", "app-engine-players", "app-engine-review", "app-engine-manifest"):
+        assert records.app_member(tmp_path / "bin" / name, tmp_path / "lib", tmp_path) is None
+    with pytest.raises(ValueError):
+        records.app_member(tmp_path / "bin/other-command", tmp_path / "lib", tmp_path)

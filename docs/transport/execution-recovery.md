@@ -91,6 +91,7 @@ need their own coordination.
 | Unknown external result | A missing upstream response returns 502. An interrupted managed MCP result fails even when its partial bytes parse as JSON. No automatic retry. An HTTP stream that already sent headers can only end early. | [Failed POST](../../tests/test_gateway_service.py), [interrupted tool result](../../tests/test_execution_cancellation.py) |
 | Active drain or forced shutdown | Stop admission, drain dispatched work within the shared grace period, then close outstanding streams and release leases before stopping children. Attempt other cleanup even after one close fails. | [Shutdown, stalled reads, pending headers and cleanup failures](../../tests/test_execution_cancellation.py) |
 | Gateway shutdown fails or is cancelled | Runtime cleanup still waits for the supervisor to stop autostarted children that have no gateway lease. The caller receives the failure or cancellation. | [Autostart, concurrent close and deadline tests](../../tests/test_execution_cleanup.py) |
+| A child stop fails or is cancelled | Both the gateway and supervisor wait for all sibling stops. Each owner retires successful launches before reporting failure. A shutdown retry targets only unfinished launches. | [Child-stop and delayed autostart fixtures](../../tests/test_shutdown_join.py) |
 
 The [gateway](../../app_engine/gateway.py) rechecks the session and backend
 after awaiting the initial upload chunk, immediately before HTTPX dispatch.
@@ -139,7 +140,7 @@ Closing sessions reject new dispatch. The gateway waits for provider
 finalizers before releasing their leases, even under caller cancellation.
 
 A single failure keeps its original type. `GatewayCleanupError.exceptions`
-retains concurrent provider failures. If the caller cancels during drain or
+retains concurrent provider or child-stop failures. If the caller cancels during drain or
 disposal, a cleanup failure is attached to the cancellation as its cause.
 Timeouts are cooperative. A provider that ignores cancellation or spends
 too long in its finalizer can still miss the reclamation limit. The deadline
@@ -161,17 +162,21 @@ resumption, or replay of arbitrary SSE or application side effects.
 
 ## Evidence and rollback
 
-On standalone revision `0905077c75b16705a57493c72409a26a6289de3b`, the
-following serial check passed **194 tests** on macOS ARM64 with Python
+On standalone revision `9d8ed3e5879328054d9fd6c1ff9a01127ee8b7d5`, the
+following serial check passed **199 tests** on macOS ARM64 with Python
 3.12.15, HTTPX 0.28.1, FastAPI 0.163.2, Starlette 1.10.0, Uvicorn 0.54.0
 and pytest 9.2.0. The existing Starlette TestClient deprecation warning
 remained. The fixtures count effects, inject delivery failures and order
 cleanup with synchronization events. Loopback tests also exercise the
-managed child restart and POSIX process sweep.
+managed child restart and POSIX process sweep. In the two-autostart fixture,
+one stop raises while the second waits on a barrier. The runtime waits for
+the delayed child to exit before exposing the error. Only the failed launch
+remains active for the next close.
 
 ```sh
 nice -n 18 .venv/bin/python -B -m pytest -q -o asyncio_default_fixture_loop_scope=function --tb=short \
   tests/test_execution_recovery.py tests/test_execution_cancellation.py tests/test_execution_cleanup.py \
+  tests/test_shutdown_join.py \
   tests/test_gateway_service.py tests/test_runtime_routes.py tests/test_assistant.py \
   tests/test_assistant_revocation_race.py tests/test_app_tools.py tests/test_app_saves.py \
   tests/test_session_boundaries.py tests/test_bad_requests.py tests/test_transport_asgi.py \
@@ -181,7 +186,8 @@ nice -n 18 .venv/bin/python -B -m pytest -q -o asyncio_default_fixture_loop_scop
   tests/test_lifecycle.py::test_startup_sweep_never_signals_a_process_it_cannot_identify
 ```
 
-The [cleanup fixtures](../../tests/test_execution_cleanup.py) shortened the
+On revision `0905077c75b16705a57493c72409a26a6289de3b`, the
+[cleanup fixtures](../../tests/test_execution_cleanup.py) shortened the
 window to 120 ms and stalled six providers. All six started closing before
 the first timeout. All six finished before the first lease release. Pytest
 reported 0.13 s for one session and 0.12 s for three sessions. A delayed

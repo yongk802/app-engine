@@ -21,7 +21,7 @@ class Harness:
         self.restart()
 
     def restart(self):
-        apps = [SimpleNamespace(manifest=SimpleNamespace(app_id=name), compatible=True)
+        apps = [SimpleNamespace(manifest=SimpleNamespace(app_id=name, root=self.state / name), compatible=True)
                 for name in ("notes", "other")]
         catalog = SimpleNamespace(snapshot=lambda key: SimpleNamespace(apps=apps))
         app = FastAPI()
@@ -67,6 +67,7 @@ async def prepare(client, key):
     assert not result["isError"], result
     read = result["structuredContent"]
     assert read["expires_in_seconds"] > 0
+    assert read["execution_version"] == 1
     return {"app_id": "notes", "execution_id": read["execution_id"],
             "revision": read["revision"], "state": {"note": "first"}}
 
@@ -95,6 +96,7 @@ async def test_lost_ack_on_fresh_connection_returns_original_receipt_once(tmp_pa
             await call(client, key, request, fault="drop")
     async with server.client() as fresh:
         receipt = (await call(fresh, key, request, rpc_id="new"))["structuredContent"]
+        assert receipt["execution_version"] == 1
         assert receipt["saved"] and receipt["outcome"] == "committed"
         assert receipt["execution_id"] == request["execution_id"]
         assert effects == [("notes", request["state"])]
@@ -124,6 +126,7 @@ async def test_overlapping_duplicate_and_cancel_preserve_first_terminal_outcome(
             server.release.set()
             initial = await asyncio.wait_for(pending, 2)
         assert cancellation == initial
+        assert initial["structuredContent"]["execution_version"] == 1
         if first == "write":
             assert initial == duplicate
             assert initial["structuredContent"]["outcome"] == "committed"
@@ -217,6 +220,31 @@ async def test_stale_revision_cannot_be_retried_after_content_returns(tmp_path, 
                         {"execution_id": "x" * 64}, {"resume": True}):
             assert (await call(client, key, {**plain, **invalid}))["isError"]
         assert len(effects) == 3
+
+
+@pytest.mark.asyncio
+async def test_version_negotiation_cannot_fall_back_to_an_unprotected_write(tmp_path, effects):
+    server = Harness(tmp_path)
+    async with server.client() as client:
+        key = (await client.post("/api/assistant/key")).json()["key"]
+        discovery = await client.post("/api/mcp", headers={"Authorization": "Bearer " + key},
+                                      json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        tools = {item["name"]: item for item in discovery.json()["result"]["tools"]}
+        for name in ("apps_read_state", "apps_write_state"):
+            assert tools[name]["inputSchema"]["properties"]["execution_version"]["enum"] == [1]
+        read = {"app_id": "notes", "prepare_write": True, "execution_version": 1}
+        prepared = (await call(client, key, read, tool="apps_read_state"))["structuredContent"]
+        write = {"app_id": "notes", "revision": prepared["revision"], "state": {"value": 1},
+                 "execution_id": prepared["execution_id"], "execution_version": 1}
+        for version in (0, 2, True, "1"):
+            bad = {"execution_version": version}
+            assert (await call(client, key, {**read, **bad}, tool="apps_read_state"))["isError"]
+            assert (await call(client, key, {**write, **bad}))["isError"]
+        assert (await call(client, key, {k: v for k, v in write.items() if k != "execution_id"}))["isError"]
+        assert (await call(client, key, {**read, "prepare_write": False}, tool="apps_read_state"))["isError"]
+        assert not effects
+        assert (await call(client, key, write))["structuredContent"]["execution_version"] == 1
+        assert effects == [("notes", write["state"])]
 
 
 def test_capacity_and_admission_deadline_do_not_evict_or_reopen_receipts():

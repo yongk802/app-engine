@@ -29,13 +29,14 @@ def object_schema(properties, required):
 
 
 _APP = {'app_id': {'type': 'string', 'maxLength': 128}}
+_EXECUTION_VERSION = {'type': 'integer', 'enum': [PreparedWrites.VERSION]}
 BUILTINS = [
     {'name': 'apps_list', 'description': 'List installed apps and their declared tool availability. Does not start apps.', 'inputSchema': object_schema({}, []), 'annotations': {'readOnlyHint': True}},
     {'name': 'apps_open', 'description': 'Queue an app to open in connected app-engine chat panels. Returns queued, not opened. The owner must approve a new process plan in the launcher.', 'inputSchema': object_schema(_APP, ['app_id'])},
     {'name': 'apps_read_state', 'description': "Read an installed app's persisted shared JSON state and revision. "
      "Apps with their own backend may keep their data elsewhere. Set prepare_write to reserve a single write "
      "and receive its execution_id and lifetime.", 'inputSchema': object_schema({
-         **_APP, 'prepare_write': {'type': 'boolean'},
+         **_APP, 'prepare_write': {'type': 'boolean'}, 'execution_version': _EXECUTION_VERSION,
      }, ['app_id']), 'annotations': {'readOnlyHint': True}},
     {'name': 'apps_write_state', 'description': "Replace an app's shared JSON state using the revision from "
      "apps_read_state. State must be an object or array, at most 100 KB. With a prepared execution_id, repeat "
@@ -44,7 +45,7 @@ BUILTINS = [
      'inputSchema': object_schema({
          **_APP, 'revision': {'type': 'string', 'maxLength': 64}, 'state': {},
          'execution_id': {'type': 'string', 'minLength': 32, 'maxLength': 32},
-         'cancel_execution': {'type': 'boolean'},
+         'cancel_execution': {'type': 'boolean'}, 'execution_version': _EXECUTION_VERSION,
      }, ['app_id', 'revision', 'state']), 'annotations': {'destructiveHint': True}},
 ]
 
@@ -149,6 +150,8 @@ class AppTools:
                 self.events.append({'id': self.cursor, 'type': 'open', 'app_id': app_id, 'time': time.monotonic()})
                 return {'status': 'queued', 'event_id': self.cursor, 'message': 'Queued for connected chat panels. Delivery is best effort and expires after 60 seconds.'}
             if name == 'apps_read_state':
+                if 'execution_version' in arguments and not arguments.get('prepare_write'):
+                    raise ValueError('An execution version requires prepare_write')
                 current = self._read_state(app_id)
                 if arguments.get('prepare_write'):
                     if owner is None:
@@ -164,8 +167,8 @@ class AppTools:
         return await asyncio.wait_for(self._invoke(manifest, tool, arguments), timeout=TOOL_TIMEOUT)
 
     def _write_state(self, app_id, arguments, owner):
-        if 'cancel_execution' in arguments and 'execution_id' not in arguments:
-            raise ValueError('Cancellation requires a prepared execution_id')
+        if ('cancel_execution' in arguments or 'execution_version' in arguments) and 'execution_id' not in arguments:
+            raise ValueError('Execution options require a prepared execution_id')
         revision = arguments['revision']
         if 'execution_id' not in arguments and self._read_state(app_id)['revision'] != revision:
             raise ValueError('App state changed; read it again before writing')

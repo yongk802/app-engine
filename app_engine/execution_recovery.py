@@ -29,6 +29,7 @@ class PreparedWrites:
     operation. Missing IDs must fail closed even after expiry or restart.
     """
 
+    VERSION = 1
     TTL_SECONDS = 300
     PER_OWNER = 16
     CAPACITY = 256
@@ -46,7 +47,8 @@ class PreparedWrites:
             raise ValueError("Prepared write limit reached. Wait for existing receipts to expire.")
         execution_id = secrets.token_hex(16)
         self._writes[execution_id] = _Write(owner, app_id, revision, now + self.TTL_SECONDS)
-        return {"execution_id": execution_id, "expires_in_seconds": self.TTL_SECONDS}
+        return {"execution_id": execution_id, "execution_version": self.VERSION,
+                "expires_in_seconds": self.TTL_SECONDS}
 
     def execute(self, execution_id: str, owner: bytes, app_id: str, revision: str, proposed: str,
                 *, cancel: bool, current_revision: Callable[[], str], publish: Callable[[], None]) -> dict:
@@ -76,8 +78,12 @@ class PreparedWrites:
                 except Exception:
                     raise ValueError(_UNKNOWN) from None
                 write.outcome = "committed"
+        receipt = {"execution_id": execution_id, "execution_version": self.VERSION,
+                   "outcome": write.outcome}
         if write.outcome == "cancelled":
             if not cancel:
                 raise ValueError("Write execution was cancelled before publication.")
-            return {"execution_id": execution_id, "saved": False, "outcome": "cancelled"}
-        return {"execution_id": execution_id, "saved": True, "outcome": "committed", "revision": proposed}
+            return {**receipt, "saved": False}
+        if write.outcome == "committed":
+            return {**receipt, "saved": True, "revision": proposed}
+        raise ValueError(_UNKNOWN)

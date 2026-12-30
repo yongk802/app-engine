@@ -1,0 +1,264 @@
+// A real monotonic clock, isolated HTTP client and in-memory response bodies.
+// The test overlay supplies runAdmissionArm from the actual sustained call site.
+package main
+
+import (
+	"bytes"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"net/http"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+const offerPeriod = 100 * time.Millisecond
+const targetOffer = 7
+const dueOffset = targetOffer * offerPeriod
+
+type visit struct {
+	sends, closes              int
+	entered, responded, closed int64
+	consumed                   bool
+}
+
+type windowTransport struct {
+	mu           sync.Mutex
+	start        time.Time
+	epoch        int64
+	hold         time.Duration
+	active, peak int
+	invalid      bool
+	visits       [targetOffer]visit
+}
+
+type windowBody struct {
+	*strings.Reader
+	f *windowTransport
+	v *visit
+}
+
+func (b *windowBody) Close() error {
+	b.f.mu.Lock()
+	defer b.f.mu.Unlock()
+	b.v.closed = stampNS()
+	b.v.closes++
+	b.f.active--
+	b.v.consumed = b.Len() == 0
+	if !b.v.consumed || b.v.closes != 1 {
+		b.f.invalid = true
+	}
+	return nil
+}
+
+func (f *windowTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	entered := stampNS()
+	now := time.Now()
+	f.mu.Lock()
+	d, ok := req.Context().Value(dispatchKey{}).(*dispatchTrace)
+	if !ok || d == nil || d.Due <= f.epoch || d.Due > f.epoch+int64(dueOffset) || (d.Due-f.epoch)%int64(offerPeriod) != 0 {
+		f.invalid = true
+		f.mu.Unlock()
+		return nil, http.ErrAbortHandler
+	}
+	slot := (d.Due-f.epoch)/int64(offerPeriod) - 1
+	v := &f.visits[slot]
+	deadline, bounded := req.Context().Deadline()
+	if v.sends != 0 || req.Method != "GET" || req.URL.Path != "/fixture/short" ||
+		!bounded || deadline.Sub(now) > 12*time.Second || deadline.Sub(now) < 12*time.Second-offerPeriod ||
+		!now.Before(f.start.Add(time.Duration(slot+2)*offerPeriod)) {
+		f.invalid = true
+	}
+	v.sends++
+	v.entered = entered
+	f.active++
+	f.peak = max(f.peak, f.active)
+	f.mu.Unlock()
+
+	// Only the first response becomes available at the requested release.
+	// The other five stay in the fixture until well beyond offer 7's cutoff.
+	if f.hold != 0 && slot < targetOffer-1 {
+		delay := 200 * time.Millisecond
+		if slot == 0 {
+			delay = f.hold
+		}
+		time.Sleep(time.Until(f.start.Add(dueOffset + delay)))
+	}
+	f.mu.Lock()
+	v.responded = stampNS()
+	f.mu.Unlock()
+	// Protocol metadata is a stub needed by perform. No TLS or QUIC is used.
+	return &http.Response{
+		StatusCode: http.StatusOK, ProtoMajor: 3,
+		Body: &windowBody{strings.NewReader(`{"ok":true}`), f, v},
+		TLS: &tls.ConnectionState{Version: tls.VersionTLS13, CurveID: tls.X25519MLKEM768,
+			VerifiedChains: [][]*x509.Certificate{{}}, NegotiatedProtocol: "h3"},
+	}, nil
+}
+
+// A common decoder, not a substitution for either client's trace structure.
+type observedTick struct {
+	Due, Wake, Wait, Admission, Start, Send, Receive, Body, Timeout, End int64
+}
+
+type observedEvent struct {
+	Outcome, Lane, Op string
+	Status            int
+	Control           *observedTick `json:"dispatch_ns"`
+	Variant           *observedTick `json:"short_slot_wait_v1_ns"`
+}
+
+func (f *windowTransport) inspect(t *testing.T, rows *bytes.Buffer, name string, bracket int64) {
+	faults := map[string]bool{}
+	check := func(ok bool, failure string) {
+		if !ok {
+			faults[failure] = true
+		}
+	}
+	var sent, verified, held, heldAtWake int
+	var records [targetOffer]observedEvent
+	decoder := json.NewDecoder(rows)
+	for decoder.More() {
+		var row observedEvent
+		if err := decoder.Decode(&row); err != nil {
+			faults["invalid_event"] = true
+			break
+		}
+		d := row.Control
+		if admissionArm == "wait" {
+			d = row.Variant
+		}
+		if d == nil || (row.Control != nil && row.Variant != nil) || d.Due <= f.epoch ||
+			d.Due > f.epoch+int64(dueOffset) || (d.Due-f.epoch)%int64(offerPeriod) != 0 {
+			faults["unexpected_trace"] = true
+			continue
+		}
+		i := (d.Due-f.epoch)/int64(offerPeriod) - 1
+		check(records[i].Outcome == "" && row.Op == "short" && row.Lane == "fixture", "duplicate_or_wrong_offer")
+		records[i] = row
+	}
+
+	// Record every observation relative to that offer's own original due time.
+	var observed []map[string]any
+	var wake int64
+	waiting := admissionArm == "wait"
+	accept := f.hold == 0 || (waiting && f.hold < offerPeriod)
+	check(bracket >= 0 && bracket <= 1_000_000, "clock_bracket")
+	check(f.active == 0 && f.peak <= 6 && !f.invalid, "transport")
+	for i, row := range records {
+		v := f.visits[i]
+		sent += v.sends
+		due := f.epoch + int64(i+1)*int64(offerPeriod)
+		d := row.Control
+		if waiting {
+			d = row.Variant
+		}
+		if d == nil {
+			faults["missing_offer"] = true
+			d = &observedTick{}
+		}
+		stamps := map[string]any{"offer": i + 1, "outcome": row.Outcome, "observed_sends": v.sends,
+			"consumed": v.consumed, "closes": v.closes}
+		for key, value := range map[string]int64{
+			"wake": d.Wake, "wait": d.Wait, "admission": d.Admission, "start": d.Start,
+			"send": d.Send, "entered": v.entered, "responded": v.responded, "receive": d.Receive,
+			"body": d.Body, "closed": v.closed, "timeout": d.Timeout, "end": d.End,
+		} {
+			if value != 0 {
+				stamps[key] = value - due
+			}
+		}
+		observed = append(observed, stamps)
+		final := i == targetOffer-1
+		if final {
+			wake = d.Wake
+		}
+		check(d.Wake >= due-bracket && d.Wake < due+int64(offerPeriod), "wake")
+		if waiting && final && f.hold != 0 {
+			check(d.Wait >= d.Wake && d.Wait < due+int64(offerPeriod), "missing_wait")
+		} else {
+			check(d.Wait == 0, "unexpected_wait")
+		}
+		if final && !accept {
+			check(row.Outcome == "client_queue_full" && v.sends == 0 && d.Admission == 0 &&
+				d.Start == 0 && d.Send == 0 && d.Receive == 0 && d.Body == 0, "unsent")
+			if waiting {
+				check(d.Timeout >= due+int64(offerPeriod)-bracket && d.End >= d.Timeout, "early_timeout")
+			}
+			continue
+		}
+		if waiting {
+			check(d.Admission >= max(d.Wait, d.Wake) && d.Admission <= d.Start && d.Admission < due+int64(offerPeriod), "admission")
+			if final && f.hold != 0 {
+				first := records[0].Variant
+				check(first != nil && d.Admission >= first.End, "premature_admission")
+			}
+		}
+		ok := row.Outcome == "ok" && row.Status == 200 && v.sends == 1 && v.closes == 1 && v.consumed &&
+			d.Timeout == 0 && d.Start >= d.Wake && d.Send >= d.Start && v.entered >= d.Send &&
+			v.entered < due+int64(offerPeriod) && v.responded >= v.entered && d.Receive >= v.responded &&
+			d.Body >= d.Receive && v.closed >= d.Body && d.End >= v.closed
+		check(ok, "body_or_delivery")
+		if ok {
+			verified++
+		}
+	}
+
+	due := f.epoch + int64(dueOffset)
+	summary := map[string]any{"arm": admissionArm, "case": name, "clock_span_ns": bracket,
+		"verified": verified, "sends": sent, "peak": f.peak, "relative_ns": observed, "faults": faults}
+	if f.hold == 0 {
+		check(f.peak == 1, "not_idle")
+	} else {
+		for i, v := range f.visits[:targetOffer-1] {
+			if i != 0 {
+				check(v.responded > due+int64(offerPeriod), "additional_release")
+			}
+			if v.entered > 0 && v.entered <= due && v.responded > due {
+				held++
+			}
+			if v.entered > 0 && v.entered <= wake && v.responded > wake {
+				heldAtWake++
+			}
+		}
+		elapsed := f.visits[0].responded - due
+		summary["held_at_due"], summary["held_at_wake"] = held, heldAtWake
+		summary["first_response_ns"], summary["release_jitter_ns"] = elapsed, elapsed-int64(f.hold)
+		check(held == 6 && heldAtWake == 6 && f.peak == 6, "occupancy")
+		check(elapsed >= int64(f.hold)-bracket && (elapsed < int64(offerPeriod)) == (f.hold < offerPeriod), "release")
+	}
+	data, err := json.Marshal(summary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("ADMISSION_WINDOW %s", data)
+	if len(faults) != 0 {
+		t.Fail()
+	}
+}
+
+func TestAdmissionWindow(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		delay time.Duration
+	}{{"open", 0}, {"release_40ms", 40 * time.Millisecond}, {"release_140ms", 140 * time.Millisecond}} {
+		t.Run(tc.name, func(t *testing.T) {
+			if runtime.GOMAXPROCS(0) != 1 {
+				t.Fatal("requires one Go worker")
+			}
+			var rows bytes.Buffer
+			// Direct schedule tests don't call dispatchEpoch: it sets GOMAXPROCS(4).
+			lo := stampNS()
+			start := time.Now()
+			hi := stampNS()
+			f := &windowTransport{start: start, epoch: lo + (hi-lo)/2, hold: tc.delay}
+			r := &run{start: start, epoch: f.epoch, origin: "https://fixture.invalid", out: json.NewEncoder(&rows)}
+			l := lane{Name: "fixture", Path: "/fixture/", Protocol: 3, client: &http.Client{Transport: f}}
+			runAdmissionArm(r, l, dueOffset)
+			f.inspect(t, &rows, tc.name, hi-lo)
+		})
+	}
+}

@@ -145,6 +145,20 @@ def add_compiler(archive, path, mode):
     require(needed <= names)
 
 
+def check_policy_build(text, rev, target):
+    lines = text.splitlines()
+    rows = [line.split() for line in lines[1:]]
+    require(re.fullmatch("[0-9a-f]{40}", rev) and rows and lines[0].endswith(" go" + COMPILER)
+            and rows[0] == ["path", target] and not any(row[:1] == ["=>"] for row in rows))
+    provider = "github.com/quic-go/quic-go"
+    require([row for row in rows if row[:2] == ["dep", provider]] == [["dep", provider, *modules()[provider]]])
+    expected = {"GOOS": "linux", "GOARCH": "arm64", "CGO_ENABLED": "0", "vcs": "git",
+                "vcs.revision": rev, "vcs.modified": "false"}
+    for key, value in expected.items():
+        matches = [row for row in rows if len(row) >= 2 and row[0] == "build" and row[1].partition("=")[0] == key]
+        require(matches == [["build", f"{key}={value}"]])
+
+
 def stage(docker, file, work, mode, rev, go_archive):
     env = {**os.environ, **ENV}
     require(len(modules()) == 10)
@@ -161,8 +175,7 @@ def stage(docker, file, work, mode, rev, go_archive):
                 binary = work / target
                 cmd("go", "build", "-mod=readonly", "-trimpath", "-p", "1", "-o", binary, package, cwd=EDGE, env=env)
                 meta = output("go", "version", "-m", binary, cwd=EDGE, env=env)
-                for field in ("vcs.revision=" + rev, "vcs.modified=false", "GOOS=linux", "GOARCH=arm64"):
-                    require(field in meta)
+                check_policy_build(meta, rev, "app-engine-http3-edge" + package.removeprefix("."))
                 hashes[target] = digest(binary)
                 archive.add(binary, arcname=target, recursive=False)
     file.flush()
@@ -171,6 +184,19 @@ def stage(docker, file, work, mode, rev, go_archive):
         require(done.returncode == 0)
     require(0 < file.tell() < 600 * 1024 * 1024 and identity() == rev)
     return hashes
+
+
+def archive_revision(stream, revision):
+    """Git writes the archived commit in its global PAX comment, before the tool tar."""
+    stream.seek(0)
+    with tarfile.open(fileobj=stream, mode="r:") as source:
+        archived = source.pax_headers.get("comment")
+        require(re.fullmatch("[0-9a-f]{40}", revision) and archived == revision)
+    # Discard Python's read-ahead. Docker inherits the raw descriptor offset,
+    # which a seek within the read buffer alone can leave past the first header.
+    stream.seek(0, 2)
+    stream.seek(0)
+    return archived
 
 
 def unique(items):
@@ -289,12 +315,12 @@ def exercise(mode, report, go_archive):
             report["stage"] = "tools"
             hashes = report["binaries"] = stage(docker, tar, root, mode, rev, go_archive)
             report["compiler_archive_sha256"] = GO_ARCHIVE
-            tar.seek(0)
+            expected = archive_revision(tar, rev)
             report["stage"] = "container"
             done = run_container(docker, root, "debian", "/bin/bash",
                                  ["-euc", "cd /tmp && tar --ignore-zeros --no-same-owner -xf - && "
-                                  "cd ae && exec /bin/bash scripts/http3-edge/linux-provider.sh \"$1\"",
-                                  "provider", mode], src=tar)
+                                  "cd ae && exec /bin/bash scripts/http3-edge/linux-provider.sh \"$1\" \"$2\"",
+                                  "provider", mode, expected], src=tar)
             report["exit"] = done.returncode
             for line in done.stderr.splitlines():
                 if re.fullmatch(rb"AE_STEP (environment|locks|modules|provider|policy)", line):

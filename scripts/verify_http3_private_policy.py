@@ -22,6 +22,7 @@ from http3_private_fixture import Blocked, build, deploy, listing, require, scan
 from http3_private_observer import CIPHERS, HOST, HYBRID
 
 COMPILER = "1.27.5"
+QUIC = ["dep", "github.com/quic-go/quic-go", "v0.67.0", "h1:Hkbp3hI0oyGE3yAo/+HlqLNnxhoxwdW397waplyrXCQ="]
 
 
 def frontend(diagnostic, version, expected):
@@ -223,19 +224,53 @@ def exercise(root, edge, curl, client):
 
 
 def go_build(binary, target):
-    meta = deploy.command("go", "version", "-m", binary)
-    revision = re.search(r"build\s+vcs.revision=([a-f0-9]{40})\b", meta)
-    require(revision and meta.splitlines()[0].endswith(" go" + COMPILER) and "vcs.modified=false" in meta
-            and meta.splitlines()[1].split() == ["path", target] and "CGO_ENABLED=0" in meta
-            and re.search(r"dep\s+github.com/quic-go/quic-go\s+v0\.67\.0\s", meta),
+    lines = deploy.command("go", "version", "-m", binary).splitlines()
+    rows = [line.split() for line in lines[1:]]
+    require([row for row in rows if row[:2] == QUIC[:2]] == [QUIC] and not any(row[:1] == ["=>"] for row in rows),
+            "expected one pinned Go provider without replacements")
+    settings = {}
+    for fields in rows:
+        if len(fields) >= 2 and fields[0] == "build":
+            key, _, value = fields[1].partition("=")
+            if key in {"vcs", "vcs.revision", "vcs.modified", "CGO_ENABLED"}:
+                require(len(fields) == 2 and key not in settings, "ambiguous Go build metadata")
+                settings[key] = value
+    revision = settings.get("vcs.revision", "")
+    require(lines[0].endswith(" go" + COMPILER) and rows[0] == ["path", target]
+            and re.fullmatch("[a-f0-9]{40}", revision)
+            and settings == {"vcs": "git", "vcs.revision": revision, "vcs.modified": "false", "CGO_ENABLED": "0"},
             "expected clean pinned Go build")
-    return {"revision": revision[1], "sha256": hashlib.sha256(binary.read_bytes()).hexdigest()}
+    return {"revision": revision, "sha256": hashlib.sha256(binary.read_bytes()).hexdigest()}
 
 
-def versions(edge, curl, h3_client):
+def sealed_archive():
+    return (sys.platform == "linux" and os.getuid() == os.geteuid() == 65534
+            and deploy.ROOT == Path.cwd() == Path("/tmp/ae") and not os.path.lexists(deploy.ROOT / ".git")
+            and Path("/.dockerenv").is_file() and os.statvfs("/").f_flag & os.ST_RDONLY
+            and os.environ.get("GOROOT") == "/tmp/usr/local/go"
+            and {p.name for p in Path("/sys/class/net").iterdir()} == {"lo"})
+
+
+def runner_revision(expected):
+    if expected is not None:
+        # Only the sealed runner has no Git checkout. Its host compares the
+        # archive commit with HEAD, then checks source and binary digests.
+        require(sealed_archive(), "revision override outside sealed archive")
+        revision = expected
+    else:
+        git = ("git", "-C", deploy.ROOT)
+        require(Path(deploy.command(*git, "rev-parse", "--show-toplevel")).resolve() == deploy.ROOT
+                and not deploy.command(*git, "status", "--porcelain"), "expected a clean standalone worktree")
+        revision = deploy.command(*git, "rev-parse", "HEAD")
+    require(re.fullmatch("[0-9a-f]{40}", revision), "invalid runner revision")
+    return revision
+
+
+def versions(edge, curl, h3_client, expected_revision=None):
+    revision = runner_revision(expected_revision)
     server = go_build(edge, "app-engine-http3-edge")
     probe = go_build(h3_client, "app-engine-http3-edge/cmd/policy-client")
-    require(server["revision"] == probe["revision"], "edge and policy client must use one revision")
+    require(server["revision"] == probe["revision"] == revision, "edge and policy client must match runner revision")
     client = deploy.command(curl, "-q", "--version")
     require("HTTP3" in client and "HTTP2" in client and "OpenSSL/" in client, "need an OpenSSL H3 curl")
     nginx = subprocess.run(["nginx", "-V"], check=True, capture_output=True, text=True, timeout=5).stderr
@@ -250,6 +285,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--edge", required=True, type=Path)
     parser.add_argument("--h3-client", required=True, type=Path)
+    parser.add_argument("--expected-revision", help="reserved for the host-verified Linux archive")
     parser.add_argument("--curl", default=shutil.which("curl"))
     args = parser.parse_args()
     require(hasattr(ssl.SSLObject, "group") and hasattr(ssl.SSLObject, "client_sigalg"), "need Python 3.15 TLS API")
@@ -258,7 +294,7 @@ def main():
     h3_client = args.h3_client.resolve(strict=True)
     os.umask(0o077)
     os.environ.pop("SSLKEYLOGFILE", None)
-    report = {"schema": "http3-private-policy.v1", "versions": versions(edge, args.curl, h3_client),
+    report = {"schema": "http3-private-policy.v1", "versions": versions(edge, args.curl, h3_client, args.expected_revision),
               "release": "BLOCKED", "go_default": False, "scope": "loopback-synthetic"}
     files = ("scripts/verify_http3_private_policy.py", "scripts/http3_private_fixture.py",
              "scripts/http3_private_observer.py", "scripts/verify_http3_deployment_tls.py",
@@ -268,6 +304,11 @@ def main():
     report["source_sha256"] = {name: hashlib.sha256((deploy.ROOT / name).read_bytes()).hexdigest() for name in files}
     with tempfile.TemporaryDirectory(prefix="app-engine-private-tls-") as scratch:
         report["results"] = exercise(Path(scratch).resolve(), edge, args.curl, h3_client)
+    require(runner_revision(args.expected_revision) == report["versions"]["edge"]["revision"],
+            "runner changed during measurement")
+    for name, path in (("edge", edge), ("h3_probe", h3_client)):
+        require(hashlib.sha256(path.read_bytes()).hexdigest() == report["versions"][name]["sha256"],
+                "binary changed during measurement")
     print(json.dumps(report, indent=2, sort_keys=True))
 
 

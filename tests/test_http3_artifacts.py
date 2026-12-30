@@ -95,8 +95,8 @@ def test_only_the_known_venv_interpreter_may_be_a_link(artifact, tmp_path):
 def test_go_build_must_match_source_and_target(artifact):
     rev = "a" * 40
     good = ("edge: go1.27.5\n\tpath\tapp-engine-http3-edge\n"
-            "\tdep\tgithub.com/quic-go/quic-go\tv0.67.0\th1:something\n"
-            "\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=darwin\n"
+            "\tdep\tgithub.com/quic-go/quic-go\tv0.67.0\th1:Hkbp3hI0oyGE3yAo/+HlqLNnxhoxwdW397waplyrXCQ=\n"
+            "\tbuild\tvcs=git\n\tbuild\tCGO_ENABLED=0\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=darwin\n"
             f"\tbuild\tvcs.revision={rev}\n\tbuild\tvcs.modified=false\n")
     artifact.build_info(good, rev, "darwin", "arm64")
     with pytest.raises(ValueError):

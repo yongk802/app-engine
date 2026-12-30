@@ -2,7 +2,7 @@
 # Disposable, non-root Debian container only. Read-only root and private tmpfs.
 set -euo pipefail
 printf 'AE_STEP environment\n' >&2
-[[ $# == 1 && ($1 == provider || $1 == policy) ]]
+[[ $# == 2 && ($1 == provider || $1 == policy) && $2 =~ ^[0-9a-f]{40}$ ]]
 [[ $(uname -m) == aarch64 && $(id -u) == 65534 && $(pwd -P) == /tmp/ae ]]
 [[ $(ls /sys/class/net) == lo && -f /.dockerenv ]]
 [[ $(findmnt -no FSTYPE /tmp) == tmpfs && ,$(findmnt -no OPTIONS /), == *,ro,* ]]
@@ -46,4 +46,5 @@ chmod 0700 /tmp/tool/curl
 version=$(curl -q --version)
 grep -qw HTTP3 <<< "$version"
 printf 'AE_STEP policy\n' >&2
-exec python -B scripts/verify_http3_private_policy.py --edge /tmp/edge --h3-client /tmp/h3_probe --curl /tmp/tool/curl
+exec python -B scripts/verify_http3_private_policy.py --edge /tmp/edge --h3-client /tmp/h3_probe \
+    --curl /tmp/tool/curl --expected-revision "$2"

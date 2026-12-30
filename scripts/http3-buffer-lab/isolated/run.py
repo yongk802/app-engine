@@ -38,14 +38,14 @@ def inputs(trial, group, root, flags, pause):
 
         vm.link_input(group / "tools" / mcp_gateway.MODULE, tools / mcp_gateway.MODULE)
         mcp_gateway.verify_module(tools / mcp_gateway.MODULE)
-    stamps = {name: queue_build.inspect(tools / name, revision) for name in ("edge", "resource-client")}
+    stamps, compiler = queue_build.inspect_pair(tools, revision)
     (root / "queue-build.json").write_text(json.dumps(stamps, sort_keys=True, indent=2) + "\n")
     subprocess.run(["git", "archive", "--format=tar", "-o", trial / "repo.tar", revision, *SOURCES], check=True)
     host = os.environ["lab_host"]
     if not re.fullmatch("[a-zA-Z0-9.-]{1,253}", host):
         raise ValueError("expected a lab hostname")
     env = {"LAB_HOST_HARDWARE": capture("sysctl", "-n", "machdep.cpu.brand_string"),
-           "LAB_IMAGE": IMAGE, "LAB_GO_VERSION": capture("go", "version"), "LAB_REVISION": revision}
+           "LAB_IMAGE": IMAGE, "LAB_GO_VERSION": compiler, "LAB_REVISION": revision}
     (trial / "hosts").write_text(f"127.0.0.1 localhost {host} mcp.deployment.test\n")
     (trial / "settings.json").write_text(json.dumps({"host": host, "env": env, "flags": flags, "pause": pause}))
     certs = Path(os.environ["certs"])

@@ -467,3 +467,202 @@ def test_receipt_fails_closed_without_emitting_raw_data(lab, bad):
     with pytest.raises((ValueError, KeyError)):
         lab.accepted(completed, proof, tools, report)
     assert "synthetic-marker" not in json.dumps(report)
+
+
+def test_emulated_proof_and_payload_use_amd64_and_verified_arm_client(lab, tmp_path, monkeypatch):
+    path = RESULTS / "package-e9502dd.json"
+    proof = lab.load_proof(path, PIN, emulated_amd64=True)
+    proof["edges"]["linux-amd64"]["status"] = "FAILED"
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps(proof))
+    with pytest.raises(ValueError):
+        lab.load_proof(bad, digest(bad.read_bytes()), emulated_amd64=True)
+    proof = lab.load_proof(path, PIN, emulated_amd64=True)
+    wheel, edge = b"wheel", b"amd64"
+    (tmp_path / APP).write_bytes(wheel)
+    proof["wheel"]["sha256"] = digest(wheel)
+    proof["edges"]["linux-amd64"].update(sha256=digest(edge), bytes=len(edge))
+    files = {"scripts/" + name: digest((ROOT / "scripts" / name).read_bytes()) for name in lab.HELPERS}
+    files.update({f"app_engine/{i}.py": "a" * 64 for i in range(102)})
+    files.update({name: "b" * 64 for name in lab.ASSETS})
+    monkeypatch.setattr(lab.switch, "linux_inputs", lambda *a: pytest.fail("unexpected ARM64 edge"))
+    monkeypatch.setattr(lab.amd, "linux_inputs", lambda *a: (edge, b"manifest", files))
+    monkeypatch.setattr(lab, "client", lambda *a: {name: b"client" for name in lab.linux.CURL})
+    with pytest.raises(ValueError):
+        lab.stage((), tmp_path, io.BytesIO(), proof, tmp_path, emulated_amd64=True)
+    monkeypatch.setattr(lab, "verify_arm_client", lambda *a: None)
+    stream = io.BytesIO()
+    lab.stage((), tmp_path, stream, proof, tmp_path, emulated_amd64=True)
+    with tarfile.open(fileobj=stream, mode="r:") as archive:
+        assert "install/linux-arm64" not in archive.getnames()
+        assert archive.extractfile("install/linux-amd64").read() == edge
+        assert archive.getmember("install/linux-amd64").mode == 0o700
+        assert archive.extractfile("wrapper").read() == lab.switch.WRAPPER
+        assert json.load(archive.extractfile("install/expected.json"))["edge_sha256"] == digest(edge)
+
+
+@pytest.mark.parametrize("bad", ["none", "changed", "wrong_arch", "wrapper"])
+def test_client_requires_exact_previous_arm64_bytes_and_wrapper(lab, monkeypatch, bad):
+    arm = b"\x7fELF\x02\x01\x01" + bytes(11) + (b"\x3e\x00" if bad == "wrong_arch" else b"\xb7\x00")
+    payload = {key: arm for key in lab.linux.CURL}
+    oracle = json.loads(lab.pinned(RESULTS / "linux-switch-e9502dd.json", lab.ARM_SWITCH))
+    oracle["tools"].update({name: digest(data) for name, data in payload.items()})
+    if bad == "wrapper":
+        oracle["tools"]["wrapper"] = "f" * 64
+    if bad == "changed":
+        payload["usr/local/bin/curl"] += b"different"
+    monkeypatch.setattr(lab, "pinned", lambda *a: json.dumps(oracle).encode())
+    if bad == "none":
+        lab.verify_arm_client(payload)
+    else:
+        with pytest.raises(ValueError):
+            lab.verify_arm_client(payload)
+
+
+def test_emulation_uses_both_exact_images_on_the_local_arm_daemon(lab, tmp_path, monkeypatch):
+    docker = ("docker", "--host", "unix:///test.sock", "--config", str(tmp_path))
+    checked = []
+    monkeypatch.setattr(lab.amd, "daemon", lambda work: (docker, "linux aarch64 29.9.2"))
+
+    def simulate(*argv, **kw):
+        assert argv[:len(docker)] == docker and argv[-1] == lab.linux.IMAGES["client"]
+        checked.append(argv[-1])
+        return argv[-1] + (" linux arm64 0" if len(checked) == 1 else " linux amd64 0")
+
+    monkeypatch.setattr(lab.package, "run", simulate)
+    assert lab.daemon(tmp_path, emulated_amd64=True)[0] == docker and len(checked) == 1
+    with pytest.raises(ValueError):
+        lab.daemon(tmp_path, emulated_amd64=True)
+
+
+@pytest.mark.parametrize("forced", [False, True])
+def test_emulation_has_no_extra_mounts_no_privileges_and_same_deadline(lab, tmp_path, monkeypatch, forced):
+    cid = "b" * 64
+    visible = ""
+    launch = []
+    report = {}
+
+    def simulate(*argv, **kw):
+        nonlocal visible
+        if "ps" in argv:
+            assert argv[-1].startswith("label=app-engine.amd-wheel=")
+            return visible
+        assert argv[-3:] == ("rm", "-f", cid)
+        visible = ""
+        return cid
+
+    def invoke(argv, **kwargs):
+        nonlocal visible
+        launch.append(argv)
+        assert kwargs["timeout"] == 330
+        assert {"--read-only", "--network=none", "--pull=never", "--user=65534:65534", "--cap-drop=ALL",
+                "--security-opt=no-new-privileges", "--init", "--log-driver=none", "--platform=linux/amd64",
+                lab.amd.IMAGE, lab.BOOT, "--emulated-amd64"} <= set(argv)
+        assert not any(a.startswith(("--privileged", "--publish", "--volume", "--mount", "--cap-add", "--add-host"))
+                       for a in argv)
+        assert argv.count("--tmpfs") == 1 and argv[argv.index("--tmpfs") + 1].startswith("/tmp:")
+        Path(argv[argv.index("--cidfile") + 1]).write_text(cid)
+        visible = cid if forced else ""
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(lab.package, "run", simulate)
+    monkeypatch.setattr(lab.amd.time, "sleep", lambda *_: None)
+    monkeypatch.setattr(lab.subprocess, "run", invoke)
+    args = (("docker",), tmp_path, io.BytesIO(), "a" * 64, report)
+    if forced:
+        with pytest.raises(ValueError):
+            lab.run_amd_wheel(*args)
+        assert report["teardown"] == "forced"
+    else:
+        assert lab.run_amd_wheel(*args).returncode == 0 and report["teardown"] == "absent"
+    assert len(launch) == 1
+
+
+def test_amd_launch_keeps_exact_modes_with_separate_client(guest, monkeypatch):
+    import verify_installed_transport as installed
+
+    opts = SimpleNamespace(root=Path("/test"))
+    calls = []
+    monkeypatch.setattr(installed, "exercise_edge", lambda opt, mode, result, edge: calls.append((mode, edge)))
+    guest.launch(opts, installed, {}, emulated_amd64=True)
+    assert calls == [(mode, opts.root / "linux-amd64") for mode in guest.MODES]
+    client = b"curl 8.23.0 (...) ngtcp2/1.22.1 nghttp3/1.13.1\nFeatures: HTTP2 HTTP3"
+    assert guest.arm_client(client)["platform"] == ["Linux", "aarch64"]
+    for wrong in (b"ngtcp2/1.22.1", b"nghttp3/1.13.1"):
+        with pytest.raises(ValueError):
+            guest.arm_client(client.replace(wrong, wrong + b"2"))
+
+
+@pytest.mark.parametrize("bad", ["none", "crossed", "client", "timing", "group", "source", "phase"])
+def test_separate_emulation_receipts_do_not_grant_native_credit(lab, bad):
+    proof, tools, data = success(lab)
+    with pytest.raises(ValueError):
+        lab.accepted(done(data), proof, tools, {}, emulated_amd64=True)
+    data.update(platform=["Linux", "x86_64"], edge_sha256=proof["edges"]["linux-amd64"]["sha256"],
+                client={"platform": ["Linux", "aarch64"], "ngtcp2": "1.22.1", "nghttp3": "1.13.1"})
+    with pytest.raises(ValueError):
+        lab.accepted(done(data), proof, tools, {})
+    if bad == "none":
+        assert lab.accepted(done(data), proof, tools, {}, emulated_amd64=True) == data
+        return
+    if bad == "crossed":
+        data["platform"] = ["Linux", "aarch64"]
+    if bad == "client":
+        data["client"]["platform"] = ["Linux", "x86_64"]
+    if bad == "timing":
+        data["modes"]["module_default"]["cleanup_ns"] = 10_000_000_001
+    if bad == "group":
+        data["modes"]["console_strict"]["responses"]["3"]["handshake"]["group"] = "X25519"
+    if bad == "source":
+        data["edge_sha256"] = proof["edges"]["linux-arm64"]["sha256"]
+    if bad == "phase":
+        del data["modes"]["module_strict"]
+    with pytest.raises((ValueError, KeyError)):
+        lab.accepted(done(data), proof, tools, {}, emulated_amd64=True)
+
+
+@pytest.mark.parametrize("emulated", [True, False])
+def test_only_the_explicit_emulated_cli_selects_amd(lab, monkeypatch, capsys, emulated):
+    proof, tools, data = success(lab)
+    observed = []
+
+    def staged(*args, emulated_amd64):
+        assert args[3] == proof and emulated_amd64 is emulated
+        return {**tools, "checks_sha256": "a" * 64}
+
+    def arm(*args, **kw):
+        assert not emulated and args[2] == "debian"
+        observed.append("arm")
+        return done(data)
+
+    def amd(*args):
+        assert emulated
+        observed.append("amd")
+        args[-1]["teardown"] = "absent"
+        data.update(platform=["Linux", "x86_64"], edge_sha256=proof["edges"]["linux-amd64"]["sha256"],
+                    client=lab.guest.ARM_CLIENT)
+        return done(data)
+
+    args = ["test", "--root", "root", "--proof", str(RESULTS / "package-e9502dd.json"), "--sha256", PIN]
+    monkeypatch.setattr("sys.argv", args + (["--emulated-amd64"] if emulated else []))
+    monkeypatch.setattr(lab.signal, "signal", lambda *_: None)
+    monkeypatch.setattr(lab, "os", SimpleNamespace(umask=lambda *_: None, getuid=lambda: 65534))
+    monkeypatch.setattr(lab, "platform", SimpleNamespace(system=lambda: "Darwin", machine=lambda: "arm64"))
+    monkeypatch.setattr(lab.package, "identity", lambda: "b" * 40)
+    monkeypatch.setattr(lab, "daemon", lambda *a, **kw: ((), "linux aarch64 29.9.2"))
+    monkeypatch.setattr(lab, "stage", staged)
+    monkeypatch.setattr(lab, "removed", lambda *a: observed.append("retired"))
+    monkeypatch.setattr(lab, "run_amd_wheel", amd)
+    monkeypatch.setattr(lab.linux, "run_container", arm)
+    assert lab.main() == 0
+    report = json.loads(capsys.readouterr().out)
+    assert observed == (["amd"] if emulated else ["arm", "retired"])
+    assert report["status"] == "PASS" and report["teardown"] == "absent" and report["evidence"] == data
+    assert report["release"] == "BLOCKED" and report["go_default"] is False
+    if emulated:
+        assert report["scope"] == "linux-amd64-emulated-container-wheel"
+        assert report["images"] == {"client": lab.linux.IMAGES["client"], "debian": lab.amd.IMAGE}
+        assert all(report[key] is False for key in ("native_credit", "browser_credit", "performance_credit"))
+    else:
+        assert report["scope"] == "linux-arm64-offline-container-wheel" and report["images"] == lab.switch.IMAGES
+        assert "native_credit" not in report

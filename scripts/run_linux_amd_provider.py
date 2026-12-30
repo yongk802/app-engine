@@ -130,7 +130,8 @@ def load_proof(path, digest):
     return data
 
 
-def stage(root, proof, work, stream):
+def linux_inputs(root, proof, work):
+    """Bind the packaged x86-64 ELF to its original source archive and receipt."""
     require(root.is_dir() and not root.is_symlink())
     require(not package.run("git", "merge-base", "--is-ancestor", SOURCE, "HEAD"))
     binary = proof["edges"]["linux-amd64"]
@@ -148,6 +149,11 @@ def stage(root, proof, work, stream):
     require(pins == {"schema": "app-engine.switch-inputs.v1", "source": SOURCE, "files": files,
                      "edge_sha256": proof["edges"]["darwin-arm64"]["sha256"], "curl_sha256": proof["curl_sha256"]}
             and len(files) == proof["file_count"] and FIXTURE in files)
+    return edge, manifest, files
+
+
+def stage(root, proof, work, stream):
+    edge, manifest, files = linux_inputs(root, proof, work)
     inputs = {"edge": sha(edge), "manifest.json": sha(manifest), **{"ae/" + k: v for k, v in files.items()}}
     checks = "".join(f"{value}  {key}\n" for key, value in sorted(inputs.items())).encode()
     with tarfile.open(fileobj=stream, mode="w") as archive:
@@ -182,11 +188,15 @@ def daemon(work):
     return docker, info
 
 
-def container(cid, label, checks):
+def container_prefix(cid, label):
     return ["run", "--rm", "--cidfile", str(cid), "--label", label, "--platform=linux/amd64", "--pull=never",
             "--network=none", "--read-only", "--user=65534:65534", "--cap-drop=ALL", "--init", "--log-driver=none",
             "--security-opt=no-new-privileges", "--ulimit=core=0:0", "--pids-limit=160", "--cpus=2", "--memory=1536m",
-            "--tmpfs", "/tmp:rw,exec,nosuid,nodev,mode=1777,size=512m",
+            "--tmpfs", "/tmp:rw,exec,nosuid,nodev,mode=1777,size=512m"]
+
+
+def container(cid, label, checks):
+    return [*container_prefix(cid, label),
             "--tmpfs", "/var/lib/nginx:rw,noexec,nosuid,nodev,mode=1777,size=16m",
             "--tmpfs", "/var/log/nginx:rw,noexec,nosuid,nodev,mode=1777,size=16m",
             "--add-host=play.deployment.test:127.0.0.1", "--add-host=mcp.deployment.test:127.0.0.1",
@@ -194,14 +204,20 @@ def container(cid, label, checks):
 
 
 def run_container(docker, work, stream, checks, report):
-    cid = work / "provider.cid"
-    label = "app-engine.amd-provider=" + secrets.token_hex(16)
+    return run_owned(docker, work, stream, checks, report, role="provider", command=container, timeout=480)
+
+
+def run_owned(docker, work, stream, checks, report, *, role, command, timeout):
+    """Preserve the private label, matching CID and bounded teardown across both roles."""
+    require((role, timeout) in (("provider", 480), ("wheel", 330)))
+    cid = work / (role + ".cid")
+    label = "app-engine.amd-" + role + "=" + secrets.token_hex(16)
     query = (*docker, "ps", "-aq", "--no-trunc", "--filter", "label=" + label)
     require(not package.run(*query, seconds=12))
     report["teardown"] = "unverified"
     try:
-        done = subprocess.run([*docker, *container(cid, label, checks)], stdin=stream, capture_output=True,
-                              env={"HOME": str(work), "PATH": os.environ["PATH"]}, timeout=480, check=False)
+        done = subprocess.run([*docker, *command(cid, label, checks)], stdin=stream, capture_output=True,
+                              env={"HOME": str(work), "PATH": os.environ["PATH"]}, timeout=timeout, check=False)
     finally:
         for delay in (0, 0.1, 0.4):
             time.sleep(delay)

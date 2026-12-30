@@ -23,6 +23,7 @@ from .contracts import (
     HostSubject,
     InstanceId,
     LaunchId,
+    LaunchPlan,
     LaunchRequest,
     ManifestChange,
     OpenAppRequest,
@@ -143,7 +144,7 @@ class _SessionAccess:
         return owned.session
 
 
-async def _approve_current_plan(runtime, launch, fingerprint, scoped: bool = False) -> None:
+async def _approve_current_plan(runtime, launch, fingerprint, scoped: bool = False) -> LaunchPlan:
     try:
         fresh = await runtime.lifecycle.preview(launch)
     except AppEngineError as exc:
@@ -152,6 +153,7 @@ async def _approve_current_plan(runtime, launch, fingerprint, scoped: bool = Fal
         raise HTTPException(409, "previewed plan is stale") from exc
     if fresh.fingerprint != fingerprint:
         raise HTTPException(409, "previewed plan is stale")
+    return fresh
 
 
 def _require_profile_access(runtime: DefaultAppEngineRuntime, authorize_app: AuthorizeApp | None,
@@ -169,9 +171,12 @@ def _execution_declaration(plan) -> dict:
     return {}
 
 
-def _record_app_approval(callback, app_id: str) -> None:
-    if callback is not None:
-        callback(app_id)
+def _record_app_approval(plan: LaunchPlan, legacy_callback, package_callback) -> None:
+    if isinstance(plan, GrantedPlan):
+        if package_callback is not None:
+            package_callback(plan.code_approval_key)
+    elif legacy_callback is not None:
+        legacy_callback(str(plan.request.app_id))
 
 
 async def _json_object(request: Request) -> dict:
@@ -266,6 +271,7 @@ def create_app_engine_router(
     session_origin: Callable[[Request, str], str] | None = None,
     authorize_session: Callable[[Request, AppSession], bool] | None = None,
     record_app_approval: Callable[[str], None] | None = None,
+    record_package_approval: Callable[[str], None] | None = None,
 ) -> APIRouter:
     """Build a host-authenticated router without starting another server.
 
@@ -379,9 +385,9 @@ def create_app_engine_router(
         if owner is None or owner[0] != subject.subject_id:
             raise HTTPException(404, "previewed plan not found")
         _require_profile_access(runtime, authorize_app, subject, owner[1].app_id)
-        await _approve_current_plan(runtime, owner[1], typed, owner[2])
+        fresh = await _approve_current_plan(runtime, owner[1], typed, owner[2])
+        _record_app_approval(fresh, record_app_approval, record_package_approval)
         approved.add((subject.subject_id, typed))
-        _record_app_approval(record_app_approval, str(owner[1].app_id))
         if record_approval is not None:
             record_approval(str(typed))
         return Response(status_code=204)

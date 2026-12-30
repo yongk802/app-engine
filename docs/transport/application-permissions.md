@@ -82,9 +82,11 @@ The standalone dispatcher maps the owner to `local`. Players use their
 individual subject IDs. Public app and player allowlists still apply. Only the
 owner on the launcher origin can approve code. Players can open permitted apps
 and use their own sessions. They cannot approve code or provision secrets
-through the owner's configuration routes. Owner approval may authorize that
-package's code for players, but each user needs a distinct operator grant
-and any required configuration. The reusable router depends on its embedding
+through the owner's configuration routes. Owner code approval binds the app ID,
+target, canonical package root and verified package digest. Moving a release or
+changing its content requires a fresh approval. App ID alone conveys no v3
+code trust. Each user still needs an operator grant and required configuration.
+The reusable router depends on its embedding
 host for authentication, app visibility and session authorization.
 
 **Revocation takes effect on admission.** Preview, approval, launch under the

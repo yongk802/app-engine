@@ -6,9 +6,11 @@ import asyncio
 from dataclasses import replace
 from datetime import datetime, timezone
 import hashlib
+import importlib
 import json
 import os
 from pathlib import Path
+import shutil
 from types import SimpleNamespace
 
 import pytest
@@ -335,12 +337,61 @@ async def test_v3_http_preview_and_open_show_permissions_without_secret_values(l
 async def test_http_approval_rechecks_grant_before_recording_trust(lab, monkeypatch):
     monkeypatch.setattr(lab.host, "_trusted_roots", ())
     recorded = []
-    async with _api(lab, record_app_approval=recorded.append) as client:
+    async with _api(lab, record_app_approval=recorded.append, record_package_approval=recorded.append) as client:
         plan = (await client.post("apps/demo/preview", json={})).json()
         lab.grants.clear()
         stale = await client.post(f"plans/{plan['fingerprint']}/approve")
         assert stale.status_code == 409
         assert not recorded and not lab.units
+
+
+@pytest.mark.parametrize("legacy_approved", [False, True])
+async def test_duplicate_id_approves_only_the_catalog_selected_package(lab, monkeypatch, legacy_approved):
+    # Classic discovery lists the first app as incompatible. The managed
+    # catalog skips it and selects the independently granted v3 package.
+    other = lab.app.parent / "a-legacy"
+    other.mkdir()
+    (other / "index.html").write_text("legacy")
+    (other / "app.json").write_text(json.dumps({
+        "id": "demo", "label": "Older", "icon": "D", "min_engine_version": "999.0.0",
+    }))
+    monkeypatch.setenv("APP_ENGINE_STATE_DIR", str(lab.state))
+    monkeypatch.setenv("APP_ENGINE_APPS_DIR", str(lab.app.parent))
+    import engine
+    module = importlib.reload(engine)
+    monkeypatch.setattr(module, "_review_refusal", lambda *a, **kw: None)
+    runtime = module._app_runtime
+    await runtime.start()
+    try:
+        assert module.discover()["demo"].root == str(other)
+        assert runtime.catalog.snapshot(runtime.catalog_key).apps[0].manifest.root == lab.app
+        wrong = module._managed_code_fingerprint("demo")
+        if legacy_approved:
+            module._record_code_approval(wrong)
+        transport = httpx.ASGITransport(app=module.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://localhost/api/app-engine/",
+                                     headers={"x-app-engine-admin": module._admin_capability}) as client:
+            preview = await client.post("apps/demo/preview", json={})
+            assert preview.status_code == 200, preview.text
+            assert preview.json()["approval_required"] is True
+            result = await client.post(f"plans/{preview.json()['fingerprint']}/approve")
+            assert result.status_code == 204
+            assert module._code_approved(wrong) is legacy_approved
+            assert not (await runtime.lifecycle.preview(lab.request)).approval_required
+            script = lab.app / "server.py"
+            approved_code = script.read_bytes()
+            script.write_text("# changed at the same root")
+            lab.grants[:] = [replace(lab.grant, package_sha256=tree_digest(lab.app))]
+            assert (await runtime.lifecycle.preview(lab.request)).approval_required
+            script.write_bytes(approved_code)
+            lab.grants[:] = [lab.grant]
+            replacement = lab.app.parent / "b-managed"
+            shutil.copytree(lab.app, replacement)
+            await runtime.catalog.refresh(runtime.catalog_key)
+            assert runtime.catalog.snapshot(runtime.catalog_key).apps[0].manifest.root == replacement
+            assert (await runtime.lifecycle.preview(lab.request)).approval_required
+    finally:
+        await runtime.close(1)
 
 
 async def test_http_profile_cannot_override_host_app_visibility(lab):

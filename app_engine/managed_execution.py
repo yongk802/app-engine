@@ -26,6 +26,15 @@ class GrantedPlan(LaunchPlan):
     grant: ExecutionGrant
     manifest: AppManifest
 
+    @property
+    def code_approval_key(self) -> str:
+        """Owner approval covers this reviewed release, independent of per-user grants."""
+        identity = (
+            b"managed-v3", self.grant.app_id.encode(), self.grant.target_id.encode(),
+            os.fsencode(self.manifest.root), self.grant.package_sha256.encode(),
+        )
+        return hashlib.sha256(b"\0".join(identity)).hexdigest()
+
 
 def _denied() -> AuthorizationError:
     return AuthorizationError(

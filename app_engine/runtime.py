@@ -32,6 +32,7 @@ from .contracts import (
 )
 from .gateway import DefaultAppGateway
 from .lifecycle import ProcessLifecycleManager
+from .managed_execution import GrantedPlan
 from .manifest import APP_ID_RE
 from .providers import ProviderRegistry
 from .studio import PortableStudioService
@@ -82,10 +83,12 @@ class LocalHostAdapter(HostAdapter):
         studio_roots: tuple[StudioRoot, ...] | None = None,
         subject_policy: Callable[[HostSubject], bool] | None = None,
         approved_code: Callable[[str], bool] | None = None,
+        approved_package: Callable[[str], bool] | None = None,
     ) -> None:
         self.subject = subject or HostSubject("local", "admin")
         self._subject_policy = subject_policy
         self._approved_code = approved_code
+        self._approved_package = approved_package
         self._apps_roots = tuple(Path(root).expanduser().resolve(strict=False) for root in apps_roots)
         self._state_root = Path(state_root).expanduser().resolve(strict=False)
         self._trusted_roots = tuple(Path(root).expanduser().resolve(strict=False) for root in trusted_roots)
@@ -160,7 +163,10 @@ class LocalHostAdapter(HostAdapter):
         trusted = all(
             self._contained(step.cwd, self._trusted_roots) for step in plan.steps
         )
-        if not trusted and self._approved_code is not None:
+        if not trusted and isinstance(plan, GrantedPlan):
+            if self._approved_package is not None:
+                trusted = await asyncio.to_thread(self._approved_package, plan.code_approval_key)
+        elif not trusted and self._approved_code is not None:
             trusted = await asyncio.to_thread(self._approved_code, str(plan.request.app_id))
         return Authorization(
             allowed=True,

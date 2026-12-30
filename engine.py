@@ -249,6 +249,7 @@ _runtime_host = LocalHostAdapter(
             for player in _accounts.players()))
     ),
     approved_code=lambda app_id: _managed_code_approved(app_id),
+    approved_package=lambda fingerprint: _code_approved(fingerprint),
 )
 _app_runtime = DefaultAppEngineRuntime(
     host=_runtime_host,
@@ -392,6 +393,7 @@ app.include_router(
         may_rebuild=lambda request: _session(request).role != "player",
         proxy_html_csp=_FRAME_ANCESTORS,
         record_app_approval=lambda app_id: _record_code_approval(_managed_code_fingerprint(app_id)),
+        record_package_approval=lambda fingerprint: _record_code_approval(fingerprint),
         session_principal=lambda request, subject: _session(request).subject_id,
         session_origin=lambda request, app_id: _app_origin(request, app_id),
         authorize_session=lambda request, session: (

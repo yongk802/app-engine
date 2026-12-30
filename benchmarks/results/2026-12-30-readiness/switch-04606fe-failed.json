@@ -1,0 +1,211 @@
+{
+  "go_default": false,
+  "inputs": {
+    "arch": "arm64",
+    "curl": "8.23.0",
+    "curl_sha256": "84a77ff6e42409208955f0ea5298c2c5260b71c7e1b6a9aac699f7ee926e07bb",
+    "edge_sha256": "7d8811f23d2367bded8f78403cc2115f15314ecc337d3d8c2b6a7f788441bcda",
+    "files_checked": 324,
+    "manifest_sha256": "199f3e863c5221df2e62de1a9ec0fa778dc29f2a79cf568a1e9b3bd0d868880d",
+    "nginx": "1.31.7",
+    "nginx_sha256": "a3e59a55baefbbdbb3f2cbcbdfd0a43a2fa2fdea0b819d8d11299d52bd7d3710",
+    "openssl": [
+      4,
+      1,
+      0,
+      0,
+      0
+    ],
+    "os": "darwin",
+    "python": "3.15.2",
+    "source": "04606feb86fdadd36f1cb1fac4a96c8fc8ac883b"
+  },
+  "modes": {
+    "advertised": {
+      "active_exchanges": 0,
+      "advertisement_seconds": 60,
+      "approved_after_preview": true,
+      "browser_origin_verified": true,
+      "bytes_verified": 197462,
+      "cached": {
+        "advertisement": "h3",
+        "http": "3",
+        "status": 200,
+        "tls_verified": true
+      },
+      "capability_checked": true,
+      "checkpoint": "complete",
+      "drain_ns": 1406605125,
+      "events": 24,
+      "events_at_probe": 1,
+      "groups_released": true,
+      "h1": {
+        "advertisement": "h3",
+        "http": "1.1",
+        "status": 200,
+        "tls_verified": true
+      },
+      "h2": {
+        "advertisement": "h3",
+        "http": "2",
+        "status": 200,
+        "tls_verified": true
+      },
+      "h3": {
+        "advertisement": "h3",
+        "http": "3",
+        "status": 200,
+        "tls_verified": true
+      },
+      "legacy_static": true,
+      "managed_child_released": true,
+      "managed_echo": true,
+      "managed_ledger_empty": true,
+      "origin_denied": true,
+      "release_ns": 1408568458,
+      "save_verified": true,
+      "scoped_grant": true,
+      "status": "PASS",
+      "tcp_closed": 3
+    },
+    "default": {
+      "active_exchanges": 0,
+      "advertisement": "none",
+      "approved_after_preview": true,
+      "browser_origin_verified": true,
+      "capability_checked": true,
+      "checkpoint": "complete",
+      "groups_released": true,
+      "http": "1.1",
+      "legacy_static": true,
+      "managed_child_released": true,
+      "managed_echo": true,
+      "managed_ledger_empty": true,
+      "origin_denied": true,
+      "release_ns": 169410542,
+      "save_written": true,
+      "scoped_grant": true,
+      "status": "PASS",
+      "tcp_closed": 2,
+      "udp_available": true
+    },
+    "hidden_h3": {
+      "active_exchanges": 0,
+      "checkpoint": "complete",
+      "groups_released": true,
+      "h1": {
+        "advertisement": "none",
+        "http": "1.1",
+        "status": 200,
+        "tls_verified": true
+      },
+      "h2": {
+        "advertisement": "none",
+        "http": "2",
+        "status": 200,
+        "tls_verified": true
+      },
+      "h3": {
+        "advertisement": "none",
+        "http": "3",
+        "status": 200,
+        "tls_verified": true
+      },
+      "managed_ledger_empty": true,
+      "release_ns": 209231041,
+      "status": "PASS",
+      "tcp_closed": 2
+    },
+    "occupied": {
+      "bind_failed_closed": true,
+      "checkpoint": "complete",
+      "groups_released": true,
+      "managed_ledger_empty": true,
+      "release_ns": 1082930125,
+      "status": "PASS",
+      "tcp_closed": 1
+    },
+    "rollback": {
+      "after_clear": {
+        "advertisement": "clear",
+        "http": "2",
+        "status": 200,
+        "tls_verified": true
+      },
+      "after_clear_udp_attempts": 0,
+      "approved_after_preview": true,
+      "browser_origin_verified": true,
+      "cached": {
+        "advertisement": "clear",
+        "http": "2",
+        "status": 200,
+        "tls_verified": true
+      },
+      "capability_checked": true,
+      "checkpoint": "applications",
+      "fresh": {
+        "advertisement": "clear",
+        "http": "1.1",
+        "status": 200,
+        "tls_verified": true
+      },
+      "fresh_udp_attempts": 0,
+      "grant_revoked": true,
+      "legacy_static": true,
+      "managed_child_released": true,
+      "managed_echo": true,
+      "origin_denied": true,
+      "prior_udp_attempts": 2,
+      "same_authority": true,
+      "save_verified": true,
+      "scoped_grant": true,
+      "status": "FAIL"
+    },
+    "tcp_only": {
+      "active_exchanges": 0,
+      "checkpoint": "complete",
+      "groups_released": true,
+      "h1": {
+        "advertisement": "none",
+        "http": "1.1",
+        "status": 200,
+        "tls_verified": true
+      },
+      "h2": {
+        "advertisement": "none",
+        "http": "2",
+        "status": 200,
+        "tls_verified": true
+      },
+      "h3": {
+        "exit": 28,
+        "status": 0
+      },
+      "managed_ledger_empty": true,
+      "release_ns": 254567416,
+      "status": "PASS",
+      "tcp_closed": 2,
+      "udp_attempts": 4
+    }
+  },
+  "reason": "unverified",
+  "release": "BLOCKED",
+  "schema": "app-engine.switch.v1",
+  "scope": "staged-loopback-legacy",
+  "stage": "rollback",
+  "status": "FAIL",
+  "test_id": "Q-O01",
+  "timeline_ns": {
+    "authorized": 15291622792,
+    "cached": 13868476167,
+    "cleared": 13904454250,
+    "eof": 12480358375,
+    "fresh": 13951244500,
+    "released": 12941449833,
+    "retire": 15291630625,
+    "sent": 11532893250,
+    "stopped": 12939486500,
+    "tcp_ready": 13727998500,
+    "trigger": 11532881375
+  }
+}

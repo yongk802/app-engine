@@ -1,0 +1,44 @@
+{
+  "daemon": "linux aarch64 29.9.2",
+  "disposition": {
+    "checkpoint": "release",
+    "stage": "default"
+  },
+  "elapsed_s": 3.434,
+  "error": "ValueError",
+  "exit": 1,
+  "go_default": false,
+  "images": {
+    "client": "sha256:8c0ec383696f98e8467fe3e8641eeca8e2a7191d29021618de1c69c9e3f91485",
+    "debian": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff"
+  },
+  "markers": [
+    "guard",
+    "locks",
+    "inputs",
+    "exercise"
+  ],
+  "proof_sha256": "3ad301f5f747c339d2070b2bf7a35c0ebf4c417a48b03c5f3f2dd40062e62165",
+  "release": "BLOCKED",
+  "runner": "e691a0dc7061a79ac579325860f3573322e479e2",
+  "schema": "app-engine.linux-switch.v1",
+  "scope": "linux-arm64-offline-container",
+  "source": "e691a0dc7061a79ac579325860f3573322e479e2",
+  "stage": "receipt",
+  "status": "FAIL",
+  "stdout_sha256": "e55fb6a8bebd4847e0cf666d97e5e7cffcd58a4fbc7f7fe15316520a86959bf1",
+  "tools": {
+    "edge": "608210c8503a309136f5f4b29c7324ede4235d0ce123a3b3bdaf96e01fd9d315",
+    "lib/ld-musl-aarch64.so.1": "1e01f32ad9b66a36909e11849beb51b961ac55547847d461aa6f6452c3300e1f",
+    "manifest.json": "c792b47b9248c49482966f3389e1fdc9c8bc7db43b0a5da46f3fcea30b702455",
+    "payload": "59e531a143cfb4a0e5090de0868fcc9e9cdecb758973721e7dc369184ae6f52f",
+    "run-switch.sh": "fc93c688595d2bfeecdce86c7666eee24f0e0419170cad4c40460ec97672826b",
+    "usr/lib/libcrypto.so.3": "5536091b6cf0ce5b032307435398d6901035beec70a19ba89f5ec756b03e9d09",
+    "usr/lib/libnghttp2.so.14": "1f559d770daa23c67d61114358f8bc22cc0b951fc7b705e5e9049b0ed7425c20",
+    "usr/lib/libnghttp3.so.9": "da78eb4e46df839d3c18ff75cf51cd9a5bd1cce90fce3a4517e71c735291246e",
+    "usr/lib/libssl.so.3": "1f86582514acae44a48026b0114510fdd1f325682f82935c0def3ab0e23beb3f",
+    "usr/lib/libz.so.1": "5f05cb927503c68316a56a1588611cb72b7d05c160b780d92bfa6b8cfccda762",
+    "usr/local/bin/curl": "787b61b1319e39f73c37e2f7c7bea6a448a48860f27041c45f1cf18247bff2b6",
+    "wrapper": "d23409adc63e86465a5175bd6b1740269de9d12276bb9cb41518092d173b26b7"
+  }
+}

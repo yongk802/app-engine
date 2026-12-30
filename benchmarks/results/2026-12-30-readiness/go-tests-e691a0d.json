@@ -1,0 +1,117 @@
+{
+  "GOMAXPROCS": "1",
+  "GOPROXY": "off",
+  "arch": "arm64",
+  "arms": {
+    "scripts/http3-candidates/alt-client": {
+      "go_mod": "b5eec9a8e24c3ac3344a3b219bca2f4e2360dd73e7029b614cca79753a471eaa",
+      "go_sum": "d5c9ece0dcd53e28cab6af9a5482ccf88bf2a9bc7236e24500d4bd5bc41e972c",
+      "tests": {
+        "command": [
+          "go",
+          "test",
+          "-json",
+          "-count=1",
+          "-mod=readonly",
+          "-p=1",
+          "-parallel=1",
+          "./..."
+        ],
+        "exit": 0,
+        "failed": 0,
+        "log_sha256": "59c6bfad6fd46658b405d7a0f42414f32f28312a84d6ed7578ddb07f19399e21",
+        "packages": [
+          "app-engine-go-h3-alt-client"
+        ],
+        "passed": 3,
+        "skipped": 0
+      },
+      "verify": {
+        "command": [
+          "go",
+          "mod",
+          "verify"
+        ],
+        "exit": 0,
+        "log_sha256": "b4537ed75f533f993f371954de47e42a793b8e5b0587577de7e27fb3e50696bd"
+      }
+    },
+    "scripts/http3-candidates/go": {
+      "go_mod": "2c5915fbf5edbc50343a77c3fcdfeff7e9fd9d14c30d5c3839d8129dcfdfa043",
+      "go_sum": "d5c9ece0dcd53e28cab6af9a5482ccf88bf2a9bc7236e24500d4bd5bc41e972c",
+      "tests": {
+        "command": [
+          "go",
+          "test",
+          "-json",
+          "-count=1",
+          "-mod=readonly",
+          "-p=1",
+          "-parallel=1",
+          "./..."
+        ],
+        "exit": 0,
+        "failed": 0,
+        "log_sha256": "8cd7d4af4ffa4c4fc612429280aff0af074bbfcc08f929c55584808d7a3164a1",
+        "packages": [
+          "app-engine-http3-candidate"
+        ],
+        "passed": 4,
+        "skipped": 0
+      },
+      "verify": {
+        "command": [
+          "go",
+          "mod",
+          "verify"
+        ],
+        "exit": 0,
+        "log_sha256": "b4537ed75f533f993f371954de47e42a793b8e5b0587577de7e27fb3e50696bd"
+      }
+    },
+    "scripts/http3-edge": {
+      "go_mod": "0f8c6bb4cd87d9ba5fed0927ec6c2a7ff83e0e71b531ed302b724d4354eb2d0f",
+      "go_sum": "d5c9ece0dcd53e28cab6af9a5482ccf88bf2a9bc7236e24500d4bd5bc41e972c",
+      "tests": {
+        "command": [
+          "go",
+          "test",
+          "-json",
+          "-count=1",
+          "-mod=readonly",
+          "-p=1",
+          "-parallel=1",
+          "./..."
+        ],
+        "exit": 0,
+        "failed": 0,
+        "log_sha256": "903f794ae4ff358247b59d294c403c6327dcb3415f4cc6cf44118ac76de09433",
+        "packages": [
+          "app-engine-http3-edge",
+          "app-engine-http3-edge/cmd/cancel-client",
+          "app-engine-http3-edge/cmd/policy-client",
+          "app-engine-http3-edge/cmd/resource-client"
+        ],
+        "passed": 73,
+        "skipped": 0
+      },
+      "verify": {
+        "command": [
+          "go",
+          "mod",
+          "verify"
+        ],
+        "exit": 0,
+        "log_sha256": "b4537ed75f533f993f371954de47e42a793b8e5b0587577de7e27fb3e50696bd"
+      }
+    }
+  },
+  "compiler": "go1.27.5",
+  "compiler_archive_sha256": "fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0",
+  "go_default": false,
+  "os": "Darwin",
+  "release": "BLOCKED",
+  "schema": "app-engine.go-tests.v1",
+  "source": "e691a0dc7061a79ac579325860f3573322e479e2",
+  "status": "PASS"
+}

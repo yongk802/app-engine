@@ -23,7 +23,9 @@ modules require at least that Go patch. Use the exact patch for qualification.
 The [Go release history](https://go.dev/doc/devel/release) records certificate
 and HTTP security fixes since the earlier measurements. Keep the historical
 compiler and measurements at their original revisions. Rebuild both the edge
-and every probe before comparing new results.
+and every probe before comparing new results. See the
+[artifact, launcher and switch rehearsal](http3-packaged-lab.md) for target
+coverage and failed attempts.
 
 Use a side-by-side [Go distribution](https://go.dev/dl/) on the operator
 host. Verify its published hash before extraction. Point PATH at that

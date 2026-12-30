@@ -211,6 +211,8 @@ class AppTools:
             finally:
                 if hasattr(response.body, 'aclose'):
                     await response.body.aclose()
+            if getattr(response.body, 'interrupted', False):
+                raise ValueError('App tool response interrupted. Outcome unknown. Check before retrying a write.')
             if not 200 <= response.status_code < 300:
                 raise ValueError(f'App tool returned HTTP {response.status_code}')
             result = json.loads(data)

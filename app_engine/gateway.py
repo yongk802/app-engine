@@ -96,6 +96,56 @@ class _ScopeState:
     launch_ids: set[LaunchId] = field(default_factory=set)
 
 
+async def _finish_cleanup(operation) -> None:
+    """Join the owned close even if the caller is cancelled during cleanup."""
+    worker = asyncio.create_task(operation)
+    cancelled = None
+    while not worker.done():
+        try:
+            await asyncio.shield(worker)
+        except asyncio.CancelledError as exc:
+            cancelled = exc
+    worker.result()
+    if cancelled is not None:
+        raise cancelled
+
+
+class _ProxyBody:
+    """A response that can be closed even before the first body read."""
+
+    def __init__(self, upstream: httpx.Response) -> None:
+        self._upstream = upstream
+        self._chunks = upstream.aiter_raw()
+        self._closed = False
+        self.interrupted = False
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self) -> bytes:
+        if self._closed:
+            raise StopAsyncIteration
+        try:
+            return await anext(self._chunks)
+        except StopAsyncIteration:
+            self._closed = True  # HTTPX closed the exhausted raw stream.
+            raise
+        except httpx.HTTPError:
+            # Preserve the existing end-of-stream behavior for HTTP clients.
+            # A finite tool result must also check whether it was interrupted.
+            self.interrupted = True
+            await self.aclose()
+            raise StopAsyncIteration from None
+        except BaseException:
+            await self.aclose()
+            raise
+
+    async def aclose(self) -> None:
+        if not self._closed:
+            self._closed = True
+            await _finish_cleanup(self._upstream.aclose())
+
+
 class DefaultAppGateway(AppGateway):
     """Serve static apps and proxy managed web apps through one safe surface."""
 
@@ -191,6 +241,9 @@ class DefaultAppGateway(AppGateway):
                 raise
 
     async def close(self, session_id: AppSessionId) -> None:
+        await _finish_cleanup(self._close_session(session_id))
+
+    async def _close_session(self, session_id: AppSessionId) -> None:
         async with self._map_lock:
             async with self._session_lock:
                 record = self._sessions.get(session_id)
@@ -329,19 +382,7 @@ class DefaultAppGateway(AppGateway):
             ) from exc
 
         response_headers = _strip_hop_headers(upstream.headers.multi_items())
-
-        async def body():
-            try:
-                async for chunk in upstream.aiter_raw():
-                    yield chunk
-            except httpx.HTTPError:
-                # The backend dropped the connection mid-body. The status line has
-                # gone out already, so the response simply ends here.
-                return
-            finally:
-                await upstream.aclose()
-
-        return ProxyResponse(upstream.status_code, response_headers, body())
+        return ProxyResponse(upstream.status_code, response_headers, _ProxyBody(upstream))
 
     def _require_backend_binding(self, manifest, target) -> None:
         if target.entry_point is not None and not (

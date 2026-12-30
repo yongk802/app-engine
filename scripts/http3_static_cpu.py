@@ -43,6 +43,9 @@ class Darwin:
         self.lib.proc_pid_rusage.argtypes = [c.c_int, c.c_int, c.c_void_p]
         self.lib.proc_listchildpids.argtypes = [c.c_int, c.c_void_p, c.c_int]
         self.lib.proc_pidpath.argtypes = [c.c_int, c.c_void_p, c.c_uint32]
+        # Framework builds exec Python.app from the venv's launcher. An
+        # engine may also match this coordinator's exact live executable.
+        self.interpreter = self.executable(os.getpid())
         scale = (c.c_uint32 * 2)()
         require(self.lib.mach_timebase_info(scale) == 0 and min(scale) > 0)
         self.timebase = tuple(scale)
@@ -60,12 +63,19 @@ class Darwin:
         return {"start_ticks": usage.start, "user_ticks": usage.user, "system_ticks": usage.system,
                 "rss": usage.resident}
 
+    def executable(self, pid):
+        name = c.create_string_buffer(4096)
+        require(pid > 1 and self.lib.proc_pidpath(pid, name, len(name)) > 0)
+        return name.value
+
     def snapshot(self, processes):
         result = {}
         require(len({pid for pid, _ in processes.values()}) == len(processes))
         for role, (pid, binary) in processes.items():
-            name = c.create_string_buffer(4096)
-            require(self.lib.proc_pidpath(pid, name, len(name)) > 0 and os.path.samefile(name.value, binary))
+            image = self.executable(pid)
+            require(os.path.samefile(image, binary) or (
+                role == "engine" and os.path.samefile(binary, sys.executable)
+                and os.path.samefile(image, self.interpreter)))
             result[role] = self.read(pid)
         return result
 

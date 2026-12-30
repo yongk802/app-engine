@@ -55,6 +55,7 @@ def test_clock_matches_process_time_and_tracks_own_child(cpu):
     import subprocess
 
     clock = cpu.Darwin()
+    assert clock.snapshot({"engine": (os.getpid(), Path(sys.executable))})["engine"]["start_ticks"] > 0
     result = clock.calibrate()
     assert result["measured_ns"] > 0 and result["minimum_increment_ns"] < 1_000_000
     with subprocess.Popen([sys.executable, "-I", "-B", "-c", "import sys;sys.stdin.read(1)"],

@@ -50,3 +50,22 @@ host context, never exclude a slow arm and never replay a lost request.
 
 Roll back by removing the diagnostic switch. No installed supervisor or
 production profile consumes it.
+
+## Independent check
+
+Use the [delivery reader](../../../scripts/http3_observer_delivery.py)
+at `a8c48c583757bd822c632ce6726f10e345b4a654` and the original clean
+guest builder above. Supply the independent preflight digests of both
+executables, the explicit variant and the exact guest files. For a
+redacted archive use the versioned certificate-name export and verify
+its original run hash before analysis.
+
+```sh
+nice -n18 .venv/bin/python -B scripts/http3_observer_delivery.py "$guest" \
+  --variant "$variant" --edge-sha256 "$edge_sha" --client-sha256 "$client_sha"
+```
+
+The [reader tests](../../../benchmarks/results/2026-12-30-readiness/observer-delivery-tests-a8c48c5.json)
+use synthetic data. `SHORT_MISSES` preserves local losses. A zero exit
+can therefore coexist with incomplete delivery. Keep the older four-CPU
+and duration exclusions in each receipt.

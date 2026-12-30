@@ -1,0 +1,29 @@
+{
+  "go_default": false,
+  "lock": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329",
+  "log_sha256": "8e06ed74a39f73f5e1fdd32d3cef9ad8e3dcb0492f7b748a39ce09226fc904c1",
+  "loopback_exit": 0,
+  "machine": "arm64",
+  "openssl": "OpenSSL 3.5.9 29 Sep 2026",
+  "os": "26.5.1",
+  "outcomes": [
+    "219 passed",
+    "1 warning"
+  ],
+  "python": "3.12.15",
+  "release": "BLOCKED",
+  "scope": "macOS ARM64 focused standalone compatibility only",
+  "source": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+  "status": "PASS",
+  "suite": "-m pytest -q -p no:cacheprovider -o asyncio_default_fixture_loop_scope=function --timeout=45 --tb=short tests/test_startup.py tests/test_transport_asgi.py tests/test_transport_consumer.py tests/test_manifest.py tests/test_manifest_v2.py tests/test_manifest_v3.py tests/test_mcp_batch_stream.py tests/test_mcp_scopes.py tests/test_mcp_capabilities.py tests/test_http3_lab_asgi.py",
+  "suite_exit": 0,
+  "versions": {
+    "fastapi": "0.163.2",
+    "h11": "0.16.0",
+    "pydantic": "2.14.3",
+    "pydantic-core": "2.50.4",
+    "pytest": "9.2.0",
+    "starlette": "1.10.0",
+    "uvicorn": "0.54.0"
+  }
+}

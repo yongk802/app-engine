@@ -90,6 +90,65 @@ HTTP was 1.1 without negotiated ALPN, including all 96 paired Mac legacy
 requests. The public-chain browser and sustained-load series use their
 own pinned revisions. They cannot certify these upgraded binaries.
 
+## Isolated Linux ARM64 guest
+
+The [guest receipt](../../benchmarks/results/2026-12-30-readiness/guest-switch-e9502dd.json)
+uses the same e9502dd package, client binaries, nginx hash and inputs
+as the [container control](../../benchmarks/results/2026-12-30-readiness/linux-switch-e9502dd.json).
+The VM ran Linux 6.18.60-0-virt with four vCPUs, two read-only disks,
+no host shares and no network device. The workload ran as UID 65534
+with a private temporary filesystem. The six cases covered ordinary
+HTTP, TCP-only, unadvertised HTTP/3, advertised HTTP/3, an occupied
+port and restoration of the prior path. Active drain took 1.376 s.
+The authorized conventional response arrived 2.846 s after the rollback
+trigger. The measured VM startup and entire run are separate intervals.
+
+Use the [guest procedure](../superpowers/specs/2026-12-30-linux-guest-switch.md)
+at the same revision and the CPython 3.15.2 environment. Use the package
+digest above and container control digest
+`47fe519a975995378a0a900a3e6c81a5f565ac59021872d32737ce94def9de27`.
+This run verifies the guest on Apple Silicon. Native Linux deployment
+and cross-machine reachability remain unverified.
+
+## Conventional Python versions
+
+All five conventional environments passed the loopback probe and 219
+focused checks each on macOS 26.5.1 ARM64. Each used the same source
+`e9502dd0d6167bb3336f3373a328b7415c17e69c`, uv.lock and ten test files.
+The suite covered startup, ASGI, the consumer, manifest versions, MCP
+and lab routing. These local checks provide no Intel macOS, Windows,
+Linux CI, browser or strict hybrid TLS credit. CPython 3.13.14 was an
+additional installed version. The other four versions match the CI matrix.
+
+| Python | FastAPI | Starlette | OpenSSL | Warnings |
+| --- | --- | --- | --- | ---: |
+| [3.10.22](../../benchmarks/results/2026-12-30-readiness/conventional-mac-3.10.22-e9502dd.json) | 0.162.5 | 1.7.0 | 3.5.9 | 1 |
+| [3.11.17](../../benchmarks/results/2026-12-30-readiness/conventional-mac-3.11.17-e9502dd.json) | 0.163.2 | 1.10.0 | 3.5.9 | 1 |
+| [3.12.15](../../benchmarks/results/2026-12-30-readiness/conventional-mac-3.12.15-e9502dd.json) | 0.163.2 | 1.10.0 | 3.5.9 | 1 |
+| [3.13.14](../../benchmarks/results/2026-12-30-readiness/conventional-mac-3.13.14-e9502dd.json) | 0.163.2 | 1.10.0 | 3.5.7 | 17 |
+| [3.13.16](../../benchmarks/results/2026-12-30-readiness/conventional-mac-3.13.16-e9502dd.json) | 0.163.2 | 1.10.0 | 3.5.9 | 17 |
+
+Every run emitted a Starlette deprecation warning. Python 3.13 also
+reported 16 deprecation warnings. The table preserves the patch versions
+and does not combine their test counts into a coverage claim. From the
+clean checkout, use a new private environment for each version. Keep
+the Go 1.27.5 SDK on PATH and supply `version` from the table.
+
+```bash
+export UV_PROJECT_ENVIRONMENT="$work/py-$version"
+uv sync --python "$version" --locked --no-build --no-install-project --no-config
+py="$UV_PROJECT_ENVIRONMENT/bin/python"
+"$py" -B scripts/ci-loopback-probe.py
+"$py" -B -m pytest -q -p no:cacheprovider -o asyncio_default_fixture_loop_scope=function \
+  --timeout=45 --tb=short tests/test_startup.py tests/test_transport_asgi.py \
+  tests/test_transport_consumer.py tests/test_manifest{,_v2,_v3}.py \
+  tests/test_mcp_{batch_stream,scopes,capabilities}.py tests/test_http3_lab_asgi.py
+```
+
+Each receipt records the command, resolved package versions, output
+digest, loopback exit and warning count. Replay the recorded version and
+guest assertions with `python -m pytest -q tests/test_staged_transport_platforms.py`.
+
 ## Linux ARM64 wheel
 
 The [ARM64 installation](../../benchmarks/results/2026-12-30-readiness/linux-wheel-e9502dd.json)

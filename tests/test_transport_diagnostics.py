@@ -182,6 +182,50 @@ async def test_write_retries_link_effects_without_exposing_receipt_or_owner():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("message_type", "terminal"), [
+    ("lifespan.shutdown.complete", "stopped"),
+    ("lifespan.shutdown.failed", "failed"),
+    ("lifespan.startup.failed", "failed"),
+])
+async def test_terminal_snapshot_is_drained_before_server_may_exit(monkeypatch, message_type, terminal):
+    from app_engine import diagnostics
+
+    records = []
+    finished = []
+
+    class Buffered:
+        def submit(self, raw):
+            assert not finished
+            records.append(json.loads(raw.removeprefix(b"app-engine diagnostics "))["phase"])
+
+        async def finish(self):
+            await asyncio.sleep(0)
+            finished.append(list(records))
+
+    monkeypatch.setattr(diagnostics, "_LifecycleOutput", Buffered)
+    last = {"type": message_type, "message": CANARY}
+
+    async def receive():
+        return {"type": "lifespan.shutdown"}
+
+    async def app(scope, read, emit):
+        if message_type.startswith("lifespan.shutdown"):
+            await emit({"type": "lifespan.startup.complete"})
+            await read()
+        await emit(last)
+
+    async def server(message):
+        if message is last:
+            assert len(finished) == 1 and finished[0][-1] == terminal
+            raise RuntimeError("terminal transport failure")
+        assert message["type"] == "lifespan.startup.complete" and not finished
+
+    with pytest.raises(RuntimeError, match="terminal transport failure"):
+        await Signals().wrap(app, "direct")({"type": "lifespan"}, receive, server)
+    assert len(finished) == 1
+
+
+@pytest.mark.asyncio
 async def test_one_lifespan_transparent_signals_and_bounded_shutdown_log(capfd):
     signals = Signals()
     seen = []

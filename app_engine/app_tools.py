@@ -14,6 +14,7 @@ from typing import Callable
 from .app_tool_schema import check_schema, validate
 from .app_saves import AppSaveStore, MAX_SAVE_BYTES
 from .contracts import AppId, ApprovalReceipt, LaunchRequest, OpenAppRequest, ProxyRequest
+from .execution_recovery import PreparedWrites
 
 MAX_STATE = MAX_SAVE_BYTES
 MAX_OUTPUT = 256 * 1024
@@ -31,8 +32,20 @@ _APP = {'app_id': {'type': 'string', 'maxLength': 128}}
 BUILTINS = [
     {'name': 'apps_list', 'description': 'List installed apps and their declared tool availability. Does not start apps.', 'inputSchema': object_schema({}, []), 'annotations': {'readOnlyHint': True}},
     {'name': 'apps_open', 'description': 'Queue an app to open in connected app-engine chat panels. Returns queued, not opened. The owner must approve a new process plan in the launcher.', 'inputSchema': object_schema(_APP, ['app_id'])},
-    {'name': 'apps_read_state', 'description': 'Read an installed app\'s persisted shared JSON state and revision. Apps with their own backend may keep their data elsewhere.', 'inputSchema': object_schema(_APP, ['app_id']), 'annotations': {'readOnlyHint': True}},
-    {'name': 'apps_write_state', 'description': 'Replace an app\'s shared JSON state, using the revision from apps_read_state. State must be an object or array, at most 100 KB. Reload the app to see changes; use app-specific tools when provided.', 'inputSchema': object_schema({**_APP, 'revision': {'type': 'string', 'maxLength': 64}, 'state': {}}, ['app_id', 'revision', 'state']), 'annotations': {'destructiveHint': True}},
+    {'name': 'apps_read_state', 'description': "Read an installed app's persisted shared JSON state and revision. "
+     "Apps with their own backend may keep their data elsewhere. Set prepare_write to reserve a single write "
+     "and receive its execution_id and lifetime.", 'inputSchema': object_schema({
+         **_APP, 'prepare_write': {'type': 'boolean'},
+     }, ['app_id']), 'annotations': {'readOnlyHint': True}},
+    {'name': 'apps_write_state', 'description': "Replace an app's shared JSON state using the revision from "
+     "apps_read_state. State must be an object or array, at most 100 KB. With a prepared execution_id, repeat "
+     "the identical arguments for the receipt or add cancel_execution=true to cancel before publication. "
+     "Never drop an execution_id to retry. Reload the app to see changes. Use app-specific tools when provided.",
+     'inputSchema': object_schema({
+         **_APP, 'revision': {'type': 'string', 'maxLength': 64}, 'state': {},
+         'execution_id': {'type': 'string', 'minLength': 32, 'maxLength': 32},
+         'cancel_execution': {'type': 'boolean'},
+     }, ['app_id', 'revision', 'state']), 'annotations': {'destructiveHint': True}},
 ]
 
 
@@ -41,6 +54,7 @@ class AppTools:
         self.runtime = runtime
         self.state_dir = Path(state_dir)
         self.saves = AppSaveStore(state_dir)
+        self.writes = PreparedWrites()
         self.approved = approved
         self.events = deque(maxlen=64)
         self.cursor = 0
@@ -112,7 +126,7 @@ class AppTools:
             return {'state': {}, 'revision': hashlib.sha256(b'absent').hexdigest()}
         return {'state': json.loads(raw), 'revision': hashlib.sha256(raw).hexdigest()}
 
-    async def call(self, name: str, arguments: dict):
+    async def call(self, name: str, arguments: dict, *, owner: bytes | None = None):
         builtin = next((t for t in BUILTINS if t['name'] == name), None)
         if builtin:
             schema = builtin['inputSchema']
@@ -134,23 +148,43 @@ class AppTools:
                 self.cursor += 1
                 self.events.append({'id': self.cursor, 'type': 'open', 'app_id': app_id, 'time': time.monotonic()})
                 return {'status': 'queued', 'event_id': self.cursor, 'message': 'Queued for connected chat panels. Delivery is best effort and expires after 60 seconds.'}
-            current = self._read_state(app_id)
             if name == 'apps_read_state':
+                current = self._read_state(app_id)
+                if arguments.get('prepare_write'):
+                    if owner is None:
+                        raise ValueError('An authorized writer is required')
+                    current.update(self.writes.prepare(owner, app_id, current['revision']))
                 return current
-            if current['revision'] != arguments['revision']:
-                raise ValueError('App state changed; read it again before writing')
-            raw = json.dumps(arguments['state'], ensure_ascii=False, allow_nan=False).encode('utf-8')
-            if len(raw) > MAX_STATE:
-                raise ValueError('App state exceeds 100 KB')
-            # No await between revision check and atomic replacement: serial with host writes.
-            self.saves.write(app_id, raw)
-            return {'revision': hashlib.sha256(raw).hexdigest(), 'saved': True}
+            return self._write_state(app_id, arguments, owner)
         declared = (await asyncio.to_thread(self._declarations)).get(name)
         if declared is None:
             raise ValueError('Unknown or unavailable app tool')
         manifest, tool = declared
         validate(arguments, tool['inputSchema'])
         return await asyncio.wait_for(self._invoke(manifest, tool, arguments), timeout=TOOL_TIMEOUT)
+
+    def _write_state(self, app_id, arguments, owner):
+        if 'cancel_execution' in arguments and 'execution_id' not in arguments:
+            raise ValueError('Cancellation requires a prepared execution_id')
+        revision = arguments['revision']
+        if 'execution_id' not in arguments and self._read_state(app_id)['revision'] != revision:
+            raise ValueError('App state changed; read it again before writing')
+        raw = json.dumps(arguments['state'], ensure_ascii=False, allow_nan=False).encode('utf-8')
+        if len(raw) > MAX_STATE:
+            raise ValueError('App state exceeds 100 KB')
+        proposed = hashlib.sha256(raw).hexdigest()
+        if 'execution_id' in arguments:
+            if owner is None:
+                raise ValueError('An authorized writer is required')
+            return self.writes.execute(
+                arguments['execution_id'], owner, app_id, revision, proposed,
+                cancel=arguments.get('cancel_execution', False),
+                current_revision=lambda: self._read_state(app_id)['revision'],
+                publish=lambda: self.saves.write(app_id, raw),
+            )
+        # No await between revision check and atomic replacement: serial with host writes.
+        self.saves.write(app_id, raw)
+        return {'revision': proposed, 'saved': True}
 
     async def _invoke(self, manifest, tool, arguments):
         launch = LaunchRequest(AppId(manifest.app_id), None, self.runtime.subject)

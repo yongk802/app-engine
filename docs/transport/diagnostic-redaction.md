@@ -136,3 +136,75 @@ alongside the receipt checks above.
 The [Python 3.15 check](../../benchmarks/results/2026-12-30-readiness/updated-redaction-tests-b7d1761.json)
 at `b7d1761` passed 69 tests across the redaction verifier, saved
 receipts and compiler checks. Keep these separate from live observations.
+
+## Same verifier, two engine revisions
+
+The [reference package](http3-packaged-lab.md) **failed S09** on the
+public-role gateway. Its engine file matches the initial scope disclosure
+at `e4a02c9` byte for byte. The corrected engine logged the configured
+app count. The startup line was the only change to `engine.py` between
+these two live subjects. The same audit-aware verifier and provider
+versions ran on both. Each subject used its own pinned Darwin ARM64 edge.
+
+| Subject | Result | Checked evidence |
+| --- | --- | --- |
+| `e9502dd0d6167bb3336f3373a328b7415c17e69c` | [FAIL](../../benchmarks/results/2026-12-30-readiness/redaction-e9502dd-audit-run.json) | Gateway stopped. [Input pins](../../benchmarks/results/2026-12-30-readiness/redaction-e9502dd-audit-pins.json) were unchanged on exit. |
+| `24c4f0bd7e05464ef115c05f4d069c0867787ed3` | [PASS for this fixture](../../benchmarks/results/2026-12-30-readiness/redaction-24c4f0b-audit-run.json) | All four profiles completed. [Input pins](../../benchmarks/results/2026-12-30-readiness/redaction-24c4f0b-audit-pins.json) were unchanged on exit. |
+
+The corrected run checked 21,119 bytes in six files including the
+127-byte startup audit log. It found zero canary matches and verified
+the single 3,808-byte export. The direct and ASGI fixtures each supplied
+six markers, the edge six and the gateway nine. The three write events
+in every profile joined their expected requests. The edge recorded six
+success and refusal exchanges across HTTP/1.1, H2 and H3, plus an H3
+denial in the gateway profile. Both Go legs reported TLS 1.3 and
+X25519MLKEM768. The separate machine listing path reported X25519
+and HTTP/1.1 on both 200 and 401. All eight TCP and two UDP listener
+checks verified release or reuse.
+
+This addresses the specific startup disclosure. Other hosts, sinks,
+deployment integrations and release artifacts still need review. Do
+not extend this result to an earlier build or infer that an earlier
+performance result was collected on the correction. Use the
+conventional path and keep public exposure disabled if a safe build
+is unavailable.
+
+### Recheck different subjects without modifying either one
+
+Use a separate clean checkout of `b7d1761f04cecdb2d4a5aed4380f4981327a569e`
+for `CHECKOUT`. From a clean subject checkout, prepare its own edge and
+environment as above. The following command loads only the test driver
+from `CHECKOUT`. Imports, engine, tool paths and runtime checks use the
+subject. Use separate private output directories per attempt and preserve
+the result on a nonzero exit.
+
+```sh
+nice -n 18 "$SERVER_315/bin/python" -I -B - \
+  "$CHECKOUT/scripts/verify_transport_redaction.py" "$OUT/edge" "$CURL_H3" \
+  > "$OUT/inputs.json" <<'PY'
+from argparse import Namespace
+from pathlib import Path
+import hashlib, importlib.util, json, sys
+
+driver, edge, curl = [Path(arg).resolve() for arg in sys.argv[1:]]
+root = Path.cwd().resolve()
+sys.path[:0] = [str(root / "scripts"), str(root)]
+assert hashlib.sha256(driver.read_bytes()).hexdigest() == "1adafe3fa92d4ee1585e38ef6c9c410199c173b6481facee036f1851754dbde6"
+spec = importlib.util.spec_from_file_location("verify_transport_redaction", driver)
+fixture = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fixture)
+assert fixture.diag.ROOT.resolve() == fixture.ack.drain.ROOT.resolve() == root
+args = Namespace(edge=edge, curl=curl)
+before = fixture.inputs(args)
+with (edge.parent / "redaction.json").open("xb") as f:
+    raw = fixture.run(args)
+    f.write(raw)
+assert fixture.inputs(args) == before
+print(json.dumps({"inputs": before, "receipt_sha256": hashlib.sha256(raw).hexdigest()}))
+sys.exit(int(json.loads(raw)["status"] != "PASS"))
+PY
+```
+
+The saved pins also bind the engine and test driver digests. Run
+`tests/test_transport_redaction_evidence.py` to cross-check them against
+the package manifests, outcome counts, provider versions and export sizes.

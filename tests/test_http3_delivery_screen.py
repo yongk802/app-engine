@@ -66,3 +66,15 @@ def test_no_claim_after_missed_work_or_socket_discrepancy(screen):
     reads["idle"] = 1
     with pytest.raises(ValueError):
         screen.accounting(arm)
+
+
+def test_gains_need_the_entire_interval_and_every_pair(screen):
+    import http3_delivery_screen as grade
+
+    assert grade.interval("cpu", [0.9] * screen.BLOCKS)["verdict"] == "better"
+    assert grade.interval("throughput", [0.9] * screen.BLOCKS)["verdict"] == "worse"
+    assert grade.interval("p95", [0.8, 1.2] * 5)["verdict"] == "uncertain"
+    missed = [1.3] * 9 + [None]
+    assert grade.interval("throughput", missed)["verdict"] == "FAILED_WORK"
+    with pytest.raises(ValueError):
+        grade.interval("throughput", missed[:-1])

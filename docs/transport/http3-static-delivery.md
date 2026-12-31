@@ -195,3 +195,57 @@ All four arms measured 16 metadata handshakes and 136 metadata body
 writes. Each lease-enabled build reduced warm static handshakes by
 88.9% including primes. Neither changed the requirement for a new
 handshake when the frontend closed.
+
+## Ten-block conventional screen
+
+[Design](../superpowers/specs/2026-12-31-http3-delivery-controls.md) and
+[registration](../../benchmarks/results/http3-static-delivery/conventional/plan.json.gz)
+`24a563a26b9e0601f701fcb6cecc005fcb900578c37b321a28a6e01a8df50ea2`.
+The [runner](../../scripts/run_http3_delivery_screen.py) and Go
+variants at `754f268ef77241c6da7d87142b1fe8915b84f4d4` used
+the same pinned client, M4 Max, hybrid TLS, and four-worker warm profiles.
+Run from that revision in a clean private checkout with the toolchain
+above. Use `"$py" -B scripts/run_http3_delivery_screen.py --client "$client" --output "$scratch/screen"`.
+The [analysis](../../scripts/http3_delivery_screen.py) takes that
+directory as its only argument. The [replay test](../../tests/test_http3_delivery_screen_evidence.py)
+pins all ten raw blocks and re-derives the [summary](../../benchmarks/results/http3-static-delivery/conventional/summary.json.gz).
+
+All **76,800 timed requests and 1,200 primes** verified. No failed or
+dropped work. All 50 paired server launches cleaned up. There were 256
+timed requests per cell and ten paired blocks. Table entries are
+median paired ratios with 95% bootstrap bounds. Higher throughput and
+lower CPU or latency are preferable. CPU includes both serving processes.
+The latency column covers the entire response. P99 is unavailable.
+
+| Both compared with stock Go | Throughput | CPU per response | p95 |
+| --- | ---: | ---: | ---: |
+| H1 file | 1.374 [1.143, 1.630] | 0.764 [0.721, 0.801] | 0.722 [0.648, 1.028] |
+| H1 large JSON | 0.978 [0.810, 1.205] | 0.777 [0.751, 0.812] | 1.040 [0.882, 1.241] |
+| H2 file | 1.295 [1.062, 1.546] | 0.788 [0.772, 0.818] | 0.836 [0.674, 0.963] |
+| H2 large JSON | 1.411 [1.024, 1.707] | 0.774 [0.756, 0.793] | 0.730 [0.530, 0.969] |
+
+The four large CPU intervals all favor the new path. Lease-only CPU
+ratios were 0.751, 0.779, 0.798 and 0.797 respectively. Adding batching
+to reuse did not establish a further CPU win in any cell. It improved
+H2 completion p95 on files and large JSON relative to lease alone.
+Treat any apparent benefit on the unoptimized metadata path with care.
+That control showed substantial variability. Intervals are per
+comparison and do not provide a simultaneous guarantee.
+
+| Both compared with incumbent nginx | Throughput | CPU per response | p95 |
+| --- | ---: | ---: | ---: |
+| H1 file | 0.815 [0.702, 0.988] | 1.281 [1.224, 1.298] | 1.227 [0.766, 1.733] |
+| H1 large JSON | 0.916 [0.683, 1.072] | 1.230 [1.189, 1.338] | 1.087 [0.823, 1.432] |
+| H1 metadata | 0.736 [0.447, 1.888] | 1.272 [1.111, 1.644] | 1.315 [0.516, 5.890] |
+| H2 file | 0.921 [0.854, 1.236] | 1.431 [1.374, 1.534] | 1.059 [0.804, 1.262] |
+| H2 large JSON | 1.013 [0.686, 1.592] | 1.362 [1.304, 1.488] | 1.235 [0.489, 2.009] |
+| H2 metadata | 1.541 [1.009, 1.912] | 1.312 [1.207, 1.471] | 0.658 [0.351, 1.198] |
+
+**Hold activation.** All six CPU intervals exceed 1.10 against the
+secured incumbent. For example, median H2 file CPU per request was
+3.03 ms at the Go edge and 4.29 ms in the engine. The corresponding
+incumbent medians were 1.40 ms and 3.72 ms. Each process is higher,
+with the edge contributing more of that example's difference. This
+is a stack comparison. The private link in Go still has mutual TLS
+while the incumbent uses a plaintext local connection. The measurements
+cannot attribute all of the remaining difference to encryption.

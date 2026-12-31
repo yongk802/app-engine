@@ -57,3 +57,19 @@ def test_existing_go_lab_still_requires_explicit_combined_configuration(combined
     del combined["APP_ENGINE_HTTP3_MCP_BACKHAUL_CLIENT_CERT_FILE"]
     with pytest.raises(SystemExit, match="APP_ENGINE_HTTP3_MCP_BACKHAUL_CLIENT_CERT_FILE"):
         _resolve(combined)
+
+
+def test_file_study_settings_cannot_replace_public_mcp(combined):
+    # Exercise the actual pair of flags used in the CPU comparisons.
+    gateway = combined | {"APP_ENGINE_NATIVE_HTTP3": "1", "APP_ENGINE_HTTP3_TLS_PROFILE": "hybrid-required"}
+    assert _resolve(gateway)["mcp_backhaul"].port == 18771
+    measured = gateway | {"APP_ENGINE_HTTP3_STATIC_LAB": "1", "APP_ENGINE_HTTP3_STATIC_WORKER": "1"}
+    with pytest.raises(SystemExit, match="static lab requires standalone"):
+        _resolve(measured)
+    standalone = {k: v for k, v in measured.items() if "MCP" not in k}
+    assert _resolve(standalone, public=False, mcp=False)["file_worker"] is True
+    with pytest.raises(SystemExit, match="without public or proxy ingress"):
+        _resolve(standalone)
+    with pytest.raises(SystemExit, match="127[.]0[.]0[.]1"):
+        resolve_http3_lab(standalone, listen_host="192.0.2.1", asgi_mode="0",
+                          public_origin=False, mcp_proxy=False, trust_proxy=False)

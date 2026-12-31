@@ -10,6 +10,11 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "benchmarks/results/2026-12-30-readiness"
 PINS = {
+    "launcher-origin-original.json": "488cb61e608a8edeb59558d72eb7c8832735cf0fe7dcf4a43cffb8874e2b0e35",
+    "launcher-origin-reference.json": "81e16ee72f53fba20b4b6b4fd9f6e0bf29d088db4d05045eaae4e9b4b8e214b4",
+    "launcher-origin-fixed.json": "f9f31cee6351c97b96f781c9c149439afac6de0b4475049df3abc1fb2dc14583",
+    "launcher-origin-current.json": "9ac42b0ea3ca58c254429a2c82bfd0f7ec22102eb022ebe814234fbaa0057d65",
+    "launcher-origin-offline-65339ad.json": "96bc90fa445c99c9020692d300146f6cef0ead9617205395c5599b5f4be381f6",
     "launcher-development-643ceed.json": "33e6eafe1b013ba1bdacebe607d86dd01e247884f5d2cddab28280cbe977981b",
     "package-643ceed.json": "e84f165ee3e060dc262a23fbc193942708d9b78e988fb759a98f506ade329425",
     "launcher-643ceed.json": "41f3b3d49658f3e35b5ae8db31dbc132cc5d3361fe0ce35511b74269706aeb02",
@@ -558,3 +563,33 @@ def test_diagnosis_keeps_the_origin_failure_and_separates_conflicting_test_loops
     for name in ("green1", "green3", "green4"):
         assert runs[name]["summary"] == {"passed": 2} and not runs[name]["null_origin"]
     assert runs["security1"]["summary"] == {"passed": 122, "warning": 1}
+
+
+def test_direct_browser_reproduces_the_same_sign_out_failure_on_the_incumbent_and_reference():
+    rows = [read("launcher-origin-" + label) for label in ("original", "reference", "fixed", "current")]
+    assert [r["source"] for r in rows] == [
+        "1d0b1a9e606b6025f9ea930b3b681e81ec1ea445",
+        "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+        SIGN_OUT, "65339adc268110b669457c0d67e3e892a56e042d",
+    ]
+    assert rows[0]["launcher_sha256"] == rows[1]["launcher_sha256"] != rows[2]["launcher_sha256"]
+    assert rows[2]["launcher_sha256"] == rows[3]["launcher_sha256"]
+    for key in ("fixture_sha256", "test_sha256", "lock_sha256", "harness", "python",
+                "playwright", "pytest", "platform"):
+        assert len({row[key] for row in rows}) == 1
+    for i, row in enumerate(rows):
+        assert row["subject_matched"] is True and row["schema"] == "launcher-origin.v1"
+        assert row["harness"] == "6e117902b7e9f263681f398713b098799eba37d5"
+        assert row["go_default"] is False and row["release"] == "BLOCKED" and row["trace_count"] == 0
+        assert row["selector"] == ("all three" if i == 3 else "owner and player")
+        if i < 2:
+            assert row["status"] == "FAIL" and row["exit"] == 1
+            assert row["failed_roles"] == ["owner", "player"] and row["null_origin"] == 2
+            assert row["summary"]["failed"] == 2
+        else:
+            assert row["status"] == "PASS" and row["exit"] == 0
+            assert row["failed_roles"] == [] and row["null_origin"] == 0
+            assert row["summary"]["passed"] == (3 if i == 3 else 2)
+    replay = read("launcher-origin-offline-65339ad")
+    assert replay["source"] == rows[-1]["source"] and replay["unchanged_source"]
+    assert replay["result"].startswith("57 passed")

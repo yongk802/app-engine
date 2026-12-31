@@ -149,3 +149,78 @@ separate processes. Temporary browser accounts, traces and profiles
 were removed after verification. The updated browser fixture skips
 Playwright traces for public-mode sign-ins and keeps the denial check
 separate from a normal sign-out.
+
+## Isolate browser behavior from transport choice
+
+The [original launcher](../../benchmarks/results/2026-12-30-readiness/launcher-origin-original.json)
+already failed sign-out in the direct Chromium fixture. The
+[review package](../../benchmarks/results/2026-12-30-readiness/launcher-origin-reference.json)
+has identical launcher bytes and failed in the same way. Both owner
+and player sent a null Origin. This is an existing application defect.
+It was observable without QUIC or a proxy. The reference keeps its
+failed tests.
+
+The [launcher correction](../../benchmarks/results/2026-12-30-readiness/launcher-origin-fixed.json)
+passed both roles. The [integrated revision](../../benchmarks/results/2026-12-30-readiness/launcher-origin-current.json)
+also passed the deliberate denial and recovery case. After sign-out,
+the fresh owner and player captures showed the expected empty sign-in
+forms with no catalog visible. All four subjects
+used one browser harness, lock, Python version, Playwright environment
+and host. Each invocation also emitted one PytestAssertRewriteWarning from
+the preloaded test environment. Public-mode browser tracing was disabled. No screenshot or
+test credential is present in these receipts. The [offline replay](../../benchmarks/results/2026-12-30-readiness/launcher-origin-offline-65339ad.json)
+also passed the 57 existing package and replay checks before these
+new records were added.
+
+| Source | Normal sign-out | Deliberate denial |
+| --- | --- | --- |
+| Original `1d0b1a9` | Failed twice | Excluded |
+| Review `e9502dd` | Failed twice | Excluded |
+| Corrected `643ceed` | Passed twice | Excluded |
+| Integrated `65339ad` | Passed twice | Passed |
+
+### Reproduce the conventional comparison
+
+Use the locked local Chromium setup above with fresh private,
+mode-0700 scratch space per invocation. In a clean checkout of each
+subject set `suite` to the absolute path of a separate worktree at
+`6e117902b7e9f263681f398713b098799eba37d5`. Use the same CPython 3.12.15
+browser environment for all subjects. Give the isolated process a
+temporary home and temporary directory, the installed Playwright browser
+cache, no production configuration and the role selector `original`,
+`reference`, `fixed` or `current`. The explicit fixture root ensures
+the process imports and starts that checkout. The script checks the
+exact origin before the HTTP status. The separate HTTPS trial above
+also recorded the actual 403.
+
+```sh
+"$browser_python" -I -B - "$suite" "$selector" "$scratch/cases" <<'PY'
+import importlib.util
+import sys
+from pathlib import Path
+import pytest
+
+suite = Path(sys.argv[1])
+subject = Path.cwd()
+sys.path.insert(0, str(subject))
+from app_engine import public_origin
+assert Path(public_origin.__file__).resolve() == subject / "app_engine/public_origin.py"
+spec = importlib.util.spec_from_file_location("launcher_fixtures", suite / "browser_tests/conftest.py")
+fixture = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = fixture
+spec.loader.exec_module(fixture)
+fixture.ROOT = subject
+assert fixture.EngineProcess.start.__globals__["ROOT"] == subject
+targets = [str(suite / "browser_tests/test_launcher_sign_out.py")]
+if sys.argv[2] != "current":
+    targets += ["-k", "not refusal"]
+sys.exit(pytest.main(["--noconftest", "-p", "no:cacheprovider", "-q", "--tb=short", "--timeout=90",
+    "-o", "asyncio_default_fixture_loop_scope=function", "--basetemp", sys.argv[3], *targets, *sys.argv[4:]],
+    plugins=[fixture]))
+PY
+```
+
+Check the role names, failure condition, exit code and zero traces.
+Keep raw output private and remove only that case's temporary profile
+and synthetic state after checking it. Use `tests/test_http3_packaged_evidence.py`
+for offline verification of the retained hashes and outcomes.

@@ -30,6 +30,15 @@ Use only synthetic data when reproducing it. The
 has a different wheel and different edge digests. Keep test results,
 binaries and rollback records with their own source revision.
 
+The [launcher revision](http3-launcher.md) at
+`643ceed115afacfc06f439b9bdfb86cd14c851b2` also fixes a
+pre-existing sign-out failure. For a matching browser experiment
+use its [own package](../../benchmarks/results/2026-12-30-readiness/package-643ceed.json).
+On either earlier build, a null Origin can leave the user signed in.
+Treat a retained session as active. Keep the server's origin check
+intact, end the disposable test session and verify an unauthorized
+catalog request before treating sign-out as complete.
+
 1. Follow the [offline build recipe](http3-packaged-lab.md#reproduce-on-apple-silicon)
    with a clean checkout, empty private scratch space, disposable app and
    state directories, and a non-root account. Keep keys, installer state
@@ -142,11 +151,11 @@ lab before interpreting performance.
 
 | Target | What has been exercised | Remaining qualification |
 | --- | --- | --- |
-| macOS ARM64 | [Installed wheel and switch](http3-packaged-lab.md), [finite MCP and recovery](http3-staged-assurance.md), hybrid policy, five conventional Python environments | Full browser and launcher checks on the current artifacts, comparative performance and complete release review |
+| macOS ARM64 | [Installed wheel and switch](http3-packaged-lab.md), [finite MCP and recovery](http3-staged-assurance.md), hybrid policy, five Python environments and [local Chromium](http3-launcher.md#isolate-browser-behavior-from-transport-choice) | Native release qualification is blocked. Repeat the complete matrix on one corrected artifact. |
 | Linux ARM64 | [Networkless guest](http3-packaged-lab.md#isolated-linux-arm64-guest), [broker permissions](application-permissions.md#staged-transport-revision) and a [container install](http3-packaged-lab.md#linux-arm64-wheel) | Native host, supported deployment image, client and end-to-end isolation combinations |
 | Linux x86-64 | [Emulated provider and wheel server](http3-packaged-lab.md#linux-x86-64-under-emulation) with an ARM64 client | Native execution, performance, client and broker evidence |
 | macOS Intel, Windows and WSL | Conventional compatibility remains required. The Windows amd64 edge cross-compiles. | No supported native Go lab claim on these targets. Existing conventional CI and desktop behavior still need verification. |
-| Desktop browsers | [Public-chain checks](http3-packaged-lab.md#public-chain-browser-checks) on both 1.27.5 builds showed H2 then H3 in default Chromium and Firefox ESR profiles on Debian ARM64. | Actual launcher interactions, forced browser fallback and remaining operating systems |
+| Desktop browsers | [Public chain](http3-packaged-lab.md#public-chain-browser-checks) on Debian ARM64 with default Chromium and Firefox ESR. [Corrected Chromium launcher](http3-launcher.md) exercised both H3 catalogs and authenticated TCP fallback. | The public certificate covers only the launcher. App subdomains, cross-platform Firefox interactions and routed UDP outages remain unqualified. |
 | Android and iOS | No measured device improvement | Require Android Chrome and iOS Safari on their respective devices before making a mobile claim. |
 
 ## Repeat an evaluation
@@ -154,6 +163,7 @@ lab before interpreting performance.
 Start with the [frozen matrix](qualification-plan.md). Keep the
 [incumbent](managed-http1-baseline.md), [Caddy proxy](http3-proxy-control.md)
 and native profile separate. Reproduce the [reference comparison](http3-reference-series.md),
+[mixed diagnostic](http3-mixed-reference.md),
 [pressure replay](http3-p04-upload.md) and [short admission diagnostic](http3-short-admission.md)
 on their own pinned sources. Keep a count of scheduled, attempted and
 delivered work. Preserve missed offers and unavailable percentiles. The

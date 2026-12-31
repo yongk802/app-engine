@@ -1,0 +1,29 @@
+{
+  "engine_sha256": "81220fe897cda1cba06f20ad7707dfb73cfa7482933bff0328ec0c69c7418e43",
+  "exit": 0,
+  "failed_roles": [],
+  "fixture_sha256": "314772124e0a31bba56897cd0d7b3295f9ecff51b6523503328b4dde717aaa6b",
+  "go_default": false,
+  "harness": "6e117902b7e9f263681f398713b098799eba37d5",
+  "launcher_sha256": "b397c7e1d45d7a56d829f49d25c8bd822116f959a90b4b4d574a9aa5db016f96",
+  "lock_sha256": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329",
+  "log_sha256": "a475c5eef423e1799eb49d76eb5647f0a95a763e1d1d8a52132e980611b38585",
+  "null_origin": 0,
+  "platform": "macOS-26.5.1-arm64-arm-64bit",
+  "playwright": "1.63.0",
+  "pytest": "9.2.0",
+  "python": "3.12.15",
+  "release": "BLOCKED",
+  "schema": "launcher-origin.v1",
+  "selector": "all three",
+  "source": "65339adc268110b669457c0d67e3e892a56e042d",
+  "status": "PASS",
+  "subject_matched": true,
+  "summary": {
+    "passed": 3,
+    "warning": 1
+  },
+  "test_sha256": "d741b14a2d59d2bb66fb99cf282ee2d5d3017401a4ef56016121464103e93951",
+  "trace_count": 0,
+  "tree": "2145e89fb848e3dca5327f9c68439ac5589cd9e5"
+}

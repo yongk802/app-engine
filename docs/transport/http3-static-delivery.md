@@ -249,3 +249,8 @@ with the edge contributing more of that example's difference. This
 is a stack comparison. The private link in Go still has mutual TLS
 while the incumbent uses a plaintext local connection. The measurements
 cannot attribute all of the remaining difference to encryption.
+
+The separately registered [Linux HTTP/3 study](http3-delivery-linux.md)
+compares these four Go builds with nginx H2 and Caddy H3 on one guest.
+All corrected timing requests arrived. The large-response gains over
+stock Go did not establish a gain over either control.

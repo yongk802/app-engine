@@ -239,6 +239,30 @@ function applyRole() {
     const who=element('span'); who.textContent=(isOwner?'Owner':'Player')+' · '+ENGINE_USER;
     const form=element('form'); form.method='post'; form.action=isOwner?'/admin/sign-out':'/sign-out';
     const out=element('button'); out.type='submit'; out.textContent='Sign out'; form.append(out);
+    const feedback=element('span'); feedback.setAttribute('role','alert');
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(out.disabled) return;
+      out.disabled=true;
+      feedback.textContent='';
+      const login=isOwner?'/admin':'/sign-in';
+      try{
+        // A form POST under no-referrer has an opaque Origin. Send only
+        // this origin to our own sign-out route, never the launcher URL.
+        const response=await fetch(form.action,{
+          method:'POST', mode:'same-origin', credentials:'same-origin',
+          referrer:'', referrerPolicy:'same-origin', cache:'no-store'
+        });
+        if(!response.ok || !response.redirected || response.url!==new URL(login,window.location.origin).href){
+          throw new Error('Sign-out not confirmed');
+        }
+        window.location.replace(login);
+      }catch{
+        line.after(feedback);
+        feedback.textContent='Could not confirm sign-out. Refresh to check your session.';
+        out.disabled=false;
+      }
+    };
     line.replaceChildren(who,form);
   }
 }

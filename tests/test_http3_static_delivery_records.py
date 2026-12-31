@@ -52,3 +52,13 @@ def test_stock_profile(lab):
     small = total(arms, False)
     assert small["transfers"] == 136 and small["tls_ok"] == 16 and small["transport_reuse"] == 120
     assert small["reads"] == small["writes"] == 136 and small["flushes"] == 271
+
+
+def test_batch_profile(lab):
+    arms = load(lab, "meter-batch-01.json.gz", "c7c04501b43fc9119b2fe0151f44c734ca4e8c7fc782171475dde93cd3c8ddfc",
+                "8273467bc64a6b7ebe042c65784629221119edcd", "batch", (lab.BATCH,))
+    m = total(arms, True)
+    assert m["transfers"] == m["tls_ok"] == m["static_batched"] == 272
+    assert m["reads"] == 64 * 272 and m["writes"] == 33 * 272 and m["flushes"] == 34 * 272
+    small = total(arms, False)
+    assert small["static_probes"] == 0 and small["transfers"] == small["writes"] == 136

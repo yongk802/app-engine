@@ -56,3 +56,41 @@ sources, then saves `result.json.gz` even on a stopped attempt. The
 reader accepts only the fixed numeric shutdown schema. Temporary keys,
 host paths and raw logs stay out of the result. The profile cannot be
 used to grade an uninstrumented comparison.
+
+## Delivery only
+
+At `8273467bc64a6b7ebe042c65784629221119edcd` the [batch profile](../../benchmarks/results/http3-static-delivery/meter-batch-01.json.gz)
+(SHA-256 `c7c04501b43fc9119b2fe0151f44c734ca4e8c7fc782171475dde93cd3c8ddfc`) completed
+the same 12 cells with 384 verified timed and 24 verified prime responses.
+Use the same command with `--name batch` and a new directory. The
+runner selects the `appengine_staticbatch` tag and explicitly sets
+`APP_ENGINE_HTTP3_STATIC_LAB=1` only on the disposable engine.
+
+| Per large transfer, including primes | Stock | Batch |
+| --- | ---: | ---: |
+| Private handshakes | 1 | 1 |
+| Positive private body reads | 64 | 64 |
+| Proxy body writes | 64 | 33 |
+| Proxy flush attempts | 65 | 34 |
+
+The engine confirmed all 272 large transfers and none of the 136 small
+responses. Writes fell 48.4% and flush attempts 47.7%. Metadata still used
+one body write per response. These are call counts only. Handshake time
+and CPU varied between launches. The plain-binary comparison below is
+needed to attribute a performance effect.
+
+The private envelope may request evidence only in the explicit standalone
+hybrid profile. An untagged edge rejects the lab option. Both the edge and
+engine check the request. The engine checks access, app origin, discovery,
+containment and direct regular file dispatch before emitting an internal
+request-bound proof. Denials, backend replies, aliases, directory index
+fallbacks and managed routes cannot enroll. The edge requires matching
+SNI, authority and path, a verified private TLS response, one matching
+MIME type and a fixed 64 KiB–16 MiB body, then strips proof fields from
+outbound headers, informational responses and trailers. Initial scope is
+bodyless credential-free H1/H2 GET on a single local app JSON or binary
+file. Range, conditional, compressed, credit, gateway and streaming
+paths stay outside. The first read is unchanged. Following reads combine
+up to two fragments in the same 32 KiB buffer. There is no extra producer
+or second loan. Disable the flag and use a standard untagged edge to
+roll back. Standard startup keeps conventional Uvicorn.

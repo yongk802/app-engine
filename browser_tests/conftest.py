@@ -177,7 +177,11 @@ def browser_page(browser, tmp_path):
                 route.abort()
 
         context.route('**/*', restrict_network)
-        context.tracing.start(screenshots=True, snapshots=True, sources=True)
+        # Public-mode tests submit synthetic credentials. Playwright traces
+        # include requests and cookies, so keep them out of CI artifacts.
+        trace = not engine.env.get("APP_ENGINE_PUBLIC_ORIGIN")
+        if trace:
+            context.tracing.start(screenshots=True, snapshots=True, sources=True)
         page = context.new_page()
         page.on('pageerror', lambda error: errors.append(str(error)))
         try:
@@ -185,9 +189,12 @@ def browser_page(browser, tmp_path):
             assert not blocked, f'Unexpected browser network access: {blocked}'
             assert not errors, f'Browser JavaScript errors: {errors}'
         finally:
-            page.screenshot(path=str(tmp_path / f'browser-{runs}.png'), full_page=True)
-            context.tracing.stop(path=str(tmp_path / f'browser-{runs}.zip'))
-            context.close()
+            try:
+                page.screenshot(path=str(tmp_path / f'browser-{runs}.png'), full_page=True)
+                if trace:
+                    context.tracing.stop(path=str(tmp_path / f'browser-{runs}.zip'))
+            finally:
+                context.close()
 
     return open_page
 

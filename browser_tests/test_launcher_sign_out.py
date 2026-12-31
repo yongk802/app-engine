@@ -7,8 +7,12 @@ from playwright.sync_api import expect
 from app_engine.public_origin import Accounts
 
 
-@pytest.mark.parametrize("role", ["owner", "player"])
-def test_sign_out_uses_launcher_origin_without_sending_the_page_url(engine_server, browser_page, role):
+@pytest.mark.parametrize(("role", "refused"), [
+    pytest.param("owner", False, id="owner"),
+    pytest.param("player", False, id="player"),
+    pytest.param("owner", True, id="refusal"),
+])
+def test_sign_out_uses_launcher_origin_without_sending_the_page_url(engine_server, browser_page, role, refused):
     engine = engine_server
     engine.add_app("browser-notes")
     engine.url = f"http://play.localhost:{engine.port}"
@@ -33,7 +37,7 @@ def test_sign_out_uses_launcher_origin_without_sending_the_page_url(engine_serve
         expect(page.locator('#applist > button[data-app-id="browser-notes"]')).to_be_visible()
         page.goto(engine.url + "/?check=private")
         button = page.get_by_role("button", name="Sign out", exact=True)
-        if role == "owner":
+        if refused:
             # A refused request must not make an authenticated page look signed out.
             page.route(engine.url + end, lambda route: route.fulfill(status=403), times=1)
             button.click()

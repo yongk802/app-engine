@@ -23,10 +23,11 @@ The Go edge's user CPU alone exceeded the entire allowance in
 each of those 16 pairs. Neither more efficient Python nor
 eliminating kernel cost alone would have met that budget.
 Keep TLS, authorization, retry and buffering protections intact.
-The next test is isolating the two processes on the CPUs already
-assigned to them. A subsequent platform comparison should measure
-both kernel and user time with real NIC offload and an independent
-shaper. Do not transfer a loopback result directly to production.
+The [CPU placement study](http3-delivery-placement.md) tested
+separate CPUs within the same server budget. A follow-up comparison
+should measure kernel and user time with real NIC offload and an
+independent shaper. A loopback result alone cannot establish
+production performance.
 
 ## Results for twelve matched pairs
 

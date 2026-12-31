@@ -77,3 +77,25 @@ def test_only_narrow_after_verified_original_masks(audit, monkeypatch):
     visits.clear()
     guest.place({}, [0, 1], "shared")
     assert visits == [(shared, False), (shared, False)]
+
+
+def test_proxy_series_is_balanced_and_separate(audit):
+    plan = audit.schedule(controls=True)
+    assert len(plan) == 6 and plan != audit.schedule()
+    assert [p["mode"] for p in plan] == ["probe"] * 2 + ["timing"] * 4
+    assert [p["spec"]["number"] for p in plan] == [1, 2, 1, 2, 7, 8]
+    names = {"nginx", "caddy", "split", "shared"}
+    assert all(set(p["order"]) == names for p in plan)
+    assert all({p["order"][i] for p in plan[2:]} == names for i in range(4))
+    assert len({(p["spec"]["seed"], p["spec"]["workloads"][0]) for p in plan[2:]}) == 4
+    assert Counter(p["assigned"] for p in plan[2:]) == {"first": 2, "second": 2}
+    assert len({pair for p in plan[2:] for pair in zip(p["order"], p["order"][1:])}) == 12
+    cfg = {"builds": {"one": {"sha256": "same"}}, "nginx": "a", "caddy": "b"}
+    assert audit.identity("shared", cfg, plan[0]) == ("one", "same", "shared")
+    assert audit.identity("split", cfg, plan[0]) == ("one", "same", "first")
+    for proxy in ("nginx", "caddy"):
+        assert audit.identity(proxy, cfg, plan[0]) == (proxy, cfg[proxy], None)
+        with pytest.raises(ValueError):
+            audit.identity(proxy, cfg, audit.schedule()[0])
+    with pytest.raises(ValueError):
+        audit.identity("auto", cfg, plan[0])

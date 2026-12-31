@@ -6,26 +6,36 @@ from http3_delivery_path import path, ref, runner, screen
 from http3_static_cells import integer, require
 
 SCHEMA = "app-engine.delivery-placement.v1"
+CONTROLS = "app-engine.delivery-placement-controls.v1"
 SHARED, SPLIT = "shared", "split"
 # Each factor balances against seed, body order and the other factor.
 SPLIT_FIRST = "1101010011010100"
 EDGE_FIRST_CPU = "0110011001101100"
 
 
-def schedule():
+def schedule(*, controls=False):
     rows = []
     for mode in ("probe", "timing"):
         for i, spec in enumerate(path.schedule(mode, scheduling=True)):
             lead = bool(i) if mode == "probe" else SPLIT_FIRST[i] == "1"
             first = not i if mode == "probe" else EDGE_FIRST_CPU[i] == "1"
             order = [SPLIT, SHARED] if lead else [SHARED, SPLIT]
+            if controls:
+                # One occurrence of each order, each seed/body combination and
+                # each position for all four arms. Only one Go binary is used.
+                if spec["number"] not in (1, 2, 7, 8):
+                    continue
+                first = not i if mode == "probe" else i in (0, 1)
+                aliases = {"one": SHARED, "auto": SPLIT}
+                order = [aliases.get(n, n) for n in spec["order"]]
             rows.append({"index": len(rows) + 1, "spec": spec, "mode": mode, "order": order,
                          "assigned": "first" if first else "second"})
     return rows
 
 
 def check_plan(plan):
-    require(plan["schema"] == SCHEMA and plan["schedule"] == schedule())
+    require(plan["schema"] in (SCHEMA, CONTROLS))
+    require(plan["schedule"] == schedule(controls=plan["schema"] == CONTROLS))
     require(plan["release"] == "BLOCKED" and plan["go_default"] is False)
     proof.check_plan(plan["base"])
     require(plan["base"]["schema"] == proof.SCHEDULER and plan["base"]["mode"] == "probe")
@@ -49,14 +59,24 @@ def check_placement(info, expected, cpus):
             require(record["threads"] <= 128)
 
 
+def identity(candidate, cfg, item):
+    require(candidate in item["order"])
+    if candidate in ("nginx", "caddy"):
+        return candidate, cfg[candidate], None
+    require(candidate in (SHARED, SPLIT))
+    return "one", cfg["builds"]["one"]["sha256"], item["assigned"] if candidate == SPLIT else SHARED
+
+
 def check_arm(arm, candidate, base, item, platform):
     require(candidate in item["order"] and arm["variant"] == candidate and "observation" not in arm)
-    require(arm["binary"] == base["inputs"]["builds"]["one"]["sha256"])
-    values, _ = proof.check_arm(arm, "one", item["spec"], context(base, item, platform))
+    role, binary, assignment = identity(candidate, base["inputs"], item)
+    require(arm["binary"] == binary)
+    values, _ = proof.check_arm(arm, role, item["spec"], context(base, item, platform))
     if platform is not None:
         require(runner.platform(arm["ready"]) == platform)
-    check_placement(arm["result"]["placement"], item["assigned"] if candidate == SPLIT else SHARED,
-                    arm["ready"]["host"]["server_cpus"])
+    require(("placement" in arm["result"]) == (assignment is not None))
+    if assignment is not None:
+        check_placement(arm["result"]["placement"], assignment, arm["ready"]["host"]["server_cpus"])
     return values
 
 
@@ -77,9 +97,13 @@ def replay(folder):
                 platform = runner.platform(arm["ready"])
         if item["mode"] == "timing":
             timing.append({"index": index, "arms": arms, "seed": item["spec"]["seed"], "assigned": item["assigned"]})
-    require(len(timing) == 16)
-    comparison = screen.comparisons(timing, pairs=[(SPLIT, SHARED)], count=16)
-    return {"schema": SCHEMA, "release": "BLOCKED", "go_default": False, "plan": ref.digest(plan),
+    controls = plan["schema"] == CONTROLS
+    require(len(timing) == (4 if controls else 16))
+    pairs = [(SPLIT, SHARED)]
+    if controls:
+        pairs.extend((v, p) for v in (SHARED, SPLIT) for p in ("nginx", "caddy"))
+    comparison = screen.comparisons(timing, pairs=pairs, count=len(timing))
+    return {"schema": plan["schema"], "release": "BLOCKED", "go_default": False, "plan": ref.digest(plan),
             "blocks": timing, "platform": platform, "comparisons": comparison,
             "successes": sum(len(b["arms"]) * 400 for b in timing),
             "primes": sum(len(b["arms"]) * 8 for b in timing)}

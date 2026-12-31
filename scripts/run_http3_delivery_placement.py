@@ -15,13 +15,14 @@ from http3_delivery_placement import path, proof, ref, require, runner
 from run_http3_delivery_path import box, inputs, mixed, stage
 
 
-def setup(docker, root, version):
+def setup(docker, root, version, *, controls=False):
     cfg = trial.configuration(docker, root, version, scheduling=True)
     data, cert = inputs.payload(root, cfg)
     base = {"schema": proof.SCHEDULER, "schedule": path.schedule("probe", scheduling=True), "mode": "probe",
             "probe": None, "certificate": cert, "inputs": cfg, "profiles": [mixed.profile(s) for s in path.SEEDS],
             "go_default": False, "release": "BLOCKED", "advertise": False}
-    plan = {"schema": audit.SCHEMA, "base": base, "schedule": audit.schedule(),
+    plan = {"schema": audit.CONTROLS if controls else audit.SCHEMA,
+            "base": base, "schedule": audit.schedule(controls=controls),
             "go_default": False, "release": "BLOCKED"}
     audit.check_plan(plan)
     return plan, data
@@ -36,8 +37,8 @@ def pair(docker, output, plan, data, item, platform, stop):
     try:
         for name in item["order"]:
             require(time.time() + 320 < stop and stage.identity() == cfg["source"])
-            mode = item["assigned"] if name == audit.SPLIT else audit.SHARED
-            arm = {"name": "one", "variant": name, "binary": cfg["builds"]["one"]["sha256"],
+            role, binary, mode = audit.identity(name, cfg, item)
+            arm = {"name": role, "variant": name, "binary": binary,
                    "status": "incomplete", "cleanup": {}}
             block["arms"].append(arm)
             start = time.monotonic_ns()
@@ -64,14 +65,14 @@ def pair(docker, output, plan, data, item, platform, stop):
     return platform
 
 
-def run(output, stop):
+def run(output, stop, *, controls=False):
     require(output.is_absolute() and output.resolve() == output and time.time() + 320 < stop)
     os.umask(0o077)
     stage.new_folder(output, stage.ROOT)
     with tempfile.TemporaryDirectory(dir=output) as work:
         root = Path(work)
         docker, version = box.daemon(root)
-        plan, data = setup(docker, root, version)
+        plan, data = setup(docker, root, version, controls=controls)
         ref.save(output / "plan.json.gz", plan)
         platform = None
         for item in plan["schedule"]:
@@ -85,7 +86,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--stop-epoch", required=True, type=int)
+    parser.add_argument("--controls", action="store_true", help="separate balanced four-stack comparison")
     opts = parser.parse_args()
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, mixed.interrupted)
-    run(opts.output, opts.stop_epoch)
+    run(opts.output, opts.stop_epoch, controls=opts.controls)

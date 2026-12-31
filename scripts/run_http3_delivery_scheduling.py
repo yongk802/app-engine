@@ -121,6 +121,10 @@ def saturated_workers(workers, expected):
     require(not report["fallback"] or report["peak"] == 8)
     require(report["admitted"] == report["completed"] > 0)
     require(report["completed"] + report["fallback"] == expected)
+    if study.SHARED <= report.keys():
+        require(0 < report["shared_peak"] <= min(56, report["fallback"]))
+        require(report["shared_completed"] == report["fallback"])
+        require(report["shared_active"] == report["shared_failed"] == report["shared_refused"] == 0)
     require(not any(report[k] for k in ("active", "failed", "failed_before_eof", "failed_at_terminal")))
 
 

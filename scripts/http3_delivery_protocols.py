@@ -105,15 +105,21 @@ def _worker_schedule(probe, design):
     return result
 
 
+SHARED = {"shared_active", "shared_peak", "shared_completed", "shared_failed", "shared_refused"}
+
+
 def worker_snapshot(report):
-    require(report.keys() == {"limit", "active", "peak", "admitted", "completed", "failed", "fallback", "chunk",
-                              "failed_before_eof", "failed_at_terminal"})
+    keys = {"limit", "active", "peak", "admitted", "completed", "failed", "fallback", "chunk",
+            "failed_before_eof", "failed_at_terminal"}
+    require(report.keys() == keys or report.keys() == keys | SHARED)
     require(all(integer(n) for n in report.values()))
+    require(report.keys() == keys or report["fallback"] > 0 or report["shared_refused"] > 0)
     return report
 
 
 def checked_workers(report):
     worker_snapshot(report)
+    require(SHARED.isdisjoint(report))
     require(report["failed_at_terminal"] + report["failed_before_eof"] <= report["failed"])
     require(report["limit"] == 8 and report["chunk"] == 65536 and 0 < report["peak"] <= 8)
     require(report["active"] == report["failed"] == report["fallback"] == 0)

@@ -120,6 +120,50 @@ class _Reader:
         self.wake.set()
 
 
+# Reserve the remaining exchange slots for ordinary thread-pool reads.
+# A detached operation continues to count until its file is closed.
+OVERFLOW_LIMIT = 64 - LIMIT
+
+
+def _checked_pull(path, expected, offset):
+    # Keep every descriptor within this operation. Never race close against
+    # a still running read or hold a slot in a thread while a client stalls.
+    with _open_checked(path, expected) as fd:
+        data = os.pread(fd, CHUNK, offset)
+        if (len(data) != min(CHUNK, expected.st_size - offset)
+                or _identity(os.fstat(fd)) != _identity(expected)):
+            raise OSError("static file changed during overflow delivery")
+        return data
+
+
+class _OverflowReader:
+    """Use the ordinary AnyIO worker pool and verify each requested chunk."""
+
+    def __init__(self, path, expected):
+        self.path, self.expected = path, expected
+        self.returned = 0
+        self.finished = self.stopped = False
+        self.pending: asyncio.Task | None = None
+
+    async def read(self, size):
+        if size != CHUNK or self.pending is not None or self.stopped or self.finished:
+            raise RuntimeError("invalid overflow read")
+        if self.returned == self.expected.st_size:
+            self.finished = True
+            return b""
+        self.pending = asyncio.create_task(anyio.to_thread.run_sync(
+            _checked_pull, self.path, self.expected, self.returned,
+        ))
+        # If cancelled, leave pending attached for the owner's release callback.
+        data = await asyncio.shield(self.pending)
+        self.pending = None
+        if self.stopped:
+            raise RuntimeError("overflow reader stopped")
+        self.returned += len(data)
+        self.finished = len(data) < CHUNK
+        return data
+
+
 class _FileResponse(FileResponse):
     """Keep Starlette stat checks, headers, copy loop and disconnect handling."""
 
@@ -148,10 +192,12 @@ class FileWorkers:
     def __init__(self):
         if (os.name != "posix" or os.open not in os.supports_dir_fd or version("starlette") != "1.10.0"
                 or FileResponse.chunk_size != CHUNK or not hasattr(FileResponse, "_open_file")
-                or any(not hasattr(os, key) for key in ("O_NOFOLLOW", "O_DIRECTORY", "O_CLOEXEC", "O_NONBLOCK"))):
+                or any(not hasattr(os, key) for key in ("O_NOFOLLOW", "O_DIRECTORY", "O_CLOEXEC", "O_NONBLOCK", "pread"))):
             raise RuntimeError("unsupported private file worker environment")
         self._pool = ThreadPoolExecutor(max_workers=LIMIT, thread_name_prefix="lab-file")
         self._active: set[_Reader] = set()
+        self._overflow: set[_OverflowReader] = set()
+        self._shared_completed = self._shared_failed = self._shared_peak = self._refused = 0
         self._closed = False
         self._admitted = self._completed = self._failed = self._peak = self._fallback = 0
         self._before_eof = self._terminal = 0
@@ -160,10 +206,15 @@ class FileWorkers:
         return _FileResponse(self, path, **kwargs)
 
     def counts(self):
-        return {"limit": LIMIT, "active": len(self._active), "peak": self._peak,
-                "admitted": self._admitted, "completed": self._completed, "failed": self._failed,
-                "fallback": self._fallback, "chunk": CHUNK,
-                "failed_before_eof": self._before_eof, "failed_at_terminal": self._terminal}
+        result = {"limit": LIMIT, "active": len(self._active), "peak": self._peak,
+                  "admitted": self._admitted, "completed": self._completed, "failed": self._failed,
+                  "fallback": self._fallback, "chunk": CHUNK,
+                  "failed_before_eof": self._before_eof, "failed_at_terminal": self._terminal}
+        if self._fallback or self._refused:
+            result.update(shared_active=len(self._overflow), shared_peak=self._shared_peak,
+                          shared_completed=self._shared_completed, shared_failed=self._shared_failed,
+                          shared_refused=self._refused)
+        return result
 
     @asynccontextmanager
     async def acquire(self, path, expected):
@@ -173,8 +224,8 @@ class FileWorkers:
             yield None
             return
         if len(self._active) >= LIMIT:
-            self._fallback += 1
-            yield None
+            async with self._shared(path, expected) as reader:
+                yield reader
             return
         # No await between slot check and registration on this loop.
         reader = _Reader(self._pool, path, expected)
@@ -198,6 +249,37 @@ class FileWorkers:
                     # while its thread may still be reading the descriptor.
                     reader.worker.add_done_callback(lambda _: self._release(reader, False))
 
+    @asynccontextmanager
+    async def _shared(self, path, expected):
+        if len(self._overflow) >= OVERFLOW_LIMIT:
+            self._refused += 1
+            raise RuntimeError("private overflow reader capacity reached")
+        reader = _OverflowReader(path, expected)
+        self._overflow.add(reader)
+        self._fallback += 1
+        self._shared_peak = max(self._shared_peak, len(self._overflow))
+        complete = False
+        try:
+            yield reader
+            complete = reader.finished
+        finally:
+            reader.stopped = True
+            if reader.pending is not None and not reader.pending.done():
+                reader.pending.add_done_callback(lambda _: self._retire_shared(reader, False))
+            else:
+                self._retire_shared(reader, complete)
+
+    def _retire_shared(self, reader, complete):
+        if reader.pending is not None:
+            if not reader.pending.cancelled():
+                reader.pending.exception()  # Consume a failed read even if its consumer departed.
+            complete = False
+        self._overflow.remove(reader)
+        if complete:
+            self._shared_completed += 1
+        else:
+            self._shared_failed += 1
+
     def _release(self, reader, complete):
         self._active.remove(reader)
         success = not reader.worker.cancelled() and reader.worker.exception() is None
@@ -217,13 +299,18 @@ class FileWorkers:
         readers = tuple(self._active)
         for reader in readers:
             reader.stop()
-        if readers:
+        jobs = [r.worker for r in readers]
+        for reader in self._overflow:
+            reader.stopped = True
+            if reader.pending is not None:
+                jobs.append(reader.pending)
+        if jobs:
             # A twice-cancelled waiter can leave a pending release callback.
-            # Errors count as failed reads in _release, never as completions.
+            # Errors count as failed reads, never as completions.
             with anyio.CancelScope(shield=True):
-                await asyncio.gather(*(asyncio.shield(r.worker) for r in readers), return_exceptions=True)
+                await asyncio.gather(*(asyncio.shield(job) for job in jobs), return_exceptions=True)
                 await asyncio.sleep(0)
-        if self._active:
+        if self._active or self._overflow:
             raise RuntimeError("private file transfers still owned at shutdown")
 
     def __enter__(self):
@@ -233,5 +320,7 @@ class FileWorkers:
         self._closed = True
         for reader in self._active:
             reader.stop()
+        for reader in self._overflow:
+            reader.stopped = True
         self._pool.shutdown(wait=True)
         print("app-engine file resources " + json.dumps(self.counts(), sort_keys=True), flush=True)

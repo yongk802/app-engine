@@ -48,6 +48,7 @@ def custody(job):
               "{{if .HostConfig.Binds}}1{{else}}0{{end}} {{if .HostConfig.CapAdd}}1{{else}}0{{end}}")
     require(stage.run(*job.docker, "inspect", "--format", fields, cid, seconds=10) ==
             f"{cid} {inputs.IMAGE} true none false true 65534:65534 0 0 0")
+    return cid
 
 
 def platform(row):

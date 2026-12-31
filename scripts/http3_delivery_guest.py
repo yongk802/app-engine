@@ -13,7 +13,7 @@ import ssl
 import sys
 import tempfile
 import time
-from contextlib import contextmanager, ExitStack
+from contextlib import contextmanager, ExitStack, nullcontext
 
 from benchmark_transport import seed_fixture
 from http3_delivery_linux_cpu import Linux, cgroup, measure
@@ -124,7 +124,7 @@ def _read(log, row, probe):
         row["workers"] = study.worker_snapshot(decode(files[0], 1024))
 
 
-def launch(row, spec, clock, host, probe, root):
+def launch(row, spec, clock, host, probe, root, *, window=None):
     name = row["name"]
     go = name in study.builds(spec.get("design", study.BASE))
     source = SOURCES / ("candidate" if go else "reference")
@@ -139,7 +139,8 @@ def launch(row, spec, clock, host, probe, root):
                 if go:
                     copy = files.enter_context(os.fdopen(os.dup(log.fileno()), "rb"))
             require(all(os.sched_getaffinity(pid) == set(host["server_cpus"]) for pid in stack.values()))
-            with affinity(host["driver_cpus"]):
+            bracket = nullcontext() if window is None else window(role, port)
+            with bracket, affinity(host["driver_cpus"]):
                 for profile in study.expected(spec, name, row["mode"]):
                     args = driver.command(ROOT / "bin/driver", profile, spec["n"], port, KEYS / "ca.pem", allow_h3=True)
                     before = cgroup()

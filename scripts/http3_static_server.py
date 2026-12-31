@@ -21,7 +21,8 @@ REFERENCE = "1d0b1a9e606b6025f9ea930b3b681e81ec1ea445"
 CANDIDATE = "e9502dd0d6167bb3336f3373a328b7415c17e69c"
 FILES = tuple(path for path in artifacts.FILES if path != "scripts")
 GO = ("tcp_only", "hidden_h3")
-PROXY = ("nginx_a", "nginx_b")
+H3_PROXY = ("caddy", "caddy2")
+PROXY = ("nginx_a", "nginx_b", *H3_PROXY)
 
 
 def source_revision(arm):
@@ -120,11 +121,15 @@ def serve(arm, clock, source, root, binary, nginx, certs, context, evidence, *, 
         processes = {"engine": (engine.pid, Path(sys.executable))}
         if arm in GO:
             processes["edge"] = (peers[0], binary)
-        front = _nginx(nginx, root, ports[0], context) if arm in PROXY else nullcontext(None)
+        if arm in H3_PROXY:
+            import http3_delivery_caddy_mac as caddy
+            front = caddy.proxy(arm, binary, root, ports[0], context)
+        else:
+            front = _nginx(nginx, root, ports[0], context) if arm in PROXY else nullcontext(None)
         with front as proxy:
             if proxy:
                 ports.insert(0, proxy[0])
-                processes["edge"] = (proxy[1], nginx)
+                processes["edge"] = (proxy[1], binary if arm in H3_PROXY else nginx)
             require(all(1024 <= p <= 65535 for p in ports) and len(set(ports)) == len(ports))
             before = clock.snapshot(processes)
             evidence["stack"] = list(processes)
@@ -134,6 +139,7 @@ def serve(arm, clock, source, root, binary, nginx, certs, context, evidence, *, 
             require(all(before[k]["start_ticks"] == after[k]["start_ticks"] for k in processes))
             if "edge" in processes:
                 require(not clock.children(processes["edge"][0]))
-    tcp, udp = drain.probe_listeners(ports, udp=arm == "hidden_h3")
-    require(tcp == ["refused"] * len(ports) and (arm != "hidden_h3" or udp == "rebound"))
+    uses_udp = arm == "hidden_h3" or arm in H3_PROXY
+    tcp, udp = drain.probe_listeners(ports, udp=uses_udp)
+    require(tcp == ["refused"] * len(ports) and (not uses_udp or udp == "rebound"))
     evidence.update(released=True, tcp_released=len(ports), udp_rebound=udp == "rebound")

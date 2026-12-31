@@ -114,7 +114,17 @@ def read_parallelism(folder, name, *, filename="owner.log"):
     return parallelism(cells.decode(row, 256), name)
 
 
-def accounting(arm):
+def saturated_workers(workers, expected):
+    """Only for a separate 16-client series exceeding the eight-worker capacity."""
+    report = study.worker_snapshot(workers)
+    require(report["limit"] == 8 and report["chunk"] == 65536 and 0 < report["peak"] <= 8)
+    require(not report["fallback"] or report["peak"] == 8)
+    require(report["admitted"] == report["completed"] > 0)
+    require(report["completed"] + report["fallback"] == expected)
+    require(not any(report[k] for k in ("active", "failed", "failed_before_eof", "failed_at_terminal")))
+
+
+def accounting(arm, *, stress=False):
     require(arm["name"] == study.WORKER and arm["released"] is True and arm["udp_rebound"] is True)
     require(arm["stack"] == ["engine", "edge"] and arm["tcp_released"] == 2)
     parallelism(arm["parallelism"], arm["label"])
@@ -135,7 +145,11 @@ def accounting(arm):
     require(leases["identity_dials"] > 0 and sum(leases[k] for k in study.IDENTITY_FIELDS) == identities)
     fresh = all(c["mode"] == "fresh" for c in rows)
     require((hits == 0) == fresh and (leases["identity_hits"] == 0) == fresh)
-    require(study.checked_workers(arm["workers"])["completed"] == files - late)
+    if stress:
+        require(all(c["workers"] == 16 for c in rows))
+        saturated_workers(arm["workers"], files - late)
+    else:
+        require(study.checked_workers(arm["workers"])["completed"] == files - late)
 
 
 def observation(block, spec, plan):
@@ -185,7 +199,7 @@ def filename(spec):
     return f"block-{n:02d}.json.gz" if n else "probe-" + spec["cells"][0]["mode"] + ".json.gz"
 
 
-def launch(arm, spec, source, root, certs, context, clock, client):
+def launch(arm, spec, source, root, certs, context, clock, client, *, stress=False):
     name = arm["label"]
     folder, evidence = certs / name, {}
     try:
@@ -204,7 +218,7 @@ def launch(arm, spec, source, root, certs, context, clock, client):
                 arm[key] = evidence[key]
     lab.read_shutdown(folder, arm, False)
     arm["parallelism"] = read_parallelism(folder, name)
-    accounting(arm)
+    accounting(arm, stress=stress)
 
 
 def capture(plan, spec, output, root, client):

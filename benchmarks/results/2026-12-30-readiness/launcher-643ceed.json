@@ -1,0 +1,232 @@
+{
+  "driver": "231e5638dd03d4e871ffb891928edf12610b0140",
+  "driver_sha256": "99d9c1f02b852e5625dd848e9c7bedb63a180377f660acb1b73558da9fe637e9",
+  "edge_sha256": "693038033b44252c356fe8cd0c0e3e994bc320bea9c49aaa0fbfaeb16a3aca88",
+  "elapsed_ns": 9929155666,
+  "exit": 0,
+  "forced_cleanup": false,
+  "go_default": false,
+  "image": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff",
+  "launcher": {
+    "browser": "156.0.8078.159",
+    "chain_verified": true,
+    "checks": [
+      {
+        "after_sign_out": 401,
+        "cookie_retained": false,
+        "login_page": true,
+        "mode": "conventional",
+        "navigations": [
+          {
+            "catalog": {
+              "advertised": false,
+              "group": "X25519MLKEM768",
+              "protocol": "h2",
+              "status": 200,
+              "tls": "TLS 1.3"
+            },
+            "document": {
+              "advertised": false,
+              "group": "X25519MLKEM768",
+              "protocol": "h2",
+              "status": 200,
+              "tls": "TLS 1.3"
+            }
+          }
+        ],
+        "reused": false,
+        "role": "owner",
+        "secure_cookie": true,
+        "sign_out_navigation": [
+          [
+            "submit",
+            303
+          ],
+          [
+            "login",
+            200
+          ]
+        ],
+        "visible_apps": 2
+      },
+      {
+        "after_sign_out": 401,
+        "cookie_retained": false,
+        "login_page": true,
+        "mode": "conventional",
+        "navigations": [
+          {
+            "catalog": {
+              "advertised": false,
+              "group": "X25519MLKEM768",
+              "protocol": "h2",
+              "status": 200,
+              "tls": "TLS 1.3"
+            },
+            "document": {
+              "advertised": false,
+              "group": "X25519MLKEM768",
+              "protocol": "h2",
+              "status": 200,
+              "tls": "TLS 1.3"
+            }
+          }
+        ],
+        "reused": false,
+        "role": "player",
+        "secure_cookie": true,
+        "sign_out_navigation": [
+          [
+            "submit",
+            303
+          ],
+          [
+            "login",
+            200
+          ]
+        ],
+        "visible_apps": 1
+      },
+      {
+        "capture_sha256": "3ec9cb4bb09bb47359ee44c79561c9ad2e5f139c5f83d4be5d8de50ca9227e1d",
+        "mode": "advertised",
+        "navigations": [
+          {
+            "catalog": {
+              "advertised": true,
+              "group": "X25519MLKEM768",
+              "protocol": "h3",
+              "status": 200,
+              "tls": "QUIC"
+            },
+            "document": {
+              "advertised": true,
+              "group": "X25519MLKEM768",
+              "protocol": "h3",
+              "status": 200,
+              "tls": "QUIC"
+            }
+          }
+        ],
+        "reused": false,
+        "role": "owner",
+        "secure_cookie": true,
+        "visible_apps": 2
+      },
+      {
+        "capture_sha256": "e777a66f0cfe8c799c5b128172e0f2ad78efe05e45a1608989b83c1f04e10783",
+        "mode": "advertised",
+        "navigations": [
+          {
+            "catalog": {
+              "advertised": true,
+              "group": "X25519MLKEM768",
+              "protocol": "h3",
+              "status": 200,
+              "tls": "QUIC"
+            },
+            "document": {
+              "advertised": true,
+              "group": "X25519MLKEM768",
+              "protocol": "h3",
+              "status": 200,
+              "tls": "QUIC"
+            }
+          }
+        ],
+        "reused": false,
+        "role": "player",
+        "secure_cookie": true,
+        "visible_apps": 1
+      },
+      {
+        "after_sign_out": 401,
+        "cookie_retained": false,
+        "login_page": true,
+        "mode": "tcp_only",
+        "navigations": [
+          {
+            "catalog": {
+              "advertised": false,
+              "group": "X25519MLKEM768",
+              "protocol": "h2",
+              "status": 200,
+              "tls": "TLS 1.3"
+            },
+            "document": {
+              "advertised": false,
+              "group": "X25519MLKEM768",
+              "protocol": "h2",
+              "status": 200,
+              "tls": "TLS 1.3"
+            }
+          }
+        ],
+        "reused": true,
+        "role": "owner",
+        "sign_out_navigation": [
+          [
+            "submit",
+            303
+          ],
+          [
+            "login",
+            200
+          ]
+        ],
+        "visible_apps": 2
+      },
+      {
+        "after_sign_out": 401,
+        "cookie_retained": false,
+        "login_page": true,
+        "mode": "tcp_only",
+        "navigations": [
+          {
+            "catalog": {
+              "advertised": false,
+              "group": "X25519MLKEM768",
+              "protocol": "h2",
+              "status": 200,
+              "tls": "TLS 1.3"
+            },
+            "document": {
+              "advertised": false,
+              "group": "X25519MLKEM768",
+              "protocol": "h2",
+              "status": 200,
+              "tls": "TLS 1.3"
+            }
+          }
+        ],
+        "reused": true,
+        "role": "player",
+        "sign_out_navigation": [
+          [
+            "submit",
+            303
+          ],
+          [
+            "login",
+            200
+          ]
+        ],
+        "visible_apps": 1
+      }
+    ],
+    "go_default": false,
+    "mode": "tcp_only",
+    "release": "BLOCKED",
+    "schema": "http3-launcher.v1",
+    "stage": "finished",
+    "status": "PASS",
+    "udp_free": true
+  },
+  "network": "none",
+  "package_receipt_sha256": "e84f165ee3e060dc262a23fbc193942708d9b78e988fb759a98f506ade329425",
+  "read_only": true,
+  "release": "BLOCKED",
+  "schema": "launcher-application.v1",
+  "source": "643ceed115afacfc06f439b9bdfb86cd14c851b2",
+  "teardown": true
+}

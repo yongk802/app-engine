@@ -10,6 +10,12 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "benchmarks/results/2026-12-30-readiness"
 PINS = {
+    "package-643ceed.json": "e84f165ee3e060dc262a23fbc193942708d9b78e988fb759a98f506ade329425",
+    "launcher-643ceed.json": "41f3b3d49658f3e35b5ae8db31dbc132cc5d3361fe0ce35511b74269706aeb02",
+    "public-browser-643ceed-replay-run.json": "df73d5d84ddf7eb2556df2f30129f681072c1345dbb6f0587b7abd304edd1d25",
+    "public-browser-643ceed-replay-observations.json": "47bb4574d0bb3cfa7cdfce0b956217a082b63a323787b0ea916661b360e68a94",
+    "launcher-ci-direct-643ceed.json": "f24510dbd774579aa338a787da4416082073b8eed60b99fbd842ec4bdcc0c6ad",
+    "launcher-ci-adapter-643ceed.json": "b873ba6080b1b07a9cd17fbcca4ea9e6c24526b29b8be065dea2e5ffef73b089",
     "launcher-ci-direct-e9502dd.json": "2913621f9b1b26bacc229d5268d6cf98da58e897e17642cdd3aa0048f0fa95f2",
     "launcher-ci-adapter-e9502dd.json": "85f8be481a18c046962a57333af907f7336a16f8db54fbf4ab5a13f2b2fd3748",
     "launcher-e9502dd-timeout.json": "af517ebfac4d07c09c5079eb3a434d15ad96cd4dc2c0f53687be1d627003bfba",
@@ -470,3 +476,71 @@ def test_public_owner_sign_out_failed_on_authenticated_conventional_h2():
         if kind == "signout":
             assert check["sign_out_navigation"] == [["submit", 403]]
             assert check["cookie_retained"] and not check["login_page"]
+
+
+SIGN_OUT = "643ceed115afacfc06f439b9bdfb86cd14c851b2"
+
+
+def test_rebuilt_launcher_and_both_real_browser_implementations():
+    package = read("package-643ceed")
+    previous = read("package-24c4f0b")
+    browser = read("public-browser-643ceed-replay-run")
+    export = read("public-browser-643ceed-replay-observations")
+    for data in (package, browser, export):
+        passing(data)
+        assert data["source"] == SIGN_OUT
+    assert package["tools"] == previous["tools"] and package["pins"] == previous["pins"]
+    assert package["tools"]["go"] == "go1.27.5" and package["wheel"]["identical_builds"] == 2
+    assert package["wheel"]["sha256"] != previous["wheel"]["sha256"]
+    assert package["install"]["installed_files_verified"] == 107 and set(package["edges"]) == ARMS
+    assert all(b["status"] == "BUILT" for b in package["edges"].values())
+    assert browser["package_receipt_sha256"] == PINS["package-643ceed.json"]
+    assert browser["removed"] and browser["exit"] == 0 and browser["default_browser_trust"]
+    assert browser["edge_sha256"] == package["edges"]["linux-arm64"]["sha256"]
+    assert browser["lanes"] == read("public-browser-e9502dd")["lanes"]
+    assert export["schema"] == "app-engine.public-browser.v2"
+    assert all(browser[k] == v for k, v in export.items() if k != "schema")
+
+
+@pytest.mark.parametrize("mode", ["direct", "adapter"])
+def test_owner_and_player_sign_out_on_local_conventional_paths(mode):
+    new = read(f"launcher-ci-{mode}-643ceed")
+    prior = read(f"launcher-ci-{mode}-e9502dd")
+    passing(new)
+    assert new["source"] == SIGN_OUT and new["clean_unchanged"]
+    assert new["exit"] == 0 and new["summary"] == {"passed": 9} and new["captures"] == 11
+    assert new["suite"] == "11b966b68c3dba6cb47bc459a175c8c4c0ba6189"
+    for name in ("dependencies", "lock_sha256", "platform", "shell_sha256", "adapter", "mode", "target"):
+        assert new[name] == prior[name]
+
+
+def test_authorized_launcher_and_catalog_used_h3_and_existing_sessions_returned_to_tcp():
+    row = read("launcher-643ceed")
+    assert row["driver"] == "231e5638dd03d4e871ffb891928edf12610b0140"
+    assert row["driver_sha256"] == "99d9c1f02b852e5625dd848e9c7bedb63a180377f660acb1b73558da9fe637e9"
+    assert row["source"] == SIGN_OUT and row["package_receipt_sha256"] == PINS["package-643ceed.json"]
+    assert row["image"] == read("public-browser-643ceed-replay-run")["image"]
+    assert row["edge_sha256"] == read("package-643ceed")["edges"]["linux-arm64"]["sha256"]
+    assert row["read_only"] and row["teardown"] and not row["forced_cleanup"] and row["network"] == "none"
+    assert row["exit"] == 0 and row["go_default"] is False and row["release"] == "BLOCKED"
+    record = row["launcher"]
+    passing(record)
+    assert record["browser"] == "156.0.8078.159" and record["chain_verified"] and record["udp_free"]
+    order = [(mode, role) for mode in ("conventional", "advertised", "tcp_only") for role in ("owner", "player")]
+    assert [(c["mode"], c["role"]) for c in record["checks"]] == order
+    for check in record["checks"]:
+        advertised = check["mode"] == "advertised"
+        assert check["reused"] is (check["mode"] == "tcp_only")
+        assert check["visible_apps"] == (2 if check["role"] == "owner" else 1)
+        if not check["reused"]:
+            assert check["secure_cookie"]
+        if advertised:
+            assert len(check["capture_sha256"]) == 64 and "after_sign_out" not in check
+        else:
+            assert check["sign_out_navigation"] == [["submit", 303], ["login", 200]]
+            assert check["login_page"] and not check["cookie_retained"] and check["after_sign_out"] == 401
+        nav, = check["navigations"]
+        assert nav["catalog"] == nav["document"] == {
+            "advertised": advertised, "status": 200, "protocol": "h3" if advertised else "h2",
+            "tls": "QUIC" if advertised else "TLS 1.3", "group": "X25519MLKEM768",
+        }

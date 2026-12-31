@@ -58,3 +58,83 @@ granted no credit to later modes. The initial driver was
 `28fd7363f67f948cf3635aa603d30be3c0b03a2a` to record only the response
 class, status and cookie presence. Both results remain on the original
 review package.
+
+## Preserve the origin check and correct the client
+
+The browser sent `Origin: null` on the launcher's sign-out form
+while the launcher page enforced `Referrer-Policy: no-referrer`.
+The [Fetch standard's Origin algorithm](https://fetch.spec.whatwg.org/#append-a-request-origin-header)
+explains this behavior. The protected server route correctly refused
+the request. Leave that route and the document policy in place.
+At `643ceed115afacfc06f439b9bdfb86cd14c851b2`, the
+[launcher](../../launcher.html) submits once using same-origin fetch
+with an empty referrer and a request-specific same-origin policy.
+It confirms the successful redirect to the expected sign-in URL
+before navigating. On refusal it keeps the authenticated view, shows
+an error and leaves any retry to the user. No credential is put in
+a URL.
+
+Both [direct](../../benchmarks/results/2026-12-30-readiness/launcher-ci-direct-643ceed.json)
+and [adapter](../../benchmarks/results/2026-12-30-readiness/launcher-ci-adapter-643ceed.json)
+runs at that revision passed all nine browser cases using the same
+interpreter, dependency lock and browser binary. The two new role
+checks observed the exact launcher origin, no Referer, a 303 redirect,
+no session cookie afterwards and a 401 on a new catalog request.
+One owner case also checks the UI during a deliberate 403. A fresh
+screenshot showed the empty owner sign-in form after sign-out.
+
+The [rebuilt package](../../benchmarks/results/2026-12-30-readiness/package-643ceed.json)
+uses the same Go 1.27.5 compiler, dependency pins and standard quic-go
+version. Both wheel builds matched. The
+[default-browser repeat](../../benchmarks/results/2026-12-30-readiness/public-browser-643ceed-replay-observations.json)
+preserved the same H2 and H3 identity observations. A
+[separate authenticated trial](../../benchmarks/results/2026-12-30-readiness/launcher-643ceed.json)
+verified the following on Chromium 156.0.8078.159.
+
+| Listener | Owner document and catalog | Player document and catalog | Session outcome |
+| --- | --- | --- | --- |
+| Conventional nginx | H2, H2 | H2, H2 | Fresh sign-ins, successful sign-outs and 401 on next catalog request |
+| Go with H3 and advertisement | H3, H3 | H3, H3 | Fresh sign-ins, both sessions retained |
+| Go TCP only, UDP port free | H2, H2 | H2, H2 | Existing authenticated contexts, successful sign-outs and 401 on next catalog request |
+
+Every checked document and catalog returned 200. Each H3 capture
+showed the expected visible apps. The owner saw Browser Notes and
+Owner Only. The player saw Browser Notes alone. The test verified
+subdomain assignments without visiting them. The existing certificate
+does not cover the app subdomains. No origin or trust restriction was
+relaxed for this trial. It cannot establish an H3 iframe, Firefox
+launcher behavior, a routed UDP interruption or a complete release
+rollback. It cannot clear the failure on `e9502dd`.
+
+## Reproduce the HTTPS trial
+
+Use the pinned package and the same read-only [networkless container
+recipe](http3-packaged-lab.md#reproduce-the-default-profile-checks).
+Use a separate clean harness checkout at
+`231e5638dd03d4e871ffb891928edf12610b0140`. Mount just the
+[launcher harness](../../scripts/http3_launcher_replay.py) as the
+additional read-only file below, before the image argument. Keep the
+recipe's certificate pair, package, executable, host mappings,
+resource controls, working directory and environment. Replace the image
+command and arguments as shown. Redirect stdout to a new owner-only file
+in a private temporary directory.
+
+```bash
+# Additional docker run option
+--mount "type=bind,src=$harness/scripts/http3_launcher_replay.py,dst=/probe.py,readonly"
+# Image and command
+"$image" /opt/deployment-python/bin/python -I -B /probe.py "$lab_host"
+```
+
+Use the same command with each matching historical driver for the two
+earlier cases. Require a normal exit, six ordered outcomes and verified
+guest removal for success. Preserve failures. The JSON envelope contains
+`observations` and temporary app list captures. Inspect the pictures in
+private and retain only the observation, capture hashes, exit status,
+teardown and input hashes. Use
+`.venv/bin/python -B -m pytest -q tests/test_http3_packaged_evidence.py tests/test_http3_launcher_replay.py`
+for the offline replay. Run the real Chromium suite separately from
+the asynchronous Python tests. A combined invocation during diagnosis
+left the synchronous Playwright loop running when one asyncio test
+started. Separate processes passed the two role tests and all 122
+selected launcher, origin, session and response-header tests.

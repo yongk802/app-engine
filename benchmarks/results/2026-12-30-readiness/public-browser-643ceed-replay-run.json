@@ -1,0 +1,141 @@
+{
+  "architecture": "aarch64",
+  "default_browser_trust": true,
+  "edge_sha256": "693038033b44252c356fe8cd0c0e3e994bc320bea9c49aaa0fbfaeb16a3aca88",
+  "elapsed_ns": 20270504958,
+  "exit": 0,
+  "go": "1.27.5",
+  "go_default": false,
+  "image": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff",
+  "lanes": {
+    "compatibility": {
+      "chromium": {
+        "error_type": null,
+        "errors": [],
+        "http3_status": "PASS",
+        "path": [
+          {
+            "cipher": "AES_128_GCM",
+            "group": "X25519MLKEM768",
+            "http": "h2",
+            "status": 200,
+            "tls": "TLS 1.3"
+          },
+          {
+            "cipher": "AES_128_GCM",
+            "group": "X25519MLKEM768",
+            "http": "h3",
+            "status": 200,
+            "tls": "QUIC"
+          }
+        ],
+        "version": "156.0.8078.159"
+      },
+      "error": null,
+      "fallback_200": true,
+      "firefox_esr": {
+        "error_type": null,
+        "errors": [],
+        "http3_status": "PASS",
+        "path": [
+          {
+            "http": "h2",
+            "status": 200
+          },
+          {
+            "http": "h3",
+            "status": 200
+          }
+        ],
+        "version": "153.9.0"
+      }
+    },
+    "conventional": {
+      "chromium": {
+        "error_type": null,
+        "errors": [],
+        "http3_status": "NOT EXPECTED",
+        "path": [
+          {
+            "cipher": "AES_128_GCM",
+            "group": "X25519MLKEM768",
+            "http": "h2",
+            "status": 200,
+            "tls": "TLS 1.3"
+          }
+        ],
+        "version": "156.0.8078.159"
+      },
+      "error": null,
+      "fallback_200": true,
+      "firefox_esr": {
+        "error_type": null,
+        "errors": [],
+        "http3_status": "NOT EXPECTED",
+        "path": [
+          {
+            "http": "h2",
+            "status": 200
+          }
+        ],
+        "version": "153.9.0"
+      }
+    },
+    "hybrid-required": {
+      "chromium": {
+        "error_type": null,
+        "errors": [],
+        "http3_status": "PASS",
+        "path": [
+          {
+            "cipher": "AES_128_GCM",
+            "group": "X25519MLKEM768",
+            "http": "h2",
+            "status": 200,
+            "tls": "TLS 1.3"
+          },
+          {
+            "cipher": "AES_128_GCM",
+            "group": "X25519MLKEM768",
+            "http": "h3",
+            "status": 200,
+            "tls": "QUIC"
+          }
+        ],
+        "version": "156.0.8078.159"
+      },
+      "error": null,
+      "fallback_200": true,
+      "firefox_esr": {
+        "error_type": null,
+        "errors": [],
+        "http3_status": "PASS",
+        "path": [
+          {
+            "http": "h2",
+            "status": 200
+          },
+          {
+            "http": "h3",
+            "status": 200
+          }
+        ],
+        "version": "153.9.0"
+      }
+    }
+  },
+  "network": "loopback only",
+  "package_receipt_sha256": "e84f165ee3e060dc262a23fbc193942708d9b78e988fb759a98f506ade329425",
+  "public_certificate_preflight": true,
+  "release": "BLOCKED",
+  "removed": true,
+  "schema": 1,
+  "source": "643ceed115afacfc06f439b9bdfb86cd14c851b2",
+  "status": "PASS",
+  "versions": {
+    "chromium": null,
+    "firefox-esr": null,
+    "nginx": "1.26.3-3+deb13u12",
+    "openssl": null
+  }
+}

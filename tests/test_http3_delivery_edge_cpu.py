@@ -90,3 +90,30 @@ def test_invalid_linker_target_stopped_before_traffic(proof):
     assert arm["status"] == "FAIL" and arm["stage"] == "listen"
     assert arm["result"]["cells"] == [] and arm["cleanup"] == {"app": "absent"}
     assert "before" not in arm and "after" not in arm
+
+
+def test_native_only_separate_from_incomplete_proxy_study(proof):
+    original = proof.schedule()
+    rows = proof.schedule(native=True)
+    assert len(rows) == len(original) == 18 and proof.NATIVE != proof.SCHEMA
+    assert rows[:4] == original[:4]
+    for old, new in zip(original[4:], rows[4:], strict=True):
+        assert new == old | {"order": [n for n in old["order"] if n in ("one", "pgo")]}
+        assert sorted(new["order"]) == ["one", "pgo"]
+    assert sum(r["order"][0] == "pgo" for r in rows[6:]) == 6
+    assert proof.CONTROLS == ("one", "nginx", "caddy")
+    import run_http3_delivery_edge_cpu as study
+    assert study.run.__kwdefaults__ == {"native": False}
+
+
+def test_fill_receipt_requires_exact_bins_and_capacity(proof):
+    older = {"calls": 1000, "bytes": 1600000, "gso": 600, "batched": 200, "datagrams": 1300, "errors": 0}
+    data = older | {"receives": 10, "messages": 19, "overlap": 3, "gso_20k": 600, "short_tail": 9, "no_room": 2,
+                    "rx_1": 7, "rx_2": 2, "rx_3": 0, "rx_4": 0, "rx_5": 0, "rx_6": 0, "rx_7": 0, "rx_8": 1}
+    assert proof.socket_counts(data, 1000000, fill=True) == data
+    with pytest.raises(ValueError):
+        proof.socket_counts(older, 1000000, fill=True)
+    for bad in ({"messages": 18}, {"rx_1": 8}, {"receives": 9}, {"rx_8": True}, {"rx_9": 0}, {"rx_7": -1},
+                {"overlap": 1000}, {"no_room": 201}, {"short_tail": 599}, {"gso_20k": 599}, {"errors": 1}):
+        with pytest.raises(ValueError):
+            proof.socket_counts(data | bad, 1000000, fill=True)

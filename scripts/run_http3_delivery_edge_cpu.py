@@ -81,7 +81,7 @@ def compile_edge(root, source, kind, profile=None):
     return result
 
 
-def prepare(docker, root, version):
+def prepare(docker, root, version, *, native=False):
     cfg = trial.configuration(docker, root, version, scheduling=True)
     require(not (inputs.GO / "default.pgo").exists())
     data, cert = inputs.payload(root, cfg)
@@ -89,7 +89,8 @@ def prepare(docker, root, version):
             "probe": None, "certificate": cert, "inputs": cfg, "profiles": [mixed.profile(s) for s in path.SEEDS],
             "go_default": False, "release": "BLOCKED", "advertise": False}
     observers = {kind: compile_edge(root, cfg["source"], kind) for kind in ("socket", "cpu")}
-    plan = {"schema": audit.SCHEMA, "base": base, "schedule": audit.schedule(), "observers": observers,
+    plan = {"schema": audit.NATIVE if native else audit.SCHEMA, "base": base,
+            "schedule": audit.schedule(native=native), "observers": observers,
             "go_default": False, "release": "BLOCKED", "patterns": list(audit.PATTERNS),
             "rules": ref.digest(audit.PATTERNS)}
     audit.check_plan(plan)
@@ -112,7 +113,7 @@ def reduce_private(root, index, packets):
     require(0 < len(raw) <= 4 << 20)
     if index <= 2:
         require(len(raw) <= 1024)
-        return audit.socket_counts(json.loads(raw, object_pairs_hook=box.unique), 36 * (1048576 + 39))
+        return audit.socket_counts(json.loads(raw, object_pairs_hook=box.unique), 36 * (1048576 + 39), fill=True)
     require(index in (3, 4) and raw.startswith(b"\x1f\x8b"))
     profile = root / f"cpu-{index}.pprof"
     with profile.open("xb") as output:
@@ -189,14 +190,14 @@ def capture(docker, output, root, plan, build, item, platform, payloads, stop):
     return block, platform
 
 
-def run(output, stop):
+def run(output, stop, *, native=False):
     require(output.is_absolute() and output.resolve() == output and time.time() + 320 < stop)
     os.umask(0o077)
     stage.new_folder(output, stage.ROOT)
     with tempfile.TemporaryDirectory(dir=output) as working:
         root = Path(working)
         docker, version = box.daemon(root)
-        plan, ordinary = prepare(docker, root, version)
+        plan, ordinary = prepare(docker, root, version, native=native)
         ref.save(output / "plan.json.gz", plan)
         payloads = dict.fromkeys(audit.CONTROLS, ordinary)
         platform = build = None
@@ -222,7 +223,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--stop-epoch", required=True, type=int)
+    parser.add_argument("--native-only", action="store_true", help="independent paired study without proxy controls")
     opts = parser.parse_args()
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, mixed.interrupted)
-    run(opts.output, opts.stop_epoch)
+    run(opts.output, opts.stop_epoch, native=opts.native_only)

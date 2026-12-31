@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"golang.org/x/net/ipv4"
+
 	"golang.org/x/sys/unix"
 )
 
@@ -24,7 +26,34 @@ var writes struct {
 	calls, bytes, gso, batched, datagrams, failed atomic.Uint64
 }
 
-type observedUDP struct{ *net.UDPConn }
+type observedUDP struct {
+	*net.UDPConn
+	reader *ipv4.PacketConn
+}
+
+// Linux quic-go v0.67.0 supplies eight slots to ipv4.PacketConn.
+// Count the returned messages, without retaining addresses or data.
+var reads struct {
+	batches, messages atomic.Uint64
+	sizes             [8]atomic.Uint64
+	failed            atomic.Bool
+}
+var fill struct {
+	active                         atomic.Int64
+	overlap, large, short, atLimit atomic.Uint64
+}
+
+func (c observedUDP) ReadBatch(m []ipv4.Message, flags int) (int, error) {
+	n, err := c.reader.ReadBatch(m, flags)
+	if len(m) != len(reads.sizes) || n < 0 || n > len(reads.sizes) || (err != nil && n > 0) {
+		reads.failed.Store(true)
+	} else if n > 0 {
+		reads.batches.Add(1)
+		reads.messages.Add(uint64(n))
+		reads.sizes[n-1].Add(1)
+	}
+	return n, err
+}
 
 func observeListener(network, address string) (net.PacketConn, error) {
 	if linkMeasure != "socket" || network != "udp4" || !loopbackAddress(address, false) {
@@ -34,13 +63,17 @@ func observeListener(network, address string) (net.PacketConn, error) {
 	if err != nil {
 		return nil, err
 	}
-	return observedUDP{c.(*net.UDPConn)}, nil
+	return observedUDP{c.(*net.UDPConn), ipv4.NewPacketConn(c)}, nil
 }
 
 // Inspect only the outbound segmentation size. Preserve the exact provider
 // call and propagate errors without retry. No addresses or packet content.
 func (c observedUDP) WriteMsgUDP(b, oob []byte, addr *net.UDPAddr) (int, int, error) {
+	if fill.active.Add(1) > 1 {
+		fill.overlap.Add(1)
+	}
 	n, control, err := c.UDPConn.WriteMsgUDP(b, oob, addr)
+	fill.active.Add(-1)
 	if err != nil || n != len(b) || n == 0 {
 		writes.failed.Add(1)
 		return n, control, err
@@ -67,6 +100,17 @@ func (c observedUDP) WriteMsgUDP(b, oob []byte, addr *net.UDPAddr) (int, int, er
 	segments := 1
 	if size > 0 {
 		writes.gso.Add(1)
+		if cap(b) == 20*1024 {
+			fill.large.Add(1)
+		}
+		// Only full final segments qualify for appending another.
+		// No room is necessary but not sufficient for a larger
+		// buffer to help. The pacer or ECN could still end a batch.
+		if n%size != 0 {
+			fill.short.Add(1)
+		} else if cap(b) == 20*1024 && n+size > cap(b) {
+			fill.atLimit.Add(1)
+		}
 		segments = (n + size - 1) / size
 		if segments > 1 {
 			writes.batched.Add(1)
@@ -117,10 +161,21 @@ func measureLink() error {
 		}
 	case "socket":
 		if err = serveStdio(); err == nil {
-			err = json.NewEncoder(meter).Encode(map[string]uint64{
+			if reads.failed.Load() || fill.active.Load() != 0 {
+				err = errors.New("unexpected batch observation")
+				break
+			}
+			row := map[string]uint64{
 				"calls": writes.calls.Load(), "bytes": writes.bytes.Load(), "gso": writes.gso.Load(),
 				"batched": writes.batched.Load(), "datagrams": writes.datagrams.Load(), "errors": writes.failed.Load(),
-			})
+				"receives": reads.batches.Load(), "messages": reads.messages.Load(),
+				"overlap": fill.overlap.Load(), "gso_20k": fill.large.Load(),
+				"short_tail": fill.short.Load(), "no_room": fill.atLimit.Load(),
+			}
+			for i := range reads.sizes {
+				row[fmt.Sprintf("rx_%d", i+1)] = reads.sizes[i].Load()
+			}
+			err = json.NewEncoder(meter).Encode(row)
 		}
 	default:
 		err = errors.New("invalid probe")

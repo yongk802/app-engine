@@ -9,6 +9,10 @@ from http3_delivery_path import inputs, path, ref, runner, screen
 from http3_static_cells import integer, require
 
 SCHEMA = "app-engine.edge-cost.v1"
+NATIVE = "app-engine.edge-cost-native.v1"
+WRITE_KEYS = frozenset(("calls", "bytes", "gso", "batched", "datagrams", "errors"))
+BINS = tuple(f"rx_{i}" for i in range(1, 9))
+FILL_KEYS = frozenset((*BINS, "receives", "messages", "overlap", "gso_20k", "short_tail", "no_room"))
 PATTERNS = {
     **cost.PATTERNS,
     "udp_write": r"WriteMsgUDP|writeMsgInet4|WriteMsgInet4|\.WritePacket$|\.SendmsgN$",
@@ -47,17 +51,24 @@ def digest(value):
     return value
 
 
-def socket_counts(row, floor):
-    require(set(row) == {"calls", "bytes", "gso", "batched", "datagrams", "errors"})
+def socket_counts(row, floor, *, fill=False):
+    # Retain the original write-only receipt format for historical replay.
+    extended = set(row) == WRITE_KEYS | FILL_KEYS
+    require(extended or (not fill and set(row) == WRITE_KEYS))
     require(all(integer(v) for v in row.values()) and row["errors"] == 0)
     require(row["calls"] > 0 and row["bytes"] >= floor)
     require(row["calls"] >= row["gso"] >= row["batched"])
     require(row["calls"] + row["batched"] <= row["datagrams"] <= row["calls"] + 63 * row["batched"])
     require(row["datagrams"] <= row["bytes"] <= 1472 * row["datagrams"])
+    if extended:
+        require(0 < row["receives"] == sum(row[k] for k in BINS))
+        require(row["messages"] == sum(i * row[k] for i, k in enumerate(BINS, 1)))
+        require(row["overlap"] < row["calls"] and row["gso_20k"] == row["gso"])
+        require(row["no_room"] <= row["batched"] and row["short_tail"] + row["no_room"] <= row["gso"])
     return row
 
 
-def schedule():
+def schedule(*, native=False):
     pre = path.schedule("probe", scheduling=True)
     full = path.schedule("timing", scheduling=True)
     rows = []
@@ -70,11 +81,15 @@ def schedule():
             else:
                 order = ["one", "pgo"] if i in (8, 11) else ["pgo", "one"]
             rows.append({"phase": phase, "spec": spec, "order": order, "index": len(rows) + 1})
+    if native:
+        for item in rows[4:]:
+            item["order"] = [n for n in item["order"] if n in ("one", "pgo")]
     return rows
 
 
 def check_plan(plan):
-    require(plan["schema"] == SCHEMA and plan["schedule"] == schedule())
+    require(plan["schema"] in (SCHEMA, NATIVE))
+    require(plan["schedule"] == schedule(native=plan["schema"] == NATIVE))
     require(plan["go_default"] is False and plan["release"] == "BLOCKED")
     require(plan["patterns"] == list(PATTERNS) and plan["rules"] == ref.digest(PATTERNS))
     base = plan["base"]
@@ -120,10 +135,10 @@ def binary(plan, build, name):
     return plan["base"]["inputs"]["builds"]["one"]["sha256"]
 
 
-def check_observer(record, kind, n):
+def check_observer(record, kind, n, *, fill=False):
     require(("observation" in record) == (kind in ("cpu", "socket")))
     if kind == "socket":
-        socket_counts(record["observation"], (n + 4) * (1048576 + 39))
+        socket_counts(record["observation"], (n + 4) * (1048576 + 39), fill=fill)
     if kind == "cpu":
         report = record["observation"]
         require(set(report) == {"histogram", "counts", "sha256"})
@@ -140,7 +155,7 @@ def check_arm(record, name, plan, item, platform, build):
     values, leases = proof.check_arm(record, role, item["spec"], context)
     if platform is not None:
         require(runner.platform(record["ready"]) == platform)
-    check_observer(record, name, item["spec"]["n"])
+    check_observer(record, name, item["spec"]["n"], fill=plan["schema"] == NATIVE)
     return values, leases
 
 
@@ -150,10 +165,12 @@ def preserved(metrics):
             all(metrics[k]["upper"] <= 1.10 for k in ("p50", "p95", "first_p50", "first_p95")))
 
 
-def compare(blocks):
+def compare(blocks, *, native=False):
     require(len(blocks) == 12)
     pairs = {}
-    for other in CONTROLS:
+    if native:
+        require(all(set(b["arms"]) == {"one", "pgo"} for b in blocks))
+    for other in (("one",) if native else CONTROLS):
         selected = [b for b in blocks if other in b["arms"]]
         expected = 12 if other == "one" else 8
         require(len(selected) == expected)
@@ -169,7 +186,7 @@ def replay(folder):
     build = ref.load(folder / "build.json.gz")
     training, timing = [], []
     platform = None
-    for item in schedule():
+    for item in plan["schedule"]:
         i = item["index"]
         if i == 5:
             check_build(build, plan, training)
@@ -186,8 +203,8 @@ def replay(folder):
             training.append(block)
         if item["phase"] == "timing":
             timing.append({"index": i, "arms": values, "leases": leases, "seed": item["spec"]["seed"]})
-    comparisons = compare(timing)
-    return {"schema": SCHEMA, "release": "BLOCKED", "go_default": False, "plan": ref.digest(plan),
+    comparisons = compare(timing, native=plan["schema"] == NATIVE)
+    return {"schema": plan["schema"], "release": "BLOCKED", "go_default": False, "plan": ref.digest(plan),
             "build": ref.digest(build), "blocks": timing, "platform": platform, "comparisons": comparisons,
             "preserved": all(preserved(m) for m in comparisons["pgo/one"].values()),
             "successes": sum(len(b["arms"]) * 400 for b in timing),

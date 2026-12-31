@@ -138,3 +138,14 @@ the asynchronous Python tests. A combined invocation during diagnosis
 left the synchronous Playwright loop running when one asyncio test
 started. Separate processes passed the two role tests and all 122
 selected launcher, origin, session and response-header tests.
+
+The [development record](../../benchmarks/results/2026-12-30-readiness/launcher-development-643ceed.json)
+retains only check counts, log digests and bounded diagnostic fields.
+These earlier working-copy tests are distinct from the clean package
+and versioned browser results. The first run saw the null origin on
+both sign-out requests. The combined run had one event-loop conflict
+and 123 passes. The browser and asynchronous tests succeeded in
+separate processes. Temporary browser accounts, traces and profiles
+were removed after verification. The updated browser fixture skips
+Playwright traces for public-mode sign-ins and keeps the denial check
+separate from a normal sign-out.

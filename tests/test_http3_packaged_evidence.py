@@ -10,6 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "benchmarks/results/2026-12-30-readiness"
 PINS = {
+    "launcher-development-643ceed.json": "33e6eafe1b013ba1bdacebe607d86dd01e247884f5d2cddab28280cbe977981b",
     "package-643ceed.json": "e84f165ee3e060dc262a23fbc193942708d9b78e988fb759a98f506ade329425",
     "launcher-643ceed.json": "41f3b3d49658f3e35b5ae8db31dbc132cc5d3361fe0ce35511b74269706aeb02",
     "public-browser-643ceed-replay-run.json": "df73d5d84ddf7eb2556df2f30129f681072c1345dbb6f0587b7abd304edd1d25",
@@ -544,3 +545,16 @@ def test_authorized_launcher_and_catalog_used_h3_and_existing_sessions_returned_
             "advertised": advertised, "status": 200, "protocol": "h3" if advertised else "h2",
             "tls": "QUIC" if advertised else "TLS 1.3", "group": "X25519MLKEM768",
         }
+
+
+def test_diagnosis_keeps_the_origin_failure_and_separates_conflicting_test_loops():
+    row = read("launcher-development-643ceed")
+    assert row["development_only"] and not row["go_default"] and row["release"] == "BLOCKED"
+    assert row["base"] == REVISIONS["24c4f0b"] and row["result"] == SIGN_OUT
+    runs = {r["phase"]: r for r in row["runs"]}
+    assert runs["red1"]["null_origin"] == runs["red1"]["summary"]["failed"] == 2
+    assert runs["green2"]["nested_loop"] == runs["green2"]["summary"]["failed"] == 1
+    assert runs["green2"]["summary"]["passed"] == 123
+    for name in ("green1", "green3", "green4"):
+        assert runs[name]["summary"] == {"passed": 2} and not runs[name]["null_origin"]
+    assert runs["security1"]["summary"] == {"passed": 122, "warning": 1}

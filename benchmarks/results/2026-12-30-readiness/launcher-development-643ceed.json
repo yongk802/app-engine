@@ -1,0 +1,68 @@
+{
+  "base": "24c4f0bd7e05464ef115c05f4d069c0867787ed3",
+  "development_only": true,
+  "go_default": false,
+  "release": "BLOCKED",
+  "result": "643ceed115afacfc06f439b9bdfb86cd14c851b2",
+  "runs": [
+    {
+      "log_sha256": "81cd7cec211d14aa0cba4d3b99e4758149f5f142a0572245e3002566252637cc",
+      "nested_loop": 0,
+      "null_origin": 2,
+      "phase": "red1",
+      "summary": {
+        "failed": 2
+      }
+    },
+    {
+      "log_sha256": "55aacf644165f80b3c5c764b436d265386dcc47a1a37ba004ac870ccb7d51a97",
+      "nested_loop": 0,
+      "null_origin": 0,
+      "phase": "green1",
+      "summary": {
+        "passed": 2
+      }
+    },
+    {
+      "log_sha256": "9cce5b135db28e089cf9006dcaaaf7b1580e0fbdb6002abecdd2d53d88b9d903",
+      "nested_loop": 1,
+      "null_origin": 0,
+      "phase": "green2",
+      "summary": {
+        "failed": 1,
+        "passed": 123,
+        "warnings": 3
+      }
+    },
+    {
+      "log_sha256": "aa40625d0687d235670ad20600214640ebeea02f6cfcbe2da99f49dc2ec18760",
+      "nested_loop": 0,
+      "null_origin": 0,
+      "phase": "green3",
+      "summary": {
+        "passed": 2
+      }
+    },
+    {
+      "log_sha256": "4ab0b33e95993aa36d000b091bfe2e83e0637fdebe47d0e5f1bf28f19db7b4bd",
+      "nested_loop": 0,
+      "null_origin": 0,
+      "phase": "green4",
+      "summary": {
+        "passed": 2
+      }
+    },
+    {
+      "log_sha256": "4471a53eddb5e787bf6ac6032887c59753fbe4abeee8229a603aad3a505ca742",
+      "nested_loop": 0,
+      "null_origin": 0,
+      "phase": "security1",
+      "summary": {
+        "passed": 122,
+        "warning": 1
+      }
+    }
+  ],
+  "schema": "launcher-development.v1",
+  "tests": "tests/test_session_boundaries.py tests/test_host_gate.py tests/test_security_headers.py tests/test_public_origin.py tests/test_origin_gate.py tests/test_launcher.py"
+}

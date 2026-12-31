@@ -9,6 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "benchmarks/results/2026-12-30-readiness"
 MEASURED = "15fa8e353da3904f8cde76ffe92914128a7392d4"
 PINS = {
+    "mixed": "8a64a1dae20ceb23fb378aa7c95199662b8b68273240b9cff6f90674b01f2a86",
+    "control": "77a0d9325836478bc090d7696a5e310d493f11a7dce13ed28c8f8d67b2ec2d70",
     "probe": "769effc5066331e9e0f1d198086fcda01c7cfe6b21c2e83214fb46792a81f871",
 }
 
@@ -70,6 +72,12 @@ def read(mode, monkeypatch):
         data = raw["workload"]
         lab.validate(arm, data, mode != "probe")
         if mode != "probe":
+            from http3_timing_audit import mixed_timing
+
+            timing = mixed_timing(data)
+            assert timing["minimum_scheduler_delay_ns"] >= 0
+            assert timing["minimum_chunk_interval_ns"] >= 40_000_000
+            assert 0 < timing["sampling_ns"] < data["primary"]["duration_ms"] * 1_000_000
             assert data["primary"]["successful_short_requests"] == row["successes"] == 512
             assert data["cpu"]["total_ns"] == row["cpu_ns"] > 0
             assert data["p95_ms"] == row["p95_ms"] > 0
@@ -98,3 +106,55 @@ def test_initial_caddy_cleanup_failure_remains_distinct():
     assert waited["diagnostic_wait_seconds"] == 29.917 and waited["exit"] == 0
     assert normal["released"] and "diagnostic_wait_seconds" not in normal
     assert normal["handshake"] == waited["handshake"] == failed["handshake"]
+
+
+def test_repeatability_before_the_mixed_comparison(monkeypatch):
+    controls = read("control", monkeypatch)
+    assert sum(arm["primary"]["successful_short_requests"] for arm in controls) == 4096
+    pairs = [(0, 3), (1, 2), (4, 7), (5, 6)]
+    assert all(controls[i]["arm"] == controls[j]["arm"] for i, j in pairs)
+    assert [round(controls[j]["p95_ms"] / controls[i]["p95_ms"], 4) for i, j in pairs] == [
+        0.8248, 1.0558, 1.2360, 0.6250,
+    ]
+    assert [round(controls[j]["cpu"]["total_ns"] / controls[i]["cpu"]["total_ns"], 4)
+            for i, j in pairs] == [1.0045, 0.9809, 1.0441, 1.0209]
+
+
+def diagnose(workload):
+    """Explore upload-lane interference without changing the measured short cohort."""
+    from statistics import fmean
+
+    offers = []
+    for epoch in workload["primary"]["epochs"]:
+        uploading = epoch["upload"]["session_index"]
+        for row in epoch["short_requests"]:
+            # 'app' is a wall-clock marker. It cannot separate client,
+            # edge, path, backhaul and application work.
+            before = row["ingress_ms_from_issue"]["app"]
+            after = row["complete_ms"] - row["issued_ms"] - before
+            assert 0 <= before and 0 <= after
+            offers.append((row["latency_ms"], row["queue_ms"], before, after,
+                           row["session_index"] == uploading))
+    tail = sorted(offers, key=lambda item: item[0])[-26:]
+    assert len(offers) == 512 and sum(item[-1] for item in offers) == 128
+    assert tail[0][0] == workload["p95_ms"]
+    return [sum(item[-1] for item in tail), *(round(fmean(x[col] for x in tail), 3) for col in range(4))]
+
+
+def test_paired_diagnostic_raw_timing_and_service_cpu(monkeypatch):
+    arms = read("mixed", monkeypatch)
+    assert len(arms) == 6
+    comparisons = [(2, 0), (2, 1), (3, 4), (3, 5)]
+    assert [round(arms[i]["p95_ms"] / arms[j]["p95_ms"], 4) for i, j in comparisons] == [
+        0.2805, 1.3750, 1.2586, 0.2031,
+    ]
+    assert [round(arms[i]["cpu"]["total_ns"] / arms[j]["cpu"]["total_ns"], 4)
+            for i, j in comparisons] == [1.8493, 1.4412, 1.3297, 1.5322]
+    assert [diagnose(row) for row in arms] == [
+        [22, 551.709, 391.147, 118.802, 40.495],
+        [22, 96.395, 2.203, 58.305, 35.046],
+        [19, 279.337, 140.962, 95.958, 41.497],
+        [23, 135.394, 32.698, 52.275, 49.408],
+        [16, 80.952, 0.185, 42.03, 37.961],
+        [26, 646.291, 461.285, 143.218, 39.861],
+    ]

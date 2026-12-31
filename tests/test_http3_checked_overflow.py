@@ -99,3 +99,11 @@ def test_completion_ticket_design_uses_previous_queue_as_control(trial):
     }
     with pytest.raises(ValueError):
         trial.schedule("unknown")
+
+
+def test_retained_descriptor_uses_reopen_control(trial):
+    pre, *blocks = trial.schedule(trial.HANDLE_SCHEMA)
+    assert pre["order"] == ["ordinary", "reopen", "checked"]
+    assert all(set(s["order"]) == set(pre["order"]) for s in blocks)
+    assert len(blocks) == 12 and len({tuple(s["order"]) for s in blocks}) == 6
+    assert trial.revisions("new", trial.HANDLE_SCHEMA)["reopen"] == "5548a4aeae6cc8841cd0958ff0c41c45b08f9e40"

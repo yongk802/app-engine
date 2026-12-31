@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import ExitStack, asynccontextmanager, contextmanager
 from importlib.metadata import version
 import json
 import os
@@ -126,15 +126,46 @@ class _Reader:
 OVERFLOW_LIMIT = 64 - LIMIT
 
 
-def _checked_pull(path, expected, offset):
-    # Keep every descriptor within this operation. Never race close against
-    # a still running read or hold a slot in a thread while a client stalls.
-    with _open_checked(path, expected) as fd:
+class _SelectedFile:
+    """One read-only descriptor, pinned to a single active response."""
+
+    def __init__(self, expected):
+        self.expected = expected
+        self.fd = None
+        self._files = ExitStack()
+
+    def descriptor(self, path):
+        if self.fd is None:
+            self.fd = self._files.enter_context(_open_checked(path, self.expected))
+        else:
+            # Recheck the directory and path without following either final
+            # link. No later name lookup ever supplies a different descriptor.
+            if not stat.S_ISDIR(os.lstat(path.parent).st_mode):
+                raise OSError("static file directory changed")
+            current = os.lstat(path)
+            if not stat.S_ISREG(current.st_mode) or _identity(current) != _identity(self.expected):
+                raise OSError("static file changed before overflow read")
+        return self.fd
+
+    def close(self):
+        self.fd = None
+        self._files.close()
+
+
+def _checked_pull(path, selected, offset):
+    expected = selected.expected
+    try:
+        fd = selected.descriptor(path)
         data = os.pread(fd, CHUNK, offset)
         if (len(data) != min(CHUNK, expected.st_size - offset)
                 or _identity(os.fstat(fd)) != _identity(expected)):
             raise OSError("static file changed during overflow delivery")
-        return data
+    except BaseException:
+        selected.close()
+        raise
+    if offset + len(data) == expected.st_size:
+        selected.close()
+    return data
 
 
 class _SharedPulls:
@@ -146,12 +177,12 @@ class _SharedPulls:
         self.watch: asyncio.TimerHandle | None = None
         self.last_progress = 0.0
 
-    def submit(self, reader):
+    def submit(self, reader, *, close=False):
         loop = asyncio.get_running_loop()
         # Only this ticket is awaited by (and cancellable by) the HTTP task.
         # A separate completion future is owned by the file operation.
         ticket, settled = loop.create_future(), loop.create_future()
-        self.jobs.put_nowait((reader, reader.returned, ticket, settled))
+        self.jobs.put_nowait((reader, None if close else reader.returned, ticket, settled))
         if not self.tasks:
             self.last_progress = loop.time()
             self._start(loop)
@@ -179,10 +210,18 @@ class _SharedPulls:
             # If the pool refuses work, fail queued demands and wake their owners.
             while True:
                 try:
-                    _, _, ticket, settled = self.jobs.get_nowait()
+                    reader, offset, ticket, settled = self.jobs.get_nowait()
                 except queue.Empty:
                     break
-                self._deliver(ticket, settled, None, OSError("overflow file queue unavailable"))
+                error = OSError("overflow file queue unavailable")
+                if offset is None:
+                    # Pool startup failed. No I/O is in flight on this handle.
+                    # Close it here before reporting the failed cleanup.
+                    try:
+                        reader.selected.close()
+                    except OSError as failure:
+                        error = failure
+                self._deliver(ticket, settled, None, error)
         if not self.tasks:
             if not self.jobs.empty():
                 self._start(task.get_loop())
@@ -199,9 +238,14 @@ class _SharedPulls:
             except queue.Empty:
                 return
             try:
-                if reader.stopped:
+                if offset is None:
+                    reader.selected.close()
+                    data = None
+                elif reader.stopped:
+                    reader.selected.close()
                     raise OSError("overflow reader stopped")
-                data = _checked_pull(reader.path, reader.expected, offset)
+                else:
+                    data = _checked_pull(reader.path, reader.selected, offset)
             except Exception as error:  # static-gate: allow-silent-fallback re-raised on the owning read future
                 loop.call_soon_threadsafe(self._deliver, ticket, settled, None, error.with_traceback(None))
             else:
@@ -231,6 +275,7 @@ class _OverflowReader:
 
     def __init__(self, path, expected, pulls):
         self.path, self.expected = path, expected
+        self.selected = _SelectedFile(expected)
         self.pulls = pulls
         self.returned = 0
         self.finished = self.stopped = False
@@ -357,11 +402,28 @@ class FileWorkers:
             if reader.pending is not None and not reader.pending.done():
                 reader.pending.add_done_callback(lambda _: self._retire_shared(reader, False))
             else:
-                self._retire_shared(reader, complete)
+                closing = self._retire_shared(reader, complete)
+                if closing is not None:
+                    with anyio.CancelScope(shield=True):
+                        await asyncio.shield(closing)
 
     def _retire_shared(self, reader, complete):
-        if reader.pending is not None:
-            complete = False
+        # Called only after the last submitted operation has actually returned.
+        # A disconnect between pulls also needs a close on the shared pool.
+        if reader.selected.fd is not None:
+            ticket, reader.pending = self._pulls.submit(reader, close=True)
+            ticket.add_done_callback(lambda done: self._closed_shared(reader, done))
+            return ticket
+        self._remove_shared(reader, complete and reader.pending is None)
+        return None
+
+    def _closed_shared(self, reader, ticket):
+        if not ticket.cancelled():
+            ticket.exception()  # A detached consumer cannot collect the failure.
+        if reader.selected.fd is None:
+            self._remove_shared(reader, False)
+
+    def _remove_shared(self, reader, complete):
         self._overflow.remove(reader)
         if complete:
             self._shared_completed += 1

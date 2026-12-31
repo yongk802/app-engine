@@ -377,3 +377,126 @@ async def test_ticket_can_cancel_without_releasing_a_running_descriptor(source, 
         assert settled.done() and settled.result() is None
         assert provider.counts()["shared_active"] == 0 and provider.counts()["shared_failed"] == 1
         assert provider._pulls.jobs.unfinished_tasks == 0
+
+
+async def test_shared_handle_pinned_once_and_closed_before_final_body(source, monkeypatch):
+    opened, closed = [], []
+    original = workers._open_checked
+    from contextlib import contextmanager
+
+    @contextmanager
+    def tracked(path, expected):
+        with original(path, expected) as fd:
+            opened.append(fd)
+            yield fd
+        closed.append(fd)
+
+    with workers.FileWorkers() as provider:
+        async with saturated(provider, source):
+            monkeypatch.setattr(workers, "_open_checked", tracked)
+            async with provider.acquire(source, source.stat()) as reader:
+                assert await reader.read(CHUNK) == b"q" * CHUNK
+                assert opened == [reader.selected.fd] and not closed
+                assert await reader.read(CHUNK) == b"w" * CHUNK
+                assert opened == [reader.selected.fd] and not closed
+                assert await reader.read(CHUNK) == b"tail"
+                assert reader.selected.fd is None and opened == closed and len(opened) == 1
+        await provider.drain()
+
+
+async def test_no_parent_link_even_to_same_open_file_on_later_read(tmp_path):
+    folder = tmp_path / "files"
+    folder.mkdir()
+    path = folder / "test.bin"
+    path.write_bytes(b"x" * (2 * CHUNK))
+    with workers.FileWorkers() as provider:
+        async with saturated(provider, path):
+            async with provider.acquire(path, path.stat()) as reader:
+                assert await reader.read(CHUNK) == b"x" * CHUNK
+                original = folder.rename(tmp_path / "old")
+                folder.symlink_to(original, target_is_directory=True)
+                with pytest.raises(OSError, match="directory changed"):
+                    await reader.read(CHUNK)
+                assert reader.selected.fd is None
+        await provider.drain()
+        assert provider.counts()["shared_failed"] == 1
+
+
+async def test_cancelled_second_pull_owns_handle_until_close(source, monkeypatch):
+    started, allow, closed = threading.Event(), threading.Event(), threading.Event()
+    original = workers._SelectedFile.close
+
+    def observe(self):
+        original(self)
+        closed.set()
+
+    def blocked(fd, n, offset):
+        if offset:
+            started.set()
+            assert allow.wait(4)
+        return os.pread(fd, n, offset)
+
+    monkeypatch.setattr(workers._SelectedFile, "close", observe)
+    monkeypatch.setattr(workers, "os", SimpleNamespace(**(vars(os) | {"pread": blocked})))
+    with workers.FileWorkers() as provider:
+        try:
+            async with saturated(provider, source):
+                async with provider.acquire(source, source.stat()) as reader:
+                    assert len(await reader.read(CHUNK)) == CHUNK
+                    task = asyncio.create_task(reader.read(CHUNK))
+                    assert await asyncio.to_thread(started.wait, 2)
+                    task.cancel()
+                    with pytest.raises(asyncio.CancelledError):
+                        await task
+                assert not closed.is_set() and reader.selected.fd is not None
+            drain = asyncio.create_task(provider.drain())
+            await asyncio.sleep(0)
+            assert not drain.done() and provider.counts()["shared_active"] == 1
+        finally:
+            allow.set()
+        await asyncio.wait_for(drain, 2)
+        assert closed.is_set() and reader.selected.fd is None
+        assert provider.counts()["shared_failed"] == 1 and provider.counts()["shared_active"] == 0
+
+
+async def test_cancel_between_chunks_keeps_ownership_through_async_close(source, monkeypatch):
+    closing, allow = threading.Event(), threading.Event()
+    original = workers._SelectedFile.close
+
+    def blocked(self):
+        closing.set()
+        assert allow.wait(4)
+        original(self)
+
+    monkeypatch.setattr(workers._SelectedFile, "close", blocked)
+    with workers.FileWorkers() as provider:
+        try:
+            async with saturated(provider, source):
+                async def abandon():
+                    async with provider.acquire(source, source.stat()) as reader:
+                        await reader.read(CHUNK)
+                task = asyncio.create_task(abandon())
+                assert await asyncio.to_thread(closing.wait, 2)
+                task.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await task
+                assert provider.counts()["shared_active"] == 1
+        finally:
+            allow.set()
+        await asyncio.wait_for(provider.drain(), 2)
+        assert provider.counts()["shared_active"] == 0 and provider.counts()["shared_failed"] == 1
+
+
+async def test_refused_cleanup_still_closes_handle(source, monkeypatch):
+    async def refuse(*_):
+        raise RuntimeError("pool unavailable")
+
+    with workers.FileWorkers() as provider:
+        async with saturated(provider, source):
+            with monkeypatch.context() as patch, pytest.raises(OSError, match="unavailable"):
+                async with provider.acquire(source, source.stat()) as reader:
+                    assert len(await reader.read(CHUNK)) == CHUNK
+                    await provider._pulls.drain()
+                    patch.setattr(workers.anyio.to_thread, "run_sync", refuse)
+            assert reader.selected.fd is None and provider.counts()["shared_failed"] == 1
+        await provider.drain()

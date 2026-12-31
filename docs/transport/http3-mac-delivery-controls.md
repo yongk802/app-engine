@@ -248,3 +248,7 @@ settings to return to the ordinary lab binary. Keep Go disabled.
 The [checked overflow experiment](http3-checked-overflow.md)
 measured the cost of preserving file identity checks after all
 eight dedicated workers fill. It keeps this earlier series intact.
+
+The [larger confirmation](http3-overflow-scheduling.md#confirmation-on-20-new-blocks)
+then found a joint H2 file gain against the original reader, with
+some H3 tail intervals still inconclusive.

@@ -137,3 +137,81 @@ with more samples. Use the same commands and this clean revision.
 | H3 file | 0.997 [0.962, 1.059] | 0.993 [0.973, 1.027] | 1.055 [0.908, 1.111] | 0.992 [0.923, 1.024] |
 | H3 JSON | 0.998 [0.975, 1.010] | 1.007 [0.979, 1.044] | 1.024 [0.891, 1.135] | 1.002 [0.983, 1.039] |
 | H3 metadata | 1.004 [0.980, 1.039] | 1.012 [0.952, 1.024] | 0.990 [0.948, 1.031] | 0.991 [0.948, 1.031] |
+
+## Confirmation on 20 new blocks
+
+**Retain the checked reader in the private lab.** The H2 1 MiB
+file met the registered joint gain rule. Versus the earlier Go
+reader its paired median rate rose 4.5%, CPU per response fell
+8.3%, first data p99 fell 46.4% and completion p99 fell 26.5%.
+For large JSON CPU fell 6.4% and completion p99 fell 21.3%.
+The JSON rate interval included parity. All three H2 cases met
+the non-regression margins.
+
+On H3 all throughput and CPU bounds were inside the margins.
+H3 file first-data p95 and p99 and completion p99, and JSON
+first-data p99 still allowed increases above 10%. None of those
+intervals establishes a regression or excludes one. The H3
+metadata case met the margins. Do not promote this to a general
+release result. This measures the file reader within the candidate,
+with no comparison to nginx or Caddy in these new blocks.
+
+The [registered confirmation](../superpowers/specs/2026-12-31-http3-overflow-confirmation.md)
+at `b3be1f81d45e2dcd4ccdf24dc742e6c5f96cea01` checked both
+complete engine archives against the previous screen. One Go
+binary, private mTLS, mandatory hybrid policy, loopback, 16 clients,
+20 balanced blocks of 1,024 requests per cell. Every one of
+245,760 timed responses, 3,840 additional primes, 384 preflight
+responses and 192 preflight primes succeeded. In the timed blocks
+including primes the original reader overflowed 14,765 times,
+while the new reader checked and completed 42,062 shared transfers
+and 41,138 dedicated transfers. Peak shared occupancy was 16.
+No delayed FIN, refusal, failure or retained worker was observed.
+
+The [evidence](../../benchmarks/results/http3-static-delivery/mac-overflow-confirmation/)
+includes aggregate host load and all blocks. The shared Mac's
+one-minute load ranged from 13.34 to 18.07 with median 15.72
+over 45 observations at 15-second intervals. No load correction
+or exclusions. The [verifier](../../tests/test_http3_checked_overflow_confirmation_evidence.py)
+checks the pins and computes all per-block ratios and intervals.
+Use the same commands above on this revision for the measurement,
+or run the evidence test on the results branch.
+
+### Checked admission divided by ordinary
+
+| Case | Rate | CPU / success | First data p95 | First data p99 | Completion p95 | Completion p99 |
+|---|---:|---:|---:|---:|---:|---:|
+| H2 file | 1.045 [1.003, 1.126] | 0.917 [0.879, 0.960] | 0.463 [0.421, 0.496] | 0.536 [0.497, 0.604] | 0.783 [0.746, 0.814] | 0.735 [0.690, 0.853] |
+| H2 JSON | 1.041 [0.995, 1.101] | 0.936 [0.902, 0.979] | 0.488 [0.433, 0.494] | 0.641 [0.552, 0.686] | 0.827 [0.774, 0.863] | 0.787 [0.648, 0.829] |
+| H2 metadata | 1.002 [0.961, 1.025] | 1.021 [0.957, 1.045] | 1.008 [0.960, 1.053] | 0.979 [0.765, 1.035] | 1.009 [0.963, 1.054] | 0.978 [0.773, 1.049] |
+| H3 file | 1.024 [0.966, 1.050] | 0.978 [0.969, 1.024] | 1.031 [0.809, 1.109] | 0.915 [0.754, 1.215] | 0.976 [0.927, 1.032] | 0.989 [0.847, 1.123] |
+| H3 JSON | 1.015 [0.988, 1.034] | 0.992 [0.973, 0.999] | 1.027 [0.864, 1.094] | 0.934 [0.835, 1.105] | 0.980 [0.949, 1.022] | 1.014 [0.926, 1.084] |
+| H3 metadata | 1.022 [0.993, 1.035] | 0.995 [0.955, 1.020] | 0.983 [0.948, 1.013] | 0.992 [0.950, 1.034] | 0.983 [0.948, 1.013] | 0.992 [0.951, 1.034] |
+
+### Absolute medians
+
+CPU is combined server process time in ms per success. Latencies
+are ms. Individual medians do not reconstruct the paired ratios.
+
+| Case | Reader | Responses/s | CPU | First p95 | First p99 | Completion p95 | Completion p99 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| H2 file | ordinary | 448.699 | 4.907 | 18.636 | 25.957 | 53.848 | 62.314 |
+| H2 file | checked | 471.803 | 4.539 | 8.509 | 13.847 | 43.632 | 49.371 |
+| H2 JSON | ordinary | 460.895 | 4.780 | 18.127 | 24.924 | 53.496 | 62.943 |
+| H2 JSON | checked | 469.663 | 4.524 | 8.878 | 14.848 | 43.538 | 49.883 |
+| H2 metadata | ordinary | 5114.972 | 0.347 | 3.538 | 3.793 | 3.544 | 3.797 |
+| H2 metadata | checked | 5127.428 | 0.341 | 3.522 | 3.702 | 3.527 | 3.708 |
+| H3 file | ordinary | 218.167 | 10.921 | 7.634 | 16.017 | 89.636 | 99.820 |
+| H3 file | checked | 221.678 | 10.803 | 7.361 | 14.228 | 87.813 | 98.601 |
+| H3 JSON | ordinary | 220.742 | 10.915 | 7.494 | 16.523 | 88.034 | 97.099 |
+| H3 JSON | checked | 222.478 | 10.746 | 7.383 | 14.844 | 87.926 | 97.113 |
+| H3 metadata | ordinary | 5044.523 | 0.387 | 3.628 | 3.848 | 3.628 | 3.848 |
+| H3 metadata | checked | 5134.061 | 0.386 | 3.553 | 3.750 | 3.554 | 3.751 |
+
+The new approach confines the changes to the opt-in private file
+worker. It preserves the protected fast path, uses no read-ahead,
+checks a retained file per response under pressure and bounds
+queued operations. This is not a snapshot of a mutable file.
+A later change can invalidate a transfer after earlier verified
+chunks have been sent. Keep Go off and omit the experimental
+worker setting to disable this path.

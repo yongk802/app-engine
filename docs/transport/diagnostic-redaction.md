@@ -179,28 +179,64 @@ subject. Use separate private output directories per attempt and preserve
 the result on a nonzero exit.
 
 ```sh
+set -euC
+umask 077
+export REDACTION_DIR="$OUT"
+unset SSLKEYLOGFILE
 nice -n 18 "$SERVER_315/bin/python" -I -B - \
   "$CHECKOUT/scripts/verify_transport_redaction.py" "$OUT/edge" "$CURL_H3" \
-  > "$OUT/inputs.json" <<'PY'
+  > "$OUT/pins.json" <<'PY'
 from argparse import Namespace
 from pathlib import Path
-import hashlib, importlib.util, json, sys
+import hashlib
+import importlib.util
+import json
+import os
+import subprocess
+import sys
 
-driver, edge, curl = [Path(arg).resolve() for arg in sys.argv[1:]]
-root = Path.cwd().resolve()
-sys.path[:0] = [str(root / "scripts"), str(root)]
-assert hashlib.sha256(driver.read_bytes()).hexdigest() == "1adafe3fa92d4ee1585e38ef6c9c410199c173b6481facee036f1851754dbde6"
-spec = importlib.util.spec_from_file_location("verify_transport_redaction", driver)
+path, edge, curl = map(lambda name: Path(name).resolve(), sys.argv[1:])
+target = Path.cwd().resolve()
+checkout = path.parent.parent
+expected = {
+    "e9502dd0d6167bb3336f3373a328b7415c17e69c": (
+        "091b381ef3a4af4ee60feb85c6af96c40d50033162b0bc5c473a1f49d9f016c1",
+        "bb83dfab525299eeaee30d362407abe9ce3cea259c45500bbf355ab0bd5d129a"),
+    "24c4f0bd7e05464ef115c05f4d069c0867787ed3": (
+        "b550fc24a150cb287485689da4002ebdaf939ea66c2acea5f5ffbcab955943b4",
+        "81220fe897cda1cba06f20ad7707dfb73cfa7482933bff0328ec0c69c7418e43"),
+}
+
+def revision(folder):
+    git = ["git", "-C", str(folder)]
+    assert not subprocess.check_output([*git, "status", "--porcelain"])
+    return subprocess.check_output([*git, "rev-parse", "HEAD"]).decode().strip()
+
+subject = revision(target)
+assert revision(checkout) == "b7d1761f04cecdb2d4a5aed4380f4981327a569e"
+sys.path.insert(0, str(target / "scripts"))
+sys.path.insert(1, str(target))
+assert hashlib.sha256(path.read_bytes()).hexdigest() == "1adafe3fa92d4ee1585e38ef6c9c410199c173b6481facee036f1851754dbde6"
+spec = importlib.util.spec_from_file_location("verify_transport_redaction", path)
 fixture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fixture)
-assert fixture.diag.ROOT.resolve() == fixture.ack.drain.ROOT.resolve() == root
+assert fixture.diag.ROOT.resolve() == fixture.ack.drain.ROOT.resolve() == target
 args = Namespace(edge=edge, curl=curl)
-before = fixture.inputs(args)
-with (edge.parent / "redaction.json").open("xb") as f:
+inputs = fixture.inputs(args)
+assert inputs["source"] == subject
+assert expected[subject] == (inputs["edge_sha256"], hashlib.sha256((target / "engine.py").read_bytes()).hexdigest())
+preflight = {"source": inputs["source"], "inputs": inputs,
+             "fixture": "b7d1761f04cecdb2d4a5aed4380f4981327a569e", "fixture_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+             "engine_sha256": hashlib.sha256((target / "engine.py").read_bytes()).hexdigest(),
+             "go_default": False, "release": "BLOCKED", "schema": "app-engine.redaction.control.v1"}
+with (Path(os.environ["REDACTION_DIR"]) / "run.json").open("xb") as f:
     raw = fixture.run(args)
     f.write(raw)
-assert fixture.inputs(args) == before
-print(json.dumps({"inputs": before, "receipt_sha256": hashlib.sha256(raw).hexdigest()}))
+assert fixture.inputs(args) == inputs and revision(target) == subject
+assert revision(checkout) == preflight["fixture"]
+assert hashlib.sha256(path.read_bytes()).hexdigest() == preflight["fixture_sha256"]
+preflight.update(receipt_sha256=hashlib.sha256(raw).hexdigest(), postflight=True)
+print(json.dumps(preflight, allow_nan=False, sort_keys=True))
 sys.exit(int(json.loads(raw)["status"] != "PASS"))
 PY
 ```

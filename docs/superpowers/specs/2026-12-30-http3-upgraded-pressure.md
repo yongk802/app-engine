@@ -84,7 +84,9 @@ an invalid success or an OOM kill.
 | [ss only](../../../benchmarks/results/2026-12-30-readiness/gop-smoke-control-1-summary.json.gz) | 728 / 728 | 47 / 9,579 | 156 / 31,202 | PREFLIGHT_ONLY |
 | [ss and fixed](../../../benchmarks/results/2026-12-30-readiness/gop-smoke-fixed-1-summary.json.gz) | 732 / 732 | 48 / 9,696 | 158 / 31,612 | PREFLIGHT_ONLY |
 
-These denominators belong to 20-second measured windows. The
+Request counts use the 20-second measured windows. The directional
+datagram counters cover each full 22-second phase, including two
+seconds of warmup. The
 [retained checks](../../../tests/test_http3_pressure_replay_evidence.py)
 validate the build pin, environment, order, drop counters, outcomes
 and cleanup. The fixed reader completed its additional checks. Neither

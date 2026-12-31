@@ -136,3 +136,30 @@ def test_series_pin_requires_exact_inputs(report, tmp_path):
         with pytest.raises(ValueError):
             report.series_digest(root)
         path.write_bytes(data)
+
+
+def test_retained_first_16_guests_preserve_misses_and_never_qualify(report, tmp_path):
+    import shutil
+
+    saved = report.verified(HERE / "observed-16.json", "a04105095a7bd854f4212820cba1672eec87b31d7042f060b1efb8c56ee8868e")
+    d = saved["diagnostic"]
+    assert saved["status"] == "INCOMPLETE" and d["status"] == "FAILED_CHECKS"
+    assert saved["release"] == "BLOCKED" and not saved["managed_p04_credit"] and not saved["go_enabled_by_default"]
+    assert len(d["blocks"]) == 7 and len(d["schedule"]["order"]) == 16
+    assert d["schedule"]["next"] == "pair-08/optimized"
+    assert d["delivery"] == {"measured_offered": 699027, "measured_ok": 698980,
+                             "invalid_successes": 0, "all_unexpected": 47}
+    assert d["failed_guests"] == ["pair-01/optimized"]
+    assert d["guests"]["pair-01/optimized"]["all_failures"] == {
+        "h2/short/client_queue_full/0": 15, "h3/short/client_queue_full/0": 30,
+        "h2/short/schedule_miss/0": 1, "h3/short/schedule_miss/0": 1,
+    }
+    assert saved["placement"]["mismatches"] == 0 and saved["placement"]["audits"] == 24017
+    # Reconstruct this prefix even if a later run adds the remaining pairs.
+    shutil.copyfile(HERE / "preflight.json", tmp_path / "preflight.json")
+    shutil.copytree(HERE / "preflight", tmp_path / "preflight")
+    for label in d["schedule"]["order"]:
+        path = Path("diagnostic") / (label + ".json.gz")
+        (tmp_path / path).parent.mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(HERE / path, tmp_path / path)
+    assert report.summarize(tmp_path, partial=True) == saved

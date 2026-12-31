@@ -86,3 +86,36 @@ B keeps ss and adds the fixed reader. Each diagnostic guest warms up for
 managed P04 decision. No failed workload, local refusal, warmup error,
 late dispatch or slow upload is discarded. No release, default or
 production configuration changes follow from these diagnostics.
+
+## Checkpoint after 16 guests
+
+**The owner asked to proceed with the remaining work and keep the
+delivery defect open.** The [retained observations](../../benchmarks/results/2026-12-30-http3-isolated-client/observed-16.json)
+cover the two same-reader repeats and seven of the 20 registered
+pairs. Replaying from the private scrubbed archives and from the 16
+compact records produced the same SHA-256,
+`a04105095a7bd854f4212820cba1672eec87b31d7042f060b1efb8c56ee8868e`.
+All 128 launch checks and 24,017 placement audits matched. The largest
+gap between samples was 1.100 seconds after rounding.
+
+Of 699,027 measured offers across all workloads, 698,980 completed.
+The original reader in pair 01 accounted for the 47 local short-request
+misses. H2 had 15 busy slots and one late wake. H3 had 30 busy slots
+and one late wake. There were no invalid successes. The failed checks
+remain in the record. The other 15 guests do not erase this result.
+
+This is an incomplete series. Do not infer an upload p95 shift, a
+placement benefit or a P04 verdict from this prefix. Leave the next
+position at `pair-08/optimized` and preserve all attempts. The separate
+bounded-wait pilot used a different client
+and toolchain. No part of that pilot substitutes for an arm here.
+
+Run `python -B -m pytest -q tests/test_http3_isolated_client_report.py`
+to replay the saved checkpoint. For a collection containing precisely
+these 16 guests, the following command prints the same incomplete result
+and exits with status 1.
+
+```sh
+python -B scripts/summarize_http3_isolated_client.py \
+  benchmarks/results/2026-12-30-http3-isolated-client --partial
+```

@@ -488,3 +488,18 @@ evidence. Image identity, loopback configuration, process exit and
 container removal are separate host observations. The exporter cannot
 infer them from a browser report. The original version 1 receipts remain
 intact. Never reconstruct their input from the exported fields.
+
+## Independent browser replay on 31 December
+
+The stricter exporter was run on fresh [reference](../../benchmarks/results/2026-12-30-readiness/public-browser-e9502dd-replay-observations.json)
+and [count-only](../../benchmarks/results/2026-12-30-readiness/public-browser-24c4f0b-replay-observations.json)
+trials. All six browser and profile combinations on each build agreed
+with the original identity probes. The new
+[reference run](../../benchmarks/results/2026-12-30-readiness/public-browser-e9502dd-replay-run.json)
+and [corrected run](../../benchmarks/results/2026-12-30-readiness/public-browser-24c4f0b-replay-run.json)
+each exited successfully and removed the guest. Only elapsed time
+changed. The v2 projections require both conventional and H3 responses
+before granting a successful identity check. The [packaging
+tests](../../tests/test_http3_packaged_evidence.py) compare the retained
+fields. A successful identity probe cannot establish authenticated
+launcher behavior.

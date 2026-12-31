@@ -244,3 +244,18 @@ PY
 The saved pins also bind the engine and test driver digests. Run
 `tests/test_transport_redaction_evidence.py` to cross-check them against
 the package manifests, outcome counts, provider versions and export sizes.
+
+## Reproduction check on 31 December
+
+The recipe above was run unchanged against both private staged inputs.
+The [reference result](../../benchmarks/results/2026-12-30-readiness/redaction-e9502dd-replay-run.json)
+and [reference pins](../../benchmarks/results/2026-12-30-readiness/redaction-e9502dd-replay-pins.json)
+are byte-identical to the prior failed run and its sidecar. The
+[corrected result](../../benchmarks/results/2026-12-30-readiness/redaction-24c4f0b-replay-run.json)
+passed with zero canary hits across six files and 21,120 bytes. Its
+[sidecar](../../benchmarks/results/2026-12-30-readiness/redaction-24c4f0b-replay-pins.json)
+differs only in the output digest. The edge's embedded runtime record
+was one byte longer. This accounts for the extra byte in the engine
+file and overall byte count. All other fields matched. The [offline
+replay](../../tests/test_transport_redaction_evidence.py) checks the two
+reproductions without storing the original logs.

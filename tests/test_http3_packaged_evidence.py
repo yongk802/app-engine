@@ -10,6 +10,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "benchmarks/results/2026-12-30-readiness"
 PINS = {
+    "public-browser-e9502dd-replay-run.json": "82d684635dc3cdcb7b6756fd27b8ce8a005a8730e4fc71677df34e0af063d5bb",
+    "public-browser-e9502dd-replay-observations.json": "512f074b0fd8c78d5eac4a68c53edfdf13cfe5001026c8902f59d9bef978b8fc",
+    "public-browser-24c4f0b-replay-run.json": "0c874b5248f20ccb8a3af24c0efa3652c012d95017fce02077042f336aa04bfa",
+    "public-browser-24c4f0b-replay-observations.json": "8b00170b3567ef1fee1e311ad47e0d23ba6f444c86c29b78c963ae3eac62f579",
     "public-browser-e9502dd.json": "80f3791c0e6bd846fd1cdf4c134e8bacb7668858af33fccc1f628c89d77108b3",
     "public-browser-24c4f0b.json": "2b8368ad255a3575bbfc1bbf4cc5112e5a66a11c9ef9ae82fc98afc684cde215",
     "installed-24c4f0b.json": "dbe737208e4da927dff487500d2cf204b0029ef559047a78c14f72ea41365c04",
@@ -412,3 +416,18 @@ def test_two_default_browsers_use_the_staged_edge_with_a_public_chain(rev):
                     assert path[1]["tls"] == "QUIC"
             else:
                 assert all(set(n) == {"http", "status"} for n in path)
+
+
+@pytest.mark.parametrize("rev", ["e9502dd", "24c4f0b"])
+def test_stricter_exporter_preserves_every_lane_in_the_fresh_replay(rev):
+    prior = read("public-browser-" + rev)
+    checks = read("public-browser-" + rev + "-replay-run")
+    export = read("public-browser-" + rev + "-replay-observations")
+    passing(checks)
+    passing(export)
+    assert checks["elapsed_ns"] > 0 and checks["exit"] == 0 and checks["removed"]
+    assert checks == {**prior, "elapsed_ns": checks["elapsed_ns"]}
+    assert export["schema"] == "app-engine.public-browser.v2"
+    assert set(export["lanes"]) == {"conventional", "compatibility", "hybrid-required"}
+    assert all(checks[k] == value for k, value in export.items() if k != "schema")
+    assert "browser_certificate" not in export and "hostname" not in json.dumps(export)

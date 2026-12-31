@@ -7,6 +7,10 @@ RESULTS = Path(__file__).resolve().parents[1] / "benchmarks/results/2026-12-30-r
 ORIGINAL = "e4a02c941691fa23bb18ebb50bf748781cbc67dc"
 CORRECTION = "24c4f0bd7e05464ef115c05f4d069c0867787ed3"
 PINS = {
+    "redaction-e9502dd-replay-run.json": "b63511ac2cbd06483542798370c7f376f891dc124514a94b6a2cd83df7314b54",
+    "redaction-e9502dd-replay-pins.json": "68aedd3797fd72999c552dc6c104137e7292a9d80fa08072fe9009e31912921c",
+    "redaction-24c4f0b-replay-run.json": "ddc3b00b0897bcfb82ea3d205a0cc4dbfdc78249c0e25a0ea66e4996fa0c277f",
+    "redaction-24c4f0b-replay-pins.json": "28dbb0992084d425de164c0dc2858ea63e052467354f9df9f21c9dbe9b505cf3",
     "package-e9502dd.json": "c0264b129478d3f3d9aac6a111c76617f5b4342b5dfafa61179bbbc4619a2adc",
     "package-24c4f0b.json": "ac0cf5b0a25bd139527c0193cdad3bbc939ef9a32d868a80936716342499523d",
     "redaction-24c4f0b-audit-run.json": "7ec0f117ea7261ba683c9caf2ef23b31f894d4d3d463d94da8869254a1ec75a7",
@@ -125,3 +129,22 @@ def test_identical_verifier_distinguishes_startup_fix_from_reference():
     assert [(p["status"], p["group"]) for p in gateway["machine_listing_tls"]] == [
         (200, "X25519"), (401, "X25519"),
     ]
+
+
+def test_published_two_checkout_recipe_checks_the_same_engines_and_allows_counter_widths():
+    for rev in ("e9502dd", "24c4f0b"):
+        stem = f"redaction-{rev}-"
+        pins = kept(stem + "replay-pins.json")
+        fresh = kept(stem + "replay-run.json")
+        assert pins["receipt_sha256"] == PINS[stem + "replay-run.json"]
+        assert pins == {**kept(stem + "audit-pins.json"), "receipt_sha256": pins["receipt_sha256"]}
+        previous = kept(stem + "audit-run.json")
+        if rev == "e9502dd":
+            assert fresh == previous and fresh["stage"] == "gateway" and fresh["status"] == "FAIL"
+        else:
+            assert fresh["status"] == "PASS" and fresh["canary_hits"] == 0
+            assert fresh["log_bytes"] == 21120 and fresh["log_files"] == 6
+            previous["profiles"]["edge"]["embedded"]["runtime"]["bytes"] += 1
+            previous["profiles"]["edge"]["files"]["engine"] += 1
+            previous["log_bytes"] += 1
+            assert previous == fresh

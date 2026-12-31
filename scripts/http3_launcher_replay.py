@@ -35,10 +35,12 @@ def check_guest(host):
 
 def wire(response, mode):
     require(mode in MODES and response["status"] == 200)
-    require(not response.get("fromDiskCache") and not response.get("fromServiceWorker"))
+    require(not any(response.get(k) for k in ("fromDiskCache", "fromServiceWorker", "fromPrefetchCache")))
     details, protocol = response["securityDetails"], response["protocol"]
     group, tls = details.get("keyExchangeGroup"), details["protocol"]
-    require(tls == "TLS 1.3" and group in ("X25519MLKEM768", "X25519", "P-256"))
+    # Chromium labels HTTP/3 security details "QUIC", as in the identity-only probe.
+    require(tls == ("QUIC" if protocol == "h3" else "TLS 1.3"))
+    require(group in ("X25519MLKEM768", "X25519", "P-256"))
     if mode != "conventional":
         require(group == "X25519MLKEM768")
     advertise = mode == "advertised"

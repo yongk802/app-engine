@@ -17,7 +17,7 @@ def probe(monkeypatch):
 def response(http="h3", advertise=True):
     return {
         "protocol": http, "status": 200, "url": "https://sample.test/?canary",
-        "securityDetails": {"protocol": "TLS 1.3", "keyExchangeGroup": HYBRID,
+        "securityDetails": {"protocol": "QUIC" if http == "h3" else "TLS 1.3", "keyExchangeGroup": HYBRID,
                             "subjectName": "canary"},
         "headers": {"set-cookie": "canary", **({"Alt-Svc": 'h3=":443"; ma=60'} if advertise else {})},
     }
@@ -28,7 +28,7 @@ def test_check_document_and_catalog_independently_and_omit_private_details(probe
     h3 = mode == "advertised"
     http = "h3" if h3 else "h2"
     output = probe.wire(response(http, h3), mode)
-    assert output == {"protocol": http, "tls": "TLS 1.3", "group": HYBRID,
+    assert output == {"protocol": http, "tls": "QUIC" if h3 else "TLS 1.3", "group": HYBRID,
                       "status": 200, "advertised": h3}
     assert "canary" not in json.dumps(output)
     assert probe.matched([output, output], mode)
@@ -40,9 +40,10 @@ def test_check_document_and_catalog_independently_and_omit_private_details(probe
 
 @pytest.mark.parametrize("change", [
     {"status": 403}, {"protocol": "http/1.1"}, {"securityDetails": {"protocol": "TLS 1.2"}},
-    {"securityDetails": {"protocol": "TLS 1.3", "keyExchangeGroup": "X25519"}},
+    {"securityDetails": {"protocol": "TLS 1.3", "keyExchangeGroup": HYBRID}},
+    {"securityDetails": {"protocol": "QUIC", "keyExchangeGroup": "X25519"}},
     {"headers": {"alt-svc": 'h3=":443"; ma=61'}}, {"headers": {}}, {"fromDiskCache": True},
-    {"fromServiceWorker": True},
+    {"fromServiceWorker": True}, {"fromPrefetchCache": True},
 ])
 def test_wrong_tls_advertisement_or_unverified_http_cannot_count(probe, change):
     with pytest.raises(ValueError):
@@ -53,6 +54,17 @@ def test_cached_h3_or_fresh_advertisement_invalidates_fallback(probe):
     for row in (response("h3", False), response("h2", True)):
         with pytest.raises(ValueError):
             probe.wire(row, "tcp_only")
+
+
+@pytest.mark.parametrize("rev", ["e9502dd", "24c4f0b"])
+def test_browser_protocol_and_group_labels_match_the_staged_identity_probe(probe, rev):
+    root = Path(__file__).resolve().parents[1] / "benchmarks/results/2026-12-30-readiness"
+    lanes = json.loads((root / f"public-browser-{rev}.json").read_text())["lanes"]
+    for label, mode in [("conventional", "conventional"), ("hybrid-required", "advertised")]:
+        for point in lanes[label]["chromium"]["path"]:
+            row = response(point["http"], advertise=mode == "advertised")
+            row["securityDetails"].update(protocol=point["tls"], keyExchangeGroup=point["group"])
+            assert probe.wire(row, mode)["tls"] == point["tls"]
 
 
 def test_roles_are_distinct_and_only_the_expected_origin_may_be_listed(probe):

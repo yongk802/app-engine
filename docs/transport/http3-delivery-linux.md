@@ -53,7 +53,9 @@ handled 6,240 large requests including primes. Lease alone used 98 dials,
 hits and three explicit fresh fallbacks. All five fallbacks cost time
 and CPU, received valid responses over verified private TLS and ended
 their incoming body with a clean empty FIN after the probe timed out.
-The probe still waits at most two milliseconds. We cannot distinguish
+The probe used a two-millisecond timer. Go could select a ready read
+when the timer was also ready, so this build cannot establish a strict
+cutoff. We cannot distinguish
 network timing from scheduling delay at that boundary.
 
 Batching and reuse together raised throughput on the two large workloads

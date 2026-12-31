@@ -128,3 +128,10 @@ python -B scripts/run_http3_delivery_guest.py --design identity --output "$LAB/t
   --probe "$LAB/probe" --probe-sha256 "$PROBE_SHA256"
 python -B scripts/http3_delivery_replay.py "$LAB/timing" "$LAB/probe"
 ```
+
+**Scope of the 2 ms check.** This build raced a timer against one read.
+The scheduler could make both cases ready, and Go could select the
+read. The measurements establish what was delivered and counted.
+They cannot certify that every enrollment occurred before a strict
+two-millisecond deadline. The [worker study](http3-worker-delivery.md)
+records this limitation as well.

@@ -329,3 +329,9 @@ two-operation ceiling. It did not qualify as a fix.
 | H3 file | 1.029 [0.995, 1.050] | 0.986 [0.962, 1.011] | 0.900 [0.787, 1.013] | 0.943 [0.918, 0.988] |
 | H3 JSON | 0.985 [0.961, 1.002] | 0.999 [0.989, 1.026] | 1.044 [0.911, 1.084] | 1.028 [1.008, 1.055] |
 | H3 metadata | 0.982 [0.919, 1.032] | 1.031 [0.964, 1.067] | 0.976 [0.938, 1.041] | 0.976 [0.938, 1.041] |
+
+## Follow-up
+
+The [admission comparison](http3-overflow-scheduling.md) tested
+whether repeated assignment of fast dedicated slots to new arrivals
+could account for the remaining H2 delay.

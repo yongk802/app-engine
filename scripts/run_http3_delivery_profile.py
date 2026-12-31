@@ -18,6 +18,7 @@ import stage_http3_artifacts as stage
 
 CLIENT_SHA = "c774b5610fc2b5b39d85247d0467a914fb5fab8a594041aa2439fca43c914b20"
 SCHEMA = "app-engine.delivery.v1"
+ATTEMPTS = {"assigned_new", "dial_with_reuse", "request_writes", "request_errors"}
 BATCH = "appengine_staticbatch"
 LEASE = "appengine_staticlease"
 BUILDS = {"stock": (), "batch": (BATCH,), "lease": (LEASE,), "both": (BATCH, LEASE)}
@@ -74,7 +75,7 @@ def counters(path, instrumented, treatment="stock"):
     row = cells.decode(line, 16384)
     groups = {k: {"active", "limit", "peak", "refused"} for k in LIMITS}
     if instrumented:
-        groups["delivery"] = METER | (STATIC if BUILDS[treatment] else set())
+        groups["delivery"] = METER | ATTEMPTS | (STATIC if BUILDS[treatment] else set())
     if LEASE in BUILDS[treatment]:
         groups["private_reads"] = PRIVATE
     scalars = LOANS | SIZES.keys()
@@ -103,12 +104,27 @@ def complete(cell):
             not cell["errors"] and cell["exit"] == 0 and cell["cpu"]["valid"])
 
 
+def assignments(m, leased, metadata):
+    n = m["transfers"]
+    if not m.keys() & ATTEMPTS:
+        # Preserve the original result for earlier, already pinned evidence.
+        return m["transport_reuse"] + m["dials"] + leased["hits"] == n
+    if not ATTEMPTS <= m.keys() or m["request_errors"] or m["request_writes"] != n:
+        return False
+    # GotConn is reported on Transport dispatch. Direct ClientConn requests
+    # instead have an explicit checkout. Count new assignments, not dials.
+    races = m["dial_with_reuse"]
+    return (races <= m["transport_reuse"] and (metadata or not m["transport_reuse"]) and
+            m["assigned_new"] + m["transport_reuse"] + leased["hits"] + leased["dials"] == n and
+            m["assigned_new"] + leased["dials"] + races == m["dials"])
+
+
 def accounted(counter, result, treatment="stock"):
     if not clean(counter) or not complete(result):
         return False
     m = counter["delivery"]
     n = result["n"] + len(result["primes"])
-    hits = 0
+    reads = {"hits": 0, "dials": 0}
     if BUILDS[treatment]:
         expected = 0 if result["workload"] == "small_json" else n
         if (m["static_probes"] != expected or m["static_confirmed"] != expected or
@@ -124,7 +140,7 @@ def accounted(counter, result, treatment="stock"):
     return (all(m[k] == 0 for k in METER if k.endswith("_errors")) and
             m["transfers"] == m["responses"] == m["verified_hybrid"] == n and
             0 < m["dials"] == m["tls_starts"] == m["tls_ok"] and m["tls_ns"] > 0 and
-            m["transport_reuse"] + m["dials"] + hits == n and
+            assignments(m, reads, result["workload"] == "small_json") and
             m["read_bytes"] == m["write_bytes"] == result["expected_bytes"] * n and
             m["reads"] >= n and m["flushes"] >= m["writes"] >= n and
             m["reads_le_4096"] <= m["reads"] and m["writes_le_4096"] <= m["writes"])

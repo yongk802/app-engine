@@ -6,12 +6,15 @@ import (
 	"crypto/x509"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httptrace"
 	"net/url"
 	"reflect"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -76,7 +79,7 @@ func TestDeliveryTrace(t *testing.T) {
 	for key, value := range counts {
 		switch key {
 		case "tls_ns":
-		case "transfers", "responses", "verified_hybrid", "dials", "tls_starts", "tls_ok", "reads", "reads_le_4096":
+		case "transfers", "responses", "verified_hybrid", "dials", "tls_starts", "tls_ok", "reads", "reads_le_4096", "assigned_new":
 			if value != 1 {
 				t.Fatalf("bad %s", key)
 			}
@@ -143,5 +146,115 @@ func TestDeliveryErrors(t *testing.T) {
 		"writes_le_4096": 1, "write_bytes": 1, "flushes": 1, "flush_errors": 1, "tls_starts": 1, "tls_errors": 1}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("counts %v", got)
+	}
+}
+
+func TestDeliveryDialRacesAnIdleAssignment(t *testing.T) {
+	m := new(deliveryMeter)
+	for _, dialFirst := range []bool{true, false} {
+		transport := measuredPrivate{resourceRoundTripper(func(r *http.Request) (*http.Response, error) {
+			trace := httptrace.ContextClientTrace(r.Context())
+			if dialFirst {
+				trace.ConnectStart("tcp", "private")
+			}
+			trace.GotConn(httptrace.GotConnInfo{Reused: true})
+			if !dialFirst {
+				trace.ConnectStart("tcp", "private")
+			}
+			trace.WroteRequest(httptrace.WroteRequestInfo{})
+			return &http.Response{Body: http.NoBody}, nil
+		}), m}
+		_, err := transport.RoundTrip(httptest.NewRequest("GET", "https://localhost/", nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	counts := m.counts()
+	for _, k := range []string{"request_writes", "dials", "dial_with_reuse", "transport_reuse", "transfers"} {
+		if counts[k] != 2 {
+			t.Fatal(k, counts)
+		}
+	}
+	if counts["assigned_new"] != 0 || counts["request_errors"] != 0 {
+		t.Fatal(counts)
+	}
+}
+
+func TestDeliveryPoolCanDialAndReuseForOneRequest(t *testing.T) {
+	cfg, target, _ := tlsFixture(t, tls.RequireAndVerifyClientCert, 200, tls.X25519MLKEM768)
+	cfg.TLSProfile = hybridRequired
+	b, err := newBackendTransports(cfg, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.close()
+	waiting, release := make(chan struct{}), make(chan struct{})
+	unblock := sync.OnceFunc(func() { close(release) })
+	defer unblock()
+	dial := b.pooled.DialContext
+	var dials atomic.Int32
+	b.pooled.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		c, e := dial(ctx, network, addr)
+		if e == nil && dials.Add(1) == 2 {
+			close(waiting)
+			select {
+			case <-release:
+			case <-time.After(4 * time.Second):
+				_ = c.Close()
+				return nil, context.DeadlineExceeded
+			}
+		}
+		return c, e
+	}
+	m := new(deliveryMeter)
+	measured := measuredPrivate{b, m}
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "GET", target.String()+"/api/engine", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set(contextHeader, "fixture")
+	first, err := measured.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Body.Close()
+	type result struct {
+		r   *http.Response
+		err error
+	}
+	done := make(chan result, 1)
+	go func() { r, err := measured.RoundTrip(req.Clone(ctx)); done <- result{r, err} }()
+	select {
+	case <-waiting:
+	case <-ctx.Done():
+		t.Fatal("no second dial")
+	}
+	consume := func(r *http.Response) {
+		t.Helper()
+		data, err := io.ReadAll(r.Body)
+		if err != nil || r.Body.Close() != nil || string(data) != "verified bridge" {
+			t.Fatal("delivery failed")
+		}
+	}
+	consume(first) // Return the first socket while the second dial is outstanding.
+	select {
+	case reply := <-done:
+		if reply.err != nil {
+			t.Fatal(reply.err)
+		}
+		consume(reply.r)
+	case <-ctx.Done():
+		t.Fatal("did not use available socket")
+	}
+	unblock()
+	for m.handshakes.Load() < 2 && ctx.Err() == nil {
+		time.Sleep(time.Millisecond)
+	}
+	c := m.counts()
+	if c["transfers"] != 2 || c["request_writes"] != 2 || c["tls_ok"] != 2 || c["assigned_new"] != 1 ||
+		c["transport_reuse"] != 1 || c["dial_with_reuse"] != 1 || c["dials"] != 2 || c["verified_hybrid"] != 2 {
+		t.Fatal(c)
 	}
 }

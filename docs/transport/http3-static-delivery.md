@@ -142,3 +142,33 @@ replacements, changed permissions, changed credentials, missing and stale
 proof, interrupted bodies, lost replies, known-closed sockets and failed
 downstream writes are covered in the
 [lease tests](../../scripts/http3-edge/static_lease_test.go).
+
+### Pre-fix measurement discrepancy on the metadata control
+
+At `f0d6bd3e41bb68760333d279601a334e7ed36bd4` after the resize correction,
+the [stock](../../benchmarks/results/http3-static-delivery/meter-stock-02.json.gz) fresh H2 and
+[batch](../../benchmarks/results/http3-static-delivery/meter-batch-02.json.gz) warm H1 small
+metadata checks failed the original accounting rule. The first saw
+32 responses, four dials and 29 reuse events. The second saw 36 responses,
+four dials and 33 reuse events. Client bytes, statuses and negotiations
+verified in both. The [lease](../../benchmarks/results/http3-static-delivery/meter-lease-02.json.gz)
+and [combined](../../benchmarks/results/http3-static-delivery/meter-both-02.json.gz) attempts
+completed. Neither failed observation is promoted to a pass.
+
+Go 1.27.5 `net/http/transport.go` races `queueForIdleConn` with dialing.
+An in-progress dial can complete after an idle socket has served the
+request. The pool may then add that new connection to its idle list.
+`TestDeliveryPoolCanDialAndReuseForOneRequest` holds a second dial while
+the first private socket becomes idle. It reproduces exactly two written
+requests, two hybrid handshakes, one fresh assignment and one reuse.
+The earlier records lack the events to prove this explanation for those
+individual exchanges.
+
+The revised diagnostic counts `WroteRequest` and both kinds of `GotConn`
+assignment, plus a dial started and reuse observed on the same trace.
+Require one successful private write per transfer. New assignments,
+pool reuses and explicit lease checkouts must total the transfer count.
+Successful TLS dials must equal new assignments plus new explicit leases
+and the measured overlap. This overlap is allowed only for metadata.
+Cold static transfers must have zero lease hits. The original screen
+and release thresholds are unchanged.

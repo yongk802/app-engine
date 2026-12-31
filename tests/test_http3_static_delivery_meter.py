@@ -19,9 +19,11 @@ def _valid(lab):
     for key, limit in lab.LIMITS.items():
         row[key] = {"peak": 4, "active": 0, "limit": limit, "refused": 0}
     row["delivery"] = dict.fromkeys(lab.METER, 0)
+    row["delivery"].update(assigned_new=4, request_writes=36, request_errors=0, dial_with_reuse=0)
     row["delivery"].update(transfers=36, responses=36, verified_hybrid=36, dials=4, tls_starts=4,
                            tls_ok=4, tls_ns=50, transport_reuse=32, reads=36, writes=36, flushes=36,
                            read_bytes=36864, write_bytes=36864)
+    cell["workload"] = "small_json"
     return cell, row
 
 
@@ -67,6 +69,7 @@ def test_require_engagement_only_on_large_responses(lab):
     cell, row = _valid(lab)
     cell["workload"] = "file_download"
     row["delivery"].update(dict.fromkeys(lab.STATIC, 36))
+    row["delivery"].update(assigned_new=36, transport_reuse=0, dials=36, tls_starts=36, tls_ok=36)
     assert lab.accounted(row, cell, "batch")
     row["delivery"]["static_confirmed"] -= 1
     assert not lab.accounted(row, cell, "batch")
@@ -95,7 +98,7 @@ def test_preserve_failed_attempt(lab, tmp_path, monkeypatch):
 def test_lease_counts_use_explicit_attempts_and_frontend_lifetime(lab):
     cell, row = _valid(lab)
     cell.update(workload="file_download", mode="warm")
-    row["delivery"].update(static_probes=36, static_confirmed=36, static_batched=0, transport_reuse=0)
+    row["delivery"].update(static_probes=36, static_confirmed=36, static_batched=0, transport_reuse=0, assigned_new=0)
     reads = dict.fromkeys(lab.PRIVATE, 0)
     reads.update(dials=4, hits=32, peak_idle=4, idle_limit=16)
     row["private_reads"] = reads
@@ -106,3 +109,18 @@ def test_lease_counts_use_explicit_attempts_and_frontend_lifetime(lab):
         reads[key] -= 1
     cell.update(mode="fresh")
     assert not lab.accounted(row, cell, "lease")
+
+
+def test_only_the_exact_pooled_overlap_can_explain_an_extra_dial(lab):
+    cell, row = _valid(lab)
+    m = row["delivery"]
+    m.update(assigned_new=3, transport_reuse=33)
+    assert not lab.accounted(row, cell)
+    m.update(dial_with_reuse=1)
+    assert lab.accounted(row, cell)
+    for key in lab.ATTEMPTS | {"dials", "tls_ok", "transport_reuse"}:
+        m[key] += 1
+        assert not lab.accounted(row, cell)
+        m[key] -= 1
+    cell["workload"] = "file_download"
+    assert not lab.accounted(row, cell)

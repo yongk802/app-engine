@@ -12,6 +12,7 @@ import (
 // One fixed set of counters per edge generation. No per-request records,
 // identities, sizes indexed by URL, payload samples or application headers.
 type deliveryMeter struct {
+	assigned, races, requests, requestErrors                           atomic.Uint64
 	probes, confirmed, batched                                         atomic.Uint64
 	transfers, responses, responseErrors                               atomic.Uint64
 	verified, reused, dials, dialErrors                                atomic.Uint64
@@ -22,6 +23,8 @@ type deliveryMeter struct {
 
 func (m *deliveryMeter) counts() map[string]uint64 {
 	counts := map[string]uint64{
+		"assigned_new": m.assigned.Load(), "dial_with_reuse": m.races.Load(),
+		"request_writes": m.requests.Load(), "request_errors": m.requestErrors.Load(),
 		"transfers": m.transfers.Load(), "responses": m.responses.Load(), "response_errors": m.responseErrors.Load(),
 		"verified_hybrid": m.verified.Load(), "transport_reuse": m.reused.Load(), "dials": m.dials.Load(), "dial_errors": m.dialErrors.Load(),
 		"tls_starts": m.handshakeStarts.Load(), "tls_ok": m.handshakes.Load(), "tls_ns": m.handshakeNS.Load(), "tls_errors": m.handshakeErrors.Load(),
@@ -49,8 +52,19 @@ func (p measuredPrivate) RoundTrip(req *http.Request) (*http.Response, error) {
 	// completed handshake time. A missing or overlapping event fails review.
 	origin := time.Now()
 	var started atomic.Int64
+	// An idle socket can win while a dial for this transfer is underway.
+	// Record both events once regardless of callback order. Neither the
+	// losing dial nor its handshake means a second request was written.
+	var events atomic.Uint32
+	const dialled, reused = 1, 2
+	mark := func(event uint32) {
+		before := events.Or(event)
+		if before != dialled|reused && before|event == dialled|reused {
+			m.races.Add(1)
+		}
+	}
 	trace := &httptrace.ClientTrace{
-		ConnectStart: func(_, _ string) { m.dials.Add(1) },
+		ConnectStart: func(_, _ string) { m.dials.Add(1); mark(dialled) },
 		ConnectDone: func(_, _ string, err error) {
 			if err != nil {
 				m.dialErrors.Add(1)
@@ -59,6 +73,15 @@ func (p measuredPrivate) RoundTrip(req *http.Request) (*http.Response, error) {
 		GotConn: func(info httptrace.GotConnInfo) {
 			if info.Reused {
 				m.reused.Add(1)
+				mark(reused)
+			} else {
+				m.assigned.Add(1)
+			}
+		},
+		WroteRequest: func(w httptrace.WroteRequestInfo) {
+			m.requests.Add(1)
+			if w.Err != nil {
+				m.requestErrors.Add(1)
 			}
 		},
 		TLSHandshakeStart: func() {

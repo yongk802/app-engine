@@ -83,3 +83,29 @@ def check_leases(arms, batch):
         assert m["writes"] == (33 if batch else 64) * requests
         assert m["flushes"] == (34 if batch else 65) * requests
     assert total(arms, False)["static_probes"] == 0
+
+
+@pytest.mark.parametrize("file,pin", [
+    ("meter-both-02.json.gz", "881ed4d54a3fe0a92a06571246cef925b24bc54c31902904388481b813c97cfb"),
+    ("meter-stock-02.json.gz", "10b6c26a12f2f150c369d477c660f4793a7080821431aec6312f1639d914c519"),
+    ("meter-lease-02.json.gz", "e0ceff92dad9f3aaaeac3b1f53530dcbfa87facbd138ec0c792320e49e1e5cdf"),
+    ("meter-batch-02.json.gz", "93178991091c36769c0a9a88d481213b1171f3765be59e92ab7ad8804990de7e"),
+])
+def test_keep_original_assignment_discrepancies(lab, file, pin):
+    path = RESULTS / file
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == pin
+    data = lab.ref.load(path)
+    assert data["environment"]["source"] == "f0d6bd3e41bb68760333d279601a334e7ed36bd4"
+    name = file.split("-")[1]
+    bad = []
+    for arm in data["arms"]:
+        cell, = arm["cells"]
+        assert lab.complete(cell)
+        if not lab.accounted(arm["counters"], cell, name):
+            bad.append((cell["protocol"], cell["mode"], cell["workload"]))
+            m = arm["counters"]["delivery"]
+            assert m["dials"] + m["transport_reuse"] == m["transfers"] + 1
+            assert not arm["accounted"] and not m.keys() & lab.ATTEMPTS
+    assert bad == {"stock": [("h2", "fresh", "small_json")],
+                   "batch": [("h1", "warm", "small_json")]}.get(name, [])
+    assert data["status"] == ("failed" if bad else "complete")

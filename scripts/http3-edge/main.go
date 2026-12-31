@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -75,6 +76,20 @@ func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) erro
 	return runWithReports(ctx, cfg, target, ready, os.Stderr)
 }
 
+func listenForProfile(cfg config) (net.Listener, net.PacketConn, error) {
+	if !cfg.UDPOnly {
+		return bindFrontend(cfg.Listen, cfg.UDP, net.ListenPacket)
+	}
+	if !cfg.validListener() {
+		return nil, nil, errors.New("invalid lab profile")
+	}
+	packet, err := net.ListenPacket("udp4", cfg.Listen)
+	if err != nil {
+		return nil, nil, errors.New("UDP listener unavailable")
+	}
+	return nil, packet, nil
+}
+
 func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, reports io.Writer) error {
 	backend, err := newBackendTransports(cfg, target)
 	if err != nil {
@@ -85,23 +100,29 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 	if err != nil {
 		return errors.New("invalid edge server credentials")
 	}
-	listener, packet, err := bindFrontend(cfg.Listen, cfg.UDP, net.ListenPacket)
+	listener, packet, err := listenForProfile(cfg)
 	if err != nil {
 		return err
 	}
-	defer listener.Close()
+	var port int
+	if listener != nil {
+		defer listener.Close()
+		port = listener.Addr().(*net.TCPAddr).Port
+	} else {
+		port = packet.LocalAddr().(*net.UDPAddr).Port
+	}
 	if packet != nil {
 		defer packet.Close()
 	}
 
 	probe, cancelProbe := context.WithTimeout(ctx, 3*time.Second)
-	err = probeUpstream(probe, target, backend.pooled.TLSClientConfig, cfg.Generation, listener.Addr().String())
+	authority := net.JoinHostPort(loopback, strconv.Itoa(port))
+	err = probeUpstream(probe, target, backend.pooled.TLSClientConfig, cfg.Generation, authority)
 	cancelProbe()
 	if err != nil {
 		return err
 	}
 
-	port := listener.Addr().(*net.TCPAddr).Port
 	budget := budgetFor(cfg.CreditDir)
 	if !budget.valid() {
 		return errors.New("configured payload reservation exceeds the lab limits")
@@ -151,24 +172,6 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 		}
 		writeShutdownReports(reports, resourceLine, diagnosticLine)
 	}()
-	protocols := new(http.Protocols)
-	protocols.SetHTTP1(true)
-	protocols.SetHTTP2(true)
-	tcp := &http.Server{
-		Handler:           handler,
-		TLSConfig:         cfg.tlsConfig(edgeCert),
-		Protocols:         protocols,
-		ReadHeaderTimeout: headerTimeout,
-		ReadTimeout:       30 * time.Second,
-		IdleTimeout:       idleTimeout,
-		MaxHeaderBytes:    64 * 1024,
-		ErrorLog:          log.New(io.Discard, "", 0),
-		HTTP2: &http.HTTP2Config{
-			MaxConcurrentStreams: maxRequestStreams, MaxReadFrameSize: 16 << 10,
-			MaxReceiveBufferPerStream:     budget.stream,
-			MaxReceiveBufferPerConnection: budget.connection,
-		},
-	}
 	if cfg.Diagnostics {
 		diagnostics = newEdgeDiagnostics()
 	}
@@ -180,14 +183,6 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 			ctx = readConnection(ctx)
 		}
 		return ctx
-	}
-	if diagnostics != nil || backend.reads != nil {
-		tcp.ConnContext = func(ctx context.Context, _ net.Conn) context.Context {
-			return connectionContext(ctx)
-		}
-		if leaseStatic && cfg.StaticLab && backend.reads != nil {
-			backend.reads.watchTCP(tcp)
-		}
 	}
 	serveErrors := make(chan error, 2)
 
@@ -231,9 +226,21 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 		}
 		go func() { serveErrors <- h3.ServeListener(h3Listener) }()
 	}
-	go func() {
-		serveErrors <- tcp.ServeTLS(cappedListener{listener, connections}, "", "")
-	}()
+	var tcp *http.Server
+	if listener != nil {
+		tcp = newTCPServer(handler, cfg.tlsConfig(edgeCert), budget)
+		if diagnostics != nil || backend.reads != nil {
+			tcp.ConnContext = func(ctx context.Context, _ net.Conn) context.Context {
+				return connectionContext(ctx)
+			}
+			if leaseStatic && cfg.StaticLab && backend.reads != nil {
+				backend.reads.watchTCP(tcp)
+			}
+		}
+		go func() {
+			serveErrors <- tcp.ServeTLS(cappedListener{listener, connections}, "", "")
+		}()
+	}
 
 	if err := json.NewEncoder(ready).Encode(readyMessage{
 		Version: 1, Generation: cfg.Generation, State: "ready", Port: port, UDP: cfg.UDP, TLSProfile: cfg.TLSProfile,
@@ -249,6 +256,27 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 	case <-serveErrors:
 		shutdown(tcp, h3)
 		return errors.New("edge listener stopped")
+	}
+}
+
+func newTCPServer(handler http.Handler, policy *tls.Config, budget payloadBudget) *http.Server {
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	protocols.SetHTTP2(true)
+	return &http.Server{
+		Handler:           handler,
+		TLSConfig:         policy,
+		Protocols:         protocols,
+		ReadHeaderTimeout: headerTimeout,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       idleTimeout,
+		MaxHeaderBytes:    64 * 1024,
+		ErrorLog:          log.New(io.Discard, "", 0),
+		HTTP2: &http.HTTP2Config{
+			MaxConcurrentStreams: maxRequestStreams, MaxReadFrameSize: 16 << 10,
+			MaxReceiveBufferPerStream:     budget.stream,
+			MaxReceiveBufferPerConnection: budget.connection,
+		},
 	}
 }
 
@@ -310,8 +338,10 @@ func shutdown(tcp *http.Server, h3 *http3.Server) {
 	} else {
 		close(quicDone)
 	}
-	if err := tcp.Shutdown(deadline); err != nil {
-		_ = tcp.Close()
+	if tcp != nil {
+		if err := tcp.Shutdown(deadline); err != nil {
+			_ = tcp.Close()
+		}
 	}
 	<-quicDone
 }

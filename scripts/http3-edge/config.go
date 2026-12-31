@@ -13,6 +13,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -35,6 +36,7 @@ type config struct {
 	Generation string `json:"generation"`
 	Listen     string `json:"listen"`
 	UDP        bool   `json:"udp"`
+	UDPOnly    bool   `json:"udp_only,omitempty"`
 	Advertise  bool   `json:"advertise"`
 	TLSProfile string `json:"tls_profile,omitempty"`
 	Upstream   string `json:"upstream"`
@@ -66,6 +68,17 @@ func loopbackAddress(address string, allowZero bool) bool {
 	return err == nil && (port != 0 || allowZero) && rawPort == strconv.FormatUint(port, 10)
 }
 
+func (cfg config) validListener() bool {
+	if !cfg.UDPOnly {
+		return loopbackAddress(cfg.Listen, true)
+	}
+	// A separate TCP owner selects the exact loopback authority.
+	addr, err := netip.ParseAddrPort(cfg.Listen)
+	return err == nil && addr.Addr().String() == loopback && addr.String() == cfg.Listen &&
+		addr.Port() >= 1024 && cfg.UDP && !cfg.Advertise && cfg.TLSProfile == hybridRequired &&
+		!cfg.StaticLab && cfg.CreditDir == ""
+}
+
 func isolatedCreditDirectory(directory string) bool {
 	if runtime.GOOS != "linux" || !filepath.IsAbs(directory) {
 		return false
@@ -93,7 +106,7 @@ func readConfig(source *bufio.Reader) (config, *url.URL, error) {
 	if err := decoder.Decode(&cfg); err != nil || decoder.Decode(&struct{}{}) != io.EOF {
 		return cfg, nil, errors.New("invalid bootstrap configuration")
 	}
-	if cfg.Version != 1 || !isHex128(cfg.Generation) || !loopbackAddress(cfg.Listen, true) ||
+	if cfg.Version != 1 || !isHex128(cfg.Generation) || !cfg.validListener() ||
 		(cfg.Advertise && !cfg.UDP) || (cfg.TLSProfile != "" && cfg.TLSProfile != hybridRequired) {
 		return cfg, nil, errors.New("invalid lab profile")
 	}

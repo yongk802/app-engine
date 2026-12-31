@@ -78,3 +78,62 @@ The data do not support p99 or real-client qualification.
 | H3 file | 1.008 [0.990, 1.032] | 1.003 [0.981, 1.015] | 0.879 [0.833, 0.965] | 0.996 [0.943, 1.045] |
 | H3 JSON | 0.999 [0.982, 1.022] | 0.998 [0.975, 1.014] | 0.994 [0.873, 1.050] | 0.993 [0.966, 1.035] |
 | H3 metadata | 1.012 [0.958, 1.025] | 0.993 [0.956, 1.045] | 0.979 [0.953, 1.020] | 0.979 [0.953, 1.020] |
+
+## Seventh comparison with one worker during progress
+
+The [conditional worker study](../superpowers/specs/2026-12-31-http3-overflow-burst.md)
+at `487901f4ce74db4f0130cbc3f4596862c52cf0d4` retained
+the admission change. It used a single AnyIO task for ready pulls
+with a second available if independent work queued during a stall.
+The same cap on queued work and each burst remained in place.
+The [records](../../benchmarks/results/http3-static-delivery/mac-overflow-burst/)
+and [replay](../../tests/test_http3_checked_overflow_burst_evidence.py)
+verify 55,296 timed responses, 3,456 primes, and the separate 576
+preflight responses and 288 primes. There were 2,725 ordinary, 6,536
+parallel and 6,642 conditional overflow transfers including timing
+primes. Peak shared occupancy was 16. No late FIN, failed read,
+refused slot or retained work was recorded.
+
+**Advance the conditional worker to confirmation.** Against parallel
+dispatch, large H2 rates rose 12.7% and 6.4% for file and JSON and
+CPU per success fell 10.6% and 10.2%. All four intervals favored the
+change. Against ordinary, CPU fell 4.9% and 5.7%, and first data p95
+improved 33.8% and 36.7%. File completion p95 improved 14.9%. JSON
+completion p95 was within the margin. The JSON throughput lower
+bound of 0.928 did not establish non-regression. H2 metadata p95,
+H3 file first data p95, and H3 metadata rate and p95 also had
+uncertain margins. Keep the controls and check the tails again
+with more samples. Use the same commands and this clean revision.
+
+### Conditional divided by ordinary
+
+| Case | Rate | CPU / success | First data p95 | Completion p95 |
+|---|---:|---:|---:|---:|
+| H2 file | 1.030 [0.981, 1.073] | 0.951 [0.918, 0.980] | 0.662 [0.638, 0.731] | 0.851 [0.717, 0.924] |
+| H2 JSON | 1.007 [0.928, 1.091] | 0.943 [0.892, 0.975] | 0.633 [0.488, 0.689] | 0.909 [0.641, 1.031] |
+| H2 metadata | 1.003 [0.962, 1.053] | 0.968 [0.920, 1.046] | 1.010 [0.950, 1.537] | 1.005 [0.949, 1.536] |
+| H3 file | 0.994 [0.961, 1.013] | 1.012 [0.996, 1.028] | 1.035 [0.965, 1.118] | 0.984 [0.954, 1.083] |
+| H3 JSON | 0.989 [0.956, 1.010] | 1.008 [0.972, 1.034] | 0.996 [0.945, 1.086] | 1.010 [0.999, 1.094] |
+| H3 metadata | 1.004 [0.938, 1.052] | 0.980 [0.940, 1.038] | 1.054 [0.964, 1.112] | 1.054 [0.964, 1.112] |
+
+### Conditional divided by parallel
+
+| Case | Rate | CPU / success | First data p95 | Completion p95 |
+|---|---:|---:|---:|---:|
+| H2 file | 1.127 [1.029, 1.249] | 0.894 [0.857, 0.938] | 0.977 [0.923, 1.198] | 0.909 [0.674, 1.064] |
+| H2 JSON | 1.064 [1.029, 1.250] | 0.898 [0.829, 0.929] | 0.970 [0.879, 1.189] | 0.992 [0.752, 1.134] |
+| H2 metadata | 1.011 [0.973, 1.092] | 0.973 [0.937, 1.018] | 0.972 [0.876, 1.031] | 0.972 [0.875, 1.031] |
+| H3 file | 1.001 [0.937, 1.019] | 1.015 [0.974, 1.057] | 1.038 [0.978, 1.078] | 0.981 [0.957, 1.095] |
+| H3 JSON | 1.004 [0.959, 1.015] | 0.994 [0.971, 1.031] | 1.010 [0.879, 1.091] | 0.994 [0.958, 1.068] |
+| H3 metadata | 1.013 [0.930, 1.059] | 0.984 [0.940, 1.036] | 1.047 [0.965, 1.140] | 1.047 [0.965, 1.140] |
+
+### Parallel divided by ordinary in the same blocks
+
+| Case | Rate | CPU / success | First data p95 | Completion p95 |
+|---|---:|---:|---:|---:|
+| H2 file | 0.916 [0.857, 0.943] | 1.052 [1.034, 1.075] | 0.661 [0.605, 0.722] | 0.964 [0.861, 1.025] |
+| H2 JSON | 0.889 [0.850, 0.942] | 1.082 [1.041, 1.116] | 0.591 [0.525, 0.678] | 0.896 [0.827, 1.024] |
+| H2 metadata | 0.992 [0.953, 1.035] | 1.000 [0.956, 1.014] | 1.023 [0.947, 1.068] | 1.024 [0.946, 1.064] |
+| H3 file | 0.997 [0.962, 1.059] | 0.993 [0.973, 1.027] | 1.055 [0.908, 1.111] | 0.992 [0.923, 1.024] |
+| H3 JSON | 0.998 [0.975, 1.010] | 1.007 [0.979, 1.044] | 1.024 [0.891, 1.135] | 1.002 [0.983, 1.039] |
+| H3 metadata | 1.004 [0.980, 1.039] | 1.012 [0.952, 1.024] | 0.990 [0.948, 1.031] | 0.991 [0.948, 1.031] |

@@ -30,6 +30,14 @@ func TestSchedulerRequiresPrivateDelivery(t *testing.T) {
 		reject(valid, option, 16)
 	}
 	reject(valid, "4", 2)
+	reject(valid, "audit-1", 16)
+	check := valid
+	check.Diagnostics = true
+	if n, err := trialParallelism(check, "audit-2", 16); n != 2 || err != nil {
+		t.Fatal("missing diagnostic-only treatment")
+	}
+	check.Advertise = true
+	reject(check, "audit-2", 16)
 	for _, change := range []func(*config){
 		func(c *config) { c.StaticLab = false },
 		func(c *config) { c.TLSProfile = "" },

@@ -47,18 +47,19 @@ def schedule():
     return blocks
 
 
-def edge(root, name, source):
+def edge(root, name, source, *, audit=False):
     binary = root / name
     require(name in ARMS and not binary.exists())
     tags = "-tags=" + ",".join(TAGS)
-    option = "-ldflags=-X=main.studyProcs=" + OPTIONS[name]
+    setting = ("audit-" if audit else "") + OPTIONS[name]
+    option = "-ldflags=-X=main.studyProcs=" + setting
     stage.run("go", "build", "-p", "1", "-mod=readonly", "-trimpath", tags, option, "-o", binary, ".",
               cwd=stage.ROOT / "scripts/http3-edge", directory=root, seconds=240)
     info = stage.run("go", "version", "-m", binary)
     stage.build_info(info, source, "darwin", "arm64")
     flags = [line.split()[1] for line in info.splitlines()[1:] if line.split()[0] == "build"]
     require("-trimpath=true" in flags and [v for v in flags if v.startswith("-tags=")] == [tags])
-    return {"tags": TAGS, "option": OPTIONS[name], "sha256": stage.sha(binary)}
+    return {"tags": TAGS, "option": setting, "sha256": stage.sha(binary)}
 
 
 def inputs(root, client):
@@ -103,8 +104,9 @@ def parallelism(report, name):
     return report
 
 
-def read_parallelism(folder, name):
-    path = folder / "owner.log"
+def read_parallelism(folder, name, *, filename="owner.log"):
+    require(filename in ("owner.log", "fixture.log"))
+    path = folder / filename
     prefix = b"app-engine edge scheduling "
     require(path.is_file() and not path.is_symlink() and path.stat().st_size < 32 << 20)
     with path.open("rb") as stream:

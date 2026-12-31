@@ -184,7 +184,7 @@ def audit(root, owner, child, ports, profile, hidden, n):
     return signals
 
 
-def run_profile(profile, options, evidence):
+def run_profile(profile, options, evidence, *, delivery=None):
     edge = profile.startswith("edge-")
     hidden = []
     with tempfile.TemporaryDirectory(prefix="app-engine-cancel-") as folder:
@@ -193,6 +193,8 @@ def run_profile(profile, options, evidence):
         env, ca = environment(root, port, options.edge if edge else None)
         env.update(APP_ENGINE_TRANSPORT_DIAGNOSTICS="1", APP_ENGINE_PROCESS_ISOLATION="legacy",
                    APP_ENGINE_ASGI_ADAPTER=str(int(profile == "asgi")))
+        if delivery is not None:
+            delivery.configure(profile, env)
         managed.seed_fixture(root)
         launcher = root / "apps" / managed.APP / "start.sh"
         script = launcher.read_text()
@@ -217,6 +219,8 @@ def run_profile(profile, options, evidence):
                 evidence["shutdown_ns"] = drain.await_exits(engine, groups, shutdown, edge)
                 evidence["stage"] = "audit"
                 evidence["resources"] = audit(root, engine.pid, groups[1], ports, profile, hidden, min(BLOCK, options.n))
+                if delivery is not None:
+                    evidence["delivery"] = delivery.inspect(log)
             except BaseException:
                 if engine is not None:
                     cleanup = evidence.setdefault("failure_cleanup", {})

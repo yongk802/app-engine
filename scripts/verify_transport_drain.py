@@ -426,7 +426,7 @@ def check_times(evidence):
             and evidence["drain_ns"] <= evidence["cleanup_ns"] <= CLEANUP, "resource cleanup deadline")
 
 
-def run_profile(profile, options, evidence):
+def run_profile(profile, options, evidence, *, delivery=None):
     edge = profile.startswith("edge-")
     hidden = []
     with tempfile.TemporaryDirectory(prefix="app-engine-drain-") as work:
@@ -435,6 +435,8 @@ def run_profile(profile, options, evidence):
         env, ca = environment(root, port, options.edge if edge else None)
         env.update(APP_ENGINE_TRANSPORT_DIAGNOSTICS="1", APP_ENGINE_PROCESS_ISOLATION="legacy",
                    APP_ENGINE_ASGI_ADAPTER=str(int(profile == "asgi")))
+        if delivery is not None:
+            delivery.configure(profile, env)
         managed.seed_fixture(root)
         # Redirect only this synthetic fixture's stderr before approving it.
         # The original server.py and its shutdown handlers are unchanged.
@@ -457,6 +459,8 @@ def run_profile(profile, options, evidence):
                 evidence["drain_ns"] = await_exits(engine, groups, trigger, edge)
                 evidence["engine_exit"] = engine.returncode
                 evidence["resources"] = inspect_exit(root, engine.pid, groups[1], ports, profile, hidden)
+                if delivery is not None:
+                    evidence["delivery"] = delivery.inspect(log)
             except BaseException:
                 if engine is not None:
                     cleanup = evidence["failure_cleanup"] = {}

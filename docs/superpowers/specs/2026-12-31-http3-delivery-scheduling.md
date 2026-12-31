@@ -71,3 +71,35 @@ require independent confirmation with matched controls, larger cells
 and concurrency, and cancellation and drain under load. No result
 here qualifies the release, changes the frozen gates or authorizes
 activation. Keep the default path and Atrium untouched.
+
+## Independent active stream checks
+
+After the delivery screen, use a separately linked diagnostic build
+at each of the four settings for the existing synthetic managed
+cancellation and active drain fixtures. Enable diagnostics only in
+these checks, leave advertisement off and retain the private hybrid
+profile, file worker and all admission limits. Verify the reported
+parallelism, leases, workers, TCP and UDP release after every launch.
+The managed fixture has no eligible static or identity transfers.
+Opening a file worker or taking a private lease for those managed
+requests is a failure.
+
+Run H1, H2 and H3 at each setting in every round. On each protocol,
+verify cancellation during independent sibling activity over five
+blocks of 40 operations for 200 observations per setting. Rotate
+the settings with the four-arm schedule starting at its first row.
+Rotate the protocol order each round. Keep the original checks for
+propagation, sibling continuity, the same child before release and
+verified fresh connection after an intentional refusal. Retain the
+100 ms loopback p95 bound on the receipt upper limit, two seconds
+for reconnection and ten seconds for the work and cleanup in each
+block. Also run one shutdown per protocol and setting with a live
+24-event SSE stream, its lease held, and verify every event through
+the final byte under the original five-second drain and ten-second
+cleanup limits. Stop and retain incomplete or failing observations.
+No added impairment. No concurrent timed campaigns.
+
+This checks functional and time bounds on the managed fixture. It
+cannot by itself establish latency equivalence, cancellation during
+large static transfers, or compliance on a production build. Verify
+the ordinary and race suites separately. No gate or default changes.

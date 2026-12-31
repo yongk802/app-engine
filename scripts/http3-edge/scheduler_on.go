@@ -7,15 +7,18 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"strings"
 )
 
-// Set with -ldflags -X only for a private, uninstrumented delivery trial.
+// Set with -ldflags -X only for a private delivery trial. Only audit-
+// builds accept diagnostics, and those can never run a timing arm.
 // No new bootstrap fields or inherited environment. The real entry point
 // owns one generation and exits immediately after the shutdown report.
 var studyProcs string
 
 func trialParallelism(cfg config, option string, automatic int) (int, error) {
-	if !cfg.StaticLab || cfg.TLSProfile != hybridRequired || cfg.Advertise || cfg.Diagnostics ||
+	option, audit := strings.CutPrefix(option, "audit-")
+	if !cfg.StaticLab || cfg.TLSProfile != hybridRequired || cfg.Advertise || cfg.Diagnostics != audit ||
 		cfg.CreditDir != "" || !batchStatic || !leaseStatic || !h3Identity || studyPrivateReads || traceDelivery {
 		return 0, errors.New("scheduling trial requires the private static delivery profile")
 	}

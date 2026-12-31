@@ -77,11 +77,14 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 	if err != nil {
 		return errors.New("invalid edge server credentials")
 	}
-	listener, err := net.Listen("tcp4", cfg.Listen)
+	listener, packet, err := bindFrontend(cfg.Listen, cfg.UDP, net.ListenPacket)
 	if err != nil {
-		return errors.New("TCP listener unavailable")
+		return err
 	}
 	defer listener.Close()
+	if packet != nil {
+		defer packet.Close()
+	}
 
 	probe, cancelProbe := context.WithTimeout(ctx, 3*time.Second)
 	err = probeUpstream(probe, target, backend.pooled.TLSClientConfig, cfg.Generation, listener.Addr().String())
@@ -182,11 +185,6 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 
 	var h3 *http3.Server
 	if cfg.UDP {
-		packet, err := net.ListenPacket("udp4", listener.Addr().String())
-		if err != nil {
-			return errors.New("UDP listener unavailable")
-		}
-		defer packet.Close()
 		transport := &quic.Transport{
 			Conn:                packet,
 			VerifySourceAddress: func(net.Addr) bool { return true },

@@ -82,6 +82,15 @@ Run control then alternate for even i and reverse for odd i.
 No overlapping timed work, extra retries or replacements. Record
 each attempt, including failures, before advancing.
 
+The connectivity probe only reads engine metadata. Require zero managed
+leases. The full schedule has up to 521 eligible reads across five clients.
+These include five health primers and four post-release health checks.
+Count only observed leases. A pending body probe may fall back to a new
+socket. Require at least ten reuses, more than all non-short lookups
+combined, and at most 509 (each of four short-request clients must open
+its first socket, and at most one health request repeats within a scope).
+Record total reuses as a bound on the contribution of the short requests.
+
 Each arm uses four sessions on four H3 connections, eight epochs,
 512 short responses, 32 streams and eight verified 1 MiB uploads.
 Require the original overlap, scheduled enqueue clock, 25 ms each way,

@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import hashlib
-from importlib import metadata
 import json
 import os
-from pathlib import Path
 import platform
 import shutil
 import socket
@@ -13,14 +11,16 @@ import ssl
 import sys
 import tempfile
 import time
-from contextlib import contextmanager, ExitStack, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
+from importlib import metadata
+from pathlib import Path
 
-from benchmark_transport import seed_fixture
-from http3_delivery_linux_cpu import Linux, cgroup, measure
 import http3_delivery_protocols as study
 import http3_mixed_server as server
-from http3_static_cells import decode, require, SIZE
 import http3_static_driver as driver
+from benchmark_transport import seed_fixture
+from http3_delivery_linux_cpu import Linux, cgroup, measure
+from http3_static_cells import SIZE, decode, require
 
 ROOT = Path("/tmp/study")
 SOURCES = ROOT / "source"
@@ -66,7 +66,8 @@ def affinity(cores):
         os.sched_setaffinity(0, previous)
 
 
-def _start(stack, root, role, name, source, binary):
+def _start(stack, root, role, name, source, binary, *, single_caddy=False):
+    require(not single_caddy or name == "caddy")
     go = name not in ("nginx", "caddy")
     env = server.environment(role, root, binary, KEYS)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -86,6 +87,8 @@ def _start(stack, root, role, name, source, binary):
     else:
         argv = server.control(role, root, KEYS, port, backend)
         env = {"HOME": str(root / "home"), "PATH": os.environ["PATH"], "TMPDIR": str(root), "LC_ALL": "C"}
+        if single_caddy:
+            env["GOMAXPROCS"] = "1"
         child, proxy_log = server._spawn(stack, role, argv, root, env, root)
         edge = child.pid
     expected = {("tcp", port)}
@@ -108,8 +111,8 @@ def _released(port, backend, quic):
             udp.bind(("127.0.0.1", port))
 
 
-def _read(log, row, probe):
-    name = row["name"]
+def _read(log, row, probe, *, scheduled=False):
+    name = study.WORKER if scheduled else row["name"]
     prefix = b"app-engine edge resources "
     log.seek(0)
     require(os.fstat(log.fileno()).st_size < 8 << 20)
@@ -122,26 +125,40 @@ def _read(log, row, probe):
     if files:
         # Only a bounded set of nonnegative integer counts may leave this process.
         row["workers"] = study.worker_snapshot(decode(files[0], 1024))
+    if scheduled:
+        log.seek(0)
+        prefix = b"app-engine edge scheduling "
+        report, = (s[len(prefix):] for s in log if s.startswith(prefix))
+        data = decode(report, 256)
+        require(data.keys() == {"automatic", "selected", "final"})
+        require(all(type(v) is int and v in (1, 2) for v in data.values()))
+        row["parallelism"] = data
 
 
 def launch(row, spec, clock, host, probe, root, *, window=None):
-    name = row["name"]
+    label = row["name"]
+    scheduled = spec.get("scheduling", False)
+    if scheduled:
+        require(window is not None and label in ("nginx", "caddy", "auto", "one"))
+    name = study.WORKER if scheduled and label in ("auto", "one") else label
     go = name in study.builds(spec.get("design", study.BASE))
     source = SOURCES / ("candidate" if go else "reference")
     role = "go_h3" if go else "nginx_h2" if name == "nginx" else "caddy_h3"
-    binary = ROOT / "bin" / name
+    binary = ROOT / "bin" / label
     server._guard(role, source, root, binary, KEYS)
     seed_fixture(root, SIZE)
     with ExitStack() as files:
         with server._custody(root, binary), ExitStack() as processes:
             with affinity(host["server_cpus"]):
-                port, backend, stack, log, proxy_log = _start(processes, root, role, name, source, binary)
+                port, backend, stack, log, proxy_log = _start(
+                    processes, root, role, name, source, binary, single_caddy=scheduled and name == "caddy"
+                )
                 if go:
                     copy = files.enter_context(os.fdopen(os.dup(log.fileno()), "rb"))
             require(all(os.sched_getaffinity(pid) == set(host["server_cpus"]) for pid in stack.values()))
             bracket = nullcontext() if window is None else window(role, port, log, proxy_log)
             with bracket, affinity(host["driver_cpus"]):
-                for profile in study.expected(spec, name, row["mode"]):
+                for profile in study.expected(spec, label, row["mode"]):
                     args = driver.command(ROOT / "bin/driver", profile, spec["n"], port, KEYS / "ca.pem", allow_h3=True)
                     before = cgroup()
                     cell = driver.drive(args, profile, spec["n"], clock, stack, allow_h3=True, measure=measure)
@@ -153,7 +170,7 @@ def launch(row, spec, clock, host, probe, root, *, window=None):
                     server._children(stack["engine"]) == ({stack["edge"]} if go else set()))
         _released(port, backend, name != "nginx")
         if go:
-            _read(copy, row, probe)
+            _read(copy, row, probe, scheduled=scheduled)
     row["released"] = True
 
 
@@ -186,7 +203,7 @@ def main():
                 require(complete or not probe)
         emit(event="end", status="PASS" if complete else "FAIL", stage="complete")
         return int(not complete)
-    except Exception as failure:
+    except Exception as failure:  # noqa: BLE001 - return a redacted failure and exit nonzero
         # Only trusted function names and line positions, never local variables,
         # backend exception text, addresses, certificates or process logs.
         tb = failure.__traceback__

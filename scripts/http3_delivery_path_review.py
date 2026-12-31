@@ -51,7 +51,7 @@ def compare(summary):
     require(summary["complete"] is True and summary["release"] == "BLOCKED" and summary["go_default"] is False)
     blocks = summary["blocks"]
     require(len(blocks) == proof.path.BLOCKS and set(summary["comparisons"]) ==
-            {l + "/" + r for l, r in proof.PAIRS})
+            {l + "/" + r for l, r in proof.pairs(summary["schema"])})
     pairs = {}
     for pair, workloads in summary["comparisons"].items():
         require(set(workloads) == set(CASES))
@@ -62,7 +62,7 @@ def compare(summary):
 
 def file_costs(folder, summary):
     # Exploratory split. Keep the high-resolution process clock for decisions.
-    rows = {name: [] for name in proof.path.ARMS}
+    rows = {name: [] for name in summary["blocks"][0]["arms"]}
     plan = proof.ref.load(folder / "plan.json.gz")
     require(proof.ref.digest(plan) == summary["plan"])
     for spec, receipt in zip(plan["schedule"], summary["blocks"], strict=True):

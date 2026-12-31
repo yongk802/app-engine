@@ -9,12 +9,12 @@ import tarfile
 import http3_delivery_counts as counts
 import http3_delivery_protocols as study
 import http3_mixed_containers as box
-from http3_static_cells import PAYLOADS, require
 import http3_static_server as server
 import run_http3_static_reference as ref
+import stage_http3_artifacts as stage
+from http3_static_cells import PAYLOADS, require
 from run_linux_provider import IMAGES
 from run_linux_switch import add
-import stage_http3_artifacts as stage
 
 IMAGE = IMAGES["debian"]
 MODULES = ("http3_delivery_protocols", "http3_delivery_guest", "http3_delivery_linux_cpu",
@@ -22,6 +22,7 @@ MODULES = ("http3_delivery_protocols", "http3_delivery_guest", "http3_delivery_l
            "http3_mixed_server", "benchmark_transport", "benchmark_managed_transport", "transport_benchmark_tls")
 GO = stage.ROOT / "scripts/http3-edge"
 DRIVER = "appengine_cellh3"
+SCHEDULING = {"auto": "auto", "one": "1"}
 
 
 def caddy(docker, root):
@@ -41,16 +42,20 @@ def caddy(docker, root):
 def tags(name, probe):
     if name == "driver":
         return [DRIVER]
+    if name in SCHEDULING:
+        require(not probe)
+        return [*study.build_tags(study.WORKER), "appengine_schedtrial"]
     return [*study.build_tags(name), *([counts.PROFILE] if probe else [])]
 
 
 def build(root, name, revision, probe):
     flags = tags(name, probe)
     args = ["-tags=" + ",".join(flags)] if flags else []
+    options = ["-ldflags=-X=main.studyProcs=" + SCHEDULING[name]] if name in SCHEDULING else []
     binary = root / "bin" / name
     target = "./cmd/cell-client" if name == "driver" else "."
     require(not binary.exists())
-    stage.run("go", "build", "-p", "1", "-mod=readonly", "-trimpath", *args, "-o", binary, target,
+    stage.run("go", "build", "-p", "1", "-mod=readonly", "-trimpath", *args, *options, "-o", binary, target,
               cwd=GO, directory=root, flags={"GOOS": "linux", "GOARCH": "arm64"}, seconds=240)
     lines = stage.run("go", "version", "-m", binary).splitlines()
     if name == "driver":
@@ -59,10 +64,13 @@ def build(root, name, revision, probe):
     stage.build_info("\n".join(lines), revision, "linux", "arm64")
     fields = [line.split()[1] for line in lines[1:] if line.split()[0] == "build"]
     require("-trimpath=true" in fields and [s for s in fields if s.startswith("-tags=")] == args)
-    return {"tags": flags, "sha256": stage.sha(binary)}
+    build = {"tags": flags, "sha256": stage.sha(binary)}
+    if name in SCHEDULING:
+        build["option"] = SCHEDULING[name]
+    return build
 
 
-def inputs(docker, root, version, mode, design=study.BASE):
+def inputs(docker, root, version, mode, design=study.BASE, *, scheduling=False):
     fields = '{{.Id}} {{.Os}} {{.Architecture}} {{if index .Config "Volumes"}}1{{else}}0{{end}}'
     require(stage.run(*docker, "image", "inspect", "--format", fields, IMAGE) == IMAGE + " linux arm64 0")
     revision = stage.identity()
@@ -72,7 +80,9 @@ def inputs(docker, root, version, mode, design=study.BASE):
     require(stage.run("go", "mod", "verify", cwd=GO) == "all modules verified")
     caddy(docker, root)
     (root / "bin").mkdir(mode=0o700)
-    builds = {name: build(root, name, revision, mode == "probe") for name in ("driver", *study.builds(design))}
+    require(not scheduling or (design == study.WORKER and mode == "timing"))
+    names = SCHEDULING if scheduling else study.builds(design)
+    builds = {name: build(root, name, revision, mode == "probe") for name in ("driver", *names)}
     archive = {}
     for role, commit in (("candidate", revision), ("reference", server.REFERENCE)):
         stage.archive(root / role, commit, server.FILES)

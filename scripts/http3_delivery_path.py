@@ -4,25 +4,35 @@ from __future__ import annotations
 import re
 
 import http3_delivery_path_guest as path
+import run_http3_mixed_diagnostic as mixed
 from http3_delivery_replay import reading, runner, screen
 from http3_static_cells import integer, require
-from run_http3_delivery_guest import inputs, box, study, ref
-import run_http3_mixed_diagnostic as mixed
+from run_http3_delivery_guest import box, inputs, ref, study
 
 SCHEMA = "app-engine.delivery-path.v2"
+SCHEDULER = "app-engine.delivery-path-scheduler.v1"
 SHAPER = "3e5fd9cd886c35ddc0845b84269d882ac5fbc11889327ccd2a7ae730ff0464ba"
 ARCHIVES = {
     "reference": "31dc1d23dd3c15d275803aa2a1e6482307f8eee807f866933724be3d4ec8d2d8",
     "candidate": "2e997c19eda6ee11d0f2056357af8fdb1fddb416a16694f0724ec8961c9b9e3e",
 }
-PAIRS = [(path.ARMS[i], path.ARMS[j]) for i in range(1, 4) for j in range(i)]
+
+
+def pairs(schema):
+    require(schema in (SCHEMA, SCHEDULER))
+    names = path.SCHEDULED if schema == SCHEDULER else path.ARMS
+    return [(names[i], names[j]) for i in range(1, 4) for j in range(i)]
+
+
+PAIRS = pairs(SCHEMA)
 MODULES = {*inputs.MODULES, "http3_delivery_path_guest"}
 
 
 def check_plan(plan):
     cfg = plan["inputs"]
-    require(plan["schema"] == SCHEMA and plan["release"] == "BLOCKED" and plan["go_default"] is False)
-    require(plan["advertise"] is False and plan["schedule"] == path.schedule(plan["mode"]))
+    require(plan["schema"] in (SCHEMA, SCHEDULER) and plan["release"] == "BLOCKED" and plan["go_default"] is False)
+    scheduling = plan["schema"] == SCHEDULER
+    require(plan["advertise"] is False and plan["schedule"] == path.schedule(plan["mode"], scheduling=scheduling))
     require(plan["profiles"] == [mixed.profile(seed) for seed in mixed.SEEDS] and path.SEEDS == mixed.SEEDS)
     require(plan["mode"] in ("timing", "probe") and (plan["mode"] == "probe") == (plan["probe"] is None))
     require(cfg["tls"] == "hybrid-required" and cfg["gates"] == ref.GATES and cfg["reference"] == inputs.server.REFERENCE)
@@ -31,9 +41,15 @@ def check_plan(plan):
     require(cfg["network"] == "loopback" and cfg["loss"] == 0.5 and cfg["image"] == inputs.IMAGE)
     require(cfg["nginx"] == study.NGINX and cfg["caddy_source"] == box.IMAGE and cfg["caddy"] == study.CADDY)
     require(set(cfg["scripts"]) == {"scripts/" + k + ".py" for k in MODULES})
-    require(set(cfg["builds"]) == {"driver", "stock", study.WORKER})
+    names = {"auto", "one"} if scheduling else {"stock", study.WORKER}
+    require(set(cfg["builds"]) == {"driver", *names})
     require(len({b["sha256"] for b in cfg["builds"].values()}) == 3)
     for name, build in cfg["builds"].items():
+        if name in inputs.SCHEDULING:
+            require(build["option"] == inputs.SCHEDULING[name])
+            require(build["tags"] == [*study.build_tags(study.WORKER), "appengine_schedtrial"])
+        else:
+            require("option" not in build)
         require(build["tags"] == inputs.tags(name, False) and re.fullmatch("[a-f0-9]{64}", build["sha256"]))
     require(cfg["shaper"] == SHAPER and cfg["archive"] == ARCHIVES)
     require(re.fullmatch("[a-f0-9]{64}", plan["certificate"]))
@@ -41,6 +57,8 @@ def check_plan(plan):
 
 def usage(name, row, count):
     require(row["released"] is True and row["mode"] == "warm" and row["name"] == name)
+    if name in inputs.SCHEDULING:
+        name = study.WORKER
     require(("workers" in row) == (name == study.WORKER))
     if name in ("nginx", "caddy"):
         require("counters" not in row)
@@ -72,6 +90,19 @@ def check_diagnostics(row, name):
         require(all(integer(n) and n == 0 for n in errors.values()))
 
 
+def parallelism(row, name, scheduling):
+    if not scheduling or name == "nginx":
+        require("parallelism" not in row)
+    elif name == "caddy":
+        require(type(row["parallelism"]) is int and row["parallelism"] == 1)
+    else:
+        require(name in inputs.SCHEDULING)
+        value = 1 if name == "one" else 2
+        data = row["parallelism"]
+        require(data == {"automatic": 2, "selected": value, "final": value} and
+                all(integer(v, 1) for v in data.values()))
+
+
 def check_arm(arm, name, spec, plan):
     require(arm["name"] == name and arm["stage"] == "finished" and arm["status"] == "PASS")
     require(arm["cleanup"] == {"app": "absent", "shape": "absent"} and "error" not in arm)
@@ -88,6 +119,7 @@ def check_arm(arm, name, spec, plan):
     require(integer(row["driver_ns"], 1) and row["driver_ns"] < arm["wall_ns"])
     if plan["mode"] == "probe":
         require(row["driver_ns"] <= 32_000_000_000)
+    parallelism(row, name, plan["schema"] == SCHEDULER)
     check_diagnostics(row, name)
     leases = usage(name, row, spec["n"] + 4)
     data = {}
@@ -109,21 +141,44 @@ def observation(block, spec, plan):
     require(block["number"] == spec["number"] and block["plan"] == ref.digest(plan))
     require(block["status"] == "complete" and "error" not in block and integer(block["wall_ns"], 1))
     require([a["name"] for a in block["arms"]] == spec["order"])
-    arms, loss = {}, {}
+    arms, loss, leases = {}, {}, {}
     total = primed = throttles = usec = 0
     for arm in block["arms"]:
         name = arm["name"]
         arms[name], usage_counts = check_arm(arm, name, spec, plan)
         loss[name] = arm["after"]["observed_loss_percent"]
-        if name == study.WORKER:
+        if name in inputs.SCHEDULING:
+            leases[name] = usage_counts
+        elif name == study.WORKER:
             leases = usage_counts
         for cell in arm["result"]["cells"]:
             total += cell["successes"]
             primed += len(cell["primes"])
             throttles += cell["cgroup"]["nr_throttled"]
             usec += cell["cgroup"]["throttled_usec"]
-    return dict(number=block["number"], arms=arms, seed=spec["seed"], loss=loss, leases=leases,
-                successes=total, primes=primed, throttles=throttles, throttled_usec=usec)
+    return {
+        "number": block["number"], "arms": arms, "seed": spec["seed"], "loss": loss, "leases": leases,
+        "successes": total, "primes": primed, "throttles": throttles, "throttled_usec": usec,
+    }
+
+
+def continue_trial(result):
+    """Two preflight seeds can stop a trial for futility or harm, never qualify one."""
+    require(result["schema"] == SCHEDULER and result["complete"] is True and not result["comparisons"])
+    blocks = result["blocks"]
+    require([b["seed"] for b in blocks] == list(path.SEEDS))
+    samples = [b["arms"] for b in blocks]
+    if not any(a["one"]["file_download"]["cpu"] <= 0.90 * a["auto"]["file_download"]["cpu"] or
+               a["one"]["file_download"]["cpu"] <= 1.10 * a["nginx"]["file_download"]["cpu"] for a in samples):
+        return False
+    for case in ("file_download", "small_json"):
+        comparisons = [(a["one"][case], a["auto"][case]) for a in samples]
+        if all(x["throughput"] < 0.90 * y["throughput"] for x, y in comparisons):
+            return False
+        for key in ("cpu", "first_p50", "p50"):
+            if all(x[key] > 1.10 * y[key] for x, y in comparisons):
+                return False
+    return True
 
 
 def prerequisite(pre, pin, config):
@@ -132,6 +187,8 @@ def prerequisite(pre, pin, config):
     require(probe["mode"] == "probe" and probe["inputs"] == config)
     verified = replay(pre)
     require(verified == ref.load(pre / "summary.json.gz") and ref.digest(verified) == pin)
+    if probe["schema"] == SCHEDULER:
+        require(continue_trial(verified))
     return {"plan": ref.digest(probe), "summary": pin, "platform": verified["platform"]}
 
 
@@ -152,7 +209,9 @@ def replay(folder, pre=None):
             if host is None:
                 host = current
             require(current == host)
-    comparisons = {} if probe else screen.comparisons(blocks, pairs=PAIRS, count=path.BLOCKS)
-    return dict(schema=SCHEMA, plan=ref.digest(plan), release="BLOCKED", go_default=False,
-                platform=host, complete=True, successes=sum(b["successes"] for b in blocks),
-                primes=sum(b["primes"] for b in blocks), blocks=blocks, comparisons=comparisons)
+    comparisons = {} if probe else screen.comparisons(blocks, pairs=pairs(plan["schema"]), count=path.BLOCKS)
+    return {
+        "schema": plan["schema"], "plan": ref.digest(plan), "release": "BLOCKED", "go_default": False,
+        "platform": host, "complete": True, "successes": sum(b["successes"] for b in blocks),
+        "primes": sum(b["primes"] for b in blocks), "blocks": blocks, "comparisons": comparisons,
+    }

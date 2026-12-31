@@ -4,21 +4,22 @@ from __future__ import annotations
 import argparse
 import datetime
 import hashlib
-from pathlib import Path
 import signal
 import tempfile
 import time
+from pathlib import Path
 
 import http3_delivery_path as proof
-from http3_delivery_path import mixed, path, runner, inputs, box, ref, study, require
 import stage_http3_artifacts as stage
+from http3_delivery_path import box, inputs, mixed, path, ref, require, runner, study
 
 
-def configuration(docker, root, version):
+def configuration(docker, root, version, *, scheduling=False):
     # Use exactly the same non-profiling binaries in preflight and timing.
-    cfg = inputs.inputs(docker, root, version, "timing", study.WORKER)
-    require(cfg["builds"].pop(study.IDENTITY) == cfg["builds"][study.WORKER])
-    cfg["builds"]["stock"] = inputs.build(root, "stock", cfg["source"], False)
+    cfg = inputs.inputs(docker, root, version, "timing", study.WORKER, scheduling=scheduling)
+    if not scheduling:
+        require(cfg["builds"].pop(study.IDENTITY) == cfg["builds"][study.WORKER])
+        cfg["builds"]["stock"] = inputs.build(root, "stock", cfg["source"], False)
     cfg["scripts"].update(stage.collect(stage.ROOT, ["scripts/http3_delivery_path_guest.py"]))
     cfg.update(loss=0.5, shaper=stage.sha(box.SHAPER))
     require(stage.identity() == cfg["source"])
@@ -26,7 +27,10 @@ def configuration(docker, root, version):
 
 
 def application(mode, spec, name, raw):
-    require(spec in path.schedule(mode) and name in path.ARMS and 0 < len(raw) < 200 << 20)
+    scheduling = spec.get("scheduling", False)
+    require(spec in path.schedule(mode, scheduling=scheduling) and name in spec["order"] and 0 < len(raw) < 200 << 20)
+    if scheduling:
+        mode += "-scheduler"
     require(runner.LAUNCH.count("import http3_delivery_guest as g") == 1)
     launch = runner.LAUNCH.replace("import http3_delivery_guest as g", "import http3_delivery_path_guest as g")
     return ["--network=none", "--user=65534:65534", "--init", "--memory=1536m", "--cpus=4",
@@ -94,8 +98,8 @@ def exchange(docker, work, raw, arm, spec, plan):
 
 def capture(docker, output, spec, plan, raw):
     start = time.monotonic_ns()
-    block = dict(number=spec["number"], plan=ref.digest(plan), status="incomplete", arms=[],
-                 start=datetime.datetime.now(datetime.timezone.utc).isoformat())
+    block = {"number": spec["number"], "plan": ref.digest(plan), "status": "incomplete", "arms": [],
+             "start": datetime.datetime.now(datetime.timezone.utc).isoformat()}
     try:
         for name in spec["order"]:
             require(stage.identity() == plan["inputs"]["source"])
@@ -125,19 +129,23 @@ def capture(docker, output, spec, plan, raw):
         ref.save(output / f"block-{spec['number']:02d}.json.gz", block)
 
 
-def run(output, pre=None, pin=None):
+def run(output, pre=None, pin=None, *, scheduling=False):
     require(output.is_absolute() and output.resolve() == output and (pre is None) == (pin is None))
     mode = "probe" if pre is None else "timing"
     stage.new_folder(output, stage.ROOT)
     with tempfile.TemporaryDirectory(dir=output) as work:
         root = Path(work)
         docker, version = box.daemon(root)
-        config = configuration(docker, root, version)
+        config = configuration(docker, root, version, scheduling=scheduling)
         prior = None if pre is None else proof.prerequisite(pre, pin, config)
         raw, cert = inputs.payload(root, config)
-        plan = dict(schema=proof.SCHEMA, schedule=path.schedule(mode), mode=mode, probe=prior, certificate=cert,
-                    inputs=config, profiles=[mixed.profile(seed) for seed in path.SEEDS],
-                    go_default=False, release="BLOCKED", advertise=False)
+        schema = proof.SCHEDULER if scheduling else proof.SCHEMA
+        plan = {
+            "schema": schema, "schedule": path.schedule(mode, scheduling=scheduling), "mode": mode,
+            "probe": prior, "certificate": cert, "inputs": config,
+            "profiles": [mixed.profile(seed) for seed in path.SEEDS],
+            "go_default": False, "release": "BLOCKED", "advertise": False,
+        }
         proof.check_plan(plan)
         ref.save(output / "plan.json.gz", plan)
         for spec in plan["schedule"]:
@@ -145,6 +153,8 @@ def run(output, pre=None, pin=None):
     result = proof.replay(output, pre)
     ref.save(output / "summary.json.gz", result)
     print("Verified", result["successes"], result["primes"], ref.digest(result))
+    if scheduling and mode == "probe":
+        print("Continue to timing", proof.continue_trial(result))
 
 
 if __name__ == "__main__":
@@ -152,7 +162,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--probe", type=Path)
     parser.add_argument("--probe-sha256")
+    parser.add_argument("--scheduler", action="store_true")
     options = parser.parse_args()
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, mixed.interrupted)
-    run(options.output, options.probe, options.probe_sha256)
+    run(options.output, options.probe, options.probe_sha256, scheduling=options.scheduler)

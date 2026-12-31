@@ -1,19 +1,22 @@
 """Bounded traffic in an unprivileged Linux delivery guest. No network administration."""
 from __future__ import annotations
 
-from contextlib import contextmanager
+import json
 import os
-from pathlib import Path
 import sys
 import tempfile
 import time
+from contextlib import contextmanager
+from pathlib import Path
 
 import http3_delivery_guest as guest
 import http3_delivery_protocols as study
 from http3_static_cells import require
 
 ARMS = ("nginx", "caddy", "stock", study.WORKER)
-ROLES = {"nginx": "nginx_h2", "caddy": "caddy_h3", "stock": "go_h3", study.WORKER: "go_h3"}
+SCHEDULED = ("nginx", "caddy", "auto", "one")
+ROLES = {"nginx": "nginx_h2", "caddy": "caddy_h3", "stock": "go_h3", study.WORKER: "go_h3",
+         "auto": "go_h3", "one": "go_h3"}
 SEEDS = (20261222, 20261224)
 BLOCKS = 16
 
@@ -51,26 +54,41 @@ PROXY = {
 }
 
 
-def counts(log, patterns):
+def bounded_log(log):
     size = os.fstat(log.fileno()).st_size
     require(0 <= size < LIMIT)
     data = os.pread(log.fileno(), size, 0)
     require(len(data) == size)
+    return data
+
+
+def counts(log, patterns):
+    data = bounded_log(log)
     return {key: data.count(needle) for key, needle in patterns.items()}
 
 
-def schedule(mode):
+def caddy_limit(log):
+    row, = (line for line in bounded_log(log).splitlines() if b"maxprocs:" in line)
+    require(json.loads(row)["msg"] == 'maxprocs: Honoring GOMAXPROCS="1" as set in environment')
+    return 1
+
+
+def schedule(mode, *, scheduling=False):
+    require(type(scheduling) is bool)
+    arms = SCHEDULED if scheduling else ARMS
     require(mode in ("probe", "timing"))
     probe = mode == "probe"
     output = []
     for i in range(2 if probe else BLOCKS):
         seed = SEEDS[(i + i // 4) % 2]
-        order = [ARMS[(i + offset) % 4] for offset in (0, 1, 3, 2)]
+        order = [arms[(i + offset) % 4] for offset in (0, 1, 3, 2)]
         workloads = ["file_download", "small_json"]
         if (i + i // 8) % 2:
             workloads.reverse()
-        output.append(dict(number=i + 1, n=32 if probe else 200, seed=seed,
-                           order=order, workloads=workloads, modes=["warm"]))
+        output.append({"number": i + 1, "n": 32 if probe else 200, "seed": seed,
+                       "order": order, "workloads": workloads, "modes": ["warm"]})
+        if scheduling:
+            output[-1]["scheduling"] = True
     return output
 
 
@@ -79,7 +97,8 @@ def main():
     row = None
     try:
         mode, number, name = sys.argv[1:]
-        spec = schedule(mode)[int(number) - 1]
+        scheduling = mode.endswith("-scheduler")
+        spec = schedule(mode.removesuffix("-scheduler"), scheduling=scheduling)[int(number) - 1]
         require(str(spec["number"]) == number and name in spec["order"])
         stage = "runtime"
         host, clock = guest.runtime(), guest.Linux()
@@ -107,16 +126,18 @@ def main():
             row["engine_errors"] = counts(engine_log, ENGINE)
             if proxy_log is not None:
                 row["proxy_errors"] = counts(proxy_log, PROXY)
+                if scheduling and name == "caddy":
+                    row["parallelism"] = caddy_limit(proxy_log)
             stage = "cleanup"
 
         stage = "launch"
-        design = study.WORKER if name == study.WORKER else study.BASE
+        design = study.WORKER if name in (study.WORKER, "auto", "one") else study.BASE
         with tempfile.TemporaryDirectory(dir=guest.ROOT) as directory:
             guest.launch(row, spec | {"design": design}, clock, host, False, Path(directory), window=window)
         del row["cells"]
         guest.emit(event="end", status="PASS", stage="finished", row=row)
         return 0
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - return a redacted failure and exit nonzero
         frames = []
         tb = error.__traceback__
         while tb is not None and len(frames) < 16:

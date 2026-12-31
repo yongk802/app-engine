@@ -13,7 +13,7 @@ import (
 
 const (
 	staticHeader = "X-App-Engine-Lab-Static"
-	studyStatic  = batchStatic
+	studyStatic  = batchStatic || leaseStatic
 )
 
 var staticPath = regexp.MustCompile(`^/apps/([a-z0-9][a-z0-9-]{0,62})/[A-Za-z0-9][A-Za-z0-9_-]{0,127}\.(json|bin)$`)
@@ -81,6 +81,9 @@ func requestStatic(p *httputil.ProxyRequest, port int, envelope *bridgeContext, 
 	envelope.StaticRead = "probe"
 	read := &staticRead{*envelope, media}
 	ctx := context.WithValue(p.Out.Context(), staticKey{}, read)
+	if leaseStatic {
+		ctx = bindStatic(ctx, p.In)
+	}
 	p.Out = p.Out.WithContext(ctx)
 	if traceDelivery && meter != nil {
 		meter.probes.Add(1)

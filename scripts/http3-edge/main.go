@@ -174,6 +174,9 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 		tcp.ConnContext = func(ctx context.Context, _ net.Conn) context.Context {
 			return connectionContext(ctx)
 		}
+		if leaseStatic && cfg.StaticLab && backend.reads != nil {
+			backend.reads.watchTCP(tcp)
+		}
 	}
 	serveErrors := make(chan error, 2)
 

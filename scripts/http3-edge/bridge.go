@@ -194,6 +194,9 @@ func buildProfileBridge(target *url.URL, generation string, advertise bool, port
 		if traceDelivery && delivery != nil {
 			w = measuredWriter{w, delivery}
 		}
+		if leaseStatic && static && req.Method == http.MethodGet && strings.HasPrefix(req.URL.Path, "/apps/") {
+			w, req = watchStaticWrites(w, req)
+		}
 		response := edgeResponse{ResponseWriter: w}
 		if obs == nil {
 			proxy.ServeHTTP(response, req)
@@ -267,6 +270,15 @@ type backendTransports struct {
 }
 
 func (t backendTransports) RoundTrip(r *http.Request) (*http.Response, error) {
+	if leaseStatic && t.reads != nil && t.reads.static {
+		// Retire the previous lease on any transition off the eligible path,
+		// including a credentialed read on the same incoming connection.
+		if _, ok := r.Context().Value(readKey{}).(readScope); !ok {
+			if source, _ := r.Context().Value(sourceKey{}).(*readSource); source != nil {
+				t.reads.retire(source, false)
+			}
+		}
+	}
 	// The general HTTP pool can retry. Only engine metadata may enter
 	// that path, even with an Idempotency-Key supplied by a caller.
 	// The separate read experiment uses one explicit ClientConn attempt.
@@ -341,10 +353,11 @@ func newBackendTransports(cfg config, target *url.URL) (backendTransports, error
 	fresh := pooled.Clone()
 	fresh.DisableKeepAlives = true
 	backends := backendTransports{pooled: pooled, fresh: fresh, sockets: sockets}
-	if studyPrivateReads && cfg.CreditDir == "" {
+	if (studyPrivateReads || (leaseStatic && cfg.StaticLab)) && cfg.CreditDir == "" {
 		pooled.MaxIdleConns -= readIdleLimit
 		pooled.MaxIdleConnsPerHost -= readIdleLimit
 		backends.reads = newReadLeases(pooled, target.Host)
+		backends.reads.static = leaseStatic && cfg.StaticLab
 	}
 	return backends, nil
 }

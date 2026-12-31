@@ -22,6 +22,7 @@ type readLeases struct {
 	dial                  *http.Transport
 	target                string
 	mu                    sync.Mutex
+	static                bool
 	stopped               bool
 	dials, hits, peakIdle int
 	idle                  map[*readSource]*parkedRead
@@ -32,6 +33,8 @@ type readLease struct {
 	conn    *http.ClientConn
 	scope   readScope
 	expires time.Time
+	reused  bool
+	epoch   uint64
 }
 
 type parkedRead struct {
@@ -55,16 +58,18 @@ func (p *readLeases) borrow(ctx context.Context, k readScope) (readLease, error)
 		return readLease{}, err
 	}
 	p.mu.Lock()
-	if p.stopped {
+	if p.stopped || k.source == nil || k.source.closed {
 		p.mu.Unlock()
 		return readLease{}, http.ErrServerClosed
 	}
+	epoch := k.source.epoch
 	item := p.idle[k.source]
-	if item != nil && item.scope == k {
+	if item != nil && (item.scope == k || p.static) {
 		delete(p.idle, k.source)
 		item.timer.Stop()
-		if time.Now().Before(item.until) && item.conn.Available() == 1 {
+		if item.scope == k && time.Now().Before(item.until) && item.conn.Available() == 1 {
 			p.hits++
+			item.reused = true
 			p.active[item.conn] = struct{}{}
 			p.mu.Unlock()
 			return item.readLease, nil
@@ -82,7 +87,7 @@ func (p *readLeases) borrow(ctx context.Context, k readScope) (readLease, error)
 		return readLease{}, err
 	}
 	p.mu.Lock()
-	if p.stopped {
+	if p.stopped || k.source.closed {
 		p.mu.Unlock()
 		_ = conn.Close()
 		return readLease{}, http.ErrServerClosed
@@ -90,7 +95,7 @@ func (p *readLeases) borrow(ctx context.Context, k readScope) (readLease, error)
 	p.active[conn] = struct{}{}
 	p.dials++
 	p.mu.Unlock()
-	return readLease{conn: conn, scope: k, expires: time.Now().Add(readLifetime)}, nil
+	return readLease{conn: conn, scope: k, expires: time.Now().Add(readLifetime), epoch: epoch}, nil
 }
 
 func (p *readLeases) release(c readLease, reusable bool) {
@@ -98,7 +103,7 @@ func (p *readLeases) release(c readLease, reusable bool) {
 	delete(p.active, c.conn)
 	now := time.Now()
 	key := c.scope.source
-	if p.stopped || !reusable || !now.Before(c.expires) || c.conn.Available() != 1 ||
+	if p.stopped || !reusable || key.closed || key.epoch != c.epoch || !now.Before(c.expires) || c.conn.Available() != 1 ||
 		len(p.idle) >= readIdleLimit || p.idle[key] != nil {
 		p.mu.Unlock()
 		_ = c.conn.Close()
@@ -169,13 +174,32 @@ func (p *readLeases) send(r *http.Request, k readScope) (*http.Response, error) 
 		p.release(c, false)
 		return nil, err
 	}
+	var read *staticRead
+	var failed *atomic.Bool
+	if p.static {
+		r, read, failed, err = staticAttempt(r, c)
+		if err != nil {
+			p.release(c, false)
+			return nil, err
+		}
+	}
 	resp, err := c.conn.RoundTrip(r)
 	if err != nil {
 		p.release(c, false)
 		return nil, err
 	}
+	eligible := resp.StatusCode == http.StatusOK && !resp.Close && resp.ProtoMajor == 1
+	if p.static {
+		confirmed := staticProof(resp, read)
+		if c.reused && !confirmed && resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			_ = resp.Body.Close()
+			p.release(c, false)
+			return nil, errors.New("missing proof for reused static response")
+		}
+		eligible = eligible && confirmed
+	}
 	resp.Body = &readResponse{ReadCloser: resp.Body, owner: p, lease: c,
-		ctx: r.Context(), eligible: resp.StatusCode == http.StatusOK && !resp.Close && resp.ProtoMajor == 1}
+		ctx: r.Context(), eligible: eligible, failed: failed}
 	return resp, nil
 }
 
@@ -185,6 +209,7 @@ type readResponse struct {
 	lease     readLease
 	ctx       context.Context
 	eligible  bool
+	failed    *atomic.Bool
 	eof       atomic.Bool
 	lastChunk bool
 	once      sync.Once
@@ -213,7 +238,8 @@ func (b *readResponse) Read(dst []byte) (int, error) {
 func (b *readResponse) Close() error {
 	b.once.Do(func() {
 		b.err = b.ReadCloser.Close()
-		b.owner.release(b.lease, b.eligible && b.eof.Load() && b.err == nil && b.ctx.Err() == nil)
+		written := b.failed == nil || !b.failed.Load()
+		b.owner.release(b.lease, b.eligible && written && b.eof.Load() && b.err == nil && b.ctx.Err() == nil)
 	})
 	return b.err
 }

@@ -12,7 +12,11 @@ import (
 
 // A nonzero-size token is unique for the life of a single incoming
 // connection. It is never supplied by a request or forwarded to Python.
-type readSource byte
+// Both fields are protected by the owning readLeases mutex.
+type readSource struct {
+	closed bool
+	epoch  uint64
+}
 type sourceKey struct{}
 type readKey struct{}
 type trailerKey struct{}

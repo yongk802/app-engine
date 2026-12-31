@@ -58,24 +58,27 @@ def common(cid, label):
 
 
 def application(arm, mode, raw):
-    require(arm in ARMS and mode in ("probe", "mixed") and 0 < len(raw) <= 64 << 20)
+    require(arm in ARMS and 0 < len(raw) <= 64 << 20)
+    require(mode in ("probe", "mixed") or arm == "go_h3" and mode in ("reads-probe", "reads-mixed"))
     return ["--network=none", "--user=65534:65534", "--init", "--memory=1536m", "--cpus=4",
             "--tmpfs", "/tmp:rw,exec,nosuid,nodev,mode=1777,size=512m", "-e", "APP_ENGINE_MIXED_GUEST=1",
             "--entrypoint", "/bin/sh", IMAGE, "-ec", LAUNCH, "runner", str(len(raw)),
             hashlib.sha256(raw).hexdigest(), arm, mode]
 
 
-def shaper(row, cid, seed):
+def shaper(row, cid, seed, *, study=False):
     port, netns = row["port"], row["netns"]
     require(PRIVATE_ID.fullmatch(cid) and row["event"] == "ready" and row["arm"] in ARMS)
+    require(type(study) is bool and (not study or row["arm"] == "go_h3"))
+    seeds = range(20261222, 20261246, 2) if study else (20261222, 20261224)
     require(type(port) is int and 1024 <= port <= 65535 and type(netns) is int and 0 < netns < 2**64
-            and netns != 4026531993 and type(seed) is int and seed in (20261222, 20261224))
+            and netns != 4026531993 and type(seed) is int and seed in seeds)
     proto = "tcp" if row["arm"] == "nginx_h2" else "udp"
     return ["--network=container:" + cid, "--user=0:0", "--cap-add=NET_ADMIN", "--memory=192m", "--cpus=1",
             "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,mode=1777,size=16m",
             "-e", "APP_ENGINE_MIXED_NETNS=" + str(netns), "-e", "APP_ENGINE_MIXED_SHAPER=1",
             "--entrypoint", "/opt/benchmark-venv/bin/python", IMAGE, "-I", "-B", "-u", "-c",
-            SHAPER.read_text(), proto, str(port), str(seed)]
+            SHAPER.read_text(), proto, str(port), str(seed)] + (["reads-v1"] if study else [])
 
 
 def find(docker, label):

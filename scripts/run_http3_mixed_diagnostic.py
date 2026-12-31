@@ -137,7 +137,7 @@ def _inputs(options, root):
     return (sources, modules, binary), references
 
 
-def payload(arm, work, staged):
+def payload(arm, work, staged, *, candidate=CANDIDATE):
     sources, modules, binary = staged
     block = io.BytesIO()
     with tarfile.open(fileobj=block, mode="w") as bundle:
@@ -145,16 +145,17 @@ def payload(arm, work, staged):
             add(bundle, "id/" + entry, (work / "id" / entry).read_bytes())
         for name, raw in modules.items():
             add(bundle, "scripts/" + name, raw)
-        for name, raw in sources[CANDIDATE if arm == "go_h3" else REFERENCE].items():
+        for name, raw in sources[candidate if arm == "go_h3" else REFERENCE].items():
             add(bundle, "source/" + name, raw)
         if arm == "go_h3":
             add(bundle, "edge", binary, True)
     return block.getvalue()
 
 
-def exchange(docker, work, arm, seed, full, raw, row):
+def exchange(docker, work, arm, seed, full, raw, row, *, study=False):
     jobs = row["teardown"] = {}
-    app_args = containers.application(arm, "mixed" if full else "probe", raw)
+    mode = "mixed" if full else "probe"
+    app_args = containers.application(arm, "reads-" + mode if study else mode, raw)
     with containers.start(docker, work, "app", app_args, jobs) as app:
         app.write(raw)
         row["stage"] = "app_ready"
@@ -166,7 +167,7 @@ def exchange(docker, work, arm, seed, full, raw, row):
         require(ready["arm"] == arm and ready["client"] == {"pycurl": "7.45.7", **client.LIBRARIES})
         row["stage"] = "app_owner"
         cid = app.check("none", "65534:65534")
-        args = containers.shaper(ready, cid, seed)
+        args = containers.shaper(ready, cid, seed, study=study)
         port = ready["port"]
         row["stage"] = "shape_ready"
         with containers.start(docker, work, "shape", args, jobs) as shape:
@@ -196,6 +197,8 @@ def exchange(docker, work, arm, seed, full, raw, row):
             response = app.frames.read(4096, "end")
         row["guest_stage"] = response["stage"]
         row["released"] = response["released"]
+        if study and "resources" in response:
+            row["resources"] = sanitize(response["resources"])
         app.finish(response["status"])
     row["stage"] = "verification"
     row["observed_below_one_percent"] = verify_shape(end, arm, port, seed, True)

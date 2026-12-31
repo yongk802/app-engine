@@ -20,13 +20,15 @@ import (
 const udpOnlyFrame = `{"version":1,"generation":"0123456789abcdef0123456789abcdef","listen":"127.0.0.1:1024","udp":true,"udp_only":true,"advertise":false,"tls_profile":"hybrid-required","upstream":"https://127.0.0.1:42181"}`
 
 func TestUDPOnlyBootstrap(t *testing.T) {
+	paired := strings.Replace(udpOnlyFrame, `"udp_only":true,`, "", 1)
 	for _, tc := range []struct {
 		name, frame string
 		enabled     bool
 	}{
 		{"minimum", udpOnlyFrame, true},
 		{"maximum", strings.Replace(udpOnlyFrame, ":1024", ":65535", 1), true},
-		{"omitted", strings.Replace(udpOnlyFrame, `"udp_only":true,`, "", 1), false},
+		{"omitted", paired, false},
+		{"legacy-paired", strings.Replace(paired, `"udp":true`, `"UDP":true,"diagnostics":null`, 1), false},
 		{"disabled", strings.Replace(udpOnlyFrame, `"udp_only":true`, `"udp_only":false`, 1), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -37,6 +39,26 @@ func TestUDPOnlyBootstrap(t *testing.T) {
 			data, err := json.Marshal(cfg)
 			if err != nil || cfg.UDPOnly != tc.enabled || bytes.Contains(data, []byte(`"udp_only"`)) != tc.enabled {
 				t.Fatal("UDP-only mode must be explicit and omitted when disabled")
+			}
+		})
+	}
+}
+
+func TestUDPOnlyRejectsAmbiguousOption(t *testing.T) {
+	for _, tc := range []struct{ name, option string }{
+		{"null", `"udp_only":null`},
+		{"duplicate", `"udp_only":true,"udp_only":false`},
+		{"repeated-false", `"udp_only":false,"udp_only":false`},
+		{"case-alias", `"Udp_Only":true`},
+		{"alias-disables", `"udp_only":true,"UDP_ONLY":false`},
+		{"alias-first", `"UDP_ONLY":false,"udp_only":true`},
+		{"escaped-key", `"\u0075dp_only":false`},
+		{"escaped-duplicate", `"udp_only":true,"udp_\u006fnly":false`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			frame := strings.Replace(udpOnlyFrame, `"udp_only":true`, tc.option, 1)
+			if _, _, err := readConfig(bufio.NewReader(strings.NewReader(frame + "\n"))); err == nil {
+				t.Fatal("ambiguous UDP-only option accepted")
 			}
 		})
 	}

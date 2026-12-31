@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 )
 
 const (
@@ -79,6 +80,34 @@ func (cfg config) validListener() bool {
 		!cfg.StaticLab && cfg.CreditDir == ""
 }
 
+// A struct decode folds key case, accepts null for a bool and loses duplicate
+// keys. Check the original frame so ambiguity cannot switch TCP ownership.
+func validUDPOnlyOption(frame []byte) bool {
+	decoder := json.NewDecoder(bytes.NewReader(frame))
+	if start, err := decoder.Token(); err != nil || start != json.Delim('{') {
+		return false
+	}
+	seen := false
+	var value json.RawMessage
+	for decoder.More() {
+		token, err := decoder.Token()
+		key, ok := token.(string)
+		end := decoder.InputOffset()
+		if err != nil || !ok || decoder.Decode(&value) != nil {
+			return false
+		}
+		if !strings.EqualFold(key, "udp_only") {
+			continue
+		}
+		if seen || !bytes.HasSuffix(frame[:end], []byte(`"udp_only"`)) ||
+			(string(value) != "true" && string(value) != "false") {
+			return false
+		}
+		seen = true
+	}
+	return true
+}
+
 func isolatedCreditDirectory(directory string) bool {
 	if runtime.GOOS != "linux" || !filepath.IsAbs(directory) {
 		return false
@@ -103,7 +132,7 @@ func readConfig(source *bufio.Reader) (config, *url.URL, error) {
 	}
 	decoder := json.NewDecoder(bytes.NewReader(line))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&cfg); err != nil || decoder.Decode(&struct{}{}) != io.EOF {
+	if err := decoder.Decode(&cfg); err != nil || decoder.Decode(&struct{}{}) != io.EOF || !validUDPOnlyOption(line) {
 		return cfg, nil, errors.New("invalid bootstrap configuration")
 	}
 	if cfg.Version != 1 || !isHex128(cfg.Generation) || !cfg.validListener() ||

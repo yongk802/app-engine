@@ -174,8 +174,6 @@ class _SharedPulls:
     def __init__(self):
         self.jobs = queue.Queue(maxsize=OVERFLOW_LIMIT)
         self.tasks: set[asyncio.Task] = set()
-        self.watch: asyncio.TimerHandle | None = None
-        self.last_progress = 0.0
 
     def submit(self, reader, *, close=False):
         loop = asyncio.get_running_loop()
@@ -183,21 +181,11 @@ class _SharedPulls:
         # A separate completion future is owned by the file operation.
         ticket, settled = loop.create_future(), loop.create_future()
         self.jobs.put_nowait((reader, None if close else reader.returned, ticket, settled))
-        if not self.tasks:
-            self.last_progress = loop.time()
+        # Make both pool slots available on demand. Never start two reads
+        # for the same ticket and never wait for a timer behind a slow read.
+        if len(self.tasks) < 2:
             self._start(loop)
-        if self.watch is None:
-            self.watch = loop.call_later(0.005, self._check_progress, loop)
         return ticket, settled
-
-    def _check_progress(self, loop):
-        self.watch = None
-        # A blocked file must not occupy the only route to the shared pool.
-        # Allow one other worker on queued reads, never duplicate an operation.
-        if self.tasks and not self.jobs.empty():
-            if len(self.tasks) == 1 and loop.time() - self.last_progress >= 0.005:
-                self._start(loop)
-            self.watch = loop.call_later(0.005, self._check_progress, loop)
 
     def _start(self, loop):
         task = loop.create_task(anyio.to_thread.run_sync(self._run, loop))
@@ -222,12 +210,8 @@ class _SharedPulls:
                     except OSError as failure:
                         error = failure
                 self._deliver(ticket, settled, None, error)
-        if not self.tasks:
-            if not self.jobs.empty():
-                self._start(task.get_loop())
-            elif self.watch is not None:
-                self.watch.cancel()
-                self.watch = None
+        if not self.jobs.empty():
+            self._start(task.get_loop())
 
     def _run(self, loop):
         # Yield the pool token after at most one full queue of work. Never
@@ -255,7 +239,6 @@ class _SharedPulls:
     def _deliver(self, ticket, settled, data, error):
         self.jobs.task_done()
         settled.set_result(None)
-        self.last_progress = ticket.get_loop().time()
         if not ticket.done():
             if error is not None:
                 ticket.set_exception(error)
@@ -266,7 +249,7 @@ class _SharedPulls:
         while self.tasks:
             await asyncio.gather(*(asyncio.shield(job) for job in self.tasks), return_exceptions=True)
             await asyncio.sleep(0)
-        if not self.jobs.empty() or self.watch is not None:
+        if not self.jobs.empty():
             raise RuntimeError("private overflow queue still active")
 
 

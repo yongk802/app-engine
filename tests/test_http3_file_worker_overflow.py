@@ -265,7 +265,7 @@ async def test_blocked_file_leaves_room_for_an_independent_checked_transfer(sour
             assert await asyncio.wait_for(task, 2) == await events(FileResponse(source))
             assert len(calls) == len(set(calls)) == 6
         await provider.drain()
-        assert not provider._pulls.tasks and provider._pulls.watch is None
+        assert not provider._pulls.tasks and provider._pulls.jobs.unfinished_tasks == 0
         assert provider._pulls.jobs.empty() and provider.counts()["shared_completed"] == 2
 
 
@@ -347,7 +347,7 @@ async def test_queue_preserves_distinct_bodies_and_uses_bounded_bursts(source, m
             assert provider._pulls.jobs.maxsize == 56
         await provider.drain()
         assert not provider._pulls.tasks and provider._pulls.jobs.unfinished_tasks == 0
-        assert provider._pulls.watch is None
+        assert not hasattr(provider._pulls, "watch")
 
 
 async def test_ticket_can_cancel_without_releasing_a_running_descriptor(source, monkeypatch):
@@ -500,3 +500,20 @@ async def test_refused_cleanup_still_closes_handle(source, monkeypatch):
                     patch.setattr(workers.anyio.to_thread, "run_sync", refuse)
             assert reader.selected.fd is None and provider.counts()["shared_failed"] == 1
         await provider.drain()
+
+
+async def test_two_ready_reads_are_scheduled_without_waiting_for_a_timer(source):
+    pulls = workers._SharedPulls()
+    readers = [workers._OverflowReader(source, source.stat(), pulls) for _ in range(4)]
+    tickets = []
+    for i, reader in enumerate(readers):
+        tickets.extend(pulls.submit(reader))
+        assert len(pulls.tasks) == min(i + 1, 2)
+    await asyncio.gather(*tickets)
+    for reader in readers:
+        assert reader.selected.fd is not None
+        tickets.extend(pulls.submit(reader, close=True))
+        assert len(pulls.tasks) <= 2
+    await asyncio.gather(*tickets)
+    await pulls.drain()
+    assert all(r.selected.fd is None for r in readers) and pulls.jobs.unfinished_tasks == 0

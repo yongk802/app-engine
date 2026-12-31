@@ -107,3 +107,10 @@ def test_retained_descriptor_uses_reopen_control(trial):
     assert all(set(s["order"]) == set(pre["order"]) for s in blocks)
     assert len(blocks) == 12 and len({tuple(s["order"]) for s in blocks}) == 6
     assert trial.revisions("new", trial.HANDLE_SCHEMA)["reopen"] == "5548a4aeae6cc8841cd0958ff0c41c45b08f9e40"
+
+
+def test_ready_trial_uses_delayed_control(trial):
+    pre, *blocks = trial.schedule(trial.READY_SCHEMA)
+    assert pre["order"] == ["ordinary", "delayed", "checked"]
+    assert len(blocks) == 12 and len({tuple(s["order"]) for s in blocks}) == 6
+    assert trial.revisions("new", trial.READY_SCHEMA)["delayed"] == "92d85575b0d00b34d6fc3f04ff69aba4dcca9606"

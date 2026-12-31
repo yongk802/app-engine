@@ -28,11 +28,15 @@ SHIELDED = "133a5d6bbc1bc7a4455ab6a62cc4ebd3f667b38c"
 HANDOFF_SCHEMA = "app-engine.checked-overflow.v3"
 REOPEN = "5548a4aeae6cc8841cd0958ff0c41c45b08f9e40"
 HANDLE_SCHEMA = "app-engine.checked-overflow.v4"
+DELAYED = "92d85575b0d00b34d6fc3f04ff69aba4dcca9606"
+READY_SCHEMA = "app-engine.checked-overflow.v5"
+CURRENT = READY_SCHEMA
 CONTROLS = {
     SCHEMA: {},
     QUEUE_SCHEMA: {"per_pull": FIRST_CHECKED},
     HANDOFF_SCHEMA: {"shielded": SHIELDED},
     HANDLE_SCHEMA: {"reopen": REOPEN},
+    READY_SCHEMA: {"delayed": DELAYED},
 }
 
 
@@ -66,12 +70,12 @@ def archives(root, current, *, schema=SCHEMA):
 def inputs(root, client):
     env = lab.environment(client)
     source = env["source"]
-    for rev in revisions(source, HANDLE_SCHEMA).values():
+    for rev in revisions(source, CURRENT).values():
         stage.run("git", "merge-base", "--is-ancestor", rev, source)
         stage.archive(root / rev, rev, lab.server.FILES)
-    return {"schema": HANDLE_SCHEMA, "environment": env, "earlier": EARLIER, "release": "BLOCKED",
-            "advertise": False, "udp": True, "schedule": schedule(HANDLE_SCHEMA), "reopen": REOPEN,
-            "archives": archives(root, source, schema=HANDLE_SCHEMA),
+    return {"schema": CURRENT, "environment": env, "earlier": EARLIER, "release": "BLOCKED",
+            "advertise": False, "udp": True, "schedule": schedule(CURRENT), **CONTROLS[CURRENT],
+            "archives": archives(root, source, schema=CURRENT),
             "builds": {"two": trial.edge(root, "two", source), "driver": trial.cost.build(root, "driver", source)}}
 
 
@@ -80,8 +84,10 @@ def check_plan(plan):
     schema = plan["schema"]
     require(schema in CONTROLS and plan["release"] == "BLOCKED" and plan["earlier"] == EARLIER)
     require(plan.get("first_checked") == (FIRST_CHECKED if schema == QUEUE_SCHEMA else None))
-    require(plan.get("shielded") == (SHIELDED if schema == HANDOFF_SCHEMA else None))
-    require(plan.get("reopen") == (REOPEN if schema == HANDLE_SCHEMA else None))
+    for version, controls in CONTROLS.items():
+        if version != QUEUE_SCHEMA:
+            for key, commit in controls.items():
+                require(plan.get(key) == (commit if schema == version else None))
     require(env["source"] not in CONTROLS[schema].values())
     require(plan["advertise"] is False and plan["udp"] is True and env["host"]["cores"] == 16)
     require(plan["schedule"] == schedule(schema) and env["go_default"] is False and env["tls"] == "hybrid-required")
@@ -108,7 +114,7 @@ def pins(plan, root, client):
 
 def accounting(arm):
     name = arm["treatment"]
-    require(name in {*THREE, "shielded", "reopen"} and arm["label"] == "two")
+    require((name in TREATMENTS or any(name in group for group in CONTROLS.values())) and arm["label"] == "two")
     trial.accounting(arm, stress=True)
     report = arm["workers"]
     require(report["fallback"] > 0 and (study.SHARED <= report.keys()) == (name != "ordinary"))

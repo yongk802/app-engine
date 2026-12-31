@@ -174,6 +174,10 @@ class _SharedPulls:
     def __init__(self):
         self.jobs = queue.Queue(maxsize=OVERFLOW_LIMIT)
         self.tasks: set[asyncio.Task] = set()
+        self.last_progress = 0.0
+
+    def stalled(self):
+        return len(self.tasks) == 2 and asyncio.get_running_loop().time() - self.last_progress >= 0.005
 
     def submit(self, reader, *, close=False):
         loop = asyncio.get_running_loop()
@@ -183,6 +187,8 @@ class _SharedPulls:
         self.jobs.put_nowait((reader, None if close else reader.returned, ticket, settled))
         # Make both pool slots available on demand. Never start two reads
         # for the same ticket and never wait for a timer behind a slow read.
+        if not self.tasks:
+            self.last_progress = loop.time()
         if len(self.tasks) < 2:
             self._start(loop)
         return ticket, settled
@@ -239,6 +245,7 @@ class _SharedPulls:
     def _deliver(self, ticket, settled, data, error):
         self.jobs.task_done()
         settled.set_result(None)
+        self.last_progress = ticket.get_loop().time()
         if not ticket.done():
             if error is not None:
                 ticket.set_exception(error)
@@ -341,7 +348,11 @@ class FileWorkers:
         if expected is None or not CHUNK <= expected.st_size <= 16 << 20:
             yield None
             return
-        if len(self._active) >= LIMIT:
+        # With sustained demand, let new arrivals share the FIFO instead of
+        # repeatedly taking a fast slot ahead of older transfers. Retain the
+        # dedicated reserve when the shared queue is full or has stalled.
+        active, shared = len(self._active), len(self._overflow)
+        if active >= LIMIT or (active + shared >= LIMIT and shared < OVERFLOW_LIMIT and not self._pulls.stalled()):
             async with self._shared(path, expected) as reader:
                 yield reader
             return

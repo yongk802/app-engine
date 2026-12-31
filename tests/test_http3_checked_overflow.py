@@ -114,3 +114,10 @@ def test_ready_trial_uses_delayed_control(trial):
     assert pre["order"] == ["ordinary", "delayed", "checked"]
     assert len(blocks) == 12 and len({tuple(s["order"]) for s in blocks}) == 6
     assert trial.revisions("new", trial.READY_SCHEMA)["delayed"] == "92d85575b0d00b34d6fc3f04ff69aba4dcca9606"
+
+
+def test_sustained_admission_control(trial):
+    pre, *blocks = trial.schedule(trial.FAIR_SCHEMA)
+    assert pre["order"] == ["ordinary", "immediate", "checked"]
+    assert len(blocks) == 12 and len({tuple(s["order"]) for s in blocks}) == 6
+    assert trial.revisions("new", trial.FAIR_SCHEMA)["immediate"] == "84ab90d7282ced4bcf244adb2ecb2209c95f053d"

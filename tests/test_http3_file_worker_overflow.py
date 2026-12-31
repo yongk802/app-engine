@@ -517,3 +517,62 @@ async def test_two_ready_reads_are_scheduled_without_waiting_for_a_timer(source)
     await asyncio.gather(*tickets)
     await pulls.drain()
     assert all(r.selected.fd is None for r in readers) and pulls.jobs.unfinished_tasks == 0
+
+
+async def test_no_bypass_until_pressure_recedes_and_original_capacity_is_available(source):
+    with workers.FileWorkers() as provider:
+        async with AsyncExitStack() as other:
+            async with saturated(provider, source):
+                for _ in range(8):
+                    await other.enter_async_context(provider.acquire(source, source.stat()))
+            assert not provider._active and len(provider._overflow) == 8
+            async with provider.acquire(source, source.stat()) as reader:
+                assert isinstance(reader, workers._OverflowReader)
+                assert await reader.read(CHUNK) == b"q" * CHUNK
+            for _ in range(48):
+                await other.enter_async_context(provider.acquire(source, source.stat()))
+            assert not provider._active and len(provider._overflow) == 56
+            for _ in range(8):
+                reserve = await other.enter_async_context(provider.acquire(source, source.stat()))
+                assert isinstance(reserve, workers._Reader)
+            with pytest.raises(RuntimeError, match="capacity"):
+                await other.enter_async_context(provider.acquire(source, source.stat()))
+            assert len(provider._active) + len(provider._overflow) == 64
+        async with provider.acquire(source, source.stat()) as reader:
+            assert isinstance(reader, workers._Reader)
+        await provider.drain()
+
+
+async def test_both_pool_slots_stalled_use_dedicated_reserve(source, monkeypatch):
+    hold = workers._checked_pull
+    entered = [threading.Event(), threading.Event()]
+    unblock = threading.Event()
+    calls = []
+
+    def stopped(path, selected, offset):
+        calls.append(offset)
+        entered[len(calls) - 1].set()
+        assert unblock.wait(5)
+        return hold(path, selected, offset)
+
+    monkeypatch.setattr(workers, "_checked_pull", stopped)
+    with workers.FileWorkers() as provider:
+        async with AsyncExitStack() as other:
+            async with saturated(provider, source):
+                queued = [await other.enter_async_context(provider.acquire(source, source.stat())) for _ in range(8)]
+            tasks = []
+            try:
+                for i in range(2):
+                    tasks.append(asyncio.create_task(queued[i].read(CHUNK)))
+                    assert await asyncio.to_thread(entered[i].wait, 2)
+                await asyncio.sleep(0.02)
+                assert provider._pulls.stalled()
+                async with provider.acquire(source, source.stat()) as reader:
+                    assert isinstance(reader, workers._Reader)
+                    assert await asyncio.wait_for(reader.read(CHUNK), 1) == b"q" * CHUNK
+            finally:
+                unblock.set()
+            assert await asyncio.gather(*tasks) == [b"q" * CHUNK] * 2
+        await provider.drain()
+        assert not provider._pulls.stalled()
+        assert provider.counts()["shared_active"] == 0

@@ -30,13 +30,16 @@ REOPEN = "5548a4aeae6cc8841cd0958ff0c41c45b08f9e40"
 HANDLE_SCHEMA = "app-engine.checked-overflow.v4"
 DELAYED = "92d85575b0d00b34d6fc3f04ff69aba4dcca9606"
 READY_SCHEMA = "app-engine.checked-overflow.v5"
-CURRENT = READY_SCHEMA
+IMMEDIATE = "84ab90d7282ced4bcf244adb2ecb2209c95f053d"
+FAIR_SCHEMA = "app-engine.checked-overflow.v6"
+CURRENT = FAIR_SCHEMA
 CONTROLS = {
     SCHEMA: {},
     QUEUE_SCHEMA: {"per_pull": FIRST_CHECKED},
     HANDOFF_SCHEMA: {"shielded": SHIELDED},
     HANDLE_SCHEMA: {"reopen": REOPEN},
     READY_SCHEMA: {"delayed": DELAYED},
+    FAIR_SCHEMA: {"immediate": IMMEDIATE},
 }
 
 

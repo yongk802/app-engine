@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import math
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from starlette.datastructures import Headers
@@ -20,6 +21,7 @@ class StaticDelivery:
 
     reused: bool
     confirmed: bool = False
+    file_response: Callable | None = None
 
 
 class _BudgetExceeded(BaseException):

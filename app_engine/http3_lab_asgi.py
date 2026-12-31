@@ -139,10 +139,12 @@ def _verified_scope(scope: Scope, generation: str, allow_static: bool = False) -
     }
 
 
-def authenticated_lab_app(app: ASGIApp, generation: str, *, allow_static: bool = False) -> ASGIApp:
+def authenticated_lab_app(app: ASGIApp, generation: str, *, allow_static: bool = False, file_response=None) -> ASGIApp:
     """Forward only well-formed requests from the configured, authenticated edge."""
     if not _ID.fullmatch(generation):
         raise ValueError("invalid lab generation")
+    if file_response is not None and not allow_static:
+        raise ValueError("file response requires verified static ingress")
 
     # Both protocols share this wrapper on one Uvicorn event loop. There are
     # no awaits between reading and updating a principal's active count.
@@ -176,6 +178,7 @@ def authenticated_lab_app(app: ASGIApp, generation: str, *, allow_static: bool =
 
         adapted[MANAGED_PROXY_ADMISSION] = admit
         if STATIC_DELIVERY in adapted:
+            adapted[STATIC_DELIVERY].file_response = file_response
             send = _static_send(send, adapted[STATIC_DELIVERY], adapted["extensions"][EXTENSION]["request_id"])
         try:
             await app(adapted, receive, send)

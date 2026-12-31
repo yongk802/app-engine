@@ -73,6 +73,9 @@ def resolve_http3_lab(
     udp = _flag(environ, "APP_ENGINE_NATIVE_HTTP3")
     advertise = _flag(environ, "APP_ENGINE_HTTP3_ADVERTISE")
     static = _flag(environ, "APP_ENGINE_HTTP3_STATIC_LAB")
+    file_worker = _flag(environ, "APP_ENGINE_HTTP3_STATIC_WORKER")
+    if file_worker and not static:
+        raise SystemExit("app-engine: the private file worker requires the static lab")
     combined = any(name in environ for name in (_MCP_PORT, *_MCP_FILES.values()))
     if profile == "conventional":
         if udp or advertise or combined or static or tls_profile == HYBRID_REQUIRED:
@@ -103,6 +106,7 @@ def resolve_http3_lab(
         "listen_host": listen_host, "port": port, "udp": udp, "advertise": advertise, "tls_profile": tls_profile,
         "mcp_backhaul": mcp_backhaul,
         **({"static_lab": True} if static else {}),
+        **({"file_worker": True} if file_worker else {}),
         **{key: Path(environ[variable]).expanduser() for key, variable in inputs.items()},
     }
 

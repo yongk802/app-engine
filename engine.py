@@ -1215,8 +1215,10 @@ async def serve_app(app_id: str, request: Request, path: str = "") -> Response:
     direct_file = full == root / safe
     if delivery is not None and delivery.reused and not direct_file:
         raise HTTPException(412, "static response no longer available")
-    response = FileResponse(full, media_type=asset_media_type(full), headers=_SEC_HEADERS)
-    if delivery is not None and not _PUBLIC and direct_file:
+    confirmed = delivery is not None and not _PUBLIC and direct_file
+    factory = delivery.file_response if confirmed and delivery.file_response is not None else FileResponse
+    response = factory(full, media_type=asset_media_type(full), headers=_SEC_HEADERS)
+    if confirmed:
         delivery.confirmed = True
     return response
 

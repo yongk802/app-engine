@@ -397,6 +397,14 @@ def _uvicorn_config(
     )
 
 
+def _file_response(resources: ExitStack, enabled: bool):
+    if not enabled:
+        return None
+    from .http3_file_worker import FileWorkers
+
+    return resources.enter_context(FileWorkers()).response
+
+
 def run_lab(
     app: ASGIApp,
     *,
@@ -413,6 +421,7 @@ def run_lab(
     credit_directory: Path | None = None,
     private_nodelay: bool = True,
     static_lab: bool = False,
+    file_worker: bool = False,
     diagnostics=None,
 ) -> None:
     """Run the explicitly selected loopback lab from the standalone launcher."""
@@ -422,6 +431,8 @@ def run_lab(
         raise ValueError("Go lab requires an IPv4 loopback listener and a valid port")
     if advertise and not udp:
         raise ValueError("Go lab advertisement requires HTTP/3")
+    if file_worker and not static_lab:
+        raise ValueError("file worker requires the isolated static lab")
     if static_lab and (tls_profile != HYBRID_REQUIRED or credit_directory is not None or mcp_backhaul is not None):
         raise ValueError("static lab requires isolated hybrid-required ingress without credit mode")
     if "ssl_context_factory" not in inspect.signature(uvicorn.Config).parameters:
@@ -434,12 +445,13 @@ def run_lab(
         credentials = _backhaul_credentials(Path(directory), generation, tls_profile=tls_profile)
     mcp_context = _mcp_backhaul_context(mcp_backhaul, tls_profile) if mcp_backhaul else None
     with ExitStack() as listeners:
+        file_response = _file_response(listeners, file_worker)
         mcp_listener = _bind(listeners, mcp_backhaul.port, nodelay=private_nodelay) if mcp_backhaul else None
         listener = _bind(listeners, 0, nodelay=private_nodelay)
         backend_port = listener.getsockname()[1]
         browser_app = diagnostics.wrap(app, "edge") if diagnostics is not None else app
         browser_config = _uvicorn_config(
-            authenticated_lab_app(browser_app, generation, allow_static=static_lab),
+            authenticated_lab_app(browser_app, generation, allow_static=static_lab, file_response=file_response),
             backend_port, credentials.server_context,
             timeout_graceful_shutdown, lifespan="auto",
         )

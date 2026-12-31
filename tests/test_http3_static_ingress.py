@@ -158,3 +158,56 @@ def test_explicit_private_profile_only():
                     {flag: "1", "APP_ENGINE_HTTP3_MCP_BACKHAUL_PORT": "9433"}]:
         with pytest.raises(SystemExit):
             resolve(changes)
+
+
+@pytest.mark.asyncio
+async def test_worker_requires_verified_private_hint_and_app_authorization(engine_file, monkeypatch):
+    from importlib.metadata import version
+    import os
+    from app_engine.http3_file_worker import FileWorkers
+
+    if os.name != "posix" or version("starlette") != "1.10.0":
+        pytest.skip("requires registered lab environment")
+    engine, obj = engine_file
+    payload = b"a" * 65536
+    (obj.root / "file.json").write_bytes(payload)
+
+    async def app(scope, receive, send):
+        try:
+            response = await engine.serve_app("demo", Request(scope), "file.json")
+        except engine.HTTPException as error:
+            response = Response(status_code=error.status_code)
+        await response(scope, receive, send)
+
+    async def pending():
+        await asyncio.Future()
+
+    async def get(ingress, scope):
+        events = []
+        async def send(event):
+            events.append(event)
+        await ingress(scope, pending, send)
+        return events[0], b"".join(event.get("body", b"") for event in events)
+
+    with FileWorkers() as workers:
+        with pytest.raises(ValueError):
+            authenticated_lab_app(app, GENERATION, file_response=workers.response)
+        ingress = authenticated_lab_app(app, GENERATION, allow_static=True, file_response=workers.response)
+        unhinted, data = await get(ingress, _scope(None))
+        assert unhinted["status"] == 200 and data == payload and workers.counts()["admitted"] == 0
+        for mode in ("probe", "lease"):
+            event, data = await get(ingress, _scope(mode))
+            assert event["status"] == 200 and data == payload
+            assert dict(event["headers"])[MARKER] == ID.encode()
+        assert workers.counts()["completed"] == 2
+        malformed, _ = await get(ingress, _scope(extra=[(b"authorization", b"dummy")]))
+        assert malformed["status"] == 400
+        with monkeypatch.context() as m:
+            m.setattr(engine, "_served_on_app_origin", lambda *_: False)
+            assert (await get(ingress, _scope()))[0]["status"] == 403
+        with monkeypatch.context() as m:
+            m.setattr(engine, "_session", lambda *_: SimpleNamespace(may_open=lambda _: False))
+            assert (await get(ingress, _scope("lease")))[0]["status"] == 404
+        obj.entry_point = "http://127.0.0.1:1"
+        assert (await get(ingress, _scope("lease")))[0]["status"] == 412
+        assert workers.counts()["admitted"] == 2 and workers.counts()["active"] == 0

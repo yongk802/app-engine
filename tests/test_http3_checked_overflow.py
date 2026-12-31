@@ -64,7 +64,7 @@ def test_partial_or_failed_shared_receipts_rejected(trial):
 
 
 def test_three_reader_design_balances_all_orders(trial):
-    probe, *timed = trial.schedule(True)
+    probe, *timed = trial.schedule(trial.QUEUE_SCHEMA)
     assert probe["n"] == 32 and len(timed) == 12 and len(probe["order"]) == 3
     orders = Counter(tuple(spec["order"]) for spec in timed)
     assert len(orders) == 6 and set(orders.values()) == {2}
@@ -77,12 +77,25 @@ def test_three_identifiable_readers_and_only_worker_changes(trial, monkeypatch, 
     trees = {rev: {trial.WORKER: char * 64, "bar": "a" * 64}
              for rev, char in zip([trial.EARLIER, trial.FIRST_CHECKED, "new"], "abc", strict=True)}
     monkeypatch.setattr(trial.stage, "collect", lambda p, _: trees[p.name])
-    report = trial.archives(tmp_path, "new", queued=True)
+    report = trial.archives(tmp_path, "new", schema=trial.QUEUE_SCHEMA)
     assert set(report) == set(trial.THREE)
     assert report["per_pull"]["worker"] == "b" * 64
     trees["new"]["bar"] = "c" * 64
     with pytest.raises(ValueError):
-        trial.archives(tmp_path, "new", queued=True)
+        trial.archives(tmp_path, "new", schema=trial.QUEUE_SCHEMA)
     trees["new"] = trees[trial.FIRST_CHECKED]
     with pytest.raises(ValueError):
-        trial.archives(tmp_path, "new", queued=True)
+        trial.archives(tmp_path, "new", schema=trial.QUEUE_SCHEMA)
+
+
+def test_completion_ticket_design_uses_previous_queue_as_control(trial):
+    probe, *blocks = trial.schedule(trial.HANDOFF_SCHEMA)
+    assert probe["order"] == ["ordinary", "shielded", "checked"]
+    assert all(set(s["order"]) == set(probe["order"]) for s in blocks)
+    orders = Counter(tuple(s["order"]) for s in blocks)
+    assert len(orders) == 6 and set(orders.values()) == {2}
+    assert trial.revisions("current", trial.HANDOFF_SCHEMA) == {
+        "ordinary": trial.EARLIER, "shielded": "133a5d6bbc1bc7a4455ab6a62cc4ebd3f667b38c", "checked": "current",
+    }
+    with pytest.raises(ValueError):
+        trial.schedule("unknown")

@@ -148,14 +148,16 @@ class _SharedPulls:
 
     def submit(self, reader):
         loop = asyncio.get_running_loop()
-        ticket = loop.create_future()
-        self.jobs.put_nowait((reader, reader.returned, ticket))
+        # Only this ticket is awaited by (and cancellable by) the HTTP task.
+        # A separate completion future is owned by the file operation.
+        ticket, settled = loop.create_future(), loop.create_future()
+        self.jobs.put_nowait((reader, reader.returned, ticket, settled))
         if not self.tasks:
             self.last_progress = loop.time()
             self._start(loop)
         if self.watch is None:
             self.watch = loop.call_later(0.005, self._check_progress, loop)
-        return ticket
+        return ticket, settled
 
     def _check_progress(self, loop):
         self.watch = None
@@ -177,10 +179,10 @@ class _SharedPulls:
             # If the pool refuses work, fail queued demands and wake their owners.
             while True:
                 try:
-                    _, _, ticket = self.jobs.get_nowait()
+                    _, _, ticket, settled = self.jobs.get_nowait()
                 except queue.Empty:
                     break
-                self._deliver(ticket, None, OSError("overflow file queue unavailable"))
+                self._deliver(ticket, settled, None, OSError("overflow file queue unavailable"))
         if not self.tasks:
             if not self.jobs.empty():
                 self._start(task.get_loop())
@@ -193,7 +195,7 @@ class _SharedPulls:
         # wait in a thread for a client or prefetch the next chunk.
         for _ in range(OVERFLOW_LIMIT):
             try:
-                reader, offset, ticket = self.jobs.get_nowait()
+                reader, offset, ticket, settled = self.jobs.get_nowait()
             except queue.Empty:
                 return
             try:
@@ -201,13 +203,14 @@ class _SharedPulls:
                     raise OSError("overflow reader stopped")
                 data = _checked_pull(reader.path, reader.expected, offset)
             except Exception as error:  # static-gate: allow-silent-fallback re-raised on the owning read future
-                loop.call_soon_threadsafe(self._deliver, ticket, None, error.with_traceback(None))
+                loop.call_soon_threadsafe(self._deliver, ticket, settled, None, error.with_traceback(None))
             else:
-                loop.call_soon_threadsafe(self._deliver, ticket, data, None)
+                loop.call_soon_threadsafe(self._deliver, ticket, settled, data, None)
                 del data
 
-    def _deliver(self, ticket, data, error):
+    def _deliver(self, ticket, settled, data, error):
         self.jobs.task_done()
+        settled.set_result(None)
         self.last_progress = ticket.get_loop().time()
         if not ticket.done():
             if error is not None:
@@ -239,9 +242,9 @@ class _OverflowReader:
         if self.returned == self.expected.st_size:
             self.finished = True
             return b""
-        self.pending = self.pulls.submit(self)
-        # If cancelled, leave pending attached for the owner's release callback.
-        data = await asyncio.shield(self.pending)
+        ticket, self.pending = self.pulls.submit(self)
+        # A cancelled consumer never cancels the read or returns its slot.
+        data = await ticket
         self.pending = None
         if self.stopped:
             raise RuntimeError("overflow reader stopped")
@@ -358,8 +361,6 @@ class FileWorkers:
 
     def _retire_shared(self, reader, complete):
         if reader.pending is not None:
-            if not reader.pending.cancelled():
-                reader.pending.exception()  # Consume a failed read even if its consumer departed.
             complete = False
         self._overflow.remove(reader)
         if complete:

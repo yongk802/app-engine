@@ -24,28 +24,34 @@ WORKER = "app_engine/http3_file_worker.py"
 BLOCKS = 12
 
 
-def schedule(queued=False):
+SHIELDED = "133a5d6bbc1bc7a4455ab6a62cc4ebd3f667b38c"
+HANDOFF_SCHEMA = "app-engine.checked-overflow.v3"
+CONTROLS = {
+    SCHEMA: {},
+    QUEUE_SCHEMA: {"per_pull": FIRST_CHECKED},
+    HANDOFF_SCHEMA: {"shielded": SHIELDED},
+}
+
+
+def revisions(current, schema):
+    require(schema in CONTROLS)
+    return {"ordinary": EARLIER, **CONTROLS[schema], "checked": current}
+
+
+def schedule(schema=SCHEMA):
+    choices = list(revisions(None, schema))
+    orders = list(permutations(choices))
     specs = []
     for i in range(BLOCKS + 1):
         cells = [s | {"workers": 16} for s in trial.cases("warm") if s["protocol"] in ("h2", "h3")]
         random.Random(study.SEED + i).shuffle(cells)
-        if queued:
-            order = list(tuple(permutations(THREE))[(i - 1) % 6]) if i else THREE[:]
-        else:
-            order = TREATMENTS[::-1] if i and i % 2 == 0 else TREATMENTS[:]
+        order = list(orders[(i - 1) % len(orders)]) if i else choices
         specs.append({"number": i, "n": 256 if i else 32, "cells": cells, "order": order})
     return specs
 
 
-def revisions(current, queued):
-    baseline = {"ordinary": EARLIER}
-    if queued:
-        baseline["per_pull"] = FIRST_CHECKED
-    return baseline | {"checked": current}
-
-
-def archives(root, current, *, queued=False):
-    trees = {k: stage.collect(root / rev, lab.server.FILES) for k, rev in revisions(current, queued).items()}
+def archives(root, current, *, schema=SCHEMA):
+    trees = {k: stage.collect(root / rev, lab.server.FILES) for k, rev in revisions(current, schema).items()}
     old = trees["ordinary"]
     for key, other in trees.items():
         if key != "ordinary":
@@ -57,23 +63,24 @@ def archives(root, current, *, queued=False):
 def inputs(root, client):
     env = lab.environment(client)
     source = env["source"]
-    for rev in revisions(source, True).values():
+    for rev in revisions(source, HANDOFF_SCHEMA).values():
         stage.run("git", "merge-base", "--is-ancestor", rev, source)
         stage.archive(root / rev, rev, lab.server.FILES)
-    return {"schema": QUEUE_SCHEMA, "environment": env, "earlier": EARLIER, "release": "BLOCKED",
-            "advertise": False, "udp": True, "schedule": schedule(True), "first_checked": FIRST_CHECKED,
-            "archives": archives(root, source, queued=True),
+    return {"schema": HANDOFF_SCHEMA, "environment": env, "earlier": EARLIER, "release": "BLOCKED",
+            "advertise": False, "udp": True, "schedule": schedule(HANDOFF_SCHEMA), "shielded": SHIELDED,
+            "archives": archives(root, source, schema=HANDOFF_SCHEMA),
             "builds": {"two": trial.edge(root, "two", source), "driver": trial.cost.build(root, "driver", source)}}
 
 
 def check_plan(plan):
     env, builds = plan["environment"], plan["builds"]
-    queued = plan["schema"] == QUEUE_SCHEMA
-    require(plan["schema"] in (SCHEMA, QUEUE_SCHEMA) and plan["release"] == "BLOCKED" and plan["earlier"] == EARLIER)
-    require(plan.get("first_checked") == (FIRST_CHECKED if queued else None))
-    require(not queued or env["source"] != FIRST_CHECKED)
+    schema = plan["schema"]
+    require(schema in CONTROLS and plan["release"] == "BLOCKED" and plan["earlier"] == EARLIER)
+    require(plan.get("first_checked") == (FIRST_CHECKED if schema == QUEUE_SCHEMA else None))
+    require(plan.get("shielded") == (SHIELDED if schema == HANDOFF_SCHEMA else None))
+    require(env["source"] not in CONTROLS[schema].values())
     require(plan["advertise"] is False and plan["udp"] is True and env["host"]["cores"] == 16)
-    require(plan["schedule"] == schedule(queued) and env["go_default"] is False and env["tls"] == "hybrid-required")
+    require(plan["schedule"] == schedule(schema) and env["go_default"] is False and env["tls"] == "hybrid-required")
     require(env["loss"] == 0 and env["network"] == "loopback" and env["gates"] == ref.GATES)
     require(env["client"]["sha256"] == lab.CLIENT_SHA and env["toolchain"] == "go1.27.5")
     require(env["quic_go"] == stage.QUIC[2] and re.fullmatch("[a-f0-9]{40}", env["source"]))
@@ -81,7 +88,7 @@ def check_plan(plan):
     require(len({v["sha256"] for v in builds.values()}) == 2 and env["source"] != EARLIER)
     require(all(re.fullmatch("[a-f0-9]{64}", v["sha256"]) for v in builds.values()))
     require(builds["two"]["tags"] == trial.TAGS and builds["two"]["option"] == "2")
-    expected = set(THREE if queued else TREATMENTS)
+    expected = set(revisions(env["source"], schema))
     require(plan["archives"].keys() == expected)
     for key in ("archive", "worker"):
         digests = {v[key] for v in plan["archives"].values()}
@@ -90,14 +97,14 @@ def check_plan(plan):
 
 def pins(plan, root, client):
     env = lab.environment(client)
-    require(env == plan["environment"] and plan["archives"] == archives(root, env["source"], queued=True))
+    require(env == plan["environment"] and plan["archives"] == archives(root, env["source"], schema=plan["schema"]))
     for name, data in plan["builds"].items():
         ref.pinned(root / name, data["sha256"])
 
 
 def accounting(arm):
     name = arm["treatment"]
-    require(name in THREE and arm["label"] == "two")
+    require(name in {*THREE, "shielded"} and arm["label"] == "two")
     trial.accounting(arm, stress=True)
     report = arm["workers"]
     require(report["fallback"] > 0 and (study.SHARED <= report.keys()) == (name != "ordinary"))
@@ -138,8 +145,8 @@ def replay(folder):
         blocks.append(observation(block, spec, plan))
     probe = blocks.pop(0)
     pairs = [("checked", "ordinary")]
-    if plan["schema"] == QUEUE_SCHEMA:
-        pairs += [("checked", "per_pull"), ("per_pull", "ordinary")]
+    for control in CONTROLS[plan["schema"]]:
+        pairs += [("checked", control), (control, "ordinary")]
     result = screen.comparisons(blocks, pairs=pairs, count=BLOCKS, metrics_list=trial.METRICS)
     return {"schema": plan["schema"], "plan": ref.digest(plan), "release": "BLOCKED", "go_default": False, "complete": True,
             "successes": sum(b["successes"] for b in blocks), "primes": sum(b["primes"] for b in blocks),
@@ -164,7 +171,7 @@ def capture(plan, spec, root, output, client):
                 folder.mkdir(mode=0o700)
                 for file in ("ca.pem", "server.pem", "server.key"):
                     shutil.copy(certs / file, folder / file)
-                rev = revisions(plan["environment"]["source"], True)[name]
+                rev = revisions(plan["environment"]["source"], plan["schema"])[name]
                 trial.launch(arm, spec, root / rev, root, folder, context, clock, client, stress=True)
                 accounting(arm)
                 print(spec["number"], name, sum(c["successes"] for c in arm["cells"]),

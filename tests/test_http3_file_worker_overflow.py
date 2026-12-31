@@ -348,3 +348,32 @@ async def test_queue_preserves_distinct_bodies_and_uses_bounded_bursts(source, m
         await provider.drain()
         assert not provider._pulls.tasks and provider._pulls.jobs.unfinished_tasks == 0
         assert provider._pulls.watch is None
+
+
+async def test_ticket_can_cancel_without_releasing_a_running_descriptor(source, monkeypatch):
+    entered, resume = threading.Event(), threading.Event()
+
+    def held(fd, count, offset):
+        entered.set()
+        assert resume.wait(4)
+        raise OSError("failed after consumer left")
+
+    monkeypatch.setattr(workers, "os", SimpleNamespace(**(vars(os) | {"pread": held})))
+    with workers.FileWorkers() as provider:
+        try:
+            async with saturated(provider, source):
+                async with provider.acquire(source, source.stat()) as reader:
+                    call = asyncio.create_task(reader.read(CHUNK))
+                    assert await asyncio.to_thread(entered.wait, 2)
+                    settled = reader.pending
+                    call.cancel()
+                    with pytest.raises(asyncio.CancelledError):
+                        await call
+                    assert not settled.done() and not settled.cancelled()
+                assert provider.counts()["shared_active"] == 1
+        finally:
+            resume.set()
+        await asyncio.wait_for(provider.drain(), 2)
+        assert settled.done() and settled.result() is None
+        assert provider.counts()["shared_active"] == 0 and provider.counts()["shared_failed"] == 1
+        assert provider._pulls.jobs.unfinished_tasks == 0

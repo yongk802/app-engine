@@ -214,8 +214,13 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 			MaxHeaderBytes: 64 * 1024,
 		}
 		if diagnostics != nil || backend.reads != nil {
-			h3.ConnContext = func(ctx context.Context, _ *quic.Conn) context.Context {
-				return connectionContext(ctx)
+			h3.ConnContext = func(ctx context.Context, conn *quic.Conn) context.Context {
+				ctx = connectionContext(ctx)
+				if leaseStatic && cfg.StaticLab && backend.reads != nil {
+					source := ctx.Value(sourceKey{}).(*readSource)
+					context.AfterFunc(conn.Context(), func() { backend.reads.retire(source, true) })
+				}
+				return ctx
 			}
 		}
 		go func() { serveErrors <- h3.ServeListener(h3Listener) }()

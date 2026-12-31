@@ -143,7 +143,7 @@ func buildProfileBridge(target *url.URL, generation string, advertise bool, port
 	}
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if studyPrivateReads && directory == "" && req.ProtoMajor == 3 {
+		if (studyPrivateReads || (studyStatic && static)) && directory == "" && req.ProtoMajor == 3 {
 			req = keepOriginalTrailers(req)
 		}
 		req, obs := beginObservation(req)

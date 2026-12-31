@@ -46,9 +46,8 @@ func staticHeaders(h http.Header) bool {
 // The private engine still performs its normal checks and discovery.
 func staticTarget(p *httputil.ProxyRequest, port int) string {
 	r := p.In
-	if r.Method != http.MethodGet || r.Close || r.ContentLength != 0 ||
+	if r.Method != http.MethodGet || r.Close || r.ContentLength > 0 ||
 		len(r.TransferEncoding) != 0 || len(r.Trailer) != 0 ||
-		(p.Out.Body != nil && p.Out.Body != http.NoBody) ||
 		r.URL.RawQuery != "" || r.URL.ForceQuery || r.URL.RawPath != "" ||
 		r.RequestURI != r.URL.Path || !staticHeaders(r.Header) {
 		return ""
@@ -59,7 +58,8 @@ func staticTarget(p *httputil.ProxyRequest, port int) string {
 		return ""
 	}
 	if !((r.ProtoMajor == 1 && r.ProtoMinor == 1 && state.NegotiatedProtocol == "http/1.1") ||
-		(r.ProtoMajor == 2 && state.NegotiatedProtocol == "h2")) {
+		(r.ProtoMajor == 2 && state.NegotiatedProtocol == "h2") ||
+		(r.ProtoMajor == 3 && state.NegotiatedProtocol == "h3")) {
 		return ""
 	}
 	match := staticPath.FindStringSubmatch(r.URL.Path)
@@ -67,10 +67,26 @@ func staticTarget(p *httputil.ProxyRequest, port int) string {
 		r.Host != state.ServerName+":"+strconv.Itoa(port) {
 		return ""
 	}
+	if !staticEmpty(p) {
+		return ""
+	}
 	if match[2] == "json" {
 		return "application/json"
 	}
 	return "application/octet-stream"
+}
+
+func staticEmpty(p *httputil.ProxyRequest) bool {
+	r, out := p.In, p.Out
+	if r.ProtoMajor != 3 {
+		return r.ContentLength == 0 && (out.Body == nil || out.Body == http.NoBody)
+	}
+	// quic-go normally reports unknown length for an empty GET. Only
+	// enroll after receiving a clean FIN. Preserve any pending first byte,
+	// refused stream or late trailers on the unoptimized path.
+	original, _ := r.Context().Value(trailerKey{}).(*http.Header)
+	return r.ContentLength == -1 && out.Body != nil && original != nil &&
+		emptyRead(out) && len(*original) == 0 && len(r.Trailer) == 0
 }
 
 func requestStatic(p *httputil.ProxyRequest, port int, envelope *bridgeContext, meter *deliveryMeter) {

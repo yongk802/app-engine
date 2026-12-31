@@ -109,6 +109,58 @@ func TestStaticTarget(t *testing.T) {
 	}
 }
 
+func TestStaticH3OnlyAfterConfirmedEmptyEnd(t *testing.T) {
+	for _, which := range []string{"empty", "data", "trailer", "canceled", "pending"} {
+		t.Run(which, func(t *testing.T) {
+			r := staticExample()
+			r.ProtoMajor, r.ProtoMinor = 3, 0
+			r.TLS.NegotiatedProtocol = "h3"
+			r.ContentLength = -1
+			r.Body = io.NopCloser(strings.NewReader(""))
+			var writer *io.PipeWriter
+			switch which {
+			case "data":
+				r.Body = io.NopCloser(strings.NewReader("some"))
+			case "trailer":
+				r.Body = io.NopCloser(resourceReader(func([]byte) (int, error) {
+					r.Trailer = http.Header{"Late": {"trailer"}}
+					return 0, io.EOF
+				}))
+			case "canceled":
+				r.Body = io.NopCloser(resourceReader(func([]byte) (int, error) { return 0, context.Canceled }))
+			case "pending":
+				r.Body, writer = io.Pipe()
+			}
+			in, _ := beginObservation(keepOriginalTrailers(r))
+			pair := staticPair(in)
+			target := staticTarget(pair, 9031)
+			if which == "empty" {
+				if target != "application/json" || pair.Out.ContentLength != 0 || pair.Out.Body != http.NoBody {
+					t.Error("missing empty FIN")
+				}
+				return
+			}
+			if target != "" {
+				t.Fatal("unverified request enrolled")
+			}
+			if which == "pending" {
+				go func() { defer writer.Close(); _, _ = io.WriteString(writer, "some") }()
+			}
+			data, err := io.ReadAll(pair.Out.Body)
+			defer pair.Out.Body.Close()
+			if (which == "data" || which == "pending") && (err != nil || string(data) != "some") {
+				t.Fatal("lost request data")
+			}
+			if which == "trailer" && r.Trailer.Get("Late") != "trailer" {
+				t.Fatal("trailer lost")
+			}
+			if which == "canceled" && err != context.Canceled {
+				t.Fatal("cancellation lost")
+			}
+		})
+	}
+}
+
 func testStaticResponse(id string) *http.Response {
 	return &http.Response{StatusCode: 200, ProtoMajor: 1, ProtoMinor: 1, ContentLength: 65536,
 		Body: io.NopCloser(bytes.NewReader(make([]byte, 65536))),

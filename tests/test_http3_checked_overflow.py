@@ -128,3 +128,16 @@ def test_conditional_worker_compares_same_admission(trial):
     assert pre["order"] == ["ordinary", "parallel", "checked"]
     assert len(blocks) == 12 and len({tuple(s["order"]) for s in blocks}) == 6
     assert trial.revisions("new", trial.BURST_SCHEMA)["parallel"] == "f79c0f1de8f13d52d922a2658b324b748de47667"
+
+
+def test_confirmation_schedule_and_unchanged_archives(trial):
+    pre, *blocks = trial.schedule(trial.CONFIRM_SCHEMA)
+    assert pre["order"] == ["ordinary", "checked"] and pre["n"] == 32
+    assert len(blocks) == 20 and all(spec["n"] == 1024 for spec in blocks)
+    assert all(s["order"] == (pre["order"] if i % 2 == 0 else pre["order"][::-1]) for i, s in enumerate(blocks))
+    assert sum(s["n"] * len(s["cells"]) * 2 for s in blocks) == 245760
+    assert sum(c["workers"] * 2 for s in blocks for c in s["cells"]) == 3840
+    assert {"p99", "first_p99"} <= set(trial.CONFIRM_METRICS)
+    folder = Path(__file__).resolve().parents[1] / "benchmarks/results/http3-static-delivery/mac-overflow-burst"
+    screen = trial.ref.load(folder / "plan.json.gz")
+    assert trial.CONFIRM_ARCHIVES == {k: screen["archives"][k]["archive"] for k in pre["order"]}

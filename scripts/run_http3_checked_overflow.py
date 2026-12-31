@@ -34,7 +34,13 @@ IMMEDIATE = "84ab90d7282ced4bcf244adb2ecb2209c95f053d"
 FAIR_SCHEMA = "app-engine.checked-overflow.v6"
 PARALLEL = "f79c0f1de8f13d52d922a2658b324b748de47667"
 BURST_SCHEMA = "app-engine.checked-overflow.v7"
-CURRENT = BURST_SCHEMA
+CONFIRM_SCHEMA = "app-engine.checked-overflow.v8"
+CURRENT = CONFIRM_SCHEMA
+CONFIRM_METRICS = ("throughput", "cpu", "first_p95", "first_p99", "p95", "p99")
+CONFIRM_ARCHIVES = {
+    "ordinary": "aed8afb43bf3c2f7c4db6fb6d9a06b50f6e219a22c51e411b669d3cfc6210449",
+    "checked": "2e997c19eda6ee11d0f2056357af8fdb1fddb416a16694f0724ec8961c9b9e3e",
+}
 CONTROLS = {
     SCHEMA: {},
     QUEUE_SCHEMA: {"per_pull": FIRST_CHECKED},
@@ -43,6 +49,7 @@ CONTROLS = {
     READY_SCHEMA: {"delayed": DELAYED},
     FAIR_SCHEMA: {"immediate": IMMEDIATE},
     BURST_SCHEMA: {"parallel": PARALLEL},
+    CONFIRM_SCHEMA: {},
 }
 
 
@@ -55,11 +62,12 @@ def schedule(schema=SCHEMA):
     choices = list(revisions(None, schema))
     orders = list(permutations(choices))
     specs = []
-    for i in range(BLOCKS + 1):
+    blocks, count = (20, 1024) if schema == CONFIRM_SCHEMA else (BLOCKS, 256)
+    for i in range(blocks + 1):
         cells = [s | {"workers": 16} for s in trial.cases("warm") if s["protocol"] in ("h2", "h3")]
         random.Random(study.SEED + i).shuffle(cells)
         order = list(orders[(i - 1) % len(orders)]) if i else choices
-        specs.append({"number": i, "n": 256 if i else 32, "cells": cells, "order": order})
+        specs.append({"number": i, "n": count if i else 32, "cells": cells, "order": order})
     return specs
 
 
@@ -106,6 +114,8 @@ def check_plan(plan):
     require(builds["two"]["tags"] == trial.TAGS and builds["two"]["option"] == "2")
     expected = set(revisions(env["source"], schema))
     require(plan["archives"].keys() == expected)
+    if schema == CONFIRM_SCHEMA:
+        require({k: v["archive"] for k, v in plan["archives"].items()} == CONFIRM_ARCHIVES)
     for key in ("archive", "worker"):
         digests = {v[key] for v in plan["archives"].values()}
         require(len(digests) == len(expected) and all(re.fullmatch("[a-f0-9]{64}", v) for v in digests))
@@ -140,7 +150,13 @@ def observation(block, spec, plan):
         for c, profile in zip(arm["cells"], spec["cells"], strict=True):
             if spec["number"]:
                 data = screen.observe(c, profile, spec["n"], calibration, wire=DELIVERY_WIRE)
-                require(data and c["p99_ns"] is None)
+                require(data)
+                if plan["schema"] == CONFIRM_SCHEMA:
+                    data["p99"] = c["p99_ns"]
+                    data["first_p99"] = screen.cells._stats(c["ttfb_ns"])["p99_ns"]
+                    require(all(data[k] > 0 for k in CONFIRM_METRICS))
+                else:
+                    require(c["p99_ns"] is None)
                 metrics[screen.cell_key(profile)] = data
             else:
                 require(screen.timings(c, profile, spec["n"], wire=DELIVERY_WIRE))
@@ -163,7 +179,9 @@ def replay(folder):
     pairs = [("checked", "ordinary")]
     for control in CONTROLS[plan["schema"]]:
         pairs += [("checked", control), (control, "ordinary")]
-    result = screen.comparisons(blocks, pairs=pairs, count=BLOCKS, metrics_list=trial.METRICS)
+    confirm = plan["schema"] == CONFIRM_SCHEMA
+    result = screen.comparisons(blocks, pairs=pairs, count=20 if confirm else BLOCKS,
+                                metrics_list=CONFIRM_METRICS if confirm else trial.METRICS)
     return {"schema": plan["schema"], "plan": ref.digest(plan), "release": "BLOCKED", "go_default": False, "complete": True,
             "successes": sum(b["successes"] for b in blocks), "primes": sum(b["primes"] for b in blocks),
             "probe": {k: probe[k] for k in ("successes", "primes")}, "blocks": blocks, "comparisons": result}

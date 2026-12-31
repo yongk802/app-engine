@@ -19,7 +19,9 @@ import stage_http3_artifacts as stage
 CLIENT_SHA = "c774b5610fc2b5b39d85247d0467a914fb5fab8a594041aa2439fca43c914b20"
 SCHEMA = "app-engine.delivery.v1"
 BATCH = "appengine_staticbatch"
-BUILDS = {"stock": (), "batch": (BATCH,)}
+LEASE = "appengine_staticlease"
+BUILDS = {"stock": (), "batch": (BATCH,), "lease": (LEASE,), "both": (BATCH, LEASE)}
+PRIVATE = {"dials", "hits", "peak_idle", "idle", "active", "idle_limit", "remaining_sockets"}
 STATIC = {"static_probes", "static_confirmed", "static_batched"}
 PROFILE = "appengine_deliveryprofile"
 METER = set(("transfers responses response_errors verified_hybrid transport_reuse dials dial_errors "
@@ -73,6 +75,8 @@ def counters(path, instrumented, treatment="stock"):
     groups = {k: {"active", "limit", "peak", "refused"} for k in LIMITS}
     if instrumented:
         groups["delivery"] = METER | (STATIC if BUILDS[treatment] else set())
+    if LEASE in BUILDS[treatment]:
+        groups["private_reads"] = PRIVATE
     scalars = LOANS | SIZES.keys()
     require(row.keys() == groups.keys() | scalars and all(integer(row[k]) for k in scalars))
     for key, fields in groups.items():
@@ -81,6 +85,11 @@ def counters(path, instrumented, treatment="stock"):
 
 
 def clean(row):
+    if "private_reads" in row:
+        reads = row["private_reads"]
+        if (reads["idle_limit"] != 16 or reads["peak_idle"] > 16 or
+                reads["idle"] or reads["active"] or reads["remaining_sockets"]):
+            return False
     for key, limit in LIMITS.items():
         counts = row[key]
         if counts["limit"] != limit or counts["active"] or counts["refused"] or not 0 < counts["peak"] <= limit:
@@ -99,15 +108,23 @@ def accounted(counter, result, treatment="stock"):
         return False
     m = counter["delivery"]
     n = result["n"] + len(result["primes"])
+    hits = 0
     if BUILDS[treatment]:
         expected = 0 if result["workload"] == "small_json" else n
         if (m["static_probes"] != expected or m["static_confirmed"] != expected or
                 m["static_batched"] != expected * int(BATCH in BUILDS[treatment])):
             return False
+        if LEASE in BUILDS[treatment]:
+            reads = counter["private_reads"]
+            hits = reads["hits"]
+            if hits + reads["dials"] != expected or (result["mode"] == "fresh" and hits):
+                return False
+            if expected and (reads["dials"] != m["dials"] or (result["mode"] == "warm" and not hits)):
+                return False
     return (all(m[k] == 0 for k in METER if k.endswith("_errors")) and
             m["transfers"] == m["responses"] == m["verified_hybrid"] == n and
             0 < m["dials"] == m["tls_starts"] == m["tls_ok"] and m["tls_ns"] > 0 and
-            m["transport_reuse"] + m["dials"] == n and
+            m["transport_reuse"] + m["dials"] + hits == n and
             m["read_bytes"] == m["write_bytes"] == result["expected_bytes"] * n and
             m["reads"] >= n and m["flushes"] >= m["writes"] >= n and
             m["reads_le_4096"] <= m["reads"] and m["writes_le_4096"] <= m["writes"])

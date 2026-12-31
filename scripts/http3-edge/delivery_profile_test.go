@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDeliveryCounterIsolation(t *testing.T) {
@@ -51,6 +52,9 @@ func TestDeliveryTrace(t *testing.T) {
 		trace.ConnectStart("tcp", "private")
 		trace.ConnectDone("tcp", "private", nil)
 		trace.TLSHandshakeStart()
+		// A real handshake crosses clock ticks. Two immediate callbacks
+		// can legitimately be indistinguishable on the reference clock.
+		time.Sleep(time.Millisecond)
 		trace.TLSHandshakeDone(state, nil)
 		trace.GotConn(httptrace.GotConnInfo{})
 		return &http.Response{Request: r, TLS: &state, Body: io.NopCloser(strings.NewReader("private"))}, nil

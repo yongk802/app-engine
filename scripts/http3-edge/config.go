@@ -28,6 +28,7 @@ const (
 
 type config struct {
 	Diagnostics bool `json:"diagnostics,omitempty"`
+	StaticLab   bool `json:"static_lab,omitempty"`
 
 	CreditDir  string `json:"credit_directory,omitempty"`
 	Version    int    `json:"version"`
@@ -98,6 +99,9 @@ func readConfig(source *bufio.Reader) (config, *url.URL, error) {
 	}
 	if cfg.CreditDir != "" && (cfg.TLSProfile != hybridRequired || !isolatedCreditDirectory(cfg.CreditDir)) {
 		return cfg, nil, errors.New("invalid private credit profile")
+	}
+	if cfg.StaticLab && (!studyStatic || studyPrivateReads || cfg.CreditDir != "" || cfg.TLSProfile != hybridRequired) {
+		return cfg, nil, errors.New("invalid static delivery profile")
 	}
 	target, err := url.Parse(cfg.Upstream)
 	if err != nil || target == nil || cfg.Upstream != "https://"+target.Host ||

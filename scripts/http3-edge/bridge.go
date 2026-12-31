@@ -31,6 +31,7 @@ type bridgeContext struct {
 	Scheme     string `json:"scheme"`
 	Authority  string `json:"authority"`
 	ClientIP   string `json:"client_ip"`
+	StaticRead string `json:"static_read,omitempty"`
 }
 
 type bridgeHandler struct {
@@ -46,6 +47,11 @@ func newBridge(target *url.URL, generation string, advertise bool, port int, tra
 
 func buildBridge(target *url.URL, generation string, advertise bool, port int,
 	transport http.RoundTripper, directory string, stats *creditCounters) *bridgeHandler {
+	return buildProfileBridge(target, generation, advertise, port, transport, directory, stats, false)
+}
+
+func buildProfileBridge(target *url.URL, generation string, advertise bool, port int,
+	transport http.RoundTripper, directory string, stats *creditCounters, static bool) *bridgeHandler {
 	budget := budgetFor(directory)
 	var altSvc string
 	if advertise {
@@ -74,7 +80,8 @@ func buildBridge(target *url.URL, generation string, advertise bool, port int,
 				case strings.HasPrefix(key, "x-forwarded-"),
 					key == "forwarded", key == "x-real-ip",
 					key == "x-app-engine-mtls-proxy", key == "early-data",
-					key == strings.ToLower(contextHeader), key == strings.ToLower(creditHeader):
+					key == strings.ToLower(contextHeader), key == strings.ToLower(creditHeader),
+					key == "x-app-engine-lab-static":
 					delete(req.Out.Header, name)
 				}
 			}
@@ -82,12 +89,21 @@ func buildBridge(target *url.URL, generation string, advertise bool, port int,
 				req.Out.Header.Set(creditHeader, credit.name)
 			}
 			clientIP, _, _ := net.SplitHostPort(req.In.RemoteAddr)
-			req.Out.Header.Set(contextHeader, encodeBridgeContext(generation, req.In.Host, clientIP, observationFor(req.In)))
+			envelope := newBridgeContext(generation, req.In.Host, clientIP, observationFor(req.In))
+			if studyStatic && static && directory == "" && !studyPrivateReads {
+				requestStatic(req, port, &envelope, delivery)
+			}
+			req.Out.Header.Set(contextHeader, envelope.encode())
 			if studyPrivateReads && directory == "" {
 				scopeRead(req)
 			}
 		},
 		ModifyResponse: func(resp *http.Response) error {
+			if studyStatic && static && directory == "" && !studyPrivateReads {
+				confirmedStatic(resp, delivery)
+			}
+			resp.Header.Del(staticHeader)
+			resp.Trailer.Del(staticHeader)
 			if stats != nil && resp.StatusCode == http.StatusBadGateway {
 				stats.engine502.Add(1)
 			}
@@ -192,6 +208,10 @@ func buildBridge(target *url.URL, generation string, advertise bool, port int,
 }
 
 func encodeBridgeContext(generation, authority, clientIP string, obs *observation) string {
+	return newBridgeContext(generation, authority, clientIP, obs).encode()
+}
+
+func newBridgeContext(generation, authority, clientIP string, obs *observation) bridgeContext {
 	context := bridgeContext{
 		Version: "1.0", Generation: generation, RequestID: requestID(),
 		Scheme: "https", Authority: authority, ClientIP: clientIP,
@@ -200,6 +220,10 @@ func encodeBridgeContext(generation, authority, clientIP string, obs *observatio
 		// Retain only the generated ID, never a pointer into the envelope.
 		obs.RequestID = new(context.RequestID)
 	}
+	return context
+}
+
+func (context bridgeContext) encode() string {
 	// Every field is a JSON string, so encoding cannot fail.
 	envelope, _ := json.Marshal(context)
 	return base64.RawURLEncoding.EncodeToString(envelope)
@@ -215,6 +239,7 @@ func (w edgeResponse) WriteHeader(status int) {
 	// The reverse proxy also copies headers on interim responses.
 	if status < 200 {
 		w.Header().Del(creditHeader)
+		w.Header().Del(staticHeader)
 		w.Header().Del(altSvcHeader)
 	}
 	w.ResponseWriter.WriteHeader(status)
@@ -229,6 +254,7 @@ func (b *altSvcFilteredBody) Close() error {
 	err := b.ReadCloser.Close()
 	// The transport can populate response trailers while reading the body.
 	b.response.Trailer.Del(creditHeader)
+	b.response.Trailer.Del(staticHeader)
 	b.response.Trailer.Del(altSvcHeader)
 	return err
 }

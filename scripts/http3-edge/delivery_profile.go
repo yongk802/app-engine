@@ -12,6 +12,7 @@ import (
 // One fixed set of counters per edge generation. No per-request records,
 // identities, sizes indexed by URL, payload samples or application headers.
 type deliveryMeter struct {
+	probes, confirmed, batched                                         atomic.Uint64
 	transfers, responses, responseErrors                               atomic.Uint64
 	verified, reused, dials, dialErrors                                atomic.Uint64
 	handshakeStarts, handshakes, handshakeNS, handshakeErrors          atomic.Uint64
@@ -20,7 +21,7 @@ type deliveryMeter struct {
 }
 
 func (m *deliveryMeter) counts() map[string]uint64 {
-	return map[string]uint64{
+	counts := map[string]uint64{
 		"transfers": m.transfers.Load(), "responses": m.responses.Load(), "response_errors": m.responseErrors.Load(),
 		"verified_hybrid": m.verified.Load(), "transport_reuse": m.reused.Load(), "dials": m.dials.Load(), "dial_errors": m.dialErrors.Load(),
 		"tls_starts": m.handshakeStarts.Load(), "tls_ok": m.handshakes.Load(), "tls_ns": m.handshakeNS.Load(), "tls_errors": m.handshakeErrors.Load(),
@@ -28,6 +29,12 @@ func (m *deliveryMeter) counts() map[string]uint64 {
 		"writes": m.writes.Load(), "write_bytes": m.writeBytes.Load(), "writes_le_4096": m.smallWrites.Load(), "write_errors": m.writeErrors.Load(),
 		"flushes": m.flushes.Load(), "flush_errors": m.flushErrors.Load(),
 	}
+	if studyStatic {
+		counts["static_probes"] = m.probes.Load()
+		counts["static_confirmed"] = m.confirmed.Load()
+		counts["static_batched"] = m.batched.Load()
+	}
+	return counts
 }
 
 type measuredPrivate struct {

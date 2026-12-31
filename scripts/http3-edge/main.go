@@ -96,7 +96,7 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 		return errors.New("configured payload reservation exceeds the lab limits")
 	}
 	credits := &creditCounters{}
-	handler := buildBridge(target, cfg.Generation, cfg.Advertise, port, backend, cfg.CreditDir, credits)
+	handler := buildProfileBridge(target, cfg.Generation, cfg.Advertise, port, backend, cfg.CreditDir, credits, cfg.StaticLab)
 	connections := &resourceGate{limit: maxFrontendConnections}
 	var diagnostics *edgeDiagnostics
 	var normalShutdown bool

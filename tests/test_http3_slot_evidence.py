@@ -11,6 +11,7 @@ RESULTS = Path(__file__).resolve().parents[1] / "benchmarks/results/2026-12-30-r
 SOURCE = "9589f65c40949a3ed2d305f96f1dba2dc4c067bd"
 STEP = 100_000_000
 SHA = {
+    "admission-window-ebec2a1.json": "c9c808e4886be8312d3bfd5fa472479d55378ca93e4a550b3f25222104afb8fe",
     "slot-sustained-control-1-summary.json.gz": "647aee253157b24db17b75f2e79f09e8d61617fb1ef695ac1239da8b673d0bda",
     "slot-sustained-wait-1-summary.json.gz": "c3296e0caf021179cbb37a334edc269c7ee5be251fd2784ac8c0f69460548355",
     "slot-control-9589f65.json": "a38a8864c6acbca8ecc598806cfbe7a572697f73c795e2ca87cf487408364098",
@@ -179,3 +180,44 @@ def test_sustained_slots_preserve_every_short_and_one_control_refusal(arm, offer
     assert failure["max_lateness_ns"] == {
         "guest": 23501494, "engine_loop": 128717589, "host": 12487875,
     }
+
+def test_six_occupied_workers_only_accept_offer_seven_if_still_in_window():
+    result = saved("admission-window-ebec2a1.json")
+    assert result["revision"] == "ebec2a113930efaf0e04eec05314854d4bfe1626" and result["go"] == "go1.27.5"
+    assert result["status"] == "PASS" and result["phase"] == "complete"
+    assert result["clean_source"] and result["removed"]
+    assert result["slots"] == 6 and result["period_ns"] == STEP and result["repetitions"] == 3
+    assert result["go_default"] is result["live_h2_h3"] is False
+    assert result["qualification"] == "INELIGIBLE" and result["release"] == "BLOCKED"
+    totals = Counter()
+    assert [t["arm"] for t in result["trials"]] == ["control", "wait", "wait", "control", "control", "wait"]
+    for i, trial in enumerate(result["trials"]):
+        assert trial["complete"] and trial["passed"] and trial["repetition"] == 1 + i // 2
+        cases = trial["cases"]
+        assert [c["case"] for c in cases] == ["open", "release_40ms", "release_140ms"]
+        for case in cases:
+            assert case["arm"] == trial["arm"] and case["faults"] == {}
+            occupied = case["case"] != "open"
+            wait = trial["arm"] == "wait"
+            expected = not occupied or (wait and case["case"] == "release_40ms")
+            rows = case["relative_ns"]
+            assert [r["offer"] for r in rows] == list(range(1, 8))
+            assert case["sends"] == case["verified"] == sum(r["observed_sends"] for r in rows) == 6 + int(expected)
+            assert all(r["outcome"] == "ok" and r["consumed"] and r["closes"] == 1 for r in rows[:6])
+            if occupied:
+                assert case["held_at_due"] == case["held_at_wake"] == case["peak"] == 6
+                assert (case["first_response_ns"] < STEP) == (case["case"] == "release_40ms")
+            seventh = rows[-1]
+            assert ("wait" in seventh) == (occupied and wait)
+            if expected:
+                assert seventh["outcome"] == "ok" and seventh["consumed"] and seventh["closes"] == 1
+                assert 0 <= seventh["wake"] <= seventh["send"] <= seventh["entered"] < STEP
+                if occupied:
+                    assert seventh["wait"] <= case["first_response_ns"] <= seventh["admission"] <= seventh["send"]
+                totals[trial["arm"]] += 1
+            else:
+                assert seventh["outcome"] == "client_queue_full" and not seventh["observed_sends"]
+                assert not (seventh.keys() & {"admission", "entered", "send"})
+                if wait:
+                    assert seventh["timeout"] >= STEP
+    assert totals == {"control": 3, "wait": 6}

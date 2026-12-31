@@ -81,3 +81,35 @@ comparison alone gives no evidence of a rescue. The original missed
 offers remain in their respective denominators. Keep the change
 experimental and separate from [the reader comparison](http3-isolated-client.md)
 and managed P04.
+
+## Controlled busy-worker check
+
+The [in-memory experiment](../../benchmarks/results/2026-12-30-readiness/admission-window-ebec2a1.json)
+used both real Go 1.27.5 client schedulers with a test RoundTripper.
+It supplied a seventh offer against six workers. The first six
+responses were free, held until about 40 ms after the seventh due
+time, or held past its 100 ms deadline. Each case ran three times per
+arm, reversing the order in the middle repetition.
+
+| First response target | Control delivered | Wait client delivered | Seventh dispatches after deadline |
+| --- | ---: | ---: | ---: |
+| Open | 21 / 21 | 21 / 21 | 0 |
+| +40 ms | 18 / 21 | 21 / 21 | 0 |
+| +140 ms | 18 / 21 | 18 / 21 | 0 |
+
+The three extra completions reached the transport at 41.354, 42.132
+and 40.989 ms from their original due time. All six workers were
+occupied at each held wake. Both schedulers preserved that ceiling.
+At +140 ms the wait client expired locally and made zero late sends.
+Across all cases the control delivered 57 of 63, and the variant 60
+of 63. The controlled check demonstrates the mechanism. It lacks a
+network, TLS, a real server and packet loss. Never add these successes
+to the live series or subtract them from historical misses.
+
+To reproduce, use a clean `ebec2a113930efaf0e04eec05314854d4bfe1626`
+with the cached Go 1.27.5 SDK. Run
+`.venv/bin/python -B scripts/http3-buffer-lab/check_admission_window.py --repetitions 3`.
+The [offline checks](../../tests/test_http3_slot_evidence.py) also
+verify offer order, actual transport entry, body consumption and
+closure, peak workers and expiration. The standard client remains
+the control and rollback path.

@@ -92,3 +92,65 @@ Replay the published evidence offline on the results revision.
 
 Omit `APP_ENGINE_HTTP3_STATIC_WORKER` to disable the experiment.
 Keep the entire Go lab disabled outside the isolated tests.
+
+## Second comparison with a bounded queue
+
+**Reject the first queue design.** It reduced CPU but did not
+recover H2 completion p95. The [registered comparison](../superpowers/specs/2026-12-31-http3-queued-overflow.md)
+at `133a5d6bbc1bc7a4455ab6a62cc4ebd3f667b38c` ran all three
+readers with the same Go binary in all six orders twice. No new
+dedicated thread or additional permitted read. Only the overflow
+scheduler changed between the checked readers.
+
+All 55,296 timed responses, 3,456 additional primes, 576 preflight
+requests and 288 preflight primes succeeded. The original reader,
+first checked reader and queue served 2,722, 2,041 and 1,890 overflow
+transfers respectively, including timing primes. One delayed FIN
+on the queue arm used the ordinary fresh path and stayed in all
+measurements. No retained resource, refusal or failed transfer was
+reported. The [raw records](../../benchmarks/results/http3-static-delivery/mac-queued-overflow/)
+include the [replay](../../tests/test_http3_checked_overflow_queue_evidence.py)
+inputs and bootstrap ratios. Use the same commands above on the
+new revision, with a fresh output directory.
+
+The queue served already requested chunks in bounded bursts on
+the existing AnyIO pool, with a second worker for stalled storage.
+Against one AnyIO task per read, H2 server CPU fell 6.5% and 5.8%
+for file and JSON respectively. Their p95 completion ratios of
+0.976 and 1.002 still overlapped parity. Against ordinary reads
+p95 completion remained 45.7% and 48.3% higher. This fails the
+registered condition. Do not infer a latency gain from an isolated
+dispatch benchmark.
+
+### Queue divided by ordinary
+
+| Case | Rate | CPU / success | First data p95 | Completion p95 |
+|---|---:|---:|---:|---:|
+| H2 file | 0.999 [0.952, 1.025] | 1.031 [1.020, 1.058] | 0.751 [0.638, 0.796] | 1.457 [1.377, 1.520] |
+| H2 JSON | 0.943 [0.906, 1.065] | 1.041 [1.010, 1.071] | 0.700 [0.656, 0.767] | 1.483 [1.329, 1.606] |
+| H2 metadata | 0.985 [0.968, 1.024] | 1.019 [1.009, 1.081] | 1.005 [0.937, 1.062] | 1.005 [0.938, 1.062] |
+| H3 file | 1.011 [0.994, 1.042] | 1.014 [0.990, 1.026] | 0.935 [0.772, 1.003] | 0.972 [0.937, 1.016] |
+| H3 JSON | 0.999 [0.979, 1.019] | 0.995 [0.983, 1.009] | 0.930 [0.849, 0.982] | 0.984 [0.966, 1.027] |
+| H3 metadata | 1.012 [0.994, 1.054] | 0.979 [0.952, 1.021] | 0.993 [0.962, 1.012] | 0.993 [0.962, 1.012] |
+
+### Queue divided by the first checked reader
+
+| Case | Rate | CPU / success | First data p95 | Completion p95 |
+|---|---:|---:|---:|---:|
+| H2 file | 1.029 [0.984, 1.132] | 0.935 [0.910, 0.999] | 0.961 [0.874, 1.037] | 0.976 [0.929, 1.042] |
+| H2 JSON | 1.016 [0.960, 1.105] | 0.942 [0.896, 0.984] | 0.879 [0.721, 0.949] | 1.002 [0.956, 1.098] |
+| H2 metadata | 1.006 [0.970, 1.043] | 1.013 [0.970, 1.088] | 0.988 [0.968, 1.019] | 0.988 [0.968, 1.019] |
+| H3 file | 1.004 [0.989, 1.030] | 1.001 [0.987, 1.010] | 0.983 [0.903, 1.057] | 0.988 [0.967, 1.019] |
+| H3 JSON | 1.002 [0.990, 1.018] | 0.997 [0.981, 1.006] | 0.943 [0.801, 0.993] | 0.972 [0.939, 1.022] |
+| H3 metadata | 0.997 [0.976, 1.037] | 1.008 [0.971, 1.042] | 1.005 [0.956, 1.048] | 1.005 [0.956, 1.048] |
+
+### First checked reader divided by ordinary in the same blocks
+
+| Case | Rate | CPU / success | First data p95 | Completion p95 |
+|---|---:|---:|---:|---:|
+| H2 file | 0.935 [0.893, 0.990] | 1.099 [1.028, 1.141] | 0.762 [0.666, 0.849] | 1.487 [1.440, 1.553] |
+| H2 JSON | 0.991 [0.913, 1.044] | 1.092 [1.050, 1.127] | 0.810 [0.748, 1.020] | 1.421 [1.271, 1.515] |
+| H2 metadata | 0.995 [0.957, 1.046] | 1.018 [0.938, 1.056] | 0.989 [0.955, 1.070] | 0.988 [0.956, 1.071] |
+| H3 file | 1.000 [0.968, 1.049] | 1.014 [0.999, 1.034] | 0.960 [0.871, 0.988] | 0.978 [0.928, 1.031] |
+| H3 JSON | 0.996 [0.986, 1.012] | 1.003 [0.992, 1.010] | 1.023 [0.921, 1.164] | 1.012 [0.977, 1.037] |
+| H3 metadata | 1.013 [1.006, 1.065] | 0.971 [0.915, 1.010] | 0.996 [0.949, 1.070] | 0.996 [0.949, 1.070] |

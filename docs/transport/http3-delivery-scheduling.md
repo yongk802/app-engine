@@ -123,3 +123,53 @@ has its own revision and conditions. Do not chain ratios across those
 studies. No release gate, default or advertisement changed. Rollback
 is omission of the study build tag and its linker argument. Leave the
 Go lab disabled.
+
+## Managed cancellation and shutdown
+
+The [separate active-stream checks](../../benchmarks/results/http3-static-delivery/mac-scheduling-safety/)
+on `b4f2c8a60612dc33366c33c4b6f86927310fcf28` exercised the same
+scheduler choices with a diagnostic-only linker setting. They used the
+synthetic managed fixture in legacy mode, the pinned Go cancel client
+and curl 8.23.0 on macOS 26.5.1. No unrelated identity or file path
+could consume a static worker or a private lease. The diagnostics
+confirmed the hybrid frontend and private TLS paths. The scheduling
+receipts and cleanup counters passed on all 72 launches.
+
+All **2,400 cancellations** reached the producer with independent
+sibling activity. Each row contains five blocks of 40 observations.
+The time from cancellation through the verified upstream receipt
+bounds propagation from above. Every p95 was below the 100 ms limit,
+and every reconnect after an intentional refusal met its two-second
+bound. For the two-thread setting, H3 p95 was 3.585 ms versus 3.334 ms
+for automatic. These observations do not establish identical latency.
+
+Each setting and protocol also completed all 24 ordered SSE events
+during active shutdown. The slowest drain took 1.541 s, below the
+five-second limit. No launch retained a process, listener, worker,
+loan, lease or managed ledger entry. These checks used loopback
+without added loss and the synthetic app. They cannot establish
+impaired recovery, the general isolation policy or release readiness.
+
+Times below are in milliseconds. The maximum work column includes
+reconnection and cleanup for a 40-observation cancellation block.
+Drain and final cleanup measure the separate active shutdown.
+
+| Setting | Protocol | Median | p95 | Maximum | Max reconnect | Max work | Drain | Final cleanup |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| auto | H1 | 2.898 | 4.094 | 9.600 | 4.641 | 6070.548 | 1487.911 | 1502.326 |
+| auto | H2 | 2.967 | 3.612 | 16.565 | 5.157 | 6154.359 | 1487.400 | 1490.363 |
+| auto | H3 | 2.904 | 3.334 | 5.013 | 4.288 | 5911.637 | 1382.281 | 1385.550 |
+| one | H1 | 2.903 | 3.979 | 8.960 | 3.630 | 5901.325 | 1463.751 | 1467.202 |
+| one | H2 | 2.927 | 3.432 | 15.778 | 4.190 | 5926.037 | 1527.038 | 1530.687 |
+| one | H3 | 3.023 | 4.232 | 11.248 | 4.747 | 6069.025 | 1281.584 | 1285.199 |
+| two | H1 | 3.006 | 4.428 | 5.691 | 4.087 | 6054.330 | 1423.421 | 1427.320 |
+| two | H2 | 2.849 | 3.764 | 18.157 | 4.864 | 6050.185 | 1486.705 | 1490.280 |
+| two | H3 | 2.923 | 3.585 | 4.677 | 5.792 | 5961.053 | 1298.000 | 1300.963 |
+| four | H1 | 2.919 | 3.950 | 18.630 | 4.329 | 6019.034 | 1525.072 | 1528.463 |
+| four | H2 | 3.016 | 4.613 | 24.060 | 3.997 | 6070.019 | 1541.289 | 1544.273 |
+| four | H3 | 2.960 | 4.366 | 13.181 | 6.049 | 6081.642 | 1334.438 | 1342.753 |
+
+```sh
+"$py" -B scripts/run_http3_scheduling_safety.py --curl "$(command -v curl)" --output "$LAB/mac-scheduling-safety"
+"$py" -B -m pytest -q tests/test_http3_scheduling_safety*.py
+```

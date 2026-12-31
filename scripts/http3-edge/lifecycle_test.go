@@ -131,8 +131,10 @@ func verifyProtocolsAndDrain(t *testing.T, profile string) {
 	defer out.Close()
 	done := make(chan error, 1)
 	go func() {
-		defer out.Close()
-		done <- run(ctx, cfg, target, out)
+		err := run(ctx, cfg, target, out)
+		// Preserve the startup failure if readiness was never written.
+		_ = out.CloseWithError(err)
+		done <- err
 	}()
 	var ready readyMessage
 	if err := json.NewDecoder(in).Decode(&ready); err != nil {
@@ -188,7 +190,8 @@ func verifyProtocolsAndDrain(t *testing.T, profile string) {
 		defer legacyH2.CloseIdleConnections()
 		legacyTLS := trust.Clone()
 		legacyTLS.CurvePreferences = []tls.CurveID{tls.X25519}
-		legacyH3 := &http3.Transport{TLSClientConfig: legacyTLS}
+		count := new(rejectionCount)
+		legacyH3 := count.client(legacyTLS)
 		defer legacyH3.Close()
 		for _, transport := range []http.RoundTripper{legacyH1, legacyH2, legacyH3} {
 			client := http.Client{Transport: transport, Timeout: 3 * time.Second}
@@ -196,6 +199,9 @@ func verifyProtocolsAndDrain(t *testing.T, profile string) {
 			if err == nil {
 				resp.Body.Close()
 				t.Fatalf("%T accepted an X25519-only client under the hybrid-required profile", transport)
+			}
+			if transport == legacyH3 {
+				count.check(t, err)
 			}
 			if errors.Is(err, context.DeadlineExceeded) {
 				t.Fatalf("%T timed out instead of refusing an X25519-only client", transport)

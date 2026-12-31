@@ -31,7 +31,10 @@ to one connection. The normal transport handles retry decisions separately.
 Confirm this property with a lost-response test, including a supplied
 idempotency header. Recheck it on every SDK change.
 
-* Consider only bodyless GETs to a managed proxy or static app path.
+* Consider only bodyless GETs to a managed session proxy. The original
+  design included static files. Before measurement, a review found that
+  `/apps/` can also dispatch a dynamic entry point in `engine.py`.
+  Exclude that entire prefix. Keep resource limits and criteria unchanged.
   Keep uploads, writes, unusual framing, explicit close, unmatched URLs,
   the enrolled byte-credit lab and the dedicated MCP route on their
   existing paths. Retain existing metadata handling.
@@ -55,6 +58,15 @@ idempotency header. Recheck it on every SDK change.
   mTLS, mixed H2/H3 access, body integrity and the default control.
   Require focused and race checks before the comparison. Retain any
   failure. Stop on a security or accounting mismatch.
+
+On Go 1.27.5 the HTTP/1 direct connection bypasses ordinary pool
+admission. Its close path still consults the per-host pool counter.
+Create a dedicated clone using only the shared counted dial function
+for that limit. Keep the normal transports' per-host counters intact.
+Test the common cap before dialing and after shutting down. Report
+lease counts at the end of the workload and the shared socket count
+after closing the backend transports. Socket reuse does not establish
+delivery to the remote user.
 
 ## Measurements
 

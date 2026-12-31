@@ -187,3 +187,11 @@ python -B scripts/run_http3_delivery_path.py --output "$LAB/timing" \
 To retain the conventional service leave the Go lab, UDP, static
 lab, file worker and HTTP/3 advertisement disabled. Omit the
 experimental tags to reproduce the unoptimized Go control.
+
+## Follow-up
+
+The [separate scheduler comparison](http3-delivery-link-scheduling.md)
+found that a single logical processor cut CPU per file 20.6%
+against automatic Go on this delayed link. It still cost 2.69
+times the matched nginx and engine CPU. Keep the original results
+and the automatic setting unchanged.

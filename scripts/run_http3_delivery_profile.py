@@ -91,13 +91,18 @@ def launch(folder, clock, client, binary, source, certs, specs, n, arm, instrume
                 arm[k] = evidence[k]
     require(arm["released"] and arm["tcp_released"] == 2 and arm["stack"] == ["engine", "edge"])
     if not conventional:
-        arm["counters"] = counters(folder / "owner.log", instrumented, arm["name"])
-        prefix = b"app-engine file resources "
-        with (folder / "owner.log").open("rb") as stream:
-            reports = [s[len(prefix):] for s in stream if s.startswith(prefix)]
-        require(len(reports) == int(worker))
-        if worker:
-            arm["workers"] = studies.worker_snapshot(cells.decode(reports[0], 1024))
+        read_shutdown(folder, arm, instrumented)
+
+
+def read_shutdown(folder, arm, instrumented):
+    worker = arm["name"] == studies.WORKER
+    arm["counters"] = counters(folder / "owner.log", instrumented, arm["name"])
+    prefix = b"app-engine file resources "
+    with (folder / "owner.log").open("rb") as stream:
+        reports = [s[len(prefix):] for s in stream if s.startswith(prefix)]
+    require(len(reports) == int(worker))
+    if worker:
+        arm["workers"] = studies.worker_snapshot(cells.decode(reports[0], 1024))
 
 
 def profile(root, client, record, name):

@@ -106,7 +106,7 @@ def serve(arm, clock, source, root, binary, nginx, certs, context, evidence, *, 
         require(arm in GO)
         env["APP_ENGINE_HTTP3_STATIC_LAB"] = "1"
     if file_worker:
-        require(static_lab and arm == "tcp_only")
+        require(static_lab and arm in GO)
         env["APP_ENGINE_HTTP3_STATIC_WORKER"] = "1"
     seed_fixture(root, cells.SIZE)
     if arm in PROXY or arm in GO:

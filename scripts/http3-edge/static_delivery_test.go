@@ -109,6 +109,52 @@ func TestStaticTarget(t *testing.T) {
 	}
 }
 
+func TestStaticReadCompletionRequiresLiveDeadline(t *testing.T) {
+	for _, tc := range []struct {
+		label                       string
+		n                           int
+		delta                       time.Duration
+		canceled, eligible, expired bool
+	}{
+		{"on time", 0, time.Second, false, true, false},
+		{"expired", 0, -time.Second, false, false, true},
+		{"exact cutoff", 0, 0, false, false, true},
+		{"expired data", 1, -time.Second, false, false, true},
+		{"canceled", 0, time.Second, true, false, false},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			if tc.canceled {
+				cancel()
+			}
+			out := httptest.NewRequestWithContext(ctx, "GET", "/api/engine", nil)
+			first := &firstRead{ReadCloser: io.NopCloser(strings.NewReader("")), done: make(chan struct{}),
+				first: [1]byte{'x'}, n: tc.n, err: io.EOF}
+			close(first.done)
+			out.Body, out.ContentLength = first, -1
+			header := http.Header{}
+			// Model select choosing completion even with the timer ready.
+			if first.finishProbe(out, &header, time.Now().Add(tc.delta)) != tc.eligible || first.expired != tc.expired {
+				t.Fatal("incorrect completion classification")
+			}
+			if tc.eligible {
+				if out.Body != http.NoBody || out.ContentLength != 0 {
+					t.Fatal("missing canonical empty body")
+				}
+				return
+			}
+			if out.Body != first || out.ContentLength != -1 {
+				t.Fatal("fallback body changed")
+			}
+			got, err := io.ReadAll(out.Body)
+			if err != nil || !bytes.Equal(got, first.first[:tc.n]) {
+				t.Fatal("fallback body lost")
+			}
+		})
+	}
+}
+
 func TestStaticH3OnlyAfterConfirmedEmptyEnd(t *testing.T) {
 	for _, which := range []string{"empty", "data", "trailer", "canceled", "pending"} {
 		t.Run(which, func(t *testing.T) {

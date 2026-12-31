@@ -69,3 +69,20 @@ def test_stopped_worker_probes_are_rejected(study):
             assert r["admitted"] == 64 and r["completed"] == 62 and r["failed"] == r["failed_before_eof"] == 2
             with pytest.raises(ValueError):
                 study.checked_workers(r)
+
+
+def test_confirmation_preserves_order_and_increases_samples(study):
+    first = study.schedule("timing", "worker")
+    schedule = study.schedule("timing", "confirm")
+    assert len(schedule) == 20 and all(b["n"] == 1024 and b["modes"] == ["warm"] for b in schedule)
+    pairs = Counter()
+    for n, row in enumerate(schedule):
+        assert row["design"] == "confirm" and row["number"] == n + 1
+        if n < 12:
+            assert row["order"] == first[n]["order"] and row["workloads"] == first[n]["workloads"]
+        pairs.update(zip(row["order"], row["order"][1:]))
+    assert pairs == dict.fromkeys(permutations(study.WORKER_ARMS, 2), 5)
+    assert study.builds("confirm") == study.builds("worker")
+    assert study.schema("confirm") != study.schema("worker")
+    probe, = study.schedule("probe", "confirm")
+    assert probe["n"] == 32 and probe["modes"] == ["warm", "fresh"]

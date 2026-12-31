@@ -109,21 +109,34 @@ func probeEmpty(out *http.Request, trailers *http.Header) bool {
 	}
 	p := &firstRead{ReadCloser: out.Body, done: make(chan struct{})}
 	out.Body = p
+	deadline := time.Now().Add(2 * time.Millisecond)
 	go func() {
 		p.n, p.err = p.ReadCloser.Read(p.first[:])
 		close(p.done)
 	}()
-	timer := time.NewTimer(2 * time.Millisecond)
+	timer := time.NewTimer(time.Until(deadline))
 	defer timer.Stop()
 	select {
 	case <-p.done:
-		if p.n == 0 && p.err == io.EOF && (trailers == nil || len(*trailers) == 0) {
-			out.Body, out.ContentLength = http.NoBody, 0
-			return true
-		}
+		return p.finishProbe(out, trailers, deadline)
 	case <-out.Context().Done():
 	case <-timer.C:
 		p.expired = true
 	}
 	return false
+}
+
+// Select can choose the read even if the timer is already ready. Check
+// the monotonic cutoff again before allowing an empty-body dispatch.
+// Rejecting a delayed decision conservatively preserves the original read.
+func (p *firstRead) finishProbe(out *http.Request, trailers *http.Header, deadline time.Time) bool {
+	if !time.Now().Before(deadline) {
+		p.expired = true
+		return false
+	}
+	if out.Context().Err() != nil || p.n != 0 || p.err != io.EOF || (trailers != nil && len(*trailers) != 0) {
+		return false
+	}
+	out.Body, out.ContentLength = http.NoBody, 0
+	return true
 }

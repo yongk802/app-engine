@@ -225,3 +225,48 @@ async def test_aborted_final_write_is_not_a_complete_transfer(files, path):
     counts = files.counts()
     assert counts["failed"] == counts["failed_before_eof"] == 1
     assert counts["completed"] == counts["active"] == 0
+
+
+@pytest.mark.asyncio
+async def test_shutdown_drains_twice_cancelled_read_before_loop_close(files, path, monkeypatch):
+    entered, unblock = threading.Event(), threading.Event()
+    def held(fd, n):
+        entered.set()
+        assert unblock.wait(4)
+        return os.read(fd, n)
+    monkeypatch.setattr(workers, "os", SimpleNamespace(**(vars(os) | {"read": held})))
+
+    async def serve():
+        async with files.acquire(path, path.stat()) as reader:
+            await reader.read(CHUNK)
+
+    task = asyncio.create_task(serve())
+    try:
+        assert await asyncio.to_thread(entered.wait, 2)
+        task.cancel()
+        await asyncio.sleep(0)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert files.counts()["active"] == 1
+        draining = asyncio.create_task(files.drain())
+        await asyncio.sleep(0)
+        assert not draining.done()
+        with pytest.raises(RuntimeError, match="stopped"):
+            async with files.acquire(path, path.stat()):
+                pytest.fail("new admission during shutdown")
+    finally:
+        unblock.set()
+    await asyncio.wait_for(draining, 2)
+    assert files.counts()["active"] == 0 and files.counts()["failed"] == 1
+    await files.drain()
+
+
+@pytest.mark.asyncio
+async def test_drain_cannot_claim_clean_shutdown_while_response_is_still_owned(files, path):
+    async with files.acquire(path, path.stat()) as reader:
+        assert await reader.read(CHUNK)
+        with pytest.raises(RuntimeError, match="still owned"):
+            await files.drain()
+    assert files.counts()["failed"] == 1
+    await files.drain()

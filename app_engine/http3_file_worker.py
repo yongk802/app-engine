@@ -211,6 +211,21 @@ class FileWorkers:
                 else:
                     self._before_eof += 1
 
+    async def drain(self):
+        """Join detached reads and account for them while the loop is alive."""
+        self._closed = True
+        readers = tuple(self._active)
+        for reader in readers:
+            reader.stop()
+        if readers:
+            # A twice-cancelled waiter can leave a pending release callback.
+            # Errors count as failed reads in _release, never as completions.
+            with anyio.CancelScope(shield=True):
+                await asyncio.gather(*(asyncio.shield(r.worker) for r in readers), return_exceptions=True)
+                await asyncio.sleep(0)
+        if self._active:
+            raise RuntimeError("private file transfers still owned at shutdown")
+
     def __enter__(self):
         return self
 

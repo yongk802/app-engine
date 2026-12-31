@@ -397,12 +397,21 @@ def _uvicorn_config(
     )
 
 
-def _file_response(resources: ExitStack, enabled: bool):
+def _file_workers(resources: ExitStack, enabled: bool):
     if not enabled:
         return None
     from .http3_file_worker import FileWorkers
 
-    return resources.enter_context(FileWorkers()).response
+    return resources.enter_context(FileWorkers())
+
+
+@asynccontextmanager
+async def _drain_workers(files):
+    try:
+        yield
+    finally:
+        if files is not None:
+            await files.drain()
 
 
 def run_lab(
@@ -445,7 +454,8 @@ def run_lab(
         credentials = _backhaul_credentials(Path(directory), generation, tls_profile=tls_profile)
     mcp_context = _mcp_backhaul_context(mcp_backhaul, tls_profile) if mcp_backhaul else None
     with ExitStack() as listeners:
-        file_response = _file_response(listeners, file_worker)
+        files = _file_workers(listeners, file_worker)
+        file_response = getattr(files, "response", None)
         mcp_listener = _bind(listeners, mcp_backhaul.port, nodelay=private_nodelay) if mcp_backhaul else None
         listener = _bind(listeners, 0, nodelay=private_nodelay)
         backend_port = listener.getsockname()[1]
@@ -498,9 +508,10 @@ def run_lab(
         async def serve() -> None:
             stopped = asyncio.Event()
             with _shutdown_signals(stopped):
-                await _supervise(
-                    server, listener, edge_binary, bootstrap, port,
-                    stopped, timeout_graceful_shutdown, mcp,
-                )
+                async with _drain_workers(files):
+                    await _supervise(
+                        server, listener, edge_binary, bootstrap, port,
+                        stopped, timeout_graceful_shutdown, mcp,
+                    )
 
         asyncio.run(serve())

@@ -32,7 +32,7 @@ def check_plan(plan):
     require(cfg["payloads"] == {k: list(v) for k, v in inputs.PAYLOADS.items()})
     require(cfg["go"] == "go1.27.5" and cfg["quic_go"] == "v0.67.0" and re.fullmatch("[0-9a-f]{40}", cfg["source"]))
     require(set(cfg["builds"]) == {"driver", *study.builds(design)})
-    if design == study.WORKER:
+    if design in (study.WORKER, study.CONFIRM):
         require(cfg["builds"][study.IDENTITY] == cfg["builds"][study.WORKER])
     require(set(cfg["scripts"]) == {"scripts/" + s + ".py" for s in inputs.MODULES})
     for name, build in cfg["builds"].items():
@@ -87,7 +87,7 @@ def observation(block, spec, plan):
             require(key not in metrics)
             total += c["successes"]
             primed += len(c["primes"]) - c["prime_errors"]
-            metrics[key] = reading(c, profile, spec["n"], hz, tail=identity and not probe)
+            metrics[key] = reading(c, profile, spec["n"], hz, tail=spec["n"] == 1024)
             throttles += c["cgroup"]["nr_throttled"]
             usec += c["cgroup"]["throttled_usec"]
             if metrics[key] is None:
@@ -111,8 +111,9 @@ def replay(root, probe_root):
     design = plan["schedule"][0].get("design", study.BASE)
     require(runner.prerequisite(probe_root.resolve(), plan["probe"]["block"], plan["inputs"], design) == plan["probe"])
     blocks = [observation(ref.load(root / f"block-{s['number']:02d}.json.gz"), s, plan) for s in plan["schedule"]]
-    if design == study.IDENTITY:
-        comparisons = screen.comparisons(blocks, pairs=IDENTITY_PAIRS, count=20,
+    if design in (study.IDENTITY, study.CONFIRM):
+        pairs = IDENTITY_PAIRS if design == study.IDENTITY else WORKER_PAIRS
+        comparisons = screen.comparisons(blocks, pairs=pairs, count=20,
                                          metrics_list=(*screen.METRICS, "first_p99", "p99"))
         expected = 20 * 4 * 2 * 1024
     elif design == study.WORKER:

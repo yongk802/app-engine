@@ -20,7 +20,9 @@ IDENTITY_FIELDS = {"identity_dials", "identity_hits", "late_identity_fresh"}
 WORKER = "worker"
 WORKER_ARMS = ("nginx", "caddy", IDENTITY, WORKER)
 WORKER_SCHEMA = "app-engine.delivery-worker.v1"
-DESIGNS = {BASE: (ARMS, SCHEMA), IDENTITY: (IDENTITY_ARMS, IDENTITY_SCHEMA), WORKER: (WORKER_ARMS, WORKER_SCHEMA)}
+CONFIRM = "confirm"
+DESIGNS = {BASE: (ARMS, SCHEMA), IDENTITY: (IDENTITY_ARMS, IDENTITY_SCHEMA), WORKER: (WORKER_ARMS, WORKER_SCHEMA),
+           CONFIRM: (WORKER_ARMS, "app-engine.delivery-confirm.v1")}
 
 
 def builds(design):
@@ -89,16 +91,17 @@ def _identity_accounting(row, probe):
     return True
 
 
-def _worker_schedule(probe):
+def _worker_schedule(probe, design):
+    blocks, n = (20, 1024) if design == CONFIRM else (12, 256)
     result = []
-    for i in range(1 if probe else 12):
+    for i in range(1 if probe else blocks):
         order = [WORKER_ARMS[(n + i) % 4] for n in (0, 1, 3, 2)]
         workloads = ["large_json", "file_download"]
         if (i + i // 4) % 2:
             workloads.reverse()
-        result.append({"number": i + 1, "order": list(WORKER_ARMS) if probe else order, "design": WORKER,
+        result.append({"number": i + 1, "order": list(WORKER_ARMS) if probe else order, "design": design,
                        "modes": ["warm", "fresh"] if probe else ["warm"], "workloads": workloads,
-                       "n": 32 if probe else 256})
+                       "n": 32 if probe else n})
     return result
 
 
@@ -148,8 +151,8 @@ def _worker_accounting(row, probe):
 def schedule(mode, design=BASE):
     require(mode in ("probe", "timing"))
     require(design in DESIGNS)
-    if design == WORKER:
-        return _worker_schedule(mode == "probe")
+    if design in (WORKER, CONFIRM):
+        return _worker_schedule(mode == "probe", design)
     if design == IDENTITY:
         return _identity_schedule(mode == "probe")
     blocks = []
@@ -188,7 +191,7 @@ def _meter(m, files, n, size, name, leases):
 def accounting(row, probe):
     if row.get("design") == IDENTITY:
         return _identity_accounting(row, probe)
-    if row.get("design") == WORKER:
+    if row.get("design") in (WORKER, CONFIRM):
         return _worker_accounting(row, probe)
     name, mode = row["name"], row["mode"]
     values: Sequence = row["cells"]

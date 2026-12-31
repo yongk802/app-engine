@@ -162,7 +162,7 @@ def run(output, probe=None, pin=None, design=study.BASE):
         root = Path(work)
         docker, version = box.daemon(root)
         config = inputs.inputs(docker, root, version, mode, design)
-        if design == study.WORKER:
+        if design in (study.WORKER, study.CONFIRM):
             require(config["builds"][study.WORKER] == config["builds"][study.IDENTITY])
         proof = None if probe is None else prerequisite(probe, pin, config, design)
         raw, cert = inputs.payload(root, config)

@@ -18,7 +18,9 @@ import stage_http3_artifacts as stage
 
 CLIENT_SHA = "c774b5610fc2b5b39d85247d0467a914fb5fab8a594041aa2439fca43c914b20"
 SCHEMA = "app-engine.delivery.v1"
-BUILDS = {"stock": ()}
+BATCH = "appengine_staticbatch"
+BUILDS = {"stock": (), "batch": (BATCH,)}
+STATIC = {"static_probes", "static_confirmed", "static_batched"}
 PROFILE = "appengine_deliveryprofile"
 METER = set(("transfers responses response_errors verified_hybrid transport_reuse dials dial_errors "
              "tls_starts tls_ok tls_ns tls_errors reads read_bytes reads_le_4096 read_errors writes "
@@ -61,7 +63,7 @@ def build(binary, revision, name, instrumented):
     return {"tags": tags, "sha256": stage.sha(binary)}
 
 
-def counters(path, instrumented):
+def counters(path, instrumented, treatment="stock"):
     """Never persist the raw log, arbitrary dimensions, strings or exception text."""
     prefix = b"app-engine edge resources "
     require(path.is_file() and not path.is_symlink() and path.stat().st_size < 32 << 20)
@@ -70,7 +72,7 @@ def counters(path, instrumented):
     row = cells.decode(line, 16384)
     groups = {k: {"active", "limit", "peak", "refused"} for k in LIMITS}
     if instrumented:
-        groups["delivery"] = METER
+        groups["delivery"] = METER | (STATIC if BUILDS[treatment] else set())
     scalars = LOANS | SIZES.keys()
     require(row.keys() == groups.keys() | scalars and all(integer(row[k]) for k in scalars))
     for key, fields in groups.items():
@@ -92,11 +94,16 @@ def complete(cell):
             not cell["errors"] and cell["exit"] == 0 and cell["cpu"]["valid"])
 
 
-def accounted(counter, result):
+def accounted(counter, result, treatment="stock"):
     if not clean(counter) or not complete(result):
         return False
     m = counter["delivery"]
     n = result["n"] + len(result["primes"])
+    if BUILDS[treatment]:
+        expected = 0 if result["workload"] == "small_json" else n
+        if (m["static_probes"] != expected or m["static_confirmed"] != expected or
+                m["static_batched"] != expected * int(BATCH in BUILDS[treatment])):
+            return False
     return (all(m[k] == 0 for k in METER if k.endswith("_errors")) and
             m["transfers"] == m["responses"] == m["verified_hybrid"] == n and
             0 < m["dials"] == m["tls_starts"] == m["tls_ok"] and m["tls_ns"] > 0 and
@@ -114,7 +121,8 @@ def launch(folder, clock, client, binary, source, certs, specs, n, arm, instrume
     root, context = certs
     nginx = ref.NGINX.resolve(strict=True) if conventional else None
     try:
-        with server.serve(name, clock, source, folder, binary, nginx, root, context, evidence) as (port, stack):
+        with server.serve(name, clock, source, folder, binary, nginx, root, context, evidence,
+                          static_lab=not conventional and bool(BUILDS[arm["name"]])) as (port, stack):
             for spec in specs:
                 args = driver.command(client, spec, n, port, root / "ca.pem")
                 arm["cells"].append(driver.drive(args, spec, n, clock, stack))
@@ -124,7 +132,7 @@ def launch(folder, clock, client, binary, source, certs, specs, n, arm, instrume
                 arm[k] = evidence[k]
     require(arm["released"] and arm["tcp_released"] == 2 and arm["stack"] == ["engine", "edge"])
     if not conventional:
-        arm["counters"] = counters(folder / "owner.log", instrumented)
+        arm["counters"] = counters(folder / "owner.log", instrumented, arm["name"])
 
 
 def profile(root, client, record, name):
@@ -142,7 +150,7 @@ def profile(root, client, record, name):
         arm = {"name": name, "source": rev, "cells": []}
         record["arms"].append(arm)
         launch(root / str(i), clock, client, binary, source, certs, [spec], 32, arm, True)
-        arm["accounted"] = accounted(arm["counters"], arm["cells"][0])
+        arm["accounted"] = accounted(arm["counters"], arm["cells"][0], name)
         print(i + 1, spec["mode"], spec["protocol"], spec["workload"], arm["accounted"], flush=True)
     require(stage.collect(source, server.FILES) == files and stage.sha(binary) == record["build"]["sha256"])
 

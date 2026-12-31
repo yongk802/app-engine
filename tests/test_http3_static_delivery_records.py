@@ -31,7 +31,7 @@ def load(lab, file, digest, source, treatment, tags):
         assert spec.items() <= result.items()
         assert result["n"] == 32 and len(result["primes"]) == (4 if spec["mode"] == "warm" else 0)
         assert result["expected_sha256"] == lab.cells.PAYLOADS[spec["workload"]][1]
-        assert arm["accounted"] and lab.accounted(arm["counters"], result)
+        assert arm["accounted"] and lab.accounted(arm["counters"], result, treatment)
         assert result["tls"]["group"] == "X25519MLKEM768" and result["alpn"] == lab.cells.WIRE[spec["protocol"]][1]
         assert (result["reused"], result["handshakes"]) == ((32, 0) if spec["mode"] == "warm" else (0, 32))
     return data["arms"]

@@ -63,6 +63,19 @@ def test_shutdown_schema_only_and_no_unexpected_observation(lab, tmp_path):
             lab.counters(path, True)
 
 
+def test_require_engagement_only_on_large_responses(lab):
+    cell, row = _valid(lab)
+    cell["workload"] = "file_download"
+    row["delivery"].update(dict.fromkeys(lab.STATIC, 36))
+    assert lab.accounted(row, cell, "batch")
+    row["delivery"]["static_confirmed"] -= 1
+    assert not lab.accounted(row, cell, "batch")
+    cell["workload"] = "small_json"
+    assert not lab.accounted(row, cell, "batch")
+    row["delivery"].update(dict.fromkeys(lab.STATIC, 0))
+    assert lab.accounted(row, cell, "batch")
+
+
 def test_preserve_failed_attempt(lab, tmp_path, monkeypatch):
     def stop(root, client, record, name):
         record["arms"].append({"accounted": False})

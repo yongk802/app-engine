@@ -40,3 +40,32 @@ def test_ledger_rejects_missing_or_extra_enrollment(study):
         with pytest.raises(ValueError):
             study.checked_workers(dict(workers, **{key: bad}))
     assert study.checked_workers(workers) == workers
+
+
+def test_stopped_worker_probes_are_rejected(study):
+    import hashlib
+    import http3_delivery_replay as replay
+    root = Path(__file__).resolve().parents[1] / "benchmarks/results/http3-static-delivery"
+    original = (
+        ("plan.json.gz", "233d1d4fe14b8fec08dbd5d222189050d200a215b6bd6c2ecfcab87724102497"),
+        ("block-01.json.gz", "1ef80821beb8ff20c102021042d561c1e912deae8acf2061853caa490d385b1a"),
+    )
+    repeat = (
+        ("plan.json.gz", "c085912b1a3ac12510fb6d8b02e72e9c9f815e3fc25e45f0c643511be595a11c"),
+        ("block-01.json.gz", "3334e6f6e450265b459890e9ea50fbd9cb938511a5cd72d3d081d87cce3a4cf6"),
+    )
+    for index, pins in enumerate((original, repeat), 1):
+        folder = root / f"worker-stop-{index}"
+        for name, expected in pins:
+            assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == expected
+        plan = replay.ref.load(folder / "plan.json.gz")
+        block = replay.ref.load(folder / "block-01.json.gz")
+        assert block["end"]["status"] == "FAIL" and block["cleanup"] == {"app": "absent"}
+        assert sum(c["successes"] for a in block["arms"] + [block["end"]["row"]] for c in a["cells"]) == 512
+        with pytest.raises(ValueError):
+            replay.observation(block, plan["schedule"][0], plan)
+        if index == 2:
+            r = block["end"]["row"]["workers"]
+            assert r["admitted"] == 64 and r["completed"] == 62 and r["failed"] == r["failed_before_eof"] == 2
+            with pytest.raises(ValueError):
+                study.checked_workers(r)

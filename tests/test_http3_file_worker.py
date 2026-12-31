@@ -174,3 +174,54 @@ async def test_cancel_mid_read_keeps_lease_until_worker_returns(files, path, mon
             break
         await asyncio.sleep(.002)
     assert files.counts()["failed"] == 1 and files.counts()["active"] == 0
+
+
+@pytest.mark.asyncio
+async def test_exact_length_needs_no_worker_after_declared_bytes(files, path, monkeypatch):
+    path.write_bytes(b"a" * (2 * CHUNK))
+    reads = []
+    original = os.read
+
+    def checked(fd, n):
+        reads.append(n)
+        return original(fd, n)
+
+    monkeypatch.setattr(workers, "os", SimpleNamespace(**(vars(os) | {"read": checked})))
+    events = await collect(files.response(path))
+    assert [len(e["body"]) for e in events[1:]] == [CHUNK, CHUNK, 0]
+    assert not events[-1].get("more_body")
+    assert reads == [CHUNK, CHUNK]
+    assert files.counts()["completed"] == 1
+
+
+@pytest.mark.asyncio
+async def test_changed_descriptor_cannot_finish_with_the_expected_length(files, path):
+    path.write_bytes(b"q" * (2 * CHUNK))
+    bodies = []
+
+    async def send(event):
+        if event["type"] != "http.response.body":
+            return
+        bodies.append(event["body"])
+        if len(bodies) == 1:
+            with path.open("ab") as output:
+                output.write(b"extra")
+
+    with pytest.raises(OSError):
+        await files.response(path)(SCOPE, pending, send)
+    assert bodies == [b"q" * CHUNK]
+    assert files.counts()["completed"] == 0 and files.counts()["failed"] == 1
+
+
+@pytest.mark.asyncio
+async def test_aborted_final_write_is_not_a_complete_transfer(files, path):
+    path.write_bytes(b"x" * CHUNK)
+    async def reject(event):
+        if event["type"] == "http.response.body":
+            raise ConnectionError("disconnected at client")
+
+    with pytest.raises(ConnectionError):
+        await files.response(path)(SCOPE, pending, reject)
+    counts = files.counts()
+    assert counts["failed"] == counts["failed_before_eof"] == 1
+    assert counts["completed"] == counts["active"] == 0

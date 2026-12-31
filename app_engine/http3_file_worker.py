@@ -85,17 +85,25 @@ class _Reader:
                 if len(data) != min(CHUNK, remaining):
                     raise OSError("static file length changed during delivery")
                 remaining -= len(data)
+                if remaining == 0 and _identity(os.fstat(fd)) != _identity(self.expected):
+                    raise OSError("static file changed during delivery")
                 self.loop.call_soon_threadsafe(self._deliver, ticket, data)
                 del ticket, data
 
     async def read(self, size):
-        ticket = self.loop.create_future()
         if self.worker.done():
             await asyncio.shield(self.worker)
             raise OSError("file reader already stopped")
         with self.lock:
             if size != CHUNK or self.pending is not None or self.stopped.is_set() or self.finished:
                 raise RuntimeError("invalid static file read")
+            # FileResponse pulls again after a full-sized final write. The
+            # descriptor was checked at the size boundary before that write.
+            # Keep the ASGI terminator but avoid a post-delivery thread wait.
+            if self.returned == self.expected.st_size:
+                self.finished = True
+                return b""
+            ticket = self.loop.create_future()
             self.pending = ticket
         self.wake.set()
         try:

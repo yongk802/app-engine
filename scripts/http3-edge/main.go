@@ -52,6 +52,10 @@ func serveStdio() error {
 	if err != nil {
 		return err
 	}
+	finish, err := startSchedulingTrial(cfg)
+	if err != nil {
+		return err
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {
@@ -60,7 +64,11 @@ func serveStdio() error {
 		_, _ = input.ReadByte()
 		stop()
 	}()
-	return run(ctx, cfg, target, os.Stdout)
+	err = run(ctx, cfg, target, os.Stdout)
+	if finish != nil {
+		return errors.Join(err, finish())
+	}
+	return err
 }
 
 func run(ctx context.Context, cfg config, target *url.URL, ready io.Writer) error {

@@ -45,8 +45,8 @@ def timings(row, spec, n, *, wire=cells.WIRE):
             "p50": stats["p50_ns"], "p95": stats["p95_ns"]}
 
 
-def observe(row, spec, n, calibration):
-    result = timings(row, spec, n)
+def observe(row, spec, n, calibration, *, wire=cells.WIRE):
+    result = timings(row, spec, n, wire=wire)
     if result is None:
         return None
     cpu = frozen._cpu(row, ("engine", "edge"), calibration)

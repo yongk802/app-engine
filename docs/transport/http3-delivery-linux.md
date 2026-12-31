@@ -166,3 +166,7 @@ control topologies differ in both protocol and private transport.
 Nothing here changes P01 through P05 or the sub-1% per-direction loss
 restriction. Roll back by leaving the lab switches unset and selecting
 the conventional runtime.
+
+The [identity follow-up](http3-identity-delivery.md) isolates the
+additional private handshakes on small H3 requests. It covers warm
+and fresh connections separately with 20 complete p99 pairs.

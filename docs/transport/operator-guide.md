@@ -15,10 +15,11 @@ authorizes a public bind, a production change, or an Atrium deployment.
 | Machine MCP in public-origin mode | Keep the separate certificate-authenticated [nginx gateway](http3-go-lab.md#combined-lab-with-a-dedicated-mcp-gateway) and a scoped bearer. | The two private listeners share one FastAPI state owner. Never aim the browser edge at the machine listener. |
 | Run code from someone else | Review [application permissions](application-permissions.md) before any activation. | The legacy fixture runs trusted code. v3 managed execution requires Linux enforce mode, broker support and the exact grant. A manifest alone grants nothing. |
 
-The standard MCP checks cover finite JSON responses for the three
-[registered protocol versions](standard-mcp.md). Scope discovery and
-invocation separately. Session recovery, generic streaming MCP and a
-direct QUIC protocol are outside that compatibility claim.
+The staged checks exercised finite JSON workflows in three
+[registered MCP versions](standard-mcp.md). March 2025 batches with
+requests use finite SSE. Later versions reject arrays. Scope discovery
+and invocation separately. Session recovery, generic streaming MCP
+and a direct QUIC protocol are outside that compatibility claim.
 
 ## Select and verify artifacts
 

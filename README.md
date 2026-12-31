@@ -44,7 +44,10 @@ On Windows PowerShell, set the apps directory with
 The normal launcher uses Uvicorn. The optional Go HTTP/3 lab and its
 advertisement are disabled by default. See the
 [transport operator guide](docs/transport/operator-guide.md) for verified
-platforms, private test profiles and rollback.
+platforms, private test profiles and rollback. The
+[implementation report](docs/transport/implementation-report.md)
+summarizes measured gains, regressions and the
+[decision to hold activation](docs/transport/native-readiness.md).
 
 ### Getting apps to run
 

@@ -1,0 +1,33 @@
+{
+  "adapter": true,
+  "browser_revision": 1243,
+  "captures": 9,
+  "clean_unchanged": true,
+  "command": "python -B -m pytest browser_tests/ --timeout=90 -q --tb=short --basetemp=$scratch/cases",
+  "dependencies": {
+    "fastapi": "0.163.2",
+    "httpx": "0.28.1",
+    "playwright": "1.63.0",
+    "pytest": "9.2.0",
+    "pytest-timeout": "2.4.0",
+    "python": "3.12.15"
+  },
+  "elapsed_ns": 11014786125,
+  "exit": 0,
+  "go_default": false,
+  "lock_sha256": "7f9b761281defbe25abbecb6f0d5dd4684fc3f161766c607197a5a746aeee329",
+  "log_sha256": "cf997c52bc452762bc2355f87dd900b0cae3efcc8b39dde8a9b3b3b7db0acb4e",
+  "mode": "conventional",
+  "platform": "macOS-26.5.1-arm64-arm-64bit",
+  "release": "BLOCKED",
+  "schema": "launcher-check.v1",
+  "shell_sha256": "a0bfe7b4da4787b66058477d696cd1d09065d25f06a548947722b9af77ee8282",
+  "source": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+  "status": "PASS",
+  "suite": "9868cc52c2b1b0cf4b327fcd702ee2caa7d4805a",
+  "summary": {
+    "passed": 7
+  },
+  "target": "loopback",
+  "tree": "727f0267df1e58f421c628844b91f92ed36bd75c"
+}

@@ -10,6 +10,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "benchmarks/results/2026-12-30-readiness"
 PINS = {
+    "launcher-ci-direct-e9502dd.json": "2913621f9b1b26bacc229d5268d6cf98da58e897e17642cdd3aa0048f0fa95f2",
+    "launcher-ci-adapter-e9502dd.json": "85f8be481a18c046962a57333af907f7336a16f8db54fbf4ab5a13f2b2fd3748",
+    "launcher-e9502dd-timeout.json": "af517ebfac4d07c09c5079eb3a434d15ad96cd4dc2c0f53687be1d627003bfba",
+    "launcher-e9502dd-signout.json": "60305e79bc217e19b2d2f49b28e3c8ce7bde9bb3048ba3f2ef8ef581fe5720c7",
     "public-browser-e9502dd-replay-run.json": "82d684635dc3cdcb7b6756fd27b8ce8a005a8730e4fc71677df34e0af063d5bb",
     "public-browser-e9502dd-replay-observations.json": "512f074b0fd8c78d5eac4a68c53edfdf13cfe5001026c8902f59d9bef978b8fc",
     "public-browser-24c4f0b-replay-run.json": "0c874b5248f20ccb8a3af24c0efa3652c012d95017fce02077042f336aa04bfa",
@@ -431,3 +435,38 @@ def test_stricter_exporter_preserves_every_lane_in_the_fresh_replay(rev):
     assert set(export["lanes"]) == {"conventional", "compatibility", "hybrid-required"}
     assert all(checks[k] == value for k, value in export.items() if k != "schema")
     assert "browser_certificate" not in export and "hostname" not in json.dumps(export)
+
+
+@pytest.mark.parametrize("mode", ["direct", "adapter"])
+def test_staged_conventional_launcher_workflow_is_measured_separately(mode):
+    row = read(f"launcher-ci-{mode}-e9502dd")
+    stage = read("package-e9502dd")
+    passing(row)
+    assert row["source"] == stage["source"] and row["clean_unchanged"]
+    assert row["exit"] == 0 and row["summary"] == {"passed": 7} and row["captures"] == 9
+    assert row["lock_sha256"] == stage["pins"]["uv.lock"]
+    assert row["adapter"] == (mode == "adapter")
+    assert row["target"] == "loopback" and row["mode"] == "conventional"
+    assert row["dependencies"]["python"] == "3.12.15" and row["dependencies"]["playwright"] == "1.63.0"
+    assert row["browser_revision"] == 1243 and row["platform"].startswith("macOS-26.5.1-arm64")
+    assert row["suite"] == "9868cc52c2b1b0cf4b327fcd702ee2caa7d4805a"
+
+
+def test_public_owner_sign_out_failed_on_authenticated_conventional_h2():
+    for kind, driver in (("timeout", "49e670336cdc5379f1ac7a80d3f440d4c46c6efc"), ("signout", "28fd7363f67f948cf3635aa603d30be3c0b03a2a")):
+        row = read(f"launcher-e9502dd-{kind}")
+        assert row["exit"] == 1 and row["go_default"] is False and row["release"] == "BLOCKED"
+        assert row["teardown"] and not row["forced_cleanup"] and row["network"] == "none"
+        assert row["driver"] == driver and row["source"] == REVISIONS["e9502dd"]
+        assert row["package_receipt_sha256"] == PINS["package-e9502dd.json"]
+        assert row["edge_sha256"] == read("package-e9502dd")["edges"]["linux-arm64"]["sha256"]
+        run = row["launcher"]
+        assert run["status"] == "BLOCKED" and run["stage"] == "sign_out" and run["chain_verified"]
+        check, = run["checks"]
+        assert check["role"] == "owner" and check["mode"] == "conventional" and check["visible_apps"] == 2
+        assert check["secure_cookie"]
+        nav, = check["navigations"]
+        assert all(value["protocol"] == "h2" and value["status"] == 200 for value in nav.values())
+        if kind == "signout":
+            assert check["sign_out_navigation"] == [["submit", 403]]
+            assert check["cookie_retained"] and not check["login_page"]

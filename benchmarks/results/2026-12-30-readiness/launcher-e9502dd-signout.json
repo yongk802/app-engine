@@ -1,0 +1,68 @@
+{
+  "driver": "28fd7363f67f948cf3635aa603d30be3c0b03a2a",
+  "driver_sha256": "1bf8730890717014617a52e4c7f9091aefa2b901c8f842d96a9dfb7b76594c13",
+  "edge_sha256": "d5cd76da11cf304666b30072177b111b4977159e95cbacf69714d5cfde5b7aab",
+  "elapsed_ns": 12626154917,
+  "exit": 1,
+  "forced_cleanup": false,
+  "go_default": false,
+  "image": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff",
+  "launcher": {
+    "browser": "156.0.8078.159",
+    "chain_verified": true,
+    "checks": [
+      {
+        "cookie_retained": true,
+        "login_page": false,
+        "mode": "conventional",
+        "navigations": [
+          {
+            "catalog": {
+              "advertised": false,
+              "group": "X25519MLKEM768",
+              "protocol": "h2",
+              "status": 200,
+              "tls": "TLS 1.3"
+            },
+            "document": {
+              "advertised": false,
+              "group": "X25519MLKEM768",
+              "protocol": "h2",
+              "status": 200,
+              "tls": "TLS 1.3"
+            }
+          }
+        ],
+        "reused": false,
+        "role": "owner",
+        "secure_cookie": true,
+        "sign_out_navigation": [
+          [
+            "submit",
+            403
+          ]
+        ],
+        "visible_apps": 2
+      }
+    ],
+    "error_type": "TimeoutError",
+    "go_default": false,
+    "lines": [
+      264,
+      235,
+      142
+    ],
+    "mode": "conventional",
+    "release": "BLOCKED",
+    "schema": "http3-launcher.v1",
+    "stage": "sign_out",
+    "status": "BLOCKED"
+  },
+  "network": "none",
+  "package_receipt_sha256": "c0264b129478d3f3d9aac6a111c76617f5b4342b5dfafa61179bbbc4619a2adc",
+  "read_only": true,
+  "release": "BLOCKED",
+  "schema": "launcher-application.v1",
+  "source": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+  "teardown": true
+}

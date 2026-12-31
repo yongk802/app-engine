@@ -132,7 +132,9 @@ def sign_out(page, host, role, row):
     navigation = row["sign_out_navigation"] = []
 
     def observe(response):
-        if response.request.is_navigation_request() and len(navigation) < 5:
+        # The original launcher submitted a form. The privacy-preserving
+        # client submits via fetch, verifies its redirect and navigates.
+        if len(navigation) < 5 and (response.url == action or response.request.is_navigation_request()):
             kind = "submit" if response.url == action else "login" if response.url == expected else "other"
             navigation.append([kind, response.status])
 

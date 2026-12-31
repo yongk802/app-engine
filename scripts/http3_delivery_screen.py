@@ -20,13 +20,13 @@ def cell_key(spec):
     return "-".join(str(spec[k]) for k in ("protocol", "workload", "mode", "workers"))
 
 
-def observe(row, spec, n, calibration):
+def timings(row, spec, n, *, wire=cells.WIRE):
     require(spec.items() <= row.items() and row["n"] == n)
     if not lab.complete(row):
         return None
     size, digest = cells.PAYLOADS[spec["workload"]]
     require(row["expected_bytes"] == size and row["expected_sha256"] == digest and not row["failures"])
-    require((row["http"], row["alpn"]) == cells.WIRE[spec["protocol"]] and row["tls"] == frozen.TLS)
+    require((row["http"], row["alpn"]) == wire[spec["protocol"]] and row["tls"] == frozen.TLS)
     warm = spec["mode"] == "warm"
     require(len(row["primes"]) == (spec["workers"] if warm else 0))
     require(all(frozen._prime_ok(p, i, size, True) for i, p in enumerate(row["primes"])))
@@ -41,18 +41,25 @@ def observe(row, spec, n, calibration):
     stats = cells._stats(samples[0])
     require(stats.items() <= row.items() and row["rps"] == n * 1_000_000_000 / row["elapsed_ns"])
     first = cells._stats(samples[1])
+    return {"throughput": row["rps"], "first_p50": first["p50_ns"], "first_p95": first["p95_ns"],
+            "p50": stats["p50_ns"], "p95": stats["p95_ns"]}
+
+
+def observe(row, spec, n, calibration):
+    result = timings(row, spec, n)
+    if result is None:
+        return None
     cpu = frozen._cpu(row, ("engine", "edge"), calibration)
-    require(cpu is not None and cpu > 0 and stats["p95_ns"] is not None)
+    require(cpu is not None and cpu > 0 and result["p95"] is not None)
     top, bottom = calibration["timebase"]
-    result = {"throughput": row["rps"], "cpu": cpu, "first_p50": first["p50_ns"], "first_p95": first["p95_ns"],
-              "p50": stats["p50_ns"], "p95": stats["p95_ns"]}
+    result["cpu"] = cpu
     for role, part in row["cpu"]["processes"].items():
         result[role + "_cpu"] = (part["system_ticks"] + part["user_ticks"]) * top / bottom / n
     return result
 
 
-def interval(name, ratios):
-    require(len(ratios) == screen.BLOCKS)
+def interval(name, ratios, *, count=screen.BLOCKS):
+    require(len(ratios) == count)
     if None in ratios:
         return {"verdict": "FAILED_WORK", "ratios": ratios}
     require(all(x > 0 for x in ratios))
@@ -103,16 +110,16 @@ def observation(block, spec, plan):
     return {"arms": seen, "errors": errors, "successes": total, "primed": primed, "number": spec["number"]}
 
 
-def comparisons(blocks):
+def comparisons(blocks, *, pairs=PAIRS, count=screen.BLOCKS, metrics_list=METRICS):
     results = {}
-    for treatment, control in PAIRS:
+    for treatment, control in pairs:
         pair = results[treatment + "/" + control] = {}
         for key in blocks[0]["arms"][control]:
             rows = [(b["arms"][treatment][key], b["arms"][control][key]) for b in blocks]
             metrics = pair[key] = {}
-            for name in METRICS:
+            for name in metrics_list:
                 ratios = [a[name] / b[name] if a and b else None for a, b in rows]
-                metrics[name] = interval(name, ratios)
+                metrics[name] = interval(name, ratios, count=count)
     return results
 
 

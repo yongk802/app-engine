@@ -292,7 +292,11 @@ func (t backendTransports) RoundTrip(r *http.Request) (*http.Response, error) {
 			return t.reads.send(r, k)
 		}
 	}
-	return t.fresh.RoundTrip(r)
+	resp, err := t.fresh.RoundTrip(r)
+	if leaseStatic && t.reads != nil && t.reads.static && err == nil {
+		t.reads.recordLateFIN(r, resp)
+	}
+	return resp, err
 }
 
 type countedConn struct {

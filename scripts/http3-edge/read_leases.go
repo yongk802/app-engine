@@ -25,6 +25,7 @@ type readLeases struct {
 	static                bool
 	stopped               bool
 	dials, hits, peakIdle int
+	lateEmptyFresh        int
 	idle                  map[*readSource]*parkedRead
 	active                map[*http.ClientConn]struct{}
 }
@@ -133,8 +134,12 @@ func (p *readLeases) release(c readLease, reusable bool) {
 func (p *readLeases) counts() map[string]int {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return map[string]int{"dials": p.dials, "hits": p.hits, "peak_idle": p.peakIdle,
+	out := map[string]int{"dials": p.dials, "hits": p.hits, "peak_idle": p.peakIdle,
 		"idle": len(p.idle), "active": len(p.active), "idle_limit": readIdleLimit}
+	if p.lateEmptyFresh > 0 {
+		out["late_empty_fresh"] = p.lateEmptyFresh
+	}
+	return out
 }
 
 func (p *readLeases) close() {

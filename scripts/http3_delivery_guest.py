@@ -112,7 +112,7 @@ def _read(log, name, probe):
     log.seek(0)
     require(os.fstat(log.fileno()).st_size < 8 << 20)
     line, = (s[len(prefix):] for s in log if s.startswith(prefix))
-    return counts.verified_counters(line, probe, name)
+    return counts.verified_counters(line, probe, name, allow_late=not probe)
 
 
 def launch(row, spec, clock, host, probe, root):

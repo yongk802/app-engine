@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"strings"
@@ -27,6 +28,27 @@ func bindStatic(ctx context.Context, r *http.Request) context.Context {
 }
 
 type failureKey struct{}
+
+// Count a late, clean empty FIN only after a successful ordinary fresh
+// round trip. Never block the response, infer a missing event or retry.
+func (p *readLeases) recordLateFIN(r *http.Request, resp *http.Response) {
+	first, _ := r.Body.(*firstRead)
+	if first == nil || !first.expired || r.Context().Err() != nil ||
+		!staticPath.MatchString(r.URL.Path) || resp == nil || resp.StatusCode != http.StatusOK ||
+		!verifiedPrivate(resp.TLS) || !staticSize(resp.ContentLength) {
+		return
+	}
+	select {
+	case <-first.done:
+		original, _ := r.Context().Value(trailerKey{}).(*http.Header)
+		if first.n == 0 && first.err == io.EOF && original != nil && len(*original) == 0 && len(r.Trailer) == 0 {
+			p.mu.Lock()
+			p.lateEmptyFresh++
+			p.mu.Unlock()
+		}
+	default:
+	}
+}
 
 type staticWriter struct {
 	http.ResponseWriter

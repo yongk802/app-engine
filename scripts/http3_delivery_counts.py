@@ -18,13 +18,16 @@ LIMITS = {"connections": 32, "exchanges": 64}
 LOANS = {"response_buffers_idle", "response_buffers_allocated"}
 
 
-def verified_counters(line, instrumented, treatment):
+def verified_counters(line, instrumented, treatment, *, allow_late=False):
     row = cells.decode(line, 16384)
     groups = {k: {"active", "limit", "peak", "refused"} for k in LIMITS}
     if instrumented:
         groups["delivery"] = METER | ATTEMPTS | (STATIC if BUILDS[treatment] else set())
     if LEASE in BUILDS[treatment]:
         groups["private_reads"] = PRIVATE
+        if allow_late and not instrumented and "late_empty_fresh" in row["private_reads"]:
+            require(integer(row["private_reads"]["late_empty_fresh"], 1))
+            groups["private_reads"] = PRIVATE | {"late_empty_fresh"}
     scalars = LOANS | SIZES.keys()
     require(row.keys() == groups.keys() | scalars and all(integer(row[k]) for k in scalars))
     for key, fields in groups.items():

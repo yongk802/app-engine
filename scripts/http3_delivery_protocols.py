@@ -5,7 +5,7 @@ from collections.abc import Sequence
 import random
 
 from http3_delivery_counts import BUILDS, LEASE, BATCH, clean, complete, assignments, METER
-from http3_static_cells import require, WORKLOADS
+from http3_static_cells import integer, require, WORKLOADS
 
 SCHEMA = "app-engine.delivery-guest.v1"
 CADDY = "762d7763ed8e303d50bf11fb0274627266907ea8c170720d7d9a6fd0b9bf5c65"
@@ -67,7 +67,9 @@ def accounting(row, probe):
     files = n - attempts["small_json"]
     leases = counters.get("private_reads", {"hits": 0, "dials": 0})
     if LEASE in BUILDS[name]:
-        require(leases["dials"] + leases["hits"] == files)
+        late = leases.get("late_empty_fresh", 0)
+        require(integer(late) and (not probe or late == 0) and leases["dials"] > 0)
+        require(leases["dials"] + leases["hits"] + late == files)
         require((mode == "fresh") == (leases["hits"] == 0))
     if probe:
         size = sum(attempts[cell["workload"]] * cell["expected_bytes"] for cell in values)

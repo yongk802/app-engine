@@ -77,11 +77,12 @@ func scopeRead(p *httputil.ProxyRequest) {
 // QUIC stream deadline or interrupt parsing a partially received HTTP frame.
 type firstRead struct {
 	io.ReadCloser
-	done  chan struct{}
-	first [1]byte
-	n     int
-	err   error
-	used  bool
+	done    chan struct{}
+	first   [1]byte
+	n       int
+	err     error
+	used    bool
+	expired bool
 }
 
 func (p *firstRead) Read(dst []byte) (int, error) {
@@ -117,6 +118,7 @@ func emptyRead(out *http.Request) bool {
 		}
 	case <-out.Context().Done():
 	case <-timer.C:
+		p.expired = true
 	}
 	return false
 }

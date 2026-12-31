@@ -540,11 +540,9 @@ def main():
                 "error_type": type(error).__name__,
             }
     if public_certificate:
-        passed = all(
-            result["lanes"][mode].get("browsers", {}).get(browser, {}).get("http3_status") == "PASS"
-            for mode in ("compatibility", "hybrid-required")
-            for browser in ("chromium", "firefox_esr")
-        )
+        from http3_browser_evidence import valid_lanes
+
+        passed = valid_lanes(result["lanes"])
         result["public_chain_default_browser_http3"] = "PASS" if passed else "BLOCKED"
     print(json.dumps(result, indent=2, sort_keys=True))
     return int(result.get("public_chain_default_browser_http3") == "BLOCKED")

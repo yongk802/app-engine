@@ -454,3 +454,37 @@ Check the verifier exit, public-chain result, all three mode results,
 both clients and actual protocol paths. Recheck the package, image and
 container cleanup. The [retained tests](../../tests/test_http3_packaged_evidence.py)
 verify the allowlisted records against independent package digests.
+
+### Verify all three browser lanes before exporting
+
+The tested package's older live command evaluated only the two Go
+lanes in its exit status. The retained checks above cover the
+conventional observations too. For new measurements, the review
+checkout also checks the conventional lane in the live verifier. The
+[offline exporter](../../scripts/http3_browser_evidence.py) independently
+requires all three lanes when reading results from either pinned package.
+It checks the supplied hostname against the verified chain metadata,
+binds the observation to the staged edge digest and requires the
+expected HTTP/1.1 and HTTP/2 response codes in every lane. Both browser
+protocol paths and HTTP status codes must be present. It rejects missing
+or ambiguous fields. It exports no hostname, URLs, raw certificate data,
+error strings or user content.
+
+From a clean review checkout, after a successful private command above,
+select the **original** proof and its independently recorded digest
+for the subject. Do not substitute a digest recomputed from an unknown
+package. Keep the environment and raw report private.
+
+```bash
+export LAB_BROWSER_HOST="$lab_host"
+nice -n18 "$py" -I -B scripts/http3_browser_evidence.py \
+  --proof "$proof" --sha256 "$sum" < "$scratch/private-browser.json" \
+  > "$scratch/browser-observations.json"
+unset LAB_BROWSER_HOST
+```
+
+The version 2 observation contains only the derived protocol and package
+evidence. Image identity, loopback configuration, process exit and
+container removal are separate host observations. The exporter cannot
+infer them from a browser report. The original version 1 receipts remain
+intact. Never reconstruct their input from the exported fields.

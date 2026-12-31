@@ -173,3 +173,10 @@ Drain and final cleanup measure the separate active shutdown.
 "$py" -B scripts/run_http3_scheduling_safety.py --curl "$(command -v curl)" --output "$LAB/mac-scheduling-safety"
 "$py" -B -m pytest -q tests/test_http3_scheduling_safety*.py
 ```
+
+## Matched controls
+
+The [four- and sixteen-client comparison](http3-mac-delivery-controls.md)
+confirmed the large-transfer rate and CPU gains on this Mac. Caddy
+gained comparably with the same setting. The native H3 candidate
+still trails nginx H2 on large-response rate and CPU. Keep Go off.

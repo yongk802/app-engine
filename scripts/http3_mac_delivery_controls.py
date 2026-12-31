@@ -61,7 +61,7 @@ def check_plan(plan):
     if plan["probe"]:
         require(plan["preflight"] is None)
     else:
-        require(re.fullmatch("[a-f0-9]{64}", plan["preflight"]))
+        require(isinstance(plan["preflight"], str) and re.fullmatch("[a-f0-9]{64}", plan["preflight"]))
 
 
 def observation(block, spec, plan):

@@ -25,6 +25,30 @@ from stage_http3_artifacts import require
 from http3_private_observer import CIPHERS, HYBRID
 
 
+# Only these identifiers can leave the fixture. Process logs, exception text
+# and tracebacks may include temporary paths or credentials.
+SHUTDOWN_CHECKS = {
+    "drain deadline exceeded": "drain_deadline",
+    "process exit deadline exceeded": "exit_deadline",
+    "abnormal engine exit": "exit_status",
+    "sensitive or excessive diagnostic output": "log_policy",
+    "missing orderly Uvicorn shutdown": "uvicorn_shutdown",
+    "runtime lifecycle": "engine_lifecycle",
+    "runtime error or unfinished exchange": "engine_reports",
+    "unbounded diagnostic samples": "engine_samples",
+    "invalid request IDs": "engine_ids",
+    "edge diagnostic collection": "edge_reports",
+    "edge schema or sample limit": "edge_samples",
+    "edge did not drain": "edge_drain",
+    "unexpected edge fields": "edge_fields",
+    "unverified strict parameters": "edge_tls",
+    "repeated or invalid edge stream": "edge_stream",
+    "connection changed protocol": "edge_protocol",
+    "missing or repeated edge ID": "edge_ids",
+    "invalid edge outcome": "edge_outcome",
+}
+
+
 def pinned_json(path, wanted):
     require(not path.is_symlink() and path.is_file())
     with path.open("rb") as stream:
@@ -208,6 +232,9 @@ def measure(options):
         report.update(stage="complete", status="PASS")
     except (Exception, KeyboardInterrupt, SystemExit) as error:
         report["error"] = type(error).__name__
+        current = report["modes"].get(report["stage"], {})
+        if current.get("stage") == "shutdown" and isinstance(error, drain.CheckFailed):
+            report["shutdown_check"] = SHUTDOWN_CHECKS.get(str(error), "other")
         report["status"] = "BLOCKED" if report["stage"] in ("preflight", "postflight") else "FAIL"
         logging.error("Installed command test stopped at %s (%s)", report["stage"], report["error"])
     return report

@@ -130,3 +130,31 @@ def test_error_cleanup_always_observes_owned_group_and_known_ports(
     assert result["group_gone"] and result["owner_reaped"] is reap
     assert result["ports_released"] is closed and result["ports_known"] is not startup
     assert seen == ([5021] if startup else [5021, 5022])
+
+
+@pytest.mark.parametrize("phase,reason,expected", [
+    ("shutdown", "missing orderly Uvicorn shutdown", "uvicorn_shutdown"),
+    ("shutdown", "runtime lifecycle", "engine_lifecycle"),
+    ("shutdown", "edge did not drain", "edge_drain"),
+    ("shutdown", "sensitive or excessive diagnostic output", "log_policy"),
+    ("shutdown", "edge did not drain synthetic-private-marker", "other"),
+    ("clients", "edge did not drain", None),
+])
+def test_failed_install_reports_only_a_known_shutdown_check(installed, monkeypatch, caplog,
+                                                             phase, reason, expected):
+    from types import SimpleNamespace
+
+    def fail(options, mode, result):
+        result.update(stage=phase, owner_reaped=True)
+        raise installed.drain.CheckFailed(reason)
+
+    monkeypatch.setattr(installed, "platform", SimpleNamespace(system=lambda: "Darwin", machine=lambda: "arm64"))
+    monkeypatch.setattr(installed, "os", SimpleNamespace(getuid=lambda: 501))
+    monkeypatch.setattr(installed, "validate", lambda *args: {})
+    monkeypatch.setattr(installed, "exercise", fail)
+    report = installed.measure(SimpleNamespace(root=None, proof=None, sha256=None, curl=None))
+    assert report["status"] == "FAIL" and report["release"] == "BLOCKED" and not report["go_default"]
+    assert report["stage"] == "console_default" and report["error"] == "CheckFailed"
+    assert report["modes"] == {"console_default": {"stage": phase, "owner_reaped": True}}
+    assert report.get("shutdown_check") == expected
+    assert reason not in json.dumps(report) and reason not in caplog.text

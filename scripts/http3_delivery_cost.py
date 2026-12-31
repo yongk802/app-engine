@@ -1,11 +1,10 @@
 """Reduce a local Go CPU profile to fixed stack predicates. Never export symbols."""
 from __future__ import annotations
 
-from collections import Counter
 import re
+from collections import Counter
 
 from http3_static_cells import integer, require
-
 
 # Overlapping, inclusive predicates. A stack can show both a syscall and
 # the kind of operation that reached it. Don't add these percentages.
@@ -34,7 +33,7 @@ RULES = tuple(re.compile(value).search for value in PATTERNS.values())
 LOCATION = re.compile(r"^\s*(\d+): 0x[0-9a-fA-F]+(?: M=\d+)?(?: \[F\])?(?:\s+(.*))?$")
 
 
-def _classify(lines):
+def _classify(lines, rules=RULES):
     locations = {}
     current = None
     for line in lines:
@@ -49,17 +48,17 @@ def _classify(lines):
             symbol = line.strip()
         if symbol:
             name = symbol.split()[0]
-            locations[current] |= sum(1 << i for i, rule in enumerate(RULES) if rule(name))
+            locations[current] |= sum(1 << i for i, rule in enumerate(rules) if rule(name))
     return locations
 
 
-def parse(raw):
+def parse(raw, *, rules=RULES):
     require(isinstance(raw, str) and 0 < len(raw) <= 24 << 20)
     header, samples = raw.split("\nSamples:\n")
     require("PeriodType: cpu nanoseconds" in header and "Period: 10000000" in header.splitlines())
     samples, locations = samples.split("\nLocations\n")
     locations = locations.splitlines()
-    masks = _classify(locations[:locations.index("Mappings")])
+    masks = _classify(locations[:locations.index("Mappings")], rules)
     fields, *lines = samples.splitlines()
     require(fields.replace("[dflt]", "").split() == ["samples/count", "cpu/nanoseconds"])
     histogram = Counter()
@@ -75,17 +74,17 @@ def parse(raw):
     return [[mask, count] for mask, count in sorted(histogram.items())]
 
 
-def counts(rows):
+def counts(rows, *, patterns=PATTERNS):
     require(type(rows) is list)
     last = -1
-    totals = dict.fromkeys(("samples", *PATTERNS), 0)
+    totals = dict.fromkeys(("samples", *patterns), 0)
     for row in rows:
         require(type(row) is list and len(row) == 2)
         mask, n = row
-        require(integer(mask) and last < mask < 1 << len(RULES) and integer(n, 1))
+        require(integer(mask) and last < mask < 1 << len(patterns) and integer(n, 1))
         last = mask
         totals["samples"] += n
-        for i, field in enumerate(PATTERNS):
+        for i, field in enumerate(patterns):
             if mask & (1 << i):
                 totals[field] += n
     return totals

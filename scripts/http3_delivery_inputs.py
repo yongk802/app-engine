@@ -107,13 +107,22 @@ def payload(root, config):
     keys = root / "identity"
     keys.mkdir(mode=0o700)
     server.identity(keys)
+    return pack_payload(root, config, keys)
+
+
+def pack_payload(root, config, keys, *, one=None):
+    """Use one ephemeral authority for all builds in a paired study."""
+    require(keys == root / "identity" and keys.is_dir() and not keys.is_symlink())
+    if one is not None:
+        require("one" in config["builds"] and one.parent == root)
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w:gz", compresslevel=1) as bundle:
         for name in ("ca.pem", "server.key", "server.pem"):
             _file(bundle, keys / name, "identity/" + name, stage.sha(keys / name))
         _file(bundle, root / "caddy", "caddy", config["caddy"], True)
         for name, pin in config["builds"].items():
-            _file(bundle, root / "bin" / name, "bin/" + name, pin["sha256"], True)
+            binary = one if name == "one" and one is not None else root / "bin" / name
+            _file(bundle, binary, "bin/" + name, pin["sha256"], True)
         for name, digest in config["scripts"].items():
             _file(bundle, stage.ROOT / name, name, digest)
         for label, digest in config["archive"].items():

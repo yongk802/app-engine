@@ -50,9 +50,12 @@ def finish(job, event, arm):
     require(arm["guest"] == {"event": "end", "stage": "finished", "status": "PASS"})
 
 
-def exchange(docker, work, raw, arm, spec, plan):
+def exchange(docker, work, raw, arm, spec, plan, *, collector=None):
     name, seed, jobs = arm["name"], spec["seed"], arm["cleanup"]
     args = application(plan["mode"], spec, name, raw)
+    if collector is not None:
+        require(spec.get("scheduling") is True and name == "one")
+        args[-3] += "-meter"
     arm["stage"] = "listen"
     with box.start(docker, work, "app", args, jobs) as app:
         app.write(raw)
@@ -90,6 +93,12 @@ def exchange(docker, work, raw, arm, spec, plan):
         arm["stage"] = "cleanup"
         if response["event"] == "result":
             app.write(b"stop\n")
+            if collector is not None:
+                meter = app.frames.read(6 << 20, "meter")
+                if meter["event"] == "end":
+                    finish(app, meter, arm)
+                    raise ValueError("missing private observation")
+                collector(meter)
             response = app.frames.read(6 << 20, "end")
         finish(app, response, arm)
     require(mixed.verify_shape(end, ready["arm"], ready["port"], seed, True))

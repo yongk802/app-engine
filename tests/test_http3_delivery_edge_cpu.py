@@ -1,0 +1,59 @@
+"""Offline checks on the deployment-independent CPU investigation."""
+from collections import Counter
+from pathlib import Path
+
+import pytest
+
+
+@pytest.fixture
+def proof(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    import http3_delivery_edge_cpu
+    return http3_delivery_edge_cpu
+
+
+def test_preserve_profile_controls_and_no_reuse_of_training(proof):
+    rows = proof.schedule()
+    assert [r["order"] for r in rows[:4]] == [["socket"], ["socket"], ["cpu"], ["cpu"]]
+    assert all(r["phase"] == "preflight" for r in rows[4:6])
+    timing = rows[6:]
+    assert len(timing) == 12 and all(r["phase"] == "timing" for r in timing)
+    assert Counter(n for r in timing for n in r["order"]) == {"one": 12, "pgo": 12, "caddy": 8, "nginx": 8}
+    assert not any({"cpu", "socket"} & set(r["order"]) for r in rows[4:])
+    assert len({(r["spec"]["seed"], r["spec"]["workloads"][0]) for r in timing}) == 4
+    assert all(r["spec"]["n"] == 200 for r in timing)
+    for side in ("pgo", "one"):
+        assert sum(r["order"].index(side) < r["order"].index("one" if side == "pgo" else "pgo")
+                   for r in timing) == 6
+    for seed in proof.path.SEEDS:
+        assert sum(r["spec"]["seed"] == seed for r in timing) == 6
+    assert [r["spec"]["n"] for r in rows[:6]] == [32, 32, 200, 200, 32, 32]
+
+
+def test_socket_meter_cannot_overstate_batching(proof):
+    row = {"calls": 1000, "bytes": 1600000, "gso": 600, "batched": 200, "datagrams": 1300, "errors": 0}
+    assert proof.socket_counts(row, 1000000) == row
+    for patch in ({"errors": 1}, {"bytes": 8}, {"gso": 199}, {"batched": 400}, {"datagrams": True},
+                  {"calls": 0}, {"datagrams": 120000}, {"sensitive": 0}):
+        with pytest.raises(ValueError):
+            proof.socket_counts(row | patch, 1000000)
+
+
+def test_histogram_rejects_unknown_fields_and_missed_samples(proof):
+    stack = ["runtime.schedule", "internal/poll.(*FD).WriteMsgInet4", "crypto/tls.(*Conn).Read"]
+    mask = proof.mask(stack)
+    values = proof.counts([[mask, 221]])
+    assert values["samples"] == values["schedule"] == values["tls"] == 221
+    assert values["quic"] == 0
+    for rows in ([], [[mask, 0]], [[mask, 1], [mask, 1]], [[1 << len(proof.RULES), 1]], [[True, 2]]):
+        with pytest.raises(ValueError):
+            proof.counts(rows)
+
+
+def test_gain_requires_lower_cpu_and_preserved_latency_and_rate(proof):
+    data = {k: {"lower": .99, "upper": 1.01} for k in proof.screen.METRICS}
+    data["cpu"] = {"lower": .91, "upper": .98}
+    assert proof.preserved(data)
+    for key, limit in (("cpu", 1), ("p50", 1.101), ("first_p95", 1.101), ("p95", 1.101)):
+        assert not proof.preserved(data | {key: {"lower": .9, "upper": limit}})
+    assert not proof.preserved(data | {"throughput": {"lower": .949, "upper": 1.01}})

@@ -1,8 +1,10 @@
 """Bounded traffic in an unprivileged Linux delivery guest. No network administration."""
 from __future__ import annotations
 
+import base64
 import json
 import os
+import stat
 import sys
 import tempfile
 import time
@@ -92,12 +94,29 @@ def schedule(mode, *, scheduling=False):
     return output
 
 
+def private_meter():
+    # Only synthetic CPU profiles or numeric segmentation counts. No log
+    # contents, addresses, environment or other files leave the guest.
+    path = guest.ROOT / "edge.meter"
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        info = os.fstat(stream.fileno())
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == 65534)
+        require(info.st_mode & 0o777 == 0o600 and 0 < info.st_size <= 4 << 20)
+        data = stream.read(info.st_size + 1)
+        require(len(data) == info.st_size)
+    path.unlink()
+    guest.emit(event="meter", data=base64.b64encode(data).decode("ascii"))
+
+
 def main():
     stage = "inputs"
     row = None
     try:
         mode, number, name = sys.argv[1:]
+        metered = mode.endswith("-meter")
+        mode = mode.removesuffix("-meter")
         scheduling = mode.endswith("-scheduler")
+        require(not metered or (scheduling and name == "one"))
         spec = schedule(mode.removesuffix("-scheduler"), scheduling=scheduling)[int(number) - 1]
         require(str(spec["number"]) == number and name in spec["order"])
         stage = "runtime"
@@ -134,6 +153,9 @@ def main():
         design = study.WORKER if name in (study.WORKER, "auto", "one") else study.BASE
         with tempfile.TemporaryDirectory(dir=guest.ROOT) as directory:
             guest.launch(row, spec | {"design": design}, clock, host, False, Path(directory), window=window)
+        if metered:
+            stage = "profile"
+            private_meter()
         del row["cells"]
         guest.emit(event="end", status="PASS", stage="finished", row=row)
         return 0

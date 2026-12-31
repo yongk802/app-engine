@@ -1,0 +1,1023 @@
+{
+  "schema": "app-engine.transport-readiness.v1",
+  "subject": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+  "evidence": {
+    "package": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "profile": "Go 1.27.5, quic-go 0.67.0, identical wheel builds, four edge targets, installed launcher and conventional fixture checks on macOS ARM64.",
+      "reproduce": "docs/transport/http3-packaged-lab.md#reproduce-on-apple-silicon",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/package-e9502dd.json": "c0264b129478d3f3d9aac6a111c76617f5b4342b5dfafa61179bbbc4619a2adc",
+        "benchmarks/results/2026-12-30-readiness/installed-e9502dd.json": "f33137cc4292cc4aa0e226d30efb58692174812f0bfd2283fe3c1f7f40777d0b",
+        "benchmarks/results/2026-12-30-readiness/compiler-tests-e9502dd.json": "215522b7c4a5a346671ae60aa1777d7392d523de1a0af40ad44bd8a881b25310",
+        "benchmarks/results/2026-12-30-readiness/legacy-e9502dd.json": "9a97091f75a56af7bff9912048851f987b12d268636a754b92ebb3c31b1b0a6a"
+      }
+    },
+    "switch": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "profile": "Six local launch, listener, advertisement and rollback cases on macOS ARM64, Linux ARM64 container and Linux ARM64 VM. Additional macOS active drains.",
+      "reproduce": "docs/transport/http3-packaged-lab.md and docs/superpowers/specs/2026-12-30-linux-guest-switch.md",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/switch-e9502dd.json": "7bdcc04d98d753ffdaa152f0cccaf40e5307af92d6d541e0e60752afcddd432c",
+        "benchmarks/results/2026-12-30-readiness/drain-macos-e9502dd.json": "06cd663b1c7e4bae1ce3a3efb9a69a299ffa1184e502d492fded167038429e07",
+        "benchmarks/results/2026-12-30-readiness/linux-switch-e9502dd.json": "47fe519a975995378a0a900a3e6c81a5f565ac59021872d32737ce94def9de27",
+        "benchmarks/results/2026-12-30-readiness/guest-switch-e9502dd.json": "86a9baf86468404ceffd682f835a5c11dff085531326164048ac5d01f50cf3c4"
+      }
+    },
+    "launcher-reference": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "profile": "Chromium application workflow on Mac and authenticated sign-out failure on Linux ARM64 using the measured package",
+      "reproduce": "docs/transport/http3-launcher.md",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/launcher-ci-direct-e9502dd.json": "2913621f9b1b26bacc229d5268d6cf98da58e897e17642cdd3aa0048f0fa95f2",
+        "benchmarks/results/2026-12-30-readiness/launcher-ci-adapter-e9502dd.json": "85f8be481a18c046962a57333af907f7336a16f8db54fbf4ab5a13f2b2fd3748",
+        "benchmarks/results/2026-12-30-readiness/launcher-e9502dd-timeout.json": "af517ebfac4d07c09c5079eb3a434d15ad96cd4dc2c0f53687be1d627003bfba",
+        "benchmarks/results/2026-12-30-readiness/launcher-e9502dd-signout.json": "60305e79bc217e19b2d2f49b28e3c8ce7bde9bb3048ba3f2ef8ef581fe5720c7"
+      }
+    },
+    "launcher-correction": {
+      "revision": "643ceed115afacfc06f439b9bdfb86cd14c851b2",
+      "profile": "Rebuilt Chromium launcher, role catalogs and TCP-only fallback on Linux ARM64 plus Mac direct and adapter workflows",
+      "reproduce": "docs/transport/http3-launcher.md#reproduce-the-https-trial",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/package-643ceed.json": "e84f165ee3e060dc262a23fbc193942708d9b78e988fb759a98f506ade329425",
+        "benchmarks/results/2026-12-30-readiness/launcher-643ceed.json": "41f3b3d49658f3e35b5ae8db31dbc132cc5d3361fe0ce35511b74269706aeb02",
+        "benchmarks/results/2026-12-30-readiness/public-browser-643ceed-replay-run.json": "df73d5d84ddf7eb2556df2f30129f681072c1345dbb6f0587b7abd304edd1d25",
+        "benchmarks/results/2026-12-30-readiness/public-browser-643ceed-replay-observations.json": "47bb4574d0bb3cfa7cdfce0b956217a082b63a323787b0ea916661b360e68a94",
+        "benchmarks/results/2026-12-30-readiness/launcher-ci-direct-643ceed.json": "f24510dbd774579aa338a787da4416082073b8eed60b99fbd842ec4bdcc0c6ad",
+        "benchmarks/results/2026-12-30-readiness/launcher-ci-adapter-643ceed.json": "b873ba6080b1b07a9cd17fbcca4ea9e6c24526b29b8be065dea2e5ffef73b089"
+      }
+    },
+    "operator-correction": {
+      "revision": "643ceed115afacfc06f439b9bdfb86cd14c851b2",
+      "profile": "Corrected launcher package with count-only startup. Redaction, failed console shutdown and three diagnostic rechecks on macOS ARM64. Legacy apps and separate six-mode rehearsals on macOS ARM64 and isolated Linux ARM64 container.",
+      "reproduce": "docs/transport/http3-packaged-lab.md#launcher-and-startup-corrections",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/redaction-643ceed-replay-run.json": "d2c8458d660ce0f9eab0ea7bc393a5cfc4301a8311328e2ad380e188eab2dd32",
+        "benchmarks/results/2026-12-30-readiness/redaction-643ceed-replay-pins.json": "cf7eff068ec2e9a17516754aa4dd6dfb491bde364c3b3bdd0cd68d5c56d0bddf",
+        "benchmarks/results/2026-12-30-readiness/installed-643ceed-failed.json": "339ba6ab263326dea56e84793c338fe839dfe8575f4bfdd01847a1372bfebedb",
+        "benchmarks/results/2026-12-30-readiness/legacy-643ceed.json": "99d28afeaa34dded41b1df74d64a3a659e718e2e2aafcfe2631ba8cab225ad7f",
+        "benchmarks/results/2026-12-30-readiness/switch-643ceed.json": "aaeeefd83ff808a041ecbdf3b58d4e172308fc667a0c9e908baa774d74fa7458",
+        "benchmarks/results/2026-12-30-readiness/linux-switch-643ceed.json": "61fab8b470cff547951af67aa9dc83323c0f95ec5054094f58109a7b62fd985e",
+        "benchmarks/results/2026-12-30-readiness/installed-643ceed-check-1.json": "2048f62e3f9ade46dab8e48051f4b75aeb9eb7d20a0d34c3f0179827e7eecf1d",
+        "benchmarks/results/2026-12-30-readiness/installed-643ceed-check-2.json": "f5ac25b40635c2fa994c44f8fe0029a4e305e57c2117598b8d1758611017d329",
+        "benchmarks/results/2026-12-30-readiness/installed-643ceed-check-3.json": "e0f78545a71eee89f97c955864d781814a18d1b73cf0bdab8456ac78c0994790"
+      }
+    },
+    "python": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "profile": "Conventional loopback and 219 focused tests per Python environment on macOS ARM64.",
+      "reproduce": "docs/transport/http3-packaged-lab.md#conventional-python-versions",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/conventional-mac-3.10.22-e9502dd.json": "eba9d7df70efd77e1c37c10cb9f034f4a94b5f1b2fab5cd3fd301f5d71d664bd",
+        "benchmarks/results/2026-12-30-readiness/conventional-mac-3.11.17-e9502dd.json": "3a16a95b63709e3e2233f08c3d5d3d085f2a3eea636bbc73acd3b964db3ab987",
+        "benchmarks/results/2026-12-30-readiness/conventional-mac-3.12.15-e9502dd.json": "4a41b2280f456cc0f8ec6c795e664b6ea82c57ab796af5c88ea3497f51917180",
+        "benchmarks/results/2026-12-30-readiness/conventional-mac-3.13.14-e9502dd.json": "173d0c4902fa4c6bd3d0303527d8ae888dec42f9a29e60a540da3497e428cdd2",
+        "benchmarks/results/2026-12-30-readiness/conventional-mac-3.13.16-e9502dd.json": "649fcdf2f60242c33fecd4e5983f2bcf9f0c990e68933cac8331449f67f74484"
+      }
+    },
+    "incumbent-signout": {
+      "revision": "1d0b1a9e606b6025f9ea930b3b681e81ec1ea445",
+      "profile": "Incumbent conventional HTTP browser sign-out using the same cross-version test fixture",
+      "reproduce": "docs/transport/http3-launcher.md#isolate-browser-behavior-from-transport-choice",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/launcher-origin-original.json": "488cb61e608a8edeb59558d72eb7c8832735cf0fe7dcf4a43cffb8874e2b0e35"
+      }
+    },
+    "reference-signout": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "profile": "Two pre-existing sign-out failures on the review source without the Go edge",
+      "reproduce": "docs/transport/http3-launcher.md#isolate-browser-behavior-from-transport-choice",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/launcher-origin-reference.json": "81e16ee72f53fba20b4b6b4fd9f6e0bf29d088db4d05045eaae4e9b4b8e214b4"
+      }
+    },
+    "restored-signout": {
+      "revision": "643ceed115afacfc06f439b9bdfb86cd14c851b2",
+      "profile": "Corrected owner and player sign-out on localhost without an adapter",
+      "reproduce": "docs/transport/http3-launcher.md#isolate-browser-behavior-from-transport-choice",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/launcher-origin-fixed.json": "f9f31cee6351c97b96f781c9c149439afac6de0b4475049df3abc1fb2dc14583"
+      }
+    },
+    "integrated-signout": {
+      "revision": "65339adc268110b669457c0d67e3e892a56e042d",
+      "profile": "Role sign-out and recovery after simulated denial, same direct Chromium fixture",
+      "reproduce": "docs/transport/http3-launcher.md#isolate-browser-behavior-from-transport-choice",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/launcher-origin-current.json": "9ac42b0ea3ca58c254429a2c82bfd0f7ec22102eb022ebe814234fbaa0057d65",
+        "benchmarks/results/2026-12-30-readiness/launcher-origin-offline-65339ad.json": "96bc90fa445c99c9020692d300146f6cef0ead9617205395c5599b5f4be381f6"
+      }
+    },
+    "tls": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "profile": "Hybrid-required private lab, macOS ARM64 and Linux ARM64 container. The dedicated external-role MCP hop uses separate client-certificate authentication.",
+      "reproduce": "docs/transport/http3-packaged-lab.md#reproduce-on-apple-silicon",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/policy-e9502dd.json": "c562d5c486d48860a211f1cd0186a7255d997cb5cbb1b6995cedd17a28bde947",
+        "benchmarks/results/2026-12-30-readiness/provider-e9502dd.json": "52556783bcb22faa191c5b0e19605b1a6bc811a4c9f1382617e8cecba37c3ed8",
+        "benchmarks/results/2026-12-30-readiness/linux-policy-e9502dd.json": "d9cf189c5bdbad6b5abe49651c4a3deee37b2897b339e52785e7b1f2dd845a0d",
+        "benchmarks/results/2026-12-30-readiness/linux-provider-e9502dd.json": "aa1545733077523cc02ac14c910f4ae14da480f01edde175a1d31d71f3b89cd4"
+      }
+    },
+    "arm-wheel": {
+      "revision": "dcf1f543ee04e0a0164009eb72c24fbc5c7cc648",
+      "profile": "e9502dd wheel and native ARM64 Linux server in a non-root, loopback-only Debian container.",
+      "reproduce": "docs/transport/http3-packaged-lab.md#linux-arm64-wheel",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/linux-wheel-e9502dd.json": "cd1b69f6819c6574cad5d79a4d94b0a80c1242d4fb0a840245deec5f82a2ead2"
+      }
+    },
+    "public-trust": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "profile": "Debian ARM64 container, public-chain validation on loopback only, Chromium 156 and Firefox ESR 153",
+      "reproduce": "docs/transport/http3-packaged-lab.md#reproduce-the-default-profile-checks",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/public-browser-e9502dd.json": "80f3791c0e6bd846fd1cdf4c134e8bacb7668858af33fccc1f628c89d77108b3"
+      }
+    },
+    "repeat-reference": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "profile": "Trusted default browsers with the strict exporter and independent redaction sidecar replay on the pinned subject",
+      "reproduce": "docs/transport/http3-packaged-lab.md#independent-browser-replay-on-31-december",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/public-browser-e9502dd-replay-run.json": "82d684635dc3cdcb7b6756fd27b8ce8a005a8730e4fc71677df34e0af063d5bb",
+        "benchmarks/results/2026-12-30-readiness/public-browser-e9502dd-replay-observations.json": "512f074b0fd8c78d5eac4a68c53edfdf13cfe5001026c8902f59d9bef978b8fc",
+        "benchmarks/results/2026-12-30-readiness/redaction-e9502dd-replay-run.json": "b63511ac2cbd06483542798370c7f376f891dc124514a94b6a2cd83df7314b54",
+        "benchmarks/results/2026-12-30-readiness/redaction-e9502dd-replay-pins.json": "68aedd3797fd72999c552dc6c104137e7292a9d80fa08072fe9009e31912921c"
+      }
+    },
+    "amd-provider": {
+      "revision": "1b882c086b15fe28bf824b8382b4e64c7e974527",
+      "profile": "Emulated x86-64 Linux binary and provider checks on an ARM64 host. No native machine credit.",
+      "reproduce": "docs/superpowers/specs/2026-12-30-http3-amd-provider.md",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/amd-provider-e9502dd.json": "81170cbcc9c0691d0e88f6a6c407da4898a363dd7d71b5cd0ee0e5721b783dae"
+      }
+    },
+    "staged-assurance": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "profile": "macOS ARM64, Go 1.27.5, CPython 3.15.2, MCP, cancellation and recovery",
+      "reproduce": "docs/transport/http3-staged-assurance.md#reproduction",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/mcp-e9502dd.json": "07f0daa62e167ce57570a3547d6024ec06c87fdaefa5d18d3a38c1b8e489c513",
+        "benchmarks/results/2026-12-30-readiness/signals-e9502dd.json": "fc6ddee5f8add970e8644efeeb37ef6da06fe89544727adfb323a615de8bc3f1",
+        "benchmarks/results/2026-12-30-readiness/ack-e9502dd.json": "888553cec6246b7d35e7d2aef23c616e181a19088edebf7a3ae20d6ee588fbc2",
+        "benchmarks/results/2026-12-30-readiness/restart-e9502dd.json": "4a9ee75b8edbe446a4561651a21d7f1699626500bc78d37ae0b3a0616aca10c3",
+        "benchmarks/results/2026-12-30-readiness/cancel-smoke-e9502dd.json": "ffff95dec014ade29256d93baa7dcb588b32ddda381b85177d8a7dbd0f3499f5",
+        "benchmarks/results/2026-12-30-readiness/cancel-e9502dd.json": "7ea71da111a3fb0ef295ed5d65726e4f81896cc3ac89954cdf0df303e1edbb13",
+        "benchmarks/results/2026-12-30-readiness/restart-preflight-e9502dd.json": "100804a32d00d294eb9f60d3b1f7b2e74f9aab8ccef1833330ec08250515f5aa"
+      }
+    },
+    "interruption": {
+      "revision": "0d73380739bc2321676b67fea5dd4ee53fc2db48",
+      "profile": "Loopback H2 interruption and fresh access",
+      "reproduce": "docs/transport/http3-staged-assurance.md#reproduce-supplemental-checks",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/reconnect-0d73380.json": "f518d6dd67d9bdc2e554a9f1df65531d7cd771ea2eb7cb13ae6bc006f1a3cafe"
+      }
+    },
+    "player": {
+      "revision": "c26b85b134f227959c7d827e43ff5b50e5e41544",
+      "profile": "ASGI grant update with a live child",
+      "reproduce": "docs/transport/http3-staged-assurance.md#reproduce-supplemental-checks",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/principal-c26b85b.json": "62fd4554e88aa101da6186dbe9c85969e9494ae4d83e56d58d63ef55b9099eec"
+      }
+    },
+    "mac-grants": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "profile": "Reference Mac, two principals, H3 grant deletion, dedicated machine gateway, controlled H2 relay interruption",
+      "reproduce": "docs/transport/http3-staged-assurance.md#reproduce-the-external-fixtures",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/principal-e9502dd.json": "627b1d706947c1ff61cde99f1fd5cddc91bc33b6efc179ea15e286d1f97514a0",
+        "benchmarks/results/2026-12-30-readiness/reconnect-e9502dd.json": "ac9c75e2624f519f809bef15b841585a178ce0851091ea89cb4edbdde7cf6793",
+        "benchmarks/results/2026-12-30-readiness/mcp-revocation-e9502dd.json": "66c079decbefb063761f65ddbbc00147e4abbe9d6c593be7561b85596f54e589"
+      }
+    },
+    "machine": {
+      "revision": "305f5ade48ddfc1c0f62eb28df91c4e105803bc6",
+      "profile": "HTTP/3 owner and machine mTLS grant revocation",
+      "reproduce": "docs/transport/http3-staged-assurance.md#reproduce-supplemental-checks",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/mcp-revocation-305f5ad.json": "f4eef0beed1a175c761f51be7a011fa2e8900c2996b170c38ed705e5c7144918"
+      }
+    },
+    "isolation": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "profile": "Two synthetic apps, two principals and three isolated owners under Linux ARM64 enforce mode. Disposable VM without host shares or a network device.",
+      "reproduce": "docs/transport/application-permissions.md#staged-transport-revision",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/linux-permissions-e9502dd.json": "4e3058535e07112e507076b955ff894d00263acceb668288313bb57f75cc04a1",
+        "benchmarks/results/2026-12-30-readiness/linux-separation-e9502dd.json": "d9a92ea493635f649f7b2c5a2e6f6ec3b92a276c2a3e501ac443836d68fe0652"
+      }
+    },
+    "request-cases": {
+      "revision": "af6cfadca069ccb6ae11a1e613685375a1bd5a8b",
+      "profile": "Three in-process ASGI profiles with a fixed case manifest",
+      "reproduce": "docs/transport/http3-staged-assurance.md#reproduce-supplemental-checks",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/asgi-manifest-af6cfad.json": "fb1a63d2188aae5e3f489061b5fd1b86073c3e792a3a0b500e4ae20a001a8a03",
+        "benchmarks/results/2026-12-30-readiness/asgi-first-af6cfad.json": "8ea9ac64b61d60cf7e9d2ad4384a4d6f581535d816a3810b6669066656621409",
+        "benchmarks/results/2026-12-30-readiness/asgi-second-af6cfad.json": "8ea9ac64b61d60cf7e9d2ad4384a4d6f581535d816a3810b6669066656621409",
+        "benchmarks/results/2026-12-30-readiness/asgi-contract-tests-af6cfad.json": "d4c9646759a547819872457523bd591bf0ade2a96e13d48d0864c5489c1cbbb7"
+      }
+    },
+    "package-asgi": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "profile": "Byte comparison of the ASGI helper against the independently reviewed consumer.",
+      "reproduce": "docs/transport/independent-consumer.md",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/asgi-package-e9502dd.json": "db70a17ebfaa9e8ab7252becda804a9d22a1388117f6d552c7b28742bc9e52fd"
+      }
+    },
+    "slot-smoke": {
+      "revision": "9589f65c40949a3ed2d305f96f1dba2dc4c067bd",
+      "profile": "Linux ARM64 five-vCPU fixed-reader preflight, control then limited wait",
+      "reproduce": "docs/superpowers/specs/2026-12-30-http3-short-slot-live.md",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/slot-control-9589f65.json": "a38a8864c6acbca8ecc598806cfbe7a572697f73c795e2ca87cf487408364098",
+        "benchmarks/results/2026-12-30-readiness/slot-wait-9589f65.json": "8ec47ea362c776ad093fc37cea2864d42c04888aafc008edaa3b02a4f0449783",
+        "benchmarks/results/2026-12-30-readiness/slot-smoke-control-1-summary.json.gz": "f408b8046607d5f68cffefeb836dcc9855a52819d363377d43473889ba97868a",
+        "benchmarks/results/2026-12-30-readiness/slot-smoke-wait-1-summary.json.gz": "3a34ee2600f91f70aeb465b6da0ae3698b0e1959c3c1b921c3020eb0ce8fe89b"
+      }
+    },
+    "reference-canary": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "profile": "Four role profiles, pinned engine and edge, audit-aware external verifier on Darwin ARM64",
+      "reproduce": "docs/transport/diagnostic-redaction.md#same-verifier-two-engine-revisions",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/redaction-e9502dd-audit-run.json": "b63511ac2cbd06483542798370c7f376f891dc124514a94b6a2cd83df7314b54",
+        "benchmarks/results/2026-12-30-readiness/redaction-e9502dd-audit-pins.json": "68aedd3797fd72999c552dc6c104137e7292a9d80fa08072fe9009e31912921c"
+      }
+    },
+    "scope-disclosure": {
+      "revision": "e4a02c941691fa23bb18ebb50bf748781cbc67dc",
+      "profile": "Gateway stage failure and two count-only diagnostic runs on macOS ARM64",
+      "reproduce": "docs/transport/diagnostic-redaction.md#gateway-failure-and-correction",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/redaction-e4a02c9-failed.json": "b63511ac2cbd06483542798370c7f376f891dc124514a94b6a2cd83df7314b54",
+        "benchmarks/results/2026-12-30-readiness/redaction-tests-e4a02c9.json": "bad70ba25de0e187d0f66b19d2d98504f3bb80053e1dd83746586a5371af1c42",
+        "benchmarks/results/2026-12-30-readiness/redaction-location-e4a02c9.json": "6760edc0eb33d8b088cc8adc53f7d64acf99cf4f09249215a0482735d4844c08",
+        "benchmarks/results/2026-12-30-readiness/redaction-classes-e4a02c9.json": "9de779e00d6e0c2b655d5a3980bc76702498cde5399cde23e66601eb23dd848e"
+      }
+    },
+    "count-only": {
+      "revision": "24c4f0bd7e05464ef115c05f4d069c0867787ed3",
+      "profile": "Corrected engine only, matching role and canary schedule, distinct package",
+      "reproduce": "docs/transport/diagnostic-redaction.md#same-verifier-two-engine-revisions",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/redaction-24c4f0b-audit-run.json": "7ec0f117ea7261ba683c9caf2ef23b31f894d4d3d463d94da8869254a1ec75a7",
+        "benchmarks/results/2026-12-30-readiness/redaction-24c4f0b-audit-pins.json": "eab23244c2aee434435b02cebf8ea854785a691709f8459b1671a223c8d692cf",
+        "benchmarks/results/2026-12-30-readiness/package-24c4f0b.json": "ac0cf5b0a25bd139527c0193cdad3bbc939ef9a32d868a80936716342499523d"
+      }
+    },
+    "repeat-corrected": {
+      "revision": "24c4f0bd7e05464ef115c05f4d069c0867787ed3",
+      "profile": "Trusted default browsers with the strict exporter and independent redaction sidecar replay on the pinned subject",
+      "reproduce": "docs/transport/http3-packaged-lab.md#independent-browser-replay-on-31-december",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/public-browser-24c4f0b-replay-run.json": "0c874b5248f20ccb8a3af24c0efa3652c012d95017fce02077042f336aa04bfa",
+        "benchmarks/results/2026-12-30-readiness/public-browser-24c4f0b-replay-observations.json": "8b00170b3567ef1fee1e311ad47e0d23ba6f444c86c29b78c963ae3eac62f579",
+        "benchmarks/results/2026-12-30-readiness/redaction-24c4f0b-replay-run.json": "ddc3b00b0897bcfb82ea3d205a0cc4dbfdc78249c0e25a0ea66e4996fa0c277f",
+        "benchmarks/results/2026-12-30-readiness/redaction-24c4f0b-replay-pins.json": "28dbb0992084d425de164c0dc2858ea63e052467354f9df9f21c9dbe9b505cf3"
+      }
+    },
+    "inventory": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "profile": "Offline package identity and public dependency advisory snapshot. The scanner revision and acquisition procedure are recorded separately.",
+      "reproduce": "docs/transport/http3-packaged-lab.md#version-screening-at-e9502dd",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/package-inventory-e9502dd.json": "c22d9e3c024a82d97e5448aa1d0e3326070d09a6dc8dfcdf801fc6885df510cf",
+        "benchmarks/results/2026-12-30-readiness/python-advisories-e9502dd.json": "2f4c6d4d0b0ba2fdced38507af53ae13e302deb67f12f3c69528a7c4e599b433"
+      }
+    },
+    "repeatability": {
+      "revision": "4f448d0047cd76d6ec53e9a7f930f4c7dada0b84",
+      "profile": "Conventional direct and nginx TCP control repeats on macOS ARM64, two blocks of 108 measured cells at zero impairment.",
+      "reproduce": "docs/transport/http3-reference-series.md",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/static-registration-4f448d0.json.gz": "4d09621fe5b10c88aed1090624a7bc2c25881ee8a21714389aa215c4830f8177",
+        "benchmarks/results/2026-12-30-readiness/static-control-01.json.gz": "8a643c461baecc68221871510f63d0c4a839ffce06b540227e4f3864edb74f93",
+        "benchmarks/results/2026-12-30-readiness/static-control-02.json.gz": "eae80f77ab0624ae15ca04d100bb48245b5f5e8285fd94d2b892c427cc345e74",
+        "benchmarks/results/2026-12-30-readiness/static-repeatability.json.gz": "f34e8b0ba077d69201b30e42d8af286f1c59b4ae9755d263b19d705f19318d78"
+      }
+    },
+    "static-results": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "profile": "Go 1.27.5 candidate e9502dd versus incumbent 1d0b1a9. Registered driver 4f448d0, continuation 0d764b1. Local macOS ARM64, 20 completed blocks, 90 comparisons and all 21 attempts at zero impairment.",
+      "reproduce": "docs/transport/http3-reference-series.md",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/static-comparison-01.json.gz": "f92e769d675f2cca663eb67e7a4cc00606bc3dae40ef00a0ba4613b458604aac",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-02.json.gz": "121ffc749caa38f330a0aafe9d9b248bf841f4f5578aef58ff0abdab7b26dfd4",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-03.json.gz": "b8619703ab7b29589659e8376980571c7367f97cf14bfa6096e7c11c5654dd84",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-04.json.gz": "fa1714023e16238cb397581e836f3be0a80eba1046e47c129b60631d931fb9de",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-05.json.gz": "da363f740fac9f45d72351bf555c19c4bb74200ac1840798233fade5663723c9",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-06.json.gz": "5a06f20fb1604a84e660e33b02061d3c04bdc8402c9bcecf596edaf5680d3a81",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-07.json.gz": "404ff8b1d00c2fb7b42f7014917189227b6fa3d2020beec530080012b28dccc1",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-08.json.gz": "9bb6ac6bd2242fa6c461305bd1e95928ed6eb86e89a5d0230cb061d290ca2937",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-09.json.gz": "bbe3d9fd12c8b86d4c8caae890dc83f00cb3d5451b5e53b6f6526d407bfbd095",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-10.json.gz": "74b91f9eafd77edb7a2e3f57d411b3b08899917957d22e808d25e23438de36f6",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-11.json.gz": "f4a85ef58608af1d0e7efbc1b3a990702ffa45f02edd36b0bc99fd19cd7bcae4",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-12.json.gz": "b9c2a80073c14ca7247f77c16d803d6bc5ebcb4124fe2d7fac8beca293c27ce8",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-13.json.gz": "da9fc8324941496f4c97b6cb73f553f6d51ddd61b5cf14d21d7def9bc7a99cc0",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-14.json.gz": "78c6a332eb0c6721daab8136db8e9480f00bd0175a5e3836f6c2ca19517d10ec",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-15.json.gz": "7c6fa1f034089653b0cdba74762e0cccdb5f5c463ac2929128cbe35122ae56ec",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-16.json.gz": "61b0e694d3996f4b4f0b108056ccb5185261698afdb7359a0f9e2a90cd16e213",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-17.json.gz": "4233242b080868c54cf2090f8430a57cd1d32098d266e8eddf0c0f9c696e598b",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-18.json.gz": "8ab71869565afd183c705530e46aa4ba1a4da97bcbb4f8ba522cf88831abdd31",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-19.json.gz": "d611b5ea9549c9a74520aae54ee1a43c91b52171e381b0de7ae67f1bfdf7a2e4",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-20.json.gz": "dc5f8ef29ef33811a0f7687219b43be4fef66342536aa49a38577f91cafa52d5",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-21.json.gz": "2df3f8b2d17d7a18f32a975a1c905145ea40ef08f0b2e874013aa8813fab8a9f",
+        "benchmarks/results/2026-12-30-readiness/static-verdict.json.gz": "66d8b023e8b5f9b36e23ce475cb9cbcb1b2ded224d18bf90e23615b2bad0f843"
+      }
+    },
+    "instrument-stop": {
+      "revision": "0d764b1acd3746efe0cfd33552eb77c58e636713",
+      "profile": "Independent verification of attempt 12 on measurement source 4f448d0. CPU instrumentation failed before calibration was returned. Arm order unchanged.",
+      "reproduce": "docs/superpowers/specs/2026-12-31-http3-static-interruption.md",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/static-instrument-12.json": "56610aacdfecf61e436f403bbc8db4e231eae9eb68c7f51dc09a60bd58ccfd00",
+        "benchmarks/results/2026-12-30-readiness/static-comparison-12.json.gz": "b9c2a80073c14ca7247f77c16d803d6bc5ebcb4124fe2d7fac8beca293c27ce8"
+      }
+    },
+    "mixed-handshakes": {
+      "revision": "15fa8e353da3904f8cde76ffe92914128a7392d4",
+      "profile": "Two verified H3 profiles and an H2 profile, private test-only Linux containers with loopback traffic shaping",
+      "reproduce": "docs/transport/http3-mixed-reference.md#establish-the-client-and-control",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/mixed-probe-plan.json": "e9b7464fa2618b8d52f3d9e8081496caf1da9a438289cf61396a07f620d39c15",
+        "benchmarks/results/2026-12-30-readiness/mixed-probe-summary.json": "769effc5066331e9e0f1d198086fcda01c7cfe6b21c2e83214fb46792a81f871",
+        "benchmarks/results/2026-12-30-readiness/mixed-probe-arm-01.json.gz": "27093fde5f6eb09472146858e50bba280ae37aacfe4837c7f5d35133bfddbf23",
+        "benchmarks/results/2026-12-30-readiness/mixed-probe-arm-02.json.gz": "cc6cf1e05da303c4cf5ad79b7831e1cd4594da974004b4fcb09e8dc07a82699e",
+        "benchmarks/results/2026-12-30-readiness/mixed-probe-arm-03.json.gz": "c24f9eeb480d2af3218f3775af7568ac6c94fd8a349a513131f36cd16eff1a40"
+      }
+    },
+    "mixed-measurements": {
+      "revision": "15fa8e353da3904f8cde76ffe92914128a7392d4",
+      "profile": "Private 0.5% independent loss per direction, eight repeatability controls and six complete measured runs, diagnostic only",
+      "reproduce": "docs/transport/http3-mixed-reference.md#matched-diagnostics-on-31-december",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/mixed-control-plan.json": "8ab836291b5f1e5e680c62996895a8041af6b9a6125a81db8d636845f66e602a",
+        "benchmarks/results/2026-12-30-readiness/mixed-control-summary.json": "77a0d9325836478bc090d7696a5e310d493f11a7dce13ed28c8f8d67b2ec2d70",
+        "benchmarks/results/2026-12-30-readiness/mixed-control-arm-01.json.gz": "fa1b543e7f2c1c6191e0b43b315f3875174755b6dbcff0ddee7501487ce37ca6",
+        "benchmarks/results/2026-12-30-readiness/mixed-control-arm-02.json.gz": "66c09e26364a7f540f6ebc7b0df4096c99bf3a1a13bd36d83555cd7abd621d48",
+        "benchmarks/results/2026-12-30-readiness/mixed-control-arm-03.json.gz": "f4066b715304a82b7621ac6a540c8de8e6620849a6d79c15189a18bb1bbf2316",
+        "benchmarks/results/2026-12-30-readiness/mixed-control-arm-04.json.gz": "1b68b76ce51278dc3440dbe82537f7c3fa7313828197617488d5dd75076ce3a6",
+        "benchmarks/results/2026-12-30-readiness/mixed-control-arm-05.json.gz": "4eb04f00e4793ec335af34e4e0b7699b4aacb98e657a290db31be77cecdf5259",
+        "benchmarks/results/2026-12-30-readiness/mixed-control-arm-06.json.gz": "eeb2126777c434c7e0ff2a08d50597324a9c55034902e05387a0cdfdf1833c9e",
+        "benchmarks/results/2026-12-30-readiness/mixed-control-arm-07.json.gz": "140e4686fa30225990b7453fe4c0bc4ae0209496325ea53860af27091f140c70",
+        "benchmarks/results/2026-12-30-readiness/mixed-control-arm-08.json.gz": "feaabd1148da77609e642fdb8262e9513a04633e579fcb4d7ee7e294d1081316",
+        "benchmarks/results/2026-12-30-readiness/mixed-mixed-plan.json": "148294a51704a47a386009337a12146c667d6970159b04d11fb176a13e631650",
+        "benchmarks/results/2026-12-30-readiness/mixed-mixed-summary.json": "8a64a1dae20ceb23fb378aa7c95199662b8b68273240b9cff6f90674b01f2a86",
+        "benchmarks/results/2026-12-30-readiness/mixed-mixed-arm-01.json.gz": "4724f14c0fca55540383f91d3765ce82e50ea305b92f8679ef163d3d9e54ec03",
+        "benchmarks/results/2026-12-30-readiness/mixed-mixed-arm-02.json.gz": "5e5a2f8d51c92d4f6a29075db4d27346249dd79e6a1d86b8fd5a4bb6f4b87051",
+        "benchmarks/results/2026-12-30-readiness/mixed-mixed-arm-03.json.gz": "fe0058b9941a3cd07abb4c3d95feb023dc03119c653a33fb12e91f60e432ad33",
+        "benchmarks/results/2026-12-30-readiness/mixed-mixed-arm-04.json.gz": "c76def1d763e8701a7eeb5aab1a4868043260b4d0cc761335d112147e0017d3d",
+        "benchmarks/results/2026-12-30-readiness/mixed-mixed-arm-05.json.gz": "aa5f6f81f4dc94607345c841166c2efa22917d8b9ba62b12041f67bf221ad579",
+        "benchmarks/results/2026-12-30-readiness/mixed-mixed-arm-06.json.gz": "b0099458a60aa15032ff0bd9c49876f6907c888dbc2009d69efbcd9501f2596f"
+      }
+    },
+    "prior-memory": {
+      "revision": "c083d3a9188dcbe2259b74eac29bfee816ea240a",
+      "profile": "Pre-upgrade Linux ARM64 historical diagnostics, six 30-minute managed guests, two with authenticated MCP and four with the fixed reader. No credit on the release build.",
+      "reproduce": "docs/transport/http3-periodic-proof.md",
+      "files": {
+        "benchmarks/results/2026-12-29-http3-periodic-proof.json": "3f0551286834c74123cb6b1e1fa05c7591fa4f4118cd4251dedd035b98049ac3"
+      }
+    },
+    "pressure-preflights": {
+      "revision": "9589f65c40949a3ed2d305f96f1dba2dc4c067bd",
+      "profile": "Go 1.27.5 four-vCPU managed lab smoke, ss control then fixed reader, no sustained credit",
+      "reproduce": "docs/superpowers/specs/2026-12-30-http3-upgraded-pressure.md#preflights-with-both-readers",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/gop-smoke-control-1-summary.json.gz": "c758578999e1d7eb777ce6736d12dca4b0381b414af612d7b23185cef0886058",
+        "benchmarks/results/2026-12-30-readiness/gop-smoke-fixed-1-summary.json.gz": "35c087bc467064382a3871c501a9e979c50dff0dbb90a551024e0c9340140da7"
+      }
+    },
+    "slot-live": {
+      "revision": "9589f65c40949a3ed2d305f96f1dba2dc4c067bd",
+      "profile": "One ordered 20-minute diagnostic pair, six workers per lane, CPython and Go in independent networkless guests",
+      "reproduce": "docs/transport/http3-short-admission.md#sustained-comparison-with-the-same-six-workers",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/slot-sustained-control-1-summary.json.gz": "647aee253157b24db17b75f2e79f09e8d61617fb1ef695ac1239da8b673d0bda",
+        "benchmarks/results/2026-12-30-readiness/slot-sustained-wait-1-summary.json.gz": "c3296e0caf021179cbb37a334edc269c7ee5be251fd2784ac8c0f69460548355"
+      }
+    },
+    "held-slots": {
+      "revision": "ebec2a113930efaf0e04eec05314854d4bfe1626",
+      "profile": "Three reversed-order pairs, real Go client schedulers with synthetic in-memory RoundTripper, no network",
+      "reproduce": "docs/transport/http3-short-admission.md#controlled-busy-worker-check",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/admission-window-ebec2a1.json": "c9c808e4886be8312d3bfd5fa472479d55378ca93e4a550b3f25222104afb8fe"
+      }
+    },
+    "isolated-prefix": {
+      "revision": "982d5c8e2356d44d22f0bce849abbd6eaf5bc1e5",
+      "profile": "Incomplete 16-guest upload diagnostic at measurement source 15d3c10. Independent archive replay gave the same result, no release or P04 credit.",
+      "reproduce": "docs/transport/http3-isolated-client.md#checkpoint-after-16-guests",
+      "files": {
+        "benchmarks/results/2026-12-30-http3-isolated-client/observed-16.json": "a04105095a7bd854f4212820cba1672eec87b31d7042f060b1efb8c56ee8868e"
+      }
+    },
+    "private-reads": {
+      "revision": "e4d666655b206cdbaf3173bf639e47d66af18381",
+      "profile": "Standalone build-tag comparison of per-read private mTLS and single-attempt reuse with 12 guest pairs on the same application build. Diagnostic only.",
+      "reproduce": "docs/transport/http3-private-read-study.md#reproduce-on-the-reference-host",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/reads-build-summary.json": "4d08dac2ca63183f12b8596e736c7ddd3fcb79b1e7c9d93e78accde347800bb4",
+        "benchmarks/results/2026-12-30-readiness/reads-probe-summary.json": "48218e4d44edf29cc746165f63f63aa58422b849b65ba8f12208a1c27ff99413",
+        "benchmarks/results/2026-12-30-readiness/reads-probe-plan.json": "3b697b043e86554365ca2f41e66587b684c29fcbbea1b098f87b4796ca885f38",
+        "benchmarks/results/2026-12-30-readiness/reads-probe-arm-01.json.gz": "eb60e2c67c2e83da29b62013975d62ad0d14c1572be3a65c0189d74c0c3e1779",
+        "benchmarks/results/2026-12-30-readiness/reads-probe-arm-02.json.gz": "7a599143515b0724a4fbbfe9d5853f966e04ea9f878de94cc530ae3982147d77",
+        "benchmarks/results/2026-12-30-readiness/reads-control-summary.json": "d2870e4e7407aad90254606adcb1208b4e222e59a19fd476c040327a2908093e",
+        "benchmarks/results/2026-12-30-readiness/reads-control-plan.json": "b5c27b62764ce4b250ac0b0ac37d751018519bff7c1fc4ca05cb4e4436cc172a",
+        "benchmarks/results/2026-12-30-readiness/reads-control-arm-01.json.gz": "3b1350d76df38ad7d69b771261930fe5ab3cf645a9d031073f41373dc8d3f689",
+        "benchmarks/results/2026-12-30-readiness/reads-control-arm-02.json.gz": "142fac0c0f793243b7c169b511b792ebbf8da68fad54d91bdecfe41590e57072",
+        "benchmarks/results/2026-12-30-readiness/reads-control-arm-03.json.gz": "208517e31c79a50071da46245c9b88d2b55104fd20afe1532ee256cea1f2a27e",
+        "benchmarks/results/2026-12-30-readiness/reads-control-arm-04.json.gz": "882f16e13a5696856851edbdd7229491d9415d9a40f73f645c75c9f48f167de6",
+        "benchmarks/results/2026-12-30-readiness/reads-go-focused.json": "06a490ffe5ca61833f95e7223f5386afb736a31a5bd4053a2c015a25fd93571f",
+        "benchmarks/results/2026-12-30-readiness/reads-go-full.json": "38d4ce9b6764fb2bbfdbccfb7cfccc6f70f86d71ef7aacb0fdbfb6a919fe94ea",
+        "benchmarks/results/2026-12-30-readiness/reads-go-race.json": "7014b4b548b3c24b88539d31304a28d7d4232e70dc2073aa940eadc4f48c3f08",
+        "benchmarks/results/2026-12-30-readiness/reads-go-vet.json": "6b14f15329993aa6e04247db57fef92f9356175af8ededfde637b8d70074ecd3",
+        "benchmarks/results/2026-12-30-readiness/reads-python.json": "f5267c6afc0bf1b24e6eb6ce45d6b4204bac8e9e1721bd4c6e4124626ab9de3d",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-summary.json": "efb291bcfba2e5d7d5558775319b95b7f5c7ee507d0477b8cb1d4ff9df6b269b",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-plan.json": "444154a92ee339520e4c5cc76c411acc5c186c532d2bfce9f0efc8b76e469849",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-01.json.gz": "1832a4373c41fa7688059fd1425a1dcfddc81c6a55fa2170ad8a7f512398ac73",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-02.json.gz": "3f6ce0693ced0afa89555a1fe1c6fdcb3116c76a8f667afbc8aad61126ed8295",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-03.json.gz": "98b5c08cdabb97115932fad8476e1b3ab176bf4236ce0cf3db71a9146cfee8e9",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-04.json.gz": "2d5a5cd23abb04cb50d1cc0aef05404d39ec06f408cf84c02a63d29509ee0d9c",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-05.json.gz": "aebace657462ff96e7c686b4fce60be20122a1da648f05e64079fce3a8cc35b5",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-06.json.gz": "f760bae4d7e667e07d9b6369924d069386179542767b6f6d7546452eb92868da",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-07.json.gz": "bfdd3fc8b6b23fff883130a1681cb106065ddc1fe62bf829a059d8e98e5e5c57",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-08.json.gz": "945676ce04f8a321700d460c565ad39b59c30f8a8bb23d153e23bdfff5049217",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-09.json.gz": "f38aa990c4fb6951bfc47d9db4b6d938265d69ca6f89594af5ed22f4c25e1305",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-10.json.gz": "47758ea130da4e0695f674262698381f057dd15a10d08b66d7f89946ce565b52",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-11.json.gz": "e057f02c6625b00ff3959f54a2ad77af13950e0f4d683f4785d053ef4ddbca9a",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-12.json.gz": "cfae5f661c27e4aff5aed2b01c4cc8eabf91de62ff5293cbe6a87587071225d4",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-13.json.gz": "c69cd0c7f2dd531f0f2b059a453855d8b6b6b40eacf4544a77db2db7d17d3521",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-14.json.gz": "7a29f96500fc210c3c439f2a7a0bfad790d1bafe2fb536b2931fd2ae63b5be47",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-15.json.gz": "f55854fd3314566976d4b516dd0b4047893c02131c23eeb44927869cb40a69b9",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-16.json.gz": "aed0533675b2fec6c65a7568d29e1254e87b0b6ee3ece46f525ebd46d03846d3",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-17.json.gz": "9d2612fa6abb952708496d61792ae13b168a2e203664a4a030e5e530aefdf331",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-18.json.gz": "390040020c9622368b94b2314a099164faca9f6fd4f4eac2d467cbd7359fbeca",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-19.json.gz": "32027c2db98226a384a20ddeb377968d18e5a7951c6c813f7e1802636746a99c",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-20.json.gz": "a6f51a189af0f2e48bd26440ba7e3f6ec20d6fbb8f2010a7ffa965609bf3d194",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-21.json.gz": "39feb313e6be213628df89e427dfa8f9e5663aa76713a602d349df3c94790503",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-22.json.gz": "910c7ce309b1c7bb80e6a74129e321d3c9216904a3ae8a8ee5549f94ec690d2c",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-23.json.gz": "819c7be37e82854e1a89d256ec7500486bf24193b20fd43e34994142a4323234",
+        "benchmarks/results/2026-12-30-readiness/reads-pairs-arm-24.json.gz": "2f2cf12972d656030a618816d62628177c319d5415cf8766a2ca847b2d3196c9"
+      }
+    },
+    "delivery": {
+      "revision": "d91346e6d1aa4d020926daaf94c83e2233bac3b5",
+      "profile": "Offline analysis of the six measured mixed arms and 24 private read diagnostics. No new trials or changes to the registered cohorts.",
+      "reproduce": "docs/transport/http3-delivery-profile.md#reproduce-from-checked-in-data",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/delivery-profile.json": "aa2648d684916ab91ba7d0e93a40553d903af1c3d9f77fa1a108a432ebddcc37"
+      }
+    },
+    "client-close": {
+      "revision": "8dc21a16ac47e6f6836f81e4265db9b6b12c90d8",
+      "profile": "Local H3 connection close and fresh same-child response on Mac ARM64",
+      "reproduce": "docs/transport/h3-client-reconnect.md",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/h3-reconnect-8dc21a1.json": "d4991809e49e403082d1ddd9c4574296af4cbb14af887cb60b3f01333ad49e1d",
+        "benchmarks/results/2026-12-30-readiness/h3-reconnect-tests-8dc21a1.json": "c834fb3cbc88030bdf90d240dd48eeabe0669ef2f5aed779cf6e38a133134357"
+      }
+    },
+    "emulated-wheel": {
+      "revision": "d3c9748c57c99f0c7d5e640a413cb3358018d21a",
+      "profile": "Installed Linux x86-64 wheel server under emulation, ARM64 client, package e9502dd",
+      "reproduce": "docs/transport/http3-packaged-lab.md#installed-launchers-on-an-emulated-server",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/emulated-wheel-e9502dd.json": "4dfa85ce0ff8f5155510fb59364225e94acd397ce9efef6b96a68587f7a9ce34",
+        "benchmarks/results/2026-12-30-readiness/linux-wheel-emulated-tests-d3c9748.json": "858674c19b2f0a652e49edc826fb6d9f351e79639045084d7f1f3b4e879e4973"
+      }
+    },
+    "consumer": {
+      "revision": "7b413424441f00811da590eb929c968f5c0dc42e",
+      "profile": "Standalone FastAPI counter archive, POSIX CPython 3.12.15 and 3.15.2.",
+      "reproduce": "docs/transport/independent-consumer.md",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/consumer-7b41342.json": "412929ce94df3a8dd331b0f7f09a51470c75b01cddce3895dd981dda0312ea76",
+        "benchmarks/results/2026-12-30-readiness/consumer-tests-7b41342.json": "f5599356c5436bb2569e0f4fb69ac0714dde4fe30c3580c9a0dc640b35d9292e"
+      }
+    },
+    "corrected-switch": {
+      "revision": "24c4f0bd7e05464ef115c05f4d069c0867787ed3",
+      "profile": "After the startup logging correction, both browser clients, installed Mac launchers and six-mode Mac and Linux rollback",
+      "reproduce": "docs/transport/http3-packaged-lab.md#count-only-rebuild-31-december-2026-utc",
+      "files": {
+        "benchmarks/results/2026-12-30-readiness/installed-24c4f0b.json": "dbe737208e4da927dff487500d2cf204b0029ef559047a78c14f72ea41365c04",
+        "benchmarks/results/2026-12-30-readiness/switch-24c4f0b.json": "1f8a67590aafae7bd573aba1d04923a4773e492b638468427e5996a85f81150c",
+        "benchmarks/results/2026-12-30-readiness/linux-switch-24c4f0b.json": "9349aa8f528dbdf332839d35824d16770bdf4bb337343fec2df961e091e667b7",
+        "benchmarks/results/2026-12-30-readiness/public-browser-24c4f0b.json": "2b8368ad255a3575bbfc1bbf4cc5112e5a66a11c9ef9ae82fc98afc684cde215"
+      }
+    }
+  },
+  "gates": {
+    "F01": {
+      "status": "BLOCKED",
+      "lanes": {
+        "each_required_native_platform": {
+          "status": "BLOCKED",
+          "basis": "The Mac CLI exercised roles, app origins, saves, approvals, reuse, uploads and conventional upgrade refusal. The reference browser check stopped before H3. The corrected launcher verified both role catalogs and fallback but the public certificate did not cover app subdomains. Native x86-64 remains untested.",
+          "evidence": [
+            "package",
+            "switch",
+            "launcher-reference",
+            "launcher-correction",
+            "operator-correction"
+          ]
+        },
+        "existing_conventional_platforms": {
+          "status": "BLOCKED",
+          "basis": "Both direct sign-outs failed with a null Origin on the incumbent and the uncorrected reference. The launcher bytes match. This is a retained application failure with no measured difference between those revisions. The correction and the integrated launcher passed. The Mac workflow and Python runs do not cover the remaining desktops or upgrades.",
+          "evidence": [
+            "python",
+            "package",
+            "incumbent-signout",
+            "reference-signout",
+            "restored-signout",
+            "integrated-signout"
+          ]
+        }
+      }
+    },
+    "F02": {
+      "status": "BLOCKED",
+      "lanes": {
+        "each_required_native_platform": {
+          "status": "BLOCKED",
+          "basis": "H1, H2, H3, hidden advertisement and conventional restoration were verified on tested ARM64 systems. The corrected Chromium launcher preserved the sessions on TCP when UDP was unavailable. Matched browser and native x86-64 coverage remains incomplete.",
+          "evidence": [
+            "switch",
+            "tls",
+            "arm-wheel",
+            "public-trust",
+            "repeat-reference",
+            "launcher-correction",
+            "operator-correction"
+          ]
+        },
+        "existing_conventional_platforms": {
+          "status": "BLOCKED",
+          "basis": "TCP compatibility was exercised on the Mac and Linux container. Required conventional desktop clients and platform fallback combinations lack matching evidence.",
+          "evidence": [
+            "package",
+            "switch",
+            "amd-provider"
+          ]
+        }
+      }
+    },
+    "F03": {
+      "status": "BLOCKED",
+      "lanes": {
+        "each_required_native_platform": {
+          "status": "BLOCKED",
+          "basis": "The Mac completed finite JSON workflows in three MCP versions on five paths, including a separate mTLS gateway with all 15 expected effects. Missing client identity, wrong role and missing bearer were refused. The other native platforms have no equivalent run.",
+          "evidence": [
+            "staged-assurance"
+          ]
+        },
+        "existing_conventional_platforms": {
+          "status": "BLOCKED",
+          "basis": "Mac HTTP/1.1 exercised the three MCP versions and the focused suite ran on five Python builds. Existing clients on the remaining desktop platforms still require live checks.",
+          "evidence": [
+            "staged-assurance",
+            "python"
+          ]
+        }
+      }
+    },
+    "F04": {
+      "status": "BLOCKED",
+      "lanes": {
+        "each_required_native_platform": {
+          "status": "BLOCKED",
+          "basis": "All five Mac paths verified a 1 MiB upload and ten ordered events. Loopback cancellation and subsequent access were measured separately. Required impairment and matching native platform coverage are incomplete.",
+          "evidence": [
+            "staged-assurance",
+            "interruption"
+          ]
+        }
+      }
+    },
+    "S01": {
+      "status": "BLOCKED",
+      "lanes": {
+        "each_required_native_platform": {
+          "status": "BLOCKED",
+          "basis": "Private mTLS, ALPN, strict key exchange and HTTP/2 fallback worked on the Mac and in a Linux ARM64 container. Scope, role and scheme continuity on all native platforms still lack evidence.",
+          "evidence": [
+            "tls",
+            "package",
+            "switch"
+          ]
+        },
+        "each_distinct_listener_provider_or_backhaul_profile": {
+          "status": "BLOCKED",
+          "basis": "The strict browser edge and private leg retained hybrid exchange. The dedicated gateway enforces its own client identity. Other deployment profiles lack equivalent receiving-hop checks.",
+          "evidence": [
+            "tls",
+            "staged-assurance"
+          ]
+        },
+        "existing_conventional_platforms": {
+          "status": "BLOCKED",
+          "basis": "Conventional launch, role refusal and HTTP requests were observed on the Mac. Equivalent deployment and role evidence is missing for the other conventional platforms.",
+          "evidence": [
+            "package",
+            "python",
+            "staged-assurance"
+          ]
+        }
+      }
+    },
+    "S02": {
+      "status": "BLOCKED",
+      "lanes": {
+        "each_required_native_platform": {
+          "status": "BLOCKED",
+          "basis": "The server refused the null-origin sign-out on both conventional builds. Revocation at dispatch, role separation and exact origins were exercised. The corrected browser sent the proper Origin and a subsequent unauthenticated catalog request got 401. Remaining platform coverage is incomplete.",
+          "evidence": [
+            "player",
+            "staged-assurance",
+            "mac-grants",
+            "reference-signout",
+            "launcher-reference",
+            "launcher-correction",
+            "integrated-signout"
+          ]
+        },
+        "existing_conventional_platforms": {
+          "status": "BLOCKED",
+          "basis": "The server refused the null-origin sign-out on both conventional builds. Revocation at dispatch, role separation and exact origins were exercised. The corrected browser sent the proper Origin and a subsequent unauthenticated catalog request got 401. Remaining platform coverage is incomplete.",
+          "evidence": [
+            "player",
+            "staged-assurance",
+            "mac-grants",
+            "reference-signout",
+            "launcher-reference",
+            "launcher-correction",
+            "integrated-signout"
+          ]
+        }
+      }
+    },
+    "S03": {
+      "status": "PASS",
+      "lanes": {
+        "linux_enforce_and_public_identity_profiles": {
+          "status": "PASS",
+          "basis": "The machine gateway required the certificate role plus a valid bearer. Three grants produced separate positive controls. Discovery alone authorized neither the ordinary tool invocation nor the synthetic instruction. A new call after revocation had zero dispatches, the sibling still worked and a different app was refused. The Mac machine test covers pre-request revocation. In-flight machine revocation was checked only in process.",
+          "evidence": [
+            "mac-grants",
+            "staged-assurance",
+            "python",
+            "machine"
+          ]
+        }
+      }
+    },
+    "S04": {
+      "status": "PASS",
+      "lanes": {
+        "linux_enforce_and_public_identity_profiles": {
+          "status": "PASS",
+          "basis": "The Linux ARM64 enforce broker in the isolated guest separated three live owners and state scopes across two principals and two apps. All five invalid approvals and four cross-session attempts were refused. Secret rotation retired the old session with unchanged operator grants. Service allow/deny, scoped secrets, quotas and missing broker behavior matched with zero units left.",
+          "evidence": [
+            "isolation"
+          ]
+        }
+      }
+    },
+    "S05": {
+      "status": "BLOCKED",
+      "lanes": {
+        "each_required_native_platform": {
+          "status": "BLOCKED",
+          "basis": "The Mac and Linux ARM64 container negotiated strict hybrid groups and rejected classical-only offers. The emulated Debian server supplements these observations. Other native deployment providers remain unverified.",
+          "evidence": [
+            "tls",
+            "amd-provider"
+          ]
+        },
+        "each_distinct_listener_provider_or_backhaul_profile": {
+          "status": "BLOCKED",
+          "basis": "Strict Go hops negotiated X25519MLKEM768 with mTLS on the private leg. Both browsers reached H3 with public trust. The separate machine listener preserves X25519 and mTLS. Untested provider combinations and Firefox group visibility limit the claim.",
+          "evidence": [
+            "tls",
+            "package",
+            "public-trust"
+          ]
+        }
+      }
+    },
+    "S06": {
+      "status": "BLOCKED",
+      "lanes": {
+        "each_required_native_platform": {
+          "status": "BLOCKED",
+          "basis": "Mac and Linux ARM64 provider fixtures processed zero early packets for QUIC v1 and v2. A reconnect and migration scenario verified three denials, one effect and cleanup. Other native and provider profiles are missing.",
+          "evidence": [
+            "tls",
+            "staged-assurance"
+          ]
+        },
+        "each_distinct_listener_provider_or_backhaul_profile": {
+          "status": "BLOCKED",
+          "basis": "Mac and Linux ARM64 provider fixtures processed zero early packets for QUIC v1 and v2. A reconnect and migration scenario verified three denials, one effect and cleanup. Other native and provider profiles are missing.",
+          "evidence": [
+            "tls",
+            "staged-assurance"
+          ]
+        }
+      }
+    },
+    "S07": {
+      "status": "BLOCKED",
+      "lanes": {
+        "each_distinct_listener_provider_or_backhaul_profile": {
+          "status": "BLOCKED",
+          "basis": "The frozen adapter request cases constrain metadata handling in process. They cannot establish remote protocol error handling, termination and equal budgets across every listener profile.",
+          "evidence": [
+            "request-cases",
+            "package-asgi"
+          ]
+        }
+      }
+    },
+    "S08": {
+      "status": "BLOCKED",
+      "lanes": {
+        "each_distinct_listener_provider_or_backhaul_profile": {
+          "status": "BLOCKED",
+          "basis": "Provider conformance, idle reconnect and ordinary bounded work provide partial coverage. There is no complete same-release demonstration of all handshake, stream, admission and byte limits on the required profiles.",
+          "evidence": [
+            "tls",
+            "slot-smoke"
+          ]
+        }
+      }
+    },
+    "S09": {
+      "status": "FAIL",
+      "lanes": {
+        "linux_enforce_and_public_identity_profiles": {
+          "status": "FAIL",
+          "basis": "The measured engine printed scoped app names at startup. The matched canary test failed during the gateway phase. The scope exposure was in the engine log. Both the count-only and later launcher builds separately passed with zero hits over six files. Neither clears the measured revision.",
+          "evidence": [
+            "reference-canary",
+            "scope-disclosure",
+            "count-only",
+            "repeat-reference",
+            "repeat-corrected",
+            "operator-correction"
+          ]
+        },
+        "release_artifacts_and_integration": {
+          "status": "BLOCKED",
+          "basis": "The corrected fixture checked one bounded export. Both failed receipts were restricted to counts and stage. Complete integration, sink and release artifact review remains open.",
+          "evidence": [
+            "reference-canary",
+            "count-only",
+            "operator-correction"
+          ]
+        }
+      }
+    },
+    "S10": {
+      "status": "BLOCKED",
+      "lanes": {
+        "release_artifacts_and_integration": {
+          "status": "BLOCKED",
+          "basis": "The pinned Go and Python snapshots cover the reviewed package versions. OS images, native libraries, connected clients and final release packaging still need an artifact-specific advisory and disposition review.",
+          "evidence": [
+            "package",
+            "inventory"
+          ]
+        }
+      }
+    },
+    "P01": {
+      "status": "FAIL",
+      "lanes": {
+        "reference_performance_and_timing": {
+          "status": "FAIL",
+          "basis": "Across the 88 conventional comparisons with complete intervals, 48 failed throughput and 32 failed p99. All 32 p99 failures overlap the throughput failures. Two additional comparisons share the failed nginx control. Each has 19 pairs and fails independently of speed. The H3-enabled plaintext profile remains unavailable.",
+          "evidence": [
+            "repeatability",
+            "static-results",
+            "instrument-stop",
+            "package"
+          ]
+        }
+      }
+    },
+    "P02": {
+      "status": "BLOCKED",
+      "lanes": {
+        "reference_performance_and_timing": {
+          "status": "BLOCKED",
+          "basis": "At 0.5% configured loss Go p95 exceeded Caddy H3 on both seeds, with ratios 1.3750 and 1.2586. The required 1% treatment exceeds the owner's limit. Two diagnostic triplets cannot meet the 20-block requirement.",
+          "evidence": [
+            "package",
+            "mixed-handshakes",
+            "mixed-measurements"
+          ]
+        }
+      }
+    },
+    "P03": {
+      "status": "FAIL",
+      "lanes": {
+        "reference_performance_and_timing": {
+          "status": "FAIL",
+          "basis": "Across the 88 conventional comparisons with complete intervals, 70 failed the 1.10 upper limit on stack CPU per success. Two additional comparisons share the failed nginx control. Each has 19 pairs and fails independently of speed. Mixed 0.5% tests showed higher CPU than Caddy but do not qualify the primary profile.",
+          "evidence": [
+            "repeatability",
+            "static-results",
+            "instrument-stop",
+            "package",
+            "mixed-measurements"
+          ]
+        }
+      }
+    },
+    "P04": {
+      "status": "BLOCKED",
+      "lanes": {
+        "reference_performance_and_timing": {
+          "status": "BLOCKED",
+          "basis": "The earlier six 30-minute guests delivered 395,885 managed requests and 3,600 MCP calls, with stable measured RSS and zero queues left. The old periodic check failed and the fixed reader passed where present. Current preflights and short pilots cannot demonstrate the 30-minute profile on the reviewed package. One incomplete diagnostic comparison retained 47 local misses. Arbitrary producer memory and opaque queues are unresolved.",
+          "evidence": [
+            "prior-memory",
+            "pressure-preflights",
+            "slot-smoke",
+            "slot-live",
+            "held-slots",
+            "isolated-prefix"
+          ]
+        }
+      }
+    },
+    "P05": {
+      "status": "FAIL",
+      "lanes": {
+        "reference_performance_and_timing": {
+          "status": "FAIL",
+          "basis": "The 16-worker warm 1 MiB JSON control on nginx H2 had two HTTP 502 responses during priming in attempt 17. Both candidates completed the corresponding runs. The frozen unexpected-failure limit is zero. Static outcome parity therefore fails independent of measured rates. Paired stream, upload and authorized MCP evidence on a single release is also incomplete.",
+          "evidence": [
+            "repeatability",
+            "static-results",
+            "instrument-stop",
+            "mixed-measurements",
+            "private-reads",
+            "staged-assurance",
+            "prior-memory",
+            "isolated-prefix",
+            "delivery"
+          ]
+        }
+      }
+    },
+    "R01": {
+      "status": "PASS",
+      "lanes": {
+        "linux_enforce_and_public_identity_profiles": {
+          "status": "PASS",
+          "basis": "On the supported prepared MCP write, a lost acknowledgement followed by one scoped retry added zero effects within the same engine's in-memory receipt lifetime. In the observed race completion won and committed once. Cancellation winning was not demonstrated live. Cross-scope refusals, interruption states, cleanup and a saved value across restart were checked. This verdict applies only to the supported operation.",
+          "evidence": [
+            "staged-assurance"
+          ]
+        }
+      }
+    },
+    "R02": {
+      "status": "BLOCKED",
+      "lanes": {
+        "reference_performance_and_timing": {
+          "status": "BLOCKED",
+          "basis": "One thousand Mac loopback cancellations measured an HTTP/3 p95 upper bound of 3.384 ms and an HTTP/2 bound of 3.543 ms. The frozen impaired reference also requires 1% loss, outside the permitted range.",
+          "evidence": [
+            "staged-assurance"
+          ]
+        },
+        "each_required_native_platform": {
+          "status": "BLOCKED",
+          "basis": "Loopback cancellation and fresh authorized traffic were observed on the Mac. Native Linux and remaining release configurations lack matching cancellation and cleanup trials.",
+          "evidence": [
+            "staged-assurance",
+            "interruption",
+            "client-close"
+          ]
+        }
+      }
+    },
+    "R03": {
+      "status": "BLOCKED",
+      "lanes": {
+        "reference_performance_and_timing": {
+          "status": "BLOCKED",
+          "basis": "H2 relay cut, H3 owned client close, active drain and restart have evidence, including fresh same-child access. At restart, the interrupted child and execution-runtime outcomes were unknown and the edge operation was lost. The H3 trial is supplemental. Full partition, process failure and reference coverage are incomplete.",
+          "evidence": [
+            "staged-assurance",
+            "client-close",
+            "interruption",
+            "mac-grants",
+            "switch"
+          ]
+        },
+        "each_required_native_platform": {
+          "status": "BLOCKED",
+          "basis": "Finite responses drained on all five Mac paths and ARM64 rehearsals released listeners. The later launcher package failed one strict console shutdown check after process exit. Subsequent passes did not explain it. Other native platforms still require smoke coverage.",
+          "evidence": [
+            "switch",
+            "arm-wheel",
+            "staged-assurance",
+            "operator-correction"
+          ]
+        },
+        "linux_enforce_and_public_identity_profiles": {
+          "status": "BLOCKED",
+          "basis": "Linux broker cleanup and public-role retries were observed. The full set of live crash, partition and ownership transitions across these profiles remains incomplete.",
+          "evidence": [
+            "isolation",
+            "staged-assurance"
+          ]
+        },
+        "existing_conventional_platforms": {
+          "status": "BLOCKED",
+          "basis": "Direct and ASGI drain worked on the Mac. Conventional crash, shutdown and recovery need equivalent evidence on the remaining platforms.",
+          "evidence": [
+            "switch",
+            "python"
+          ]
+        }
+      }
+    },
+    "L01": {
+      "status": "BLOCKED",
+      "lanes": {
+        "release_artifacts_and_integration": {
+          "status": "BLOCKED",
+          "basis": "The packaged launcher, ARM64 browsers and emulated x86-64 server have evidence. The later launcher package failed a strict console shutdown check once in four attempts. Native x86-64, required desktop CI and applicable Windows or WSL combinations remain open. Mobile use was not tested.",
+          "evidence": [
+            "package",
+            "python",
+            "switch",
+            "arm-wheel",
+            "amd-provider",
+            "public-trust",
+            "launcher-reference",
+            "launcher-correction",
+            "emulated-wheel",
+            "operator-correction"
+          ]
+        }
+      }
+    },
+    "L02": {
+      "status": "PASS",
+      "lanes": {
+        "release_artifacts_and_integration": {
+          "status": "PASS",
+          "basis": "The independent FastAPI consumer verified current and additive versions, incompatible and malformed version refusal, request, response, cancellation, sibling work and cleanup. Its reviewed ASGI helper matched the staged wheel and source byte for byte. This covers only the ASGI reuse boundary.",
+          "evidence": [
+            "consumer",
+            "package-asgi",
+            "python"
+          ]
+        }
+      }
+    },
+    "O01": {
+      "status": "BLOCKED",
+      "lanes": {
+        "each_distinct_listener_provider_or_backhaul_profile": {
+          "status": "BLOCKED",
+          "basis": "Default off, advertisement control, primed-client fallback, state preservation, active drain and rollback worked on the tested ARM64 profiles. The later launcher package passed both six-mode rehearsals but failed one strict console shutdown check. Three diagnostic repeats passed without explaining it. Distinct deployment profiles remain incomplete.",
+          "evidence": [
+            "switch",
+            "arm-wheel",
+            "corrected-switch",
+            "launcher-correction",
+            "operator-correction"
+          ]
+        }
+      }
+    }
+  },
+  "dimensions": {
+    "functional": "BLOCKED",
+    "security": "FAIL",
+    "performance": "FAIL",
+    "reliability": "BLOCKED",
+    "portability": "BLOCKED",
+    "operations": "BLOCKED"
+  },
+  "overall": "FAIL"
+}

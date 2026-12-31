@@ -9,6 +9,7 @@ import tempfile
 import time
 
 import http3_static_cells as cells
+import http3_delivery_protocols as studies
 from http3_static_cells import require
 from http3_delivery_counts import (
     ATTEMPTS, BATCH, BUILDS, LEASE, LIMITS, LOANS, METER, PRIVATE, PROFILE, SIZES, STATIC,
@@ -46,7 +47,7 @@ def environment(client):
 
 
 def build(binary, revision, name, instrumented):
-    tags = list(BUILDS[name]) + ([PROFILE] if instrumented else [])
+    tags = list(studies.build_tags(name)) + ([PROFILE] if instrumented else [])
     args = ["-tags=" + ",".join(tags)] if tags else []
     require(not binary.exists() and binary.is_absolute())
     stage.run("go", "build", "-p", "1", "-mod=readonly", "-trimpath", *args, "-o", binary, ".",
@@ -64,6 +65,8 @@ def counters(path, instrumented, treatment="stock"):
     require(path.is_file() and not path.is_symlink() and path.stat().st_size < 32 << 20)
     with path.open("rb") as stream:
         line, = (s[len(prefix):] for s in stream if s.startswith(prefix))
+    if treatment in (studies.IDENTITY, studies.WORKER):
+        return studies.counters(line, instrumented, treatment)
     return verified_counters(line, instrumented, treatment)
 
 
@@ -74,9 +77,11 @@ def launch(folder, clock, client, binary, source, certs, specs, n, arm, instrume
     evidence = {}
     root, context = certs
     nginx = ref.NGINX.resolve(strict=True) if conventional else None
+    worker = arm["name"] == studies.WORKER
+    static = not conventional and bool(studies.build_tags(arm["name"]))
     try:
         with server.serve(name, clock, source, folder, binary, nginx, root, context, evidence,
-                          static_lab=not conventional and bool(BUILDS[arm["name"]])) as (port, stack):
+                          static_lab=static, file_worker=worker) as (port, stack):
             for spec in specs:
                 args = driver.command(client, spec, n, port, root / "ca.pem")
                 arm["cells"].append(driver.drive(args, spec, n, clock, stack))
@@ -87,6 +92,12 @@ def launch(folder, clock, client, binary, source, certs, specs, n, arm, instrume
     require(arm["released"] and arm["tcp_released"] == 2 and arm["stack"] == ["engine", "edge"])
     if not conventional:
         arm["counters"] = counters(folder / "owner.log", instrumented, arm["name"])
+        prefix = b"app-engine file resources "
+        with (folder / "owner.log").open("rb") as stream:
+            reports = [s[len(prefix):] for s in stream if s.startswith(prefix)]
+        require(len(reports) == int(worker))
+        if worker:
+            arm["workers"] = studies.worker_snapshot(cells.decode(reports[0], 1024))
 
 
 def profile(root, client, record, name):

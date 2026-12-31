@@ -98,13 +98,16 @@ def _owner(source, root, env):
 
 
 @contextmanager
-def serve(arm, clock, source, root, binary, nginx, certs, context, evidence, *, static_lab=False):
+def serve(arm, clock, source, root, binary, nginx, certs, context, evidence, *, static_lab=False, file_worker=False):
     """The caller provides a new private fixture directory for every arm."""
     root.mkdir(mode=0o700)
     env = profile(root, binary, arm)
     if static_lab:
         require(arm in GO)
         env["APP_ENGINE_HTTP3_STATIC_LAB"] = "1"
+    if file_worker:
+        require(static_lab and arm == "tcp_only")
+        env["APP_ENGINE_HTTP3_STATIC_WORKER"] = "1"
     seed_fixture(root, cells.SIZE)
     if arm in PROXY or arm in GO:
         for name in ("server.key", "server.pem"):

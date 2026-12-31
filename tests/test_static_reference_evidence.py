@@ -55,6 +55,14 @@ def series(control, digest, monkeypatch):
 
 def test_same_source_controls_are_complete_but_not_a_transport_grade(monkeypatch):
     cells, summary = series(True, "f34e8b0ba077d69201b30e42d8af286f1c59b4ae9755d263b19d705f19318d78", monkeypatch)
+    from http3_timing_audit import static_timing
+
+    timing = static_timing(cells)
+    assert {k: [round(v[p], 4) for p in ("median", "p95", "max")]
+            for k, v in timing.items() if k != "cells"} == {
+        "sampling_percent": [0.0095, 0.1201, 0.1457],
+        "excess_percent": [0.0057, 0.0655, 0.1028],
+    }
     assert len(cells) == 216
     assert sum(row["successes"] for row in cells) == 221184
     assert all(row["issued"] == row["successes"] == 1024 and row["prime_errors"] == 0

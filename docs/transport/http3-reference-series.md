@@ -117,3 +117,22 @@ uses an independent client and a separate recording format. Its
 [offline checks](../../benchmarks/results/2026-12-30-readiness/mixed-tests-15fa8e3.json)
 include earlier archived epochs. That diagnostic uses 0.5% loss per
 direction and cannot certify the frozen 1% treatment.
+
+## Independent timing checks
+
+The [offline audit](../../scripts/http3_timing_audit.py) measures each
+pair of process snapshots as a percentage of the client's elapsed time.
+It also measures the excess of the enclosing start and end signal bracket
+over the same elapsed time. The bracket excludes both snapshots. The two
+costs are separate. Their distributions across the **216 control cells**
+give context for CPU comparisons.
+
+| Time divided by client elapsed | Median | p95 | Maximum |
+| --- | ---: | ---: | ---: |
+| Both snapshots | 0.0095% | 0.1201% | 0.1457% |
+| Extra time inside bracket | 0.0057% | 0.0655% | 0.1028% |
+
+These wall-clock fractions cannot bound the error in CPU consumption. The registered
+design specifies no numeric polling limit. No correction or additional
+performance threshold was applied. Run the evidence test above to replay
+these values from the complete controls.

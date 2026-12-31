@@ -242,3 +242,9 @@ The earlier [readiness verdict](native-readiness.md) still governs.
 No change to the frozen thresholds, default service or deployment.
 Remove the experimental tags and omit the static lab and file worker
 settings to return to the ordinary lab binary. Keep Go disabled.
+
+## File delivery at capacity
+
+The [checked overflow experiment](http3-checked-overflow.md)
+measured the cost of preserving file identity checks after all
+eight dedicated workers fill. It keeps this earlier series intact.

@@ -34,7 +34,12 @@ func inspectLease(t *testing.T, r *http.Request) leaseCall {
 
 func leaseBridge(t *testing.T, handler http.HandlerFunc) (*bridgeHandler, *readLeases) {
 	t.Helper()
-	cfg, target, _ := tlsFixtureWithHandler(t, tls.RequireAndVerifyClientCert, 200, handler, tls.X25519MLKEM768)
+	return leaseRouteBridge(t, handler, false)
+}
+
+func leaseRouteBridge(t *testing.T, handler http.HandlerFunc, includeEngine bool) (*bridgeHandler, *readLeases) {
+	t.Helper()
+	cfg, target, _ := tlsRouteFixture(t, tls.RequireAndVerifyClientCert, 200, handler, includeEngine, tls.X25519MLKEM768)
 	cfg.StaticLab = true
 	cfg.TLSProfile = hybridRequired
 	b, err := newBackendTransports(cfg, target)

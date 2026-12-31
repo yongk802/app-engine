@@ -19,15 +19,16 @@ const (
 // ClientConn bypasses Transport's idle pool. The normal DialContext still
 // charges every socket to the shared cap, including those being handshaken.
 type readLeases struct {
-	dial                  *http.Transport
-	target                string
-	mu                    sync.Mutex
-	static                bool
-	stopped               bool
-	dials, hits, peakIdle int
-	lateEmptyFresh        int
-	idle                  map[*readSource]*parkedRead
-	active                map[*http.ClientConn]struct{}
+	dial                                      *http.Transport
+	target                                    string
+	mu                                        sync.Mutex
+	static                                    bool
+	stopped                                   bool
+	dials, hits, peakIdle                     int
+	lateEmptyFresh                            int
+	identityDials, identityHits, lateIdentity int
+	idle                                      map[*readSource]*parkedRead
+	active                                    map[*http.ClientConn]struct{}
 }
 
 type readLease struct {
@@ -70,6 +71,9 @@ func (p *readLeases) borrow(ctx context.Context, k readScope) (readLease, error)
 		item.timer.Stop()
 		if item.scope == k && time.Now().Before(item.until) && item.conn.Available() == 1 {
 			p.hits++
+			if h3Identity && k.identity {
+				p.identityHits++
+			}
 			item.reused = true
 			p.active[item.conn] = struct{}{}
 			p.mu.Unlock()
@@ -95,6 +99,9 @@ func (p *readLeases) borrow(ctx context.Context, k readScope) (readLease, error)
 	}
 	p.active[conn] = struct{}{}
 	p.dials++
+	if h3Identity && k.identity {
+		p.identityDials++
+	}
 	p.mu.Unlock()
 	return readLease{conn: conn, scope: k, expires: time.Now().Add(readLifetime), epoch: epoch}, nil
 }
@@ -139,6 +146,11 @@ func (p *readLeases) counts() map[string]int {
 	if p.lateEmptyFresh > 0 {
 		out["late_empty_fresh"] = p.lateEmptyFresh
 	}
+	if h3Identity && p.static {
+		out["identity_dials"] = p.identityDials
+		out["identity_hits"] = p.identityHits
+		out["late_identity_fresh"] = p.lateIdentity
+	}
 	return out
 }
 
@@ -182,7 +194,11 @@ func (p *readLeases) send(r *http.Request, k readScope) (*http.Response, error) 
 	var read *staticRead
 	var failed *atomic.Bool
 	if p.static {
-		r, read, failed, err = staticAttempt(r, c)
+		if h3Identity && k.identity {
+			failed, err = identityAttempt(r)
+		} else {
+			r, read, failed, err = staticAttempt(r, c)
+		}
 		if err != nil {
 			p.release(c, false)
 			return nil, err
@@ -194,7 +210,9 @@ func (p *readLeases) send(r *http.Request, k readScope) (*http.Response, error) 
 		return nil, err
 	}
 	eligible := resp.StatusCode == http.StatusOK && !resp.Close && resp.ProtoMajor == 1
-	if p.static {
+	if p.static && h3Identity && k.identity {
+		eligible = eligible && identityResponse(resp)
+	} else if p.static {
 		confirmed := staticIdentity(resp, read)
 		if c.reused && !confirmed && resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			_ = resp.Body.Close()

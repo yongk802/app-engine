@@ -33,8 +33,9 @@ func readConnection(ctx context.Context) context.Context {
 }
 
 type readScope struct {
-	source  *readSource
-	binding [sha256.Size]byte
+	source   *readSource
+	binding  [sha256.Size]byte
+	identity bool
 }
 
 // Run after the normal proxy rewrite. This decision only selects a socket.
@@ -98,6 +99,10 @@ func (p *firstRead) Read(dst []byte) (int, error) {
 }
 
 func emptyRead(out *http.Request) bool {
+	return probeEmpty(out, nil)
+}
+
+func probeEmpty(out *http.Request, trailers *http.Header) bool {
 	if out.Body == http.NoBody {
 		out.ContentLength = 0
 		return true
@@ -112,7 +117,7 @@ func emptyRead(out *http.Request) bool {
 	defer timer.Stop()
 	select {
 	case <-p.done:
-		if p.n == 0 && p.err == io.EOF {
+		if p.n == 0 && p.err == io.EOF && (trailers == nil || len(*trailers) == 0) {
 			out.Body, out.ContentLength = http.NoBody, 0
 			return true
 		}

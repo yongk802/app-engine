@@ -91,7 +91,11 @@ func buildProfileBridge(target *url.URL, generation string, advertise bool, port
 			clientIP, _, _ := net.SplitHostPort(req.In.RemoteAddr)
 			envelope := newBridgeContext(generation, req.In.Host, clientIP, observationFor(req.In))
 			if studyStatic && static && directory == "" && !studyPrivateReads {
-				requestStatic(req, port, &envelope, delivery)
+				if h3Identity && req.In.URL.Path == enginePath {
+					scopeIdentity(req, port)
+				} else {
+					requestStatic(req, port, &envelope, delivery)
+				}
 			}
 			req.Out.Header.Set(contextHeader, envelope.encode())
 			if studyPrivateReads && directory == "" {
@@ -194,7 +198,8 @@ func buildProfileBridge(target *url.URL, generation string, advertise bool, port
 		if traceDelivery && delivery != nil {
 			w = measuredWriter{w, delivery}
 		}
-		if leaseStatic && static && req.Method == http.MethodGet && strings.HasPrefix(req.URL.Path, "/apps/") {
+		if leaseStatic && static && req.Method == http.MethodGet && (strings.HasPrefix(req.URL.Path, "/apps/") ||
+			(h3Identity && req.ProtoMajor == 3 && req.URL.Path == enginePath)) {
 			w, req = watchStaticWrites(w, req)
 		}
 		response := edgeResponse{ResponseWriter: w}
@@ -277,6 +282,12 @@ func (t backendTransports) RoundTrip(r *http.Request) (*http.Response, error) {
 			if source, _ := r.Context().Value(sourceKey{}).(*readSource); source != nil {
 				t.reads.retire(source, false)
 			}
+		}
+	}
+	// The opt-in H3 identity path must never reach the retrying pool.
+	if h3Identity && t.reads != nil && t.reads.static {
+		if k, ok := r.Context().Value(readKey{}).(readScope); ok && k.identity {
+			return t.reads.send(r, k)
 		}
 	}
 	// The general HTTP pool can retry. Only engine metadata may enter

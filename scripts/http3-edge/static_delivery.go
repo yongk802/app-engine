@@ -98,7 +98,7 @@ func requestStatic(p *httputil.ProxyRequest, port int, envelope *bridgeContext, 
 	read := &staticRead{*envelope, media}
 	ctx := context.WithValue(p.Out.Context(), staticKey{}, read)
 	if leaseStatic {
-		ctx = bindStatic(ctx, p.In)
+		ctx = bindRead(ctx, p.In, false)
 	}
 	p.Out = p.Out.WithContext(ctx)
 	if traceDelivery && meter != nil {
@@ -122,12 +122,15 @@ func staticSize(n int64) bool {
 // Authentication and unambiguous framing are independent of whether
 // the new file size still warrants a delivery optimization.
 func staticIdentity(resp *http.Response, read *staticRead) bool {
-	if read == nil || resp.StatusCode != http.StatusOK || resp.ProtoMajor != 1 || resp.ProtoMinor != 1 ||
+	return read != nil && oneField(resp.Header, staticHeader, read.envelope.RequestID) && simpleFraming(resp, read.media)
+}
+
+func simpleFraming(resp *http.Response, media string) bool {
+	if resp.StatusCode != http.StatusOK || resp.ProtoMajor != 1 || resp.ProtoMinor != 1 ||
 		resp.Body == nil || (resp.Body == http.NoBody && resp.ContentLength != 0) || !verifiedPrivate(resp.TLS) ||
 		resp.ContentLength < 0 || resp.Uncompressed ||
 		len(resp.TransferEncoding) != 0 || len(resp.Trailer) != 0 ||
-		!oneField(resp.Header, staticHeader, read.envelope.RequestID) ||
-		!oneField(resp.Header, "Content-Type", read.media) ||
+		!oneField(resp.Header, "Content-Type", media) ||
 		!oneField(resp.Header, "Content-Length", strconv.FormatInt(resp.ContentLength, 10)) {
 		return false
 	}

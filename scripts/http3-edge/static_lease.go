@@ -14,7 +14,7 @@ import (
 
 // A static lease is a single authenticated, single-attempt private socket.
 // Neither this token nor the socket confers application access.
-func bindStatic(ctx context.Context, r *http.Request) context.Context {
+func bindRead(ctx context.Context, r *http.Request, identity bool) context.Context {
 	source, _ := ctx.Value(sourceKey{}).(*readSource)
 	if source == nil {
 		return ctx
@@ -23,7 +23,7 @@ func bindStatic(ctx context.Context, r *http.Request) context.Context {
 	// HTTP field values cannot contain NUL. The raw fields are not retained.
 	binding := strings.Join([]string{r.Host, r.URL.Path, r.Header.Get("Accept"), r.Header.Get("User-Agent"),
 		r.Header.Get("Accept-Encoding")}, "\x00")
-	k := readScope{source: source, binding: sha256.Sum256([]byte(binding))}
+	k := readScope{source: source, binding: sha256.Sum256([]byte(binding)), identity: identity}
 	return context.WithValue(ctx, readKey{}, k)
 }
 
@@ -34,8 +34,11 @@ type failureKey struct{}
 func (p *readLeases) recordLateFIN(r *http.Request, resp *http.Response) {
 	first, _ := r.Body.(*firstRead)
 	if first == nil || !first.expired || r.Context().Err() != nil ||
-		!staticPath.MatchString(r.URL.Path) || resp == nil || resp.StatusCode != http.StatusOK ||
-		!verifiedPrivate(resp.TLS) || !staticSize(resp.ContentLength) {
+		resp == nil || resp.StatusCode != http.StatusOK || !verifiedPrivate(resp.TLS) {
+		return
+	}
+	identity := h3Identity && r.URL.Path == enginePath && identityResponse(resp)
+	if !identity && (!staticPath.MatchString(r.URL.Path) || !staticSize(resp.ContentLength)) {
 		return
 	}
 	select {
@@ -43,7 +46,11 @@ func (p *readLeases) recordLateFIN(r *http.Request, resp *http.Response) {
 		original, _ := r.Context().Value(trailerKey{}).(*http.Header)
 		if first.n == 0 && first.err == io.EOF && original != nil && len(*original) == 0 && len(r.Trailer) == 0 {
 			p.mu.Lock()
-			p.lateEmptyFresh++
+			if identity {
+				p.lateIdentity++
+			} else {
+				p.lateEmptyFresh++
+			}
 			p.mu.Unlock()
 		}
 	default:

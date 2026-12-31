@@ -32,6 +32,11 @@ func tlsFixture(t *testing.T, clientAuth tls.ClientAuthType, backendStatus int, 
 
 func tlsFixtureWithHandler(t *testing.T, clientAuth tls.ClientAuthType, backendStatus int, handler http.Handler, groups ...tls.CurveID) (config, *url.URL, *tls.Config) {
 	t.Helper()
+	return tlsRouteFixture(t, clientAuth, backendStatus, handler, false, groups...)
+}
+
+func tlsRouteFixture(t *testing.T, clientAuth tls.ClientAuthType, backendStatus int, handler http.Handler, includeEngine bool, groups ...tls.CurveID) (config, *url.URL, *tls.Config) {
+	t.Helper()
 	pub, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -59,7 +64,7 @@ func tlsFixtureWithHandler(t *testing.T, clientAuth tls.ClientAuthType, backendS
 			http.Error(w, "unexpected backhaul", http.StatusBadRequest)
 			return
 		}
-		if handler != nil && r.URL.Path != "/api/engine" {
+		if handler != nil && (includeEngine || r.URL.Path != "/api/engine") {
 			handler.ServeHTTP(w, r)
 			return
 		}

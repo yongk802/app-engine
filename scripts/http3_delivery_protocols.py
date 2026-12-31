@@ -12,10 +12,85 @@ CADDY = "762d7763ed8e303d50bf11fb0274627266907ea8c170720d7d9a6fd0b9bf5c65"
 NGINX = "5f5d56e6e5e649505f6a371e4abaa4bd3a819e02c01d0b7c57fcc11a73cb3601"
 ARMS = ("nginx", "caddy", "stock", "batch", "lease", "both")
 SEED = 20261222
+IDENTITY = "identity"
+BASE = "static"
+IDENTITY_ARMS = ("nginx", "caddy", "both", IDENTITY)
+IDENTITY_SCHEMA = "app-engine.delivery-identity.v1"
+IDENTITY_FIELDS = {"identity_dials", "identity_hits", "late_identity_fresh"}
 
 
-def schedule(mode):
+def builds(design):
+    require(design in (BASE, IDENTITY))
+    names = ARMS if design == BASE else IDENTITY_ARMS
+    return {name: build_tags(name) for name in names if name in BUILDS or name == IDENTITY}
+
+
+def build_tags(name):
+    if name == IDENTITY:
+        return (*BUILDS["both"], "appengine_h3identity")
+    return BUILDS[name]
+
+
+def schema(design):
+    require(design in (BASE, IDENTITY))
+    return IDENTITY_SCHEMA if design == IDENTITY else SCHEMA
+
+
+def _identity_schedule(probe):
+    result = []
+    for i in range(1 if probe else 20):
+        order = [IDENTITY_ARMS[(n + i) % 4] for n in (0, 1, 3, 2)]
+        modes = ["warm", "fresh"]
+        if (i + i // 4) % 2:
+            modes.reverse()
+        result.append({"number": i + 1, "order": list(IDENTITY_ARMS) if probe else order,
+                       "modes": modes, "n": 32 if probe else 1024, "workloads": ["small_json"], "design": IDENTITY})
+    return result
+
+
+def counters(line, probe, name):
+    from http3_delivery_counts import verified_counters
+    return verified_counters(line, probe, "both" if name == IDENTITY else name,
+                             allow_late=not probe, identity=name == IDENTITY)
+
+
+def _identity_accounting(row, probe):
+    name = row["name"]
+    cell, = row["cells"]
+    require(name in IDENTITY_ARMS and row["released"] and cell["workload"] == "small_json")
+    require(row["mode"] == cell["mode"] and cell["mode"] in ("warm", "fresh"))
+    if name in (IDENTITY, "both"):
+        report = row["counters"]
+        require(clean(report) and ("delivery" in report) == probe)
+    if not complete(cell):
+        return False
+    if name not in (IDENTITY, "both"):
+        return True
+    leases = report["private_reads"]
+    n = cell["n"] + len(cell["primes"])
+    fresh = cell["mode"] == "fresh"
+    require(not leases.get("late_empty_fresh"))
+    if name == IDENTITY:
+        require(IDENTITY_FIELDS <= leases.keys() and leases["dials"] == leases["identity_dials"] > 0)
+        require(leases["hits"] == leases["identity_hits"] and fresh == (leases["hits"] == 0))
+        require(leases["hits"] + leases["dials"] + leases["late_identity_fresh"] == n)
+        if probe:
+            require(leases["dials"] == (n if fresh else cell["workers"]) and leases["late_identity_fresh"] == 0)
+    else:
+        require(not leases.keys() & IDENTITY_FIELDS and leases["dials"] == leases["hits"] == 0)
+    if probe:
+        m = report["delivery"]
+        _meter(m, 0, n, n * cell["expected_bytes"], "both", leases)
+        require(m["dials"] == (leases["dials"] if name == IDENTITY else n))
+        require(m["transport_reuse"] == m["dial_with_reuse"] == 0)
+    return True
+
+
+def schedule(mode, design=BASE):
     require(mode in ("probe", "timing"))
+    require(design in (BASE, IDENTITY))
+    if design == IDENTITY:
+        return _identity_schedule(mode == "probe")
     blocks = []
     probe = mode == "probe"
     for i in range(1 if probe else 12):
@@ -50,6 +125,8 @@ def _meter(m, files, n, size, name, leases):
 
 
 def accounting(row, probe):
+    if row.get("design") == IDENTITY:
+        return _identity_accounting(row, probe)
     name, mode = row["name"], row["mode"]
     values: Sequence = row["cells"]
     require(name in ARMS and mode in ("warm", "fresh") and row["released"] and len(values) == len(WORKLOADS))

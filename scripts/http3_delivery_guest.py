@@ -16,7 +16,6 @@ import time
 from contextlib import contextmanager, ExitStack
 
 from benchmark_transport import seed_fixture
-import http3_delivery_counts as counts
 from http3_delivery_linux_cpu import Linux, cgroup, measure
 import http3_delivery_protocols as study
 import http3_mixed_server as server
@@ -68,12 +67,12 @@ def affinity(cores):
 
 
 def _start(stack, root, role, name, source, binary):
-    go = name in counts.BUILDS
+    go = name not in ("nginx", "caddy")
     env = server.environment(role, root, binary, KEYS)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     if go:
         env["APP_ENGINE_HTTP3_TLS_PROFILE"] = "hybrid-required"
-        if counts.BUILDS[name]:
+        if study.build_tags(name):
             env["APP_ENGINE_HTTP3_STATIC_LAB"] = "1"
     engine, log = server._spawn(stack, role if go else "uvicorn", [sys.executable, "-B", "-m", "app_engine"],
                                 source, env, root)
@@ -112,12 +111,12 @@ def _read(log, name, probe):
     log.seek(0)
     require(os.fstat(log.fileno()).st_size < 8 << 20)
     line, = (s[len(prefix):] for s in log if s.startswith(prefix))
-    return counts.verified_counters(line, probe, name, allow_late=not probe)
+    return study.counters(line, probe, name)
 
 
 def launch(row, spec, clock, host, probe, root):
     name = row["name"]
-    go = name in counts.BUILDS
+    go = name in study.builds(spec.get("design", study.BASE))
     source = SOURCES / ("candidate" if go else "reference")
     role = "go_h3" if go else "nginx_h2" if name == "nginx" else "caddy_h3"
     binary = ROOT / name
@@ -148,8 +147,8 @@ def launch(row, spec, clock, host, probe, root):
 def main():
     stage, row = "runtime", None
     try:
-        mode, number = sys.argv[1:]
-        spec = study.schedule(mode)[int(number) - 1]
+        mode, number, design = sys.argv[1:]
+        spec = study.schedule(mode, design)[int(number) - 1]
         require(str(spec["number"]) == number)
         probe = mode == "probe"
         host, clock = runtime(), Linux()
@@ -161,6 +160,8 @@ def main():
         for name in spec["order"]:
             for case in spec["modes"]:
                 row = {"name": name, "mode": case, "cells": [], "released": False}
+                if design != study.BASE:
+                    row["design"] = design
                 stage = "server"
                 with tempfile.TemporaryDirectory(dir=ROOT) as directory:
                     launch(row, spec, clock, host, probe, Path(directory))

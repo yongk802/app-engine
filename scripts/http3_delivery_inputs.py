@@ -41,7 +41,7 @@ def caddy(docker, root):
 def tags(name, probe):
     if name == "driver":
         return [DRIVER]
-    return [*counts.BUILDS[name], *([counts.PROFILE] if probe else [])]
+    return [*study.build_tags(name), *([counts.PROFILE] if probe else [])]
 
 
 def build(root, name, revision, probe):
@@ -62,7 +62,7 @@ def build(root, name, revision, probe):
     return {"tags": flags, "sha256": stage.sha(binary)}
 
 
-def inputs(docker, root, version, mode):
+def inputs(docker, root, version, mode, design=study.BASE):
     fields = '{{.Id}} {{.Os}} {{.Architecture}} {{if index .Config "Volumes"}}1{{else}}0{{end}}'
     require(stage.run(*docker, "image", "inspect", "--format", fields, IMAGE) == IMAGE + " linux arm64 0")
     revision = stage.identity()
@@ -71,7 +71,7 @@ def inputs(docker, root, version, mode):
     stage.run("git", "merge-base", "--is-ancestor", server.REFERENCE, revision)
     require(stage.run("go", "mod", "verify", cwd=GO) == "all modules verified")
     caddy(docker, root)
-    builds = {name: build(root, name, revision, mode == "probe") for name in ("driver", *counts.BUILDS)}
+    builds = {name: build(root, name, revision, mode == "probe") for name in ("driver", *study.builds(design))}
     archive = {}
     for role, commit in (("candidate", revision), ("reference", server.REFERENCE)):
         stage.archive(root / role, commit, server.FILES)

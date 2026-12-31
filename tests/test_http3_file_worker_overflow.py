@@ -347,7 +347,7 @@ async def test_queue_preserves_distinct_bodies_and_uses_bounded_bursts(source, m
             assert provider._pulls.jobs.maxsize == 56
         await provider.drain()
         assert not provider._pulls.tasks and provider._pulls.jobs.unfinished_tasks == 0
-        assert not hasattr(provider._pulls, "watch")
+        assert provider._pulls.watch is None
 
 
 async def test_ticket_can_cancel_without_releasing_a_running_descriptor(source, monkeypatch):
@@ -502,13 +502,13 @@ async def test_refused_cleanup_still_closes_handle(source, monkeypatch):
         await provider.drain()
 
 
-async def test_two_ready_reads_are_scheduled_without_waiting_for_a_timer(source):
+async def test_healthy_queue_dispatches_one_burst_and_cancels_timer(source):
     pulls = workers._SharedPulls()
     readers = [workers._OverflowReader(source, source.stat(), pulls) for _ in range(4)]
     tickets = []
-    for i, reader in enumerate(readers):
+    for reader in readers:
         tickets.extend(pulls.submit(reader))
-        assert len(pulls.tasks) == min(i + 1, 2)
+        assert len(pulls.tasks) == 1 and pulls.watch is not None
     await asyncio.gather(*tickets)
     for reader in readers:
         assert reader.selected.fd is not None
@@ -517,6 +517,7 @@ async def test_two_ready_reads_are_scheduled_without_waiting_for_a_timer(source)
     await asyncio.gather(*tickets)
     await pulls.drain()
     assert all(r.selected.fd is None for r in readers) and pulls.jobs.unfinished_tasks == 0
+    assert not pulls.tasks and pulls.watch is None
 
 
 async def test_no_bypass_until_pressure_recedes_and_original_capacity_is_available(source):

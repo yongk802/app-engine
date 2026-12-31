@@ -32,7 +32,9 @@ DELAYED = "92d85575b0d00b34d6fc3f04ff69aba4dcca9606"
 READY_SCHEMA = "app-engine.checked-overflow.v5"
 IMMEDIATE = "84ab90d7282ced4bcf244adb2ecb2209c95f053d"
 FAIR_SCHEMA = "app-engine.checked-overflow.v6"
-CURRENT = FAIR_SCHEMA
+PARALLEL = "f79c0f1de8f13d52d922a2658b324b748de47667"
+BURST_SCHEMA = "app-engine.checked-overflow.v7"
+CURRENT = BURST_SCHEMA
 CONTROLS = {
     SCHEMA: {},
     QUEUE_SCHEMA: {"per_pull": FIRST_CHECKED},
@@ -40,6 +42,7 @@ CONTROLS = {
     HANDLE_SCHEMA: {"reopen": REOPEN},
     READY_SCHEMA: {"delayed": DELAYED},
     FAIR_SCHEMA: {"immediate": IMMEDIATE},
+    BURST_SCHEMA: {"parallel": PARALLEL},
 }
 
 

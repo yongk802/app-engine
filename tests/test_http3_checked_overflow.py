@@ -121,3 +121,10 @@ def test_sustained_admission_control(trial):
     assert pre["order"] == ["ordinary", "immediate", "checked"]
     assert len(blocks) == 12 and len({tuple(s["order"]) for s in blocks}) == 6
     assert trial.revisions("new", trial.FAIR_SCHEMA)["immediate"] == "84ab90d7282ced4bcf244adb2ecb2209c95f053d"
+
+
+def test_conditional_worker_compares_same_admission(trial):
+    pre, *blocks = trial.schedule(trial.BURST_SCHEMA)
+    assert pre["order"] == ["ordinary", "parallel", "checked"]
+    assert len(blocks) == 12 and len({tuple(s["order"]) for s in blocks}) == 6
+    assert trial.revisions("new", trial.BURST_SCHEMA)["parallel"] == "f79c0f1de8f13d52d922a2658b324b748de47667"

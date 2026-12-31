@@ -94,6 +94,50 @@ def schedule(mode, *, scheduling=False):
     return output
 
 
+PLACEMENT = ("shared", "first", "second")
+
+
+def masks(mode, cpus):
+    require(mode in PLACEMENT and len(cpus) == len(set(cpus)) == 2)
+    require(all(type(v) is int and v >= 0 for v in cpus) and cpus == sorted(cpus))
+    if mode == "shared":
+        return {"edge": cpus, "engine": cpus}
+    edge = int(mode == "second")
+    return {"edge": [cpus[edge]], "engine": [cpus[1 - edge]]}
+
+
+def thread_masks(stack, wanted, *, narrow=False):
+    # These are the two children already identified by the guest. Never
+    # take a PID or arbitrary CPU set from the command line or payload.
+    require(os.getuid() == 65534 and Path.cwd() == guest.ROOT)
+    require(set(stack) == set(wanted) == {"edge", "engine"} and len(set(stack.values())) == 2)
+    require(guest.server._children(stack["engine"]) == {stack["edge"]})
+    results = {}
+    for name, pid in stack.items():
+        tasks = list((Path("/proc") / str(pid) / "task").iterdir())
+        require(0 < len(tasks) <= 128 and str(pid) in {t.name for t in tasks})
+        cpus = set(wanted[name])
+        for task in tasks:
+            tid = int(task.name)
+            current = os.sched_getaffinity(tid)
+            if narrow:
+                require(len(cpus) == 1 and cpus <= current and task.is_dir())
+                os.sched_setaffinity(tid, cpus)
+                current = os.sched_getaffinity(tid)
+            require(current == cpus)
+        results[name] = {"cpus": sorted(cpus), "threads": len(tasks)}
+    return results
+
+
+def place(stack, cpus, mode):
+    shared = masks("shared", cpus)
+    target = masks(mode, cpus)
+    before = thread_masks(stack, shared)
+    if mode != "shared":
+        thread_masks(stack, target, narrow=True)
+    return {"mode": mode, "original": before, "start": thread_masks(stack, target)}
+
+
 def private_meter():
     # Only synthetic CPU profiles or numeric segmentation counts. No log
     # contents, addresses, environment or other files leave the guest.
@@ -113,10 +157,13 @@ def main():
     row = None
     try:
         mode, number, name = sys.argv[1:]
+        mode, marker, placement = mode.partition("-place-")
+        require(not marker or placement in PLACEMENT)
         metered = mode.endswith("-meter")
         mode = mode.removesuffix("-meter")
         scheduling = mode.endswith("-scheduler")
         require(not metered or (scheduling and name == "one"))
+        require(not placement or (not metered and scheduling and name == "one"))
         spec = schedule(mode.removesuffix("-scheduler"), scheduling=scheduling)[int(number) - 1]
         require(str(spec["number"]) == number and name in spec["order"])
         stage = "runtime"
@@ -127,10 +174,13 @@ def main():
         row = {"name": name, "mode": "warm", "cells": [], "released": False}
 
         @contextmanager
-        def window(role, port, engine_log, proxy_log):
+        def window(role, port, engine_log, proxy_log, stack=None):
             nonlocal stage
             stage = "shape"
             require(role == ROLES[name])
+            if placement:
+                require(stack is not None)
+                row["placement"] = place(stack, host["server_cpus"], placement)
             guest.emit(event="ready", arm=role, name=name, port=port, netns=inode,
                        host=host, calibration=calibration)
             require(sys.stdin.buffer.readline(16) == b"go\n")
@@ -138,6 +188,8 @@ def main():
             started = time.monotonic_ns()
             yield
             row["driver_ns"] = time.monotonic_ns() - started
+            if placement:
+                row["placement"]["end"] = thread_masks(stack, masks(placement, host["server_cpus"]))
             stage = "restore"
             guest.emit(event="result", cells=row["cells"])
             require(sys.stdin.buffer.readline(16) == b"stop\n")

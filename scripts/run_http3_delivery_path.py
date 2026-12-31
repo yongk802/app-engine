@@ -50,9 +50,12 @@ def finish(job, event, arm):
     require(arm["guest"] == {"event": "end", "stage": "finished", "status": "PASS"})
 
 
-def exchange(docker, work, raw, arm, spec, plan, *, collector=None):
+def exchange(docker, work, raw, arm, spec, plan, *, collector=None, placement=None):
     name, seed, jobs = arm["name"], spec["seed"], arm["cleanup"]
     args = application(plan["mode"], spec, name, raw)
+    if placement is not None:
+        require(collector is None and placement in path.PLACEMENT and name == "one" and spec.get("scheduling") is True)
+        args[-3] += "-place-" + placement
     if collector is not None:
         require(spec.get("scheduling") is True and name == "one")
         args[-3] += "-meter"

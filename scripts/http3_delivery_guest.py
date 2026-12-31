@@ -156,7 +156,7 @@ def launch(row, spec, clock, host, probe, root, *, window=None):
                 if go:
                     copy = files.enter_context(os.fdopen(os.dup(log.fileno()), "rb"))
             require(all(os.sched_getaffinity(pid) == set(host["server_cpus"]) for pid in stack.values()))
-            bracket = nullcontext() if window is None else window(role, port, log, proxy_log)
+            bracket = nullcontext() if window is None else window(role, port, log, proxy_log, stack)
             with bracket, affinity(host["driver_cpus"]):
                 for profile in study.expected(spec, label, row["mode"]):
                     args = driver.command(ROOT / "bin/driver", profile, spec["n"], port, KEYS / "ca.pem", allow_h3=True)

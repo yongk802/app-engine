@@ -55,3 +55,25 @@ def test_incomplete_study_preserves_502_and_rejects_any_verdict(monkeypatch):
         audit.proof.check_diagnostics(outcome, "nginx")
     with pytest.raises(ValueError):
         audit.replay(DIRECTORY)
+
+
+def test_socket_probe_stopped_after_completed_work_no_read_credit(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import http3_delivery_edge_cpu as audit
+
+    d = ROOT / "benchmarks/results/http3-static-delivery/linux-edge-cpu-native-stopped-1"
+    for name, pin in (
+        ("plan.json.gz", "26cf3d76fdeabd2d1795aea8b3d0497feb8edf8ae965b3e362d7548cd016cdef"),
+        ("block-01.json.gz", "45e138283798e80b43f9b645e08b6acce47da88efa8f74c86c1bc93ad2712c4f"),
+    ):
+        assert sha256((d / name).read_bytes()).hexdigest() == pin
+    plan = audit.ref.load(d / "plan.json.gz")
+    assert plan["base"]["inputs"]["source"] == "96f14aba60e934ba71f155282e9c7aedb458f4f9"
+    assert plan["schema"] == audit.NATIVE
+    block = audit.ref.load(d / "block-01.json.gz")
+    assert block["status"] == "stopped" and not (d / "summary.json.gz").exists()
+    arm, = block["arms"]
+    assert arm["variant"] == "socket" and "observation" not in arm
+    assert arm["guest"]["stage"] == "profile" and arm["status"] == "FAIL"
+    assert sum(c["successes"] for c in arm["result"]["cells"]) == 64
+    assert arm["cleanup"] == {"app": "absent", "shape": "absent"} and arm["after"]["restored"]

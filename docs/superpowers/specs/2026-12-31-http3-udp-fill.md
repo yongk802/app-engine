@@ -55,3 +55,17 @@ shutdown, inside a dedicated test executable.
 No data, addresses, per-connection identifiers or timestamps of
 individual operations are retained. The socket observer is absent
 from ordinary builds. Roll back by omitting this test command.
+
+## Socket observer correction
+
+The [first observer](../../../benchmarks/results/http3-static-delivery/linux-edge-cpu-native-stopped-1/block-01.json.gz)
+on `96f14aba60e934ba71f155282e9c7aedb458f4f9` completed 64 requests and
+stopped without a valid meter on shutdown. A separate private
+Linux ARM64 test reproduced a return of −1 with a deadline error
+when [quic-go stops reading](https://github.com/quic-go/quic-go/blob/v0.67.0/transport.go#L468-L483).
+The observer had classified all negative counts as invalid. Count
+one such terminal wake-up separately only after an explicit
+immediate read deadline. Preserve the underlying result and reject
+any further reads, unexpected errors or invalid counts. The failure
+has no measurement credit. Start with fresh profiles and unchanged
+workloads, limits, preflight checks, stop rule and thresholds.

@@ -12,7 +12,7 @@ SCHEMA = "app-engine.edge-cost.v1"
 NATIVE = "app-engine.edge-cost-native.v1"
 WRITE_KEYS = frozenset(("calls", "bytes", "gso", "batched", "datagrams", "errors"))
 BINS = tuple(f"rx_{i}" for i in range(1, 9))
-FILL_KEYS = frozenset((*BINS, "receives", "messages", "overlap", "gso_20k", "short_tail", "no_room"))
+FILL_KEYS = frozenset((*BINS, "interrupted", "receives", "messages", "overlap", "gso_20k", "short_tail", "no_room"))
 PATTERNS = {
     **cost.PATTERNS,
     "udp_write": r"WriteMsgUDP|writeMsgInet4|WriteMsgInet4|\.WritePacket$|\.SendmsgN$",
@@ -61,6 +61,7 @@ def socket_counts(row, floor, *, fill=False):
     require(row["calls"] + row["batched"] <= row["datagrams"] <= row["calls"] + 63 * row["batched"])
     require(row["datagrams"] <= row["bytes"] <= 1472 * row["datagrams"])
     if extended:
+        require(row["interrupted"] <= 1)
         require(0 < row["receives"] == sum(row[k] for k in BINS))
         require(row["messages"] == sum(i * row[k] for i, k in enumerate(BINS, 1)))
         require(row["overlap"] < row["calls"] and row["gso_20k"] == row["gso"])

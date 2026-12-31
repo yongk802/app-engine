@@ -13,9 +13,9 @@ import (
 	"runtime/pprof"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"golang.org/x/net/ipv4"
-
 	"golang.org/x/sys/unix"
 )
 
@@ -36,16 +36,28 @@ type observedUDP struct {
 var reads struct {
 	batches, messages atomic.Uint64
 	sizes             [8]atomic.Uint64
-	failed            atomic.Bool
+	failed, stopping  atomic.Bool
+	interrupted       atomic.Uint64
 }
 var fill struct {
 	active                         atomic.Int64
 	overlap, large, short, atLimit atomic.Uint64
 }
 
+// The transport interrupts its last ReadBatch by setting the read
+// deadline to now. Linux can report -1 with that deadline error.
+func (c observedUDP) SetReadDeadline(t time.Time) error {
+	reads.stopping.Store(!t.IsZero() && !t.After(time.Now()))
+	return c.UDPConn.SetReadDeadline(t)
+}
+
 func (c observedUDP) ReadBatch(m []ipv4.Message, flags int) (int, error) {
 	n, err := c.reader.ReadBatch(m, flags)
-	if len(m) != len(reads.sizes) || n < 0 || n > len(reads.sizes) || (err != nil && n > 0) {
+	if len(m) != len(reads.sizes) || reads.interrupted.Load() != 0 {
+		reads.failed.Store(true)
+	} else if (n == -1 || n == 0) && reads.stopping.Load() && errors.Is(err, os.ErrDeadlineExceeded) {
+		reads.interrupted.Add(1)
+	} else if n <= 0 || n > len(reads.sizes) || err != nil {
 		reads.failed.Store(true)
 	} else if n > 0 {
 		reads.batches.Add(1)
@@ -169,7 +181,8 @@ func measureLink() error {
 				"calls": writes.calls.Load(), "bytes": writes.bytes.Load(), "gso": writes.gso.Load(),
 				"batched": writes.batched.Load(), "datagrams": writes.datagrams.Load(), "errors": writes.failed.Load(),
 				"receives": reads.batches.Load(), "messages": reads.messages.Load(),
-				"overlap": fill.overlap.Load(), "gso_20k": fill.large.Load(),
+				"interrupted": reads.interrupted.Load(),
+				"overlap":     fill.overlap.Load(), "gso_20k": fill.large.Load(),
 				"short_tail": fill.short.Load(), "no_room": fill.atLimit.Load(),
 			}
 			for i := range reads.sizes {
@@ -193,5 +206,37 @@ func TestMain(m *testing.M) {
 	if measureLink() != nil {
 		fmt.Fprintln(os.Stderr, "private edge measurement failed")
 		os.Exit(1)
+	}
+}
+
+func TestReadBatchShutdown(t *testing.T) {
+	t.Cleanup(func() {
+		reads.interrupted.Store(0)
+		reads.failed.Store(false)
+		reads.stopping.Store(false)
+	})
+	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	observer := observedUDP{c, ipv4.NewPacketConn(c)}
+	msgs := make([]ipv4.Message, 8)
+	for i := range msgs {
+		msgs[i].Buffers = [][]byte{make([]byte, 1452)}
+		msgs[i].OOB = make([]byte, 128)
+	}
+	done := make(chan error, 1)
+	go func() {
+		time.Sleep(20 * time.Millisecond)
+		done <- observer.SetReadDeadline(time.Now())
+	}()
+	n, readErr := observer.ReadBatch(msgs, 0)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("receive count %d, shutdown deadline %v", n, errors.Is(readErr, os.ErrDeadlineExceeded))
+	if !errors.Is(readErr, os.ErrDeadlineExceeded) || n > 0 || reads.failed.Load() || reads.batches.Load() != 0 || reads.interrupted.Load() != 1 {
+		t.Fatal("interrupted read counted as an invalid message batch")
 	}
 }

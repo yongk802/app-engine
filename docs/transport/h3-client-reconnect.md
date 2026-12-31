@@ -78,3 +78,27 @@ nice -n 18 "$PY" -B scripts/verify_transport_h3_reconnect.py \
   --edge "$OUT/edge" --client "$OUT/client" --curl "$CURL" \
   >"$OUT/receipt.json" 2>"$OUT/private.stderr"
 ```
+
+## Observed client disconnect on Go 1.27.5
+
+The [live result](../../benchmarks/results/2026-12-30-readiness/h3-reconnect-8dc21a1.json)
+and [67 focused checks](../../benchmarks/results/2026-12-30-readiness/h3-reconnect-tests-8dc21a1.json)
+use `8dc21a16ac47e6f6836f81e4265db9b6b12c90d8` on macOS ARM64 with
+CPython 3.15.2 and quic-go 0.67.0. Both the client and server came
+from this same clean revision.
+
+The stream delivered one verified event and then ended incomplete. The
+engine observed peer loss at 0.310 ms from the close command. The
+producer recorded cancellation by 3.866 ms. One attempted dial was
+refused locally. After permission returned, the client reached the
+same child over a fresh H3 connection in 4.624 ms. The two H3
+connections carried exactly two application exchanges. No automatic
+retry occurred. Shutdown took 266.000 ms and cleanup finished 736.131 ms
+from the cut. The three TCP listeners refused a new dial, UDP rebound
+and no ledger entries, busy buffers, active exchanges or owned process
+groups remained.
+
+Replay these outcomes with
+`.venv/bin/python -B -m pytest -q tests/test_transport_supplemental_evidence.py`.
+A controlled client close leaves network partitions, migration and
+resumption untested by this experiment.

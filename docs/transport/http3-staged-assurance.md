@@ -155,3 +155,83 @@ On the evidence checkout, run
 `.venv/bin/python -B -m pytest -q tests/test_transport_supplemental_evidence.py`.
 The [diagnostic canary result](diagnostic-redaction.md) is a separate
 release condition.
+
+## Rechecking the exact reference with external fixtures
+
+This second pass used the same synthetic inputs against the clean
+`e9502dd0d6167bb3336f3373a328b7415c17e69c` checkout on Darwin ARM64. The two
+wire fixtures used the edge SHA-256 above, Go 1.27.5 and CPython 3.15.2.
+The in-process player fixture used CPython 3.12.15. These outcomes are
+independent of the earlier fixture-development runs.
+
+* The [player test](../../benchmarks/results/2026-12-30-readiness/principal-e9502dd.json)
+  paused after 4,096 bytes, removed the grant and observed zero
+  unauthorized effects. A distinct origin returned 403, the wrong
+  lease returned 404, and owner access and restored access returned
+  200. Both allowed operations dispatched and the ledger emptied.
+* The [machine test](../../benchmarks/results/2026-12-30-readiness/mcp-revocation-e9502dd.json)
+  observed ten owner H3 exchanges and eight HTTP/1.1 gateway requests.
+  The missing role, wrong role and missing bearer controls returned
+  400, 403 and 401. A discovery-only key could list the tool but both
+  the ordinary call and one carrying synthetic instructions were refused.
+  Grant deletion returned 204. The next affected call returned 401 with
+  zero dispatches and effects. The sibling key stayed usable. The three
+  allowed calls produced three effects. The lost-ack fixture above also
+  recorded refusal for a different app. The scope is revocation before
+  a **new** call. This does not demonstrate undo of an existing effect.
+* In the [H2 relay trial](../../benchmarks/results/2026-12-30-readiness/reconnect-e9502dd.json),
+  the old stream ended incomplete, cancel reached the producer by
+  25.587 ms from the cut, and the fresh authorized response arrived
+  17.892 ms from restoration. The same child remained healthy. No
+  automatic replay occurred. Cleanup took 678.161 ms from the cut.
+  The [H3 client disconnect](h3-client-reconnect.md) uses a separate
+  build and a different kind of interruption.
+
+### Reproduce the external fixtures
+
+Set `target` to the clean reference checkout. Set `drivers` to the
+parent of three clean fixture checkouts named by their full revisions.
+Set `out` to a new private output directory and use the same independent
+`edge`, `CURL_H3` and `SERVER_315` as above. Each script runs with
+its imports resolved from the target. The fixture SHA-256 is independent
+of any test app hash in the results. Check both Git identities and the
+target edge before and after each run. Keep stderr private.
+
+```bash
+set -euC
+umask 077
+unset SSLKEYLOGFILE
+cd "$target"
+run_transport_fixture() {
+    local rev=$1 file=$2 sha=$3 interpreter=$4
+    shift 4
+    local driver="$drivers/$rev/scripts/$file.py"
+    test "$(git rev-parse HEAD)" = e9502dd0d6167bb3336f3373a328b7415c17e69c
+    test -z "$(git status --porcelain)"
+    test "$(git -C "$drivers/$rev" rev-parse HEAD)" = "$rev"
+    test -z "$(git -C "$drivers/$rev" status --porcelain)"
+    test "$(shasum -a 256 "$driver" | cut -c1-64)" = "$sha"
+    test "$(shasum -a 256 "$edge" | cut -c1-64)" = 091b381ef3a4af4ee60feb85c6af96c40d50033162b0bc5c473a1f49d9f016c1
+    nice -n18 "$interpreter" -I -B - "$driver" "$@" > "$out/$file.json" <<'PY'
+import runpy, sys
+from pathlib import Path
+sys.path[0:0] = [str(Path.cwd() / "scripts"), str(Path.cwd())]
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+PY
+    test "$(shasum -a 256 "$driver" | cut -c1-64)" = "$sha"
+    test -z "$(git status --porcelain)"
+}
+run_transport_fixture c26b85b134f227959c7d827e43ff5b50e5e41544 verify_principal_lifecycle \
+    e014647aa558f26ea89f56df93cccfea372446c742e73a2b15b8e851b7258d4a \
+    .venv/bin/python --live
+run_transport_fixture 0d73380739bc2321676b67fea5dd4ee53fc2db48 verify_transport_reconnect \
+    5807ba43a6ec779ceaae01de786aec2c2234aa6582d405c5ad9c63ede475ad1d \
+    "$SERVER_315/bin/python" --edge "$edge" --curl "$CURL_H3"
+run_transport_fixture 305f5ade48ddfc1c0f62eb28df91c4e105803bc6 verify_mcp_revocation \
+    16243336b7e9e7ec05a8f50f2786e2527c86541819b09e0bc13b2bb891de6173 \
+    "$SERVER_315/bin/python" --edge "$edge" --curl "$CURL_H3"
+```
+
+The [offline checks](../../tests/test_transport_supplemental_evidence.py)
+replay both sets of outcomes, the contract cases and the supplemental H3 trial.

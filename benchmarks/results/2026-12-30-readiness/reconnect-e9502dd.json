@@ -1,0 +1,86 @@
+{
+  "approval": {
+    "approved_status": 204,
+    "unapproved_status": 409
+  },
+  "automatic_replays": 0,
+  "child_exited": true,
+  "cleanup_ns": 678160667,
+  "client_prefix_bytes": 8227,
+  "clients": 3,
+  "clock": "monotonic_ns relative to relay cut",
+  "emitted_before_cancellation": 1,
+  "emitted_before_cut": 1,
+  "fresh_status": 200,
+  "gate_id": "R03",
+  "go_default": false,
+  "h2_connections": 2,
+  "h2_exchanges": 2,
+  "h3": "NOT TESTED",
+  "health_bytes": 22,
+  "inputs": {
+    "curl": "8.23.0",
+    "curl_sha256": "84a77ff6e42409208955f0ea5298c2c5260b71c7e1b6a9aac699f7ee926e07bb",
+    "edge": {
+      "revision": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
+      "sha256": "091b381ef3a4af4ee60feb85c6af96c40d50033162b0bc5c473a1f49d9f016c1"
+    },
+    "frozen": {
+      "docs/transport/acceptance-gates.v1.json": "88305bdd44bf1203f89db013ebbea48ad2b1645f54d59d647cca3f9c92c9cf6e",
+      "docs/transport/qualification-matrix.v1.json": "c19162fe487ad09afc3a9e2922acdd74b28901e71b7203c22c80ffab3f3e3975",
+      "scripts/transport_benchmark_app.py": "c8dc981d148f9bc71cdb4ebf2e893e4761f1b8373cbd83ba2beca72aeb6b0c95"
+    },
+    "source": "e9502dd0d6167bb3336f3373a328b7415c17e69c"
+  },
+  "interrupted": "incomplete",
+  "lease_invalidated": true,
+  "network_lab_credit": false,
+  "offsets_ns": {
+    "active": -15083,
+    "authorized": 43487208,
+    "cancelled": 25586708,
+    "cleaned": 678160667,
+    "cut": 0,
+    "denied": 20377750,
+    "first": -6047250,
+    "lost": 1129167,
+    "release": 70518375,
+    "restored": 25595167,
+    "started": -33283625
+  },
+  "platform": [
+    "Darwin",
+    "arm64"
+  ],
+  "python": "3.15.2",
+  "reconnect_ns": 17892041,
+  "refused_exit": 35,
+  "refused_handshakes": 1,
+  "relay_released": true,
+  "release": "BLOCKED",
+  "resources": {
+    "alpn": "h2",
+    "busy_buffers": 0,
+    "edge_active": 0,
+    "edge_exchanges": 27,
+    "exchanges": 28,
+    "ledger_entries": 0,
+    "live_process_groups": 0,
+    "recovery_attempts": 0,
+    "runtime_active": 0,
+    "tcp_refused": 3,
+    "udp_rebound": 1
+  },
+  "same_child": true,
+  "schema": "app-engine.reconnect.v1",
+  "scope": "synthetic-legacy-loopback-h2-relay",
+  "shutdown_ns": 190540750,
+  "stage": "complete",
+  "status": "PASS",
+  "stream_asgi": "peer_lost",
+  "stream_exit": 56,
+  "test_id": "Q-R03",
+  "tls": "OpenSSL 4.1.0 23 Oct 2026",
+  "upstream": "cancelled",
+  "uvicorn": "0.54.0"
+}

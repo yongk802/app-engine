@@ -273,3 +273,82 @@ func TestStaticBridgeStreamsUncertainReplies(t *testing.T) {
 		})
 	}
 }
+
+type partialStaticWriter struct {
+	*httptest.ResponseRecorder
+	sizes []int
+}
+
+func (w *partialStaticWriter) Write(p []byte) (int, error) {
+	w.sizes = append(w.sizes, len(p))
+	if len(w.sizes) == 3 {
+		return len(p) - 1, nil
+	}
+	return w.ResponseRecorder.Write(p)
+}
+
+func TestStaticInterruptsReclaimLoan(t *testing.T) {
+	if !batchStatic || studyPrivateReads {
+		t.Skip("run with the isolated static batch tag")
+	}
+	for _, block := range []bool{false, true} {
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		closed, held, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+		calls := 0
+		backend := resourceRoundTripper(func(r *http.Request) (*http.Response, error) {
+			read := r.Context().Value(staticKey{}).(*staticRead)
+			resp := testStaticResponse(read.envelope.RequestID)
+			resp.Request = r
+			resp.Body = trackedBody{resourceReader(func(p []byte) (int, error) {
+				calls++
+				if block && calls == 3 {
+					close(held)
+					<-r.Context().Done()
+					return 0, r.Context().Err()
+				}
+				if calls > 4 {
+					return 0, io.EOF
+				}
+				n := min(len(p), 16384)
+				clear(p[:n])
+				return n, nil
+			}), closed}
+			return resp, nil
+		})
+		bridge := buildProfileBridge(&url.URL{Scheme: "https", Host: "127.0.0.1:1"}, testGeneration, false, 9031, backend, "", nil, true)
+		w := &partialStaticWriter{ResponseRecorder: httptest.NewRecorder()}
+		go func() {
+			defer close(done)
+			bridge.ServeHTTP(w, staticExample().WithContext(ctx))
+		}()
+		if block {
+			select {
+			case <-held:
+				cancel()
+			case <-ctx.Done():
+				t.Fatal("did not reach blocked read")
+			}
+		}
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+			cancel()
+			t.Fatal("bridge did not exit")
+		}
+		cancel()
+		select {
+		case <-closed:
+		default:
+			t.Fatal("response leak")
+		}
+		if bridge.exchanges.snapshot().Active != 0 || len(bridge.buffers.idle) != 1 {
+			t.Fatal("resource leak")
+		}
+		if !block && (calls != 4 || len(w.sizes) != 3 || w.sizes[2] != 16384) {
+			t.Fatal("read past final short write")
+		}
+		if block && calls != 3 {
+			t.Fatal("read after cancellation")
+		}
+	}
+}

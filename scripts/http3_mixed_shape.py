@@ -172,8 +172,10 @@ def run(args):
     result = {"event": "end", "stage": "inputs", "status": "FAIL", "restored": False}
     original, acquired, valid = None, False, False
     try:
-        protocol, raw_port, raw_seed = args
-        require(protocol in {"tcp", "udp"} and raw_seed in {"20261222", "20261224"}
+        protocol, raw_port, raw_seed, *scope = args
+        require(not scope or (scope == ["reads-v1"] and protocol == "udp"))
+        allowed = range(20261222, 20261246, 2) if scope else (20261222, 20261224)
+        require(protocol in {"tcp", "udp"} and raw_seed in set(map(str, allowed))
                 and re.fullmatch("[1-9][0-9]{3,4}", raw_port) and 1024 <= int(raw_port) <= 65535)
         port, seed = int(raw_port), int(raw_seed)
         result.update(protocol=protocol, port=port, seed=seed, stage="guard")

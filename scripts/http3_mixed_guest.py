@@ -72,7 +72,7 @@ def wait(message):
             require(stream.read(1) == bytes([byte]))
 
 
-def trial(root, arm, full):
+def trial(root, arm, full, *, study=False):
     end = {"event": "end", "released": False, "status": "BLOCKED", "stage": "guard"}
     try:
         namespace = guard()
@@ -82,7 +82,8 @@ def trial(root, arm, full):
         scratch.mkdir(mode=0o700)
         ca = root / "id" / "ca.pem"
         end["stage"] = "startup"
-        with server.serve(arm, root / "source", scratch, root / "edge", ca.parent) as (port, pids):
+        options = {"counters": {}} if study else {}
+        with server.serve(arm, root / "source", scratch, root / "edge", ca.parent, **options) as (port, pids):
             end["stage"] = "ready"
             emit({"event": "ready", "port": port, "netns": namespace, "arm": arm, "client": sanitize(tools)})
             wait("go")
@@ -96,6 +97,8 @@ def trial(root, arm, full):
             end["stage"] = "release"
             wait("stop")
         require(not any(scratch.iterdir()))
+        if study:
+            end["resources"] = sanitize(options["counters"])
         end.update(released=True, stage="finished", status=data["status"])
     except Exception:  # static-gate: allow-silent-fallback only bounded status and stage leave the guest
         end["error"] = "unverified"
@@ -105,7 +108,7 @@ def trial(root, arm, full):
 def main():
     os.umask(0o077)
     arm, mode = sys.argv[1:]
-    require(mode in ("probe", "mixed"))
-    end = trial(Path("/tmp/lab"), arm, mode == "mixed")
+    require(mode in ("probe", "mixed") or arm == "go_h3" and mode in ("reads-probe", "reads-mixed"))
+    end = trial(Path("/tmp/lab"), arm, mode.endswith("mixed"), study=mode.startswith("reads-"))
     emit(end)
     return int(end["status"] != "PASS")

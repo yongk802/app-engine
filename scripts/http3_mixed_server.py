@@ -234,11 +234,34 @@ def _stop(process, role):
     require(code in ((0, -signal.SIGTERM) if role == "uvicorn" else (0,)), "shutdown")
 
 
-def _spawn(stack, role, argv, cwd, env, root):
+def _read_counters(log, result):
+    # After a normal stop and before closing the private log. Only integer
+    # counts from a single resources record may leave this process.
+    log.seek(0)
+    data = log.read(512 << 10)
+    require(len(data) < 512 << 10, "log bound")
+    prefix = b"app-engine edge resources "
+    line, = (line[len(prefix):] for line in data.splitlines() if line.startswith(prefix))
+    row = json.loads(line)
+    for key in ("connections", "exchanges"):
+        group = row[key]
+        require(set(group) == {"active", "peak", "limit", "refused"}, "counts")
+        result[key] = group
+    if "private_reads" in row:
+        counts = row["private_reads"]
+        require(set(counts) == {"dials", "hits", "peak_idle", "idle", "active", "idle_limit", "remaining_sockets"},
+                "lease summary")
+        result["private_reads"] = counts
+    require(all(type(n) is int and 0 <= n < 1 << 31 for g in result.values() for n in g.values()), "numeric")
+
+
+def _spawn(stack, role, argv, cwd, env, root, counters=None):
     log = stack.enter_context(tempfile.TemporaryFile(dir=root))
     with _deferred():
         process = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=log,
                                    stderr=subprocess.STDOUT, start_new_session=True)
+        if counters is not None:
+            stack.callback(_read_counters, log, counters)
         stack.callback(_stop, process, role)
     require(_owned(process.pid, os.getpid(), process.pid), "process owner")
     return process, log
@@ -255,10 +278,10 @@ def _ready(engine, log, go):
     raise RuntimeError("private engine startup incomplete")
 
 
-def _start(stack, arm, source, root, binary, identity):
+def _start(stack, arm, source, root, binary, identity, counters=None):
     go = arm == "go_h3"
     engine, log = _spawn(stack, arm if go else "uvicorn", [sys.executable, "-B", "-m", "app_engine"],
-                         source, environment(arm, root, binary, identity), root)
+                         source, environment(arm, root, binary, identity), root, counters)
     backend, port = _ready(engine, log, go)
     require(1024 <= port <= 65535 and port != backend and _listeners(engine.pid) == {("tcp", backend)}, "backend")
     if go:
@@ -283,7 +306,7 @@ def _start(stack, arm, source, root, binary, identity):
 
 
 @contextmanager
-def serve(arm, source, root, binary, identity):
+def serve(arm, source, root, binary, identity, *, counters=None):
     """Stage one owned disposable arm on a loopback-only Linux guest, then fully retire it."""
     _guard(arm, source, root, binary, identity)
     with tempfile.TemporaryDirectory(dir=root) as directory:
@@ -292,7 +315,7 @@ def serve(arm, source, root, binary, identity):
         with _custody(scratch, binary):
             stack = ExitStack()
             try:
-                yield _start(stack, arm, source, scratch, binary, identity)
+                yield _start(stack, arm, source, scratch, binary, identity, counters)
             finally:
                 with _deferred():
                     stack.close()

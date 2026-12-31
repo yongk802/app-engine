@@ -86,7 +86,7 @@ def _start(stack, root, role, name, source, binary):
     else:
         argv = server.control(role, root, KEYS, port, backend)
         env = {"HOME": str(root / "home"), "PATH": os.environ["PATH"], "TMPDIR": str(root), "LC_ALL": "C"}
-        child, _ = server._spawn(stack, role, argv, root, env, root)
+        child, proxy_log = server._spawn(stack, role, argv, root, env, root)
         edge = child.pid
     expected = {("tcp", port)}
     if name != "nginx":
@@ -95,7 +95,7 @@ def _start(stack, root, role, name, source, binary):
     while server._listeners(edge) != expected:
         require(time.monotonic() < deadline and engine.poll() is None and (go or child.poll() is None))
         time.sleep(.02)
-    return port, backend, {"engine": engine.pid, "edge": edge}, log
+    return port, backend, {"engine": engine.pid, "edge": edge}, log, None if go else proxy_log
 
 
 def _released(port, backend, quic):
@@ -135,11 +135,11 @@ def launch(row, spec, clock, host, probe, root, *, window=None):
     with ExitStack() as files:
         with server._custody(root, binary), ExitStack() as processes:
             with affinity(host["server_cpus"]):
-                port, backend, stack, log = _start(processes, root, role, name, source, binary)
+                port, backend, stack, log, proxy_log = _start(processes, root, role, name, source, binary)
                 if go:
                     copy = files.enter_context(os.fdopen(os.dup(log.fileno()), "rb"))
             require(all(os.sched_getaffinity(pid) == set(host["server_cpus"]) for pid in stack.values()))
-            bracket = nullcontext() if window is None else window(role, port)
+            bracket = nullcontext() if window is None else window(role, port, log, proxy_log)
             with bracket, affinity(host["driver_cpus"]):
                 for profile in study.expected(spec, name, row["mode"]):
                     args = driver.command(ROOT / "bin/driver", profile, spec["n"], port, KEYS / "ca.pem", allow_h3=True)
@@ -147,6 +147,8 @@ def launch(row, spec, clock, host, probe, root, *, window=None):
                     cell = driver.drive(args, profile, spec["n"], clock, stack, allow_h3=True, measure=measure)
                     cell["cgroup"] = {k: v - before[k] for k, v in cgroup().items()}
                     row["cells"].append(cell)
+                    if window is not None and (cell["prime_errors"] or cell["errors"]):
+                        break
             require(not server._children(stack["edge"]) and
                     server._children(stack["engine"]) == ({stack["edge"]} if go else set()))
         _released(port, backend, name != "nginx")

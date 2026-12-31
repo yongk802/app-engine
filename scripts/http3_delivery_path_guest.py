@@ -18,6 +18,47 @@ SEEDS = (20261222, 20261224)
 BLOCKS = 16
 
 
+# Count fixed literals only. Never forward log text, matches, identifiers or paths.
+LIMIT = 8 << 20
+ENGINE = {
+    "asgi": b"Exception in ASGI application",
+    "traceback": b"Traceback (most recent call last)",
+    "invalid_request": b"Invalid HTTP request received",
+    "protocol_error": b"LocalProtocolError",
+    "error": b"ERROR:",
+    "exception": b"Exception in callback",
+    "status_5xx": b'HTTP/1.1" 5',
+}
+PROXY = {
+    "error": b"[error]",
+    "critical": b"[crit]",
+    "alert": b"[alert]",
+    "emergency": b"[emerg]",
+    "caddy_error": b'"level":"error"',
+    "early_close": b"upstream prematurely closed connection",
+    "reset": b"Connection reset by peer",
+    "recv": b"recv() failed",
+    "connect": b"connect() failed",
+    "timeout": b"upstream timed out",
+    "invalid": b"upstream sent invalid",
+    "too_big": b"upstream sent too big header",
+    "duplicate": b"upstream sent duplicate",
+    "excess": b"upstream sent more data",
+    "pipe": b"Broken pipe",
+    "during_headers": b"while reading response header from upstream",
+    "during_send": b"while sending request to upstream",
+    "metadata": b'request: "GET /api/engine ',
+}
+
+
+def counts(log, patterns):
+    size = os.fstat(log.fileno()).st_size
+    require(0 <= size < LIMIT)
+    data = os.pread(log.fileno(), size, 0)
+    require(len(data) == size)
+    return {key: data.count(needle) for key, needle in patterns.items()}
+
+
 def schedule(mode):
     require(mode in ("probe", "timing"))
     probe = mode == "probe"
@@ -48,7 +89,7 @@ def main():
         row = {"name": name, "mode": "warm", "cells": [], "released": False}
 
         @contextmanager
-        def window(role, port):
+        def window(role, port, engine_log, proxy_log):
             nonlocal stage
             stage = "shape"
             require(role == ROLES[name])
@@ -62,6 +103,10 @@ def main():
             stage = "restore"
             guest.emit(event="result", cells=row["cells"])
             require(sys.stdin.buffer.readline(16) == b"stop\n")
+            stage = "diagnostics"
+            row["engine_errors"] = counts(engine_log, ENGINE)
+            if proxy_log is not None:
+                row["proxy_errors"] = counts(proxy_log, PROXY)
             stage = "cleanup"
 
         stage = "launch"

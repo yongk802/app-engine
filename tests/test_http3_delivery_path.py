@@ -114,7 +114,7 @@ def test_guest_never_runs_driver_before_permitted_window(runner, monkeypatch, tm
             return b"wrong\n"
 
     def launch(row, spec, clock, host, probe, root, *, window):
-        with window("go_h3", 35000):
+        with window("go_h3", 35000, None, None):
             pytest.fail("measurement without shaper")
 
     from types import SimpleNamespace
@@ -136,3 +136,58 @@ def test_shaper_and_confirmed_engine_tree_are_pinned(runner):
     folder = Path(__file__).resolve().parents[1] / "benchmarks/results/http3-static-delivery"
     earlier = runner.ref.load(folder / "mac-overflow-confirmation/plan.json.gz")
     assert runner.proof.ARCHIVES["candidate"] == earlier["archives"]["checked"]["archive"]
+
+
+def test_diagnostics_only_count_bounded_literals_and_preserve_writer_offset(runner, tmp_path):
+    path = runner.path
+    with (tmp_path / "proxy").open("w+b") as stream:
+        stream.write(b'[error] upstream prematurely closed connection while reading response header from upstream, '
+                     b'request: "GET /api/engine HTTP/2.0", example-sensitive-data\n')
+        stream.flush()
+        pos = stream.tell()
+        counts = path.counts(stream, path.PROXY)
+        assert stream.tell() == pos
+        assert {k: v for k, v in counts.items() if v} == {
+            "error": 1, "early_close": 1, "during_headers": 1, "metadata": 1,
+        }
+        assert "sensitive" not in str(counts)
+        stream.truncate(path.LIMIT)
+        with pytest.raises(ValueError):
+            path.counts(stream, path.PROXY)
+
+
+def test_diagnostics_fail_closed(runner):
+    path = runner.path
+    engine = dict.fromkeys(path.ENGINE, 0)
+    proxy = dict.fromkeys(path.PROXY, 0)
+    valid = {"engine_errors": engine, "proxy_errors": proxy}
+    check = runner.proof.check_diagnostics
+    check(valid, "nginx")
+    check(valid, "caddy")
+    check({"engine_errors": engine}, "worker")
+    for values in ({"engine_errors": engine}, valid | {"proxy_errors": {}},
+                   valid | {"engine_errors": engine | {"error": False}},
+                   valid | {"engine_errors": engine | {"asgi": 1}},
+                   valid | {"proxy_errors": proxy | {"reset": 1}},
+                   valid | {"proxy_errors": proxy | {"secret": 0}}):
+        with pytest.raises(ValueError):
+            check(values, "nginx")
+    with pytest.raises(ValueError):
+        check(valid, "stock")
+
+
+def test_clean_teardown_cannot_mark_failed_work_as_passing(tmp_path, monkeypatch, runner):
+    spec = runner.path.schedule("probe")[0]
+    plan = {"inputs": {"source": "clean"}}
+
+    def finished(docker, work, raw, arm, spec, plan):
+        arm.update(stage="finished", status="PASS", cleanup={"app": "absent", "shape": "absent"},
+                   guest={"event": "end", "stage": "finished", "status": "PASS"}, result={"cells": []})
+
+    monkeypatch.setattr(runner.stage, "identity", lambda: "clean")
+    monkeypatch.setattr(runner, "exchange", finished)
+    with pytest.raises(KeyError):
+        runner.capture(None, tmp_path, spec, plan, b"payload")
+    block = runner.ref.load(tmp_path / "block-01.json.gz")
+    arm, = block["arms"]
+    assert arm["status"] == "FAIL" and arm["guest"]["status"] == "PASS" and block["status"] == "stopped"

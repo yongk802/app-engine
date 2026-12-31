@@ -69,3 +69,26 @@ a particular stack requires throughput lower bound above 1, CPU
 upper bound below 1 and no latency upper bound above 1.10 on both
 cases. Never pool metadata with files, substitute for managed mixed
 load or extrapolate to actual devices or a release.
+
+## Count-only diagnostic preflight
+
+The [first run](../../../benchmarks/results/http3-static-delivery/linux-delivery-path-probe-stopped-1/block-01.json.gz)
+at `113b1556c13e73b8adc492b92a9de8c8a565baa1` stopped at the
+first nginx control. All four file primes and 32 files completed.
+One of the next four metadata primes returned HTTP 502, so the
+client issued zero timed metadata requests. Setup and teardown
+completed, which explains the original arm's PASS label. Only the
+block's stopped status controls eligibility. Neither these samples
+nor a subsequent rerun can convert this first attempt to a pass.
+There is no evidence of a particular cause.
+
+Register v2 as a fresh diagnostic preflight under the exact same
+schedule, process configuration, time budget, seeds and traffic.
+Require all the same checks before timing. Stop at the first
+failed cell. Also mark an arm failed if the guest exited normally
+but validation failed. After both timers and restoration, count
+fixed error strings in the anonymous process logs. Export only
+nonnegative integer counts. Reject a truncated or oversized read,
+missing, unexpected or nonzero counts. No requests are retried.
+If this produces another stop, preserve it separately. A successful
+pair authorizes only the registered diagnostic comparison.

@@ -107,7 +107,11 @@ def capture(docker, output, spec, plan, raw):
                     exchange(docker, Path(work), raw, arm, spec, plan)
             finally:
                 arm["wall_ns"] = time.monotonic_ns() - attempt
-            proof.check_arm(arm, name, spec, plan)
+            try:
+                proof.check_arm(arm, name, spec, plan)
+            except (Exception, KeyboardInterrupt, SystemExit):
+                arm["status"] = "FAIL"
+                raise
             print(spec["number"], name, round(arm["wall_ns"] / 1e9, 2),
                   "loss %", *(round(v, 4) for v in arm["after"]["observed_loss_percent"].values()), flush=True)
         require(stage.identity() == plan["inputs"]["source"])

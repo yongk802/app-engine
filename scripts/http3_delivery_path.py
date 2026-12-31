@@ -9,7 +9,7 @@ from http3_static_cells import integer, require
 from run_http3_delivery_guest import inputs, box, study, ref
 import run_http3_mixed_diagnostic as mixed
 
-SCHEMA = "app-engine.delivery-path.v1"
+SCHEMA = "app-engine.delivery-path.v2"
 SHAPER = "3e5fd9cd886c35ddc0845b84269d882ac5fbc11889327ccd2a7ae730ff0464ba"
 ARCHIVES = {
     "reference": "31dc1d23dd3c15d275803aa2a1e6482307f8eee807f866933724be3d4ec8d2d8",
@@ -62,6 +62,16 @@ def usage(name, row, count):
                                                     reads["late_identity_fresh"]]}
 
 
+def check_diagnostics(row, name):
+    require(("proxy_errors" in row) == (name in ("nginx", "caddy")))
+    for field, expected in (("engine_errors", path.ENGINE), ("proxy_errors", path.PROXY)):
+        if field == "proxy_errors" and field not in row:
+            continue
+        errors = row[field]
+        require(errors.keys() == expected.keys())
+        require(all(integer(n) and n == 0 for n in errors.values()))
+
+
 def check_arm(arm, name, spec, plan):
     require(arm["name"] == name and arm["stage"] == "finished" and arm["status"] == "PASS")
     require(arm["cleanup"] == {"app": "absent", "shape": "absent"} and "error" not in arm)
@@ -78,6 +88,7 @@ def check_arm(arm, name, spec, plan):
     require(integer(row["driver_ns"], 1) and row["driver_ns"] < arm["wall_ns"])
     if plan["mode"] == "probe":
         require(row["driver_ns"] <= 32_000_000_000)
+    check_diagnostics(row, name)
     leases = usage(name, row, spec["n"] + 4)
     data = {}
     for cell, profile in zip(row["cells"], study.expected(spec, name, "warm"), strict=True):

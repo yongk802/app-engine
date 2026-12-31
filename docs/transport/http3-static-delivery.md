@@ -172,3 +172,26 @@ Successful TLS dials must equal new assignments plus new explicit leases
 and the measured overlap. This overlap is allowed only for metadata.
 Cold static transfers must have zero lease hits. The original screen
 and release thresholds are unchanged.
+
+### Corrected four-way check
+
+At `f52f75a0b760b8e55d2ea0b00a331845dfd76de6` all 48 launches completed.
+All 1,536 timed and 96 prime responses passed the byte, protocol, policy
+and resource checks. Each transfer generated exactly one private request
+write. The stock and batch controls each measured one simultaneous dial
+and reuse in their 136 small metadata responses. There were no such
+overlaps in the static responses. Every launch released its listeners
+and the lease builds reported zero active or parked reads and zero
+remaining private sockets at shutdown.
+
+| Treatment | Warm static handshakes (144 transfers) | Fresh static handshakes (128 transfers) | Body writes per MiB | Flushes per MiB |
+| --- | ---: | ---: | ---: | ---: |
+| [Stock](../../benchmarks/results/http3-static-delivery/meter-stock-03.json.gz) | 144 | 128 | 64 | 65 |
+| [Batch](../../benchmarks/results/http3-static-delivery/meter-batch-03.json.gz) | 144 | 128 | 33 | 34 |
+| [Lease](../../benchmarks/results/http3-static-delivery/meter-lease-03.json.gz) | 16 | 128 | 64 | 65 |
+| [Both](../../benchmarks/results/http3-static-delivery/meter-both-03.json.gz) | 16 | 128 | 33 | 34 |
+
+All four arms measured 16 metadata handshakes and 136 metadata body
+writes. Each lease-enabled build reduced warm static handshakes by
+88.9% including primes. Neither changed the requirement for a new
+handshake when the frontend closed.

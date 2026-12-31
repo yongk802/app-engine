@@ -109,3 +109,26 @@ def test_keep_original_assignment_discrepancies(lab, file, pin):
     assert bad == {"stock": [("h2", "fresh", "small_json")],
                    "batch": [("h1", "warm", "small_json")]}.get(name, [])
     assert data["status"] == ("failed" if bad else "complete")
+
+
+@pytest.mark.parametrize("file,pin", [
+    ("meter-stock-03.json.gz", "27247ee56671a6e4e99b7ce193c9ae4909e16246155f84e52e0295c8a44542cb"),
+    ("meter-batch-03.json.gz", "689593fbafbfd7e35215546935db05457f4e535013d0c64993c90c2b15185694"),
+    ("meter-lease-03.json.gz", "a4f495a6762457c69bf900a505e507e27009a6524f0cf968e3be2b7e523cb53e"),
+    ("meter-both-03.json.gz", "d4f7bbcef87786819eecfe2bb8ac1aeaef7884d27a13d9d8f0677ffceade1315"),
+])
+def test_corrected_all_profiles(lab, file, pin):
+    name = file.split("-")[1]
+    arms = load(lab, file, pin, "f52f75a0b760b8e55d2ea0b00a331845dfd76de6", name, lab.BUILDS[name])
+    small = total(arms, False)
+    assert small["tls_ok"] == 16 and small["writes"] == small["request_writes"] == 136
+    assert small["dial_with_reuse"] == int(name in ("stock", "batch"))
+    files = total(arms, True)
+    assert files["verified_hybrid"] == files["request_writes"] == 272
+    assert files["dial_with_reuse"] == files["transport_reuse"] == 0
+    assert files["writes"] == 272 * (33 if name in ("batch", "both") else 64)
+    assert files["flushes"] == files["writes"] + 272
+    if name in ("lease", "both"):
+        check_leases(arms, name == "both")
+    else:
+        assert files["tls_ok"] == 272

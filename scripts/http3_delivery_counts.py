@@ -28,9 +28,9 @@ def verified_counters(line, instrumented, treatment, *, allow_late=False, identi
         groups["private_reads"] = PRIVATE
         if identity:
             groups["private_reads"] = PRIVATE | {"identity_dials", "identity_hits", "late_identity_fresh"}
-        elif allow_late and not instrumented and "late_empty_fresh" in row["private_reads"]:
+        if allow_late and not instrumented and "late_empty_fresh" in row["private_reads"]:
             require(integer(row["private_reads"]["late_empty_fresh"], 1))
-            groups["private_reads"] = PRIVATE | {"late_empty_fresh"}
+            groups["private_reads"] = groups["private_reads"] | {"late_empty_fresh"}
     scalars = LOANS | SIZES.keys()
     require(row.keys() == groups.keys() | scalars and all(integer(row[k]) for k in scalars))
     for key, fields in groups.items():

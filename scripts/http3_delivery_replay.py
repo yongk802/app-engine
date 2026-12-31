@@ -16,6 +16,8 @@ from run_http3_delivery_guest import inputs, ref
 PAIRS = [("caddy", "nginx")] + [(name, "caddy") for name in counts.BUILDS] + screen.PAIRS
 IDENTITY_PAIRS = [(study.IDENTITY, control) for control in ("both", "caddy", "nginx")] + [
     ("both", "nginx"), ("both", "caddy"), ("caddy", "nginx")]
+WORKER_PAIRS = [(study.WORKER, control) for control in (study.IDENTITY, "caddy", "nginx")] + [
+    (study.IDENTITY, "nginx"), (study.IDENTITY, "caddy"), ("caddy", "nginx")]
 
 
 def check_plan(plan):
@@ -30,6 +32,8 @@ def check_plan(plan):
     require(cfg["payloads"] == {k: list(v) for k, v in inputs.PAYLOADS.items()})
     require(cfg["go"] == "go1.27.5" and cfg["quic_go"] == "v0.67.0" and re.fullmatch("[0-9a-f]{40}", cfg["source"]))
     require(set(cfg["builds"]) == {"driver", *study.builds(design)})
+    if design == study.WORKER:
+        require(cfg["builds"][study.IDENTITY] == cfg["builds"][study.WORKER])
     require(set(cfg["scripts"]) == {"scripts/" + s + ".py" for s in inputs.MODULES})
     for name, build in cfg["builds"].items():
         require(build["tags"] == inputs.tags(name, probe) and re.fullmatch("[0-9a-f]{64}", build["sha256"]))
@@ -111,6 +115,9 @@ def replay(root, probe_root):
         comparisons = screen.comparisons(blocks, pairs=IDENTITY_PAIRS, count=20,
                                          metrics_list=(*screen.METRICS, "first_p99", "p99"))
         expected = 20 * 4 * 2 * 1024
+    elif design == study.WORKER:
+        comparisons = screen.comparisons(blocks, pairs=WORKER_PAIRS, count=12)
+        expected = 12 * 4 * 2 * 256
     else:
         comparisons = screen.comparisons(blocks, pairs=PAIRS, count=12)
         expected = 12 * 6 * 3 * 256

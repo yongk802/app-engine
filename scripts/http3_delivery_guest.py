@@ -19,7 +19,7 @@ from benchmark_transport import seed_fixture
 from http3_delivery_linux_cpu import Linux, cgroup, measure
 import http3_delivery_protocols as study
 import http3_mixed_server as server
-from http3_static_cells import require, SIZE
+from http3_static_cells import decode, require, SIZE
 import http3_static_driver as driver
 
 ROOT = Path("/tmp/study")
@@ -74,6 +74,8 @@ def _start(stack, root, role, name, source, binary):
         env["APP_ENGINE_HTTP3_TLS_PROFILE"] = "hybrid-required"
         if study.build_tags(name):
             env["APP_ENGINE_HTTP3_STATIC_LAB"] = "1"
+        if name == study.WORKER:
+            env["APP_ENGINE_HTTP3_STATIC_WORKER"] = "1"
     engine, log = server._spawn(stack, role if go else "uvicorn", [sys.executable, "-B", "-m", "app_engine"],
                                 source, env, root)
     backend, port = server._ready(engine, log, go)
@@ -106,12 +108,20 @@ def _released(port, backend, quic):
             udp.bind(("127.0.0.1", port))
 
 
-def _read(log, name, probe):
+def _read(log, row, probe):
+    name = row["name"]
     prefix = b"app-engine edge resources "
     log.seek(0)
     require(os.fstat(log.fileno()).st_size < 8 << 20)
     line, = (s[len(prefix):] for s in log if s.startswith(prefix))
-    return study.counters(line, probe, name)
+    row["counters"] = study.counters(line, probe, name)
+    log.seek(0)
+    prefix = b"app-engine file resources "
+    files = [s[len(prefix):] for s in log if s.startswith(prefix)]
+    require(len(files) == int(name == study.WORKER))
+    if files:
+        # Only a bounded set of nonnegative integer counts may leave this process.
+        row["workers"] = study.checked_workers(decode(files[0], 1024))
 
 
 def launch(row, spec, clock, host, probe, root):
@@ -140,7 +150,7 @@ def launch(row, spec, clock, host, probe, root):
                     server._children(stack["engine"]) == ({stack["edge"]} if go else set()))
         _released(port, backend, name != "nginx")
         if go:
-            row["counters"] = _read(copy, name, probe)
+            _read(copy, row, probe)
     row["released"] = True
 
 

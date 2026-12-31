@@ -162,6 +162,8 @@ def run(output, probe=None, pin=None, design=study.BASE):
         root = Path(work)
         docker, version = box.daemon(root)
         config = inputs.inputs(docker, root, version, mode, design)
+        if design == study.WORKER:
+            require(config["builds"][study.WORKER] == config["builds"][study.IDENTITY])
         proof = None if probe is None else prerequisite(probe, pin, config, design)
         raw, cert = inputs.payload(root, config)
         plan = {"schema": study.schema(design), "mode": mode, "schedule": study.schedule(mode, design), "certificate": cert,
@@ -177,6 +179,6 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--probe", type=Path)
     parser.add_argument("--probe-sha256")
-    parser.add_argument("--design", choices=(study.BASE, study.IDENTITY), default=study.BASE)
+    parser.add_argument("--design", choices=tuple(study.DESIGNS), default=study.BASE)
     options = parser.parse_args()
     raise SystemExit(int(not run(options.output, options.probe, options.probe_sha256, options.design)))

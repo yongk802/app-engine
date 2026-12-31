@@ -17,23 +17,26 @@ BASE = "static"
 IDENTITY_ARMS = ("nginx", "caddy", "both", IDENTITY)
 IDENTITY_SCHEMA = "app-engine.delivery-identity.v1"
 IDENTITY_FIELDS = {"identity_dials", "identity_hits", "late_identity_fresh"}
+WORKER = "worker"
+WORKER_ARMS = ("nginx", "caddy", IDENTITY, WORKER)
+WORKER_SCHEMA = "app-engine.delivery-worker.v1"
+DESIGNS = {BASE: (ARMS, SCHEMA), IDENTITY: (IDENTITY_ARMS, IDENTITY_SCHEMA), WORKER: (WORKER_ARMS, WORKER_SCHEMA)}
 
 
 def builds(design):
-    require(design in (BASE, IDENTITY))
-    names = ARMS if design == BASE else IDENTITY_ARMS
-    return {name: build_tags(name) for name in names if name in BUILDS or name == IDENTITY}
+    require(design in DESIGNS)
+    return {name: build_tags(name) for name in DESIGNS[design][0] if name not in ("nginx", "caddy")}
 
 
 def build_tags(name):
-    if name == IDENTITY:
+    if name in (IDENTITY, WORKER):
         return (*BUILDS["both"], "appengine_h3identity")
     return BUILDS[name]
 
 
 def schema(design):
-    require(design in (BASE, IDENTITY))
-    return IDENTITY_SCHEMA if design == IDENTITY else SCHEMA
+    require(design in DESIGNS)
+    return DESIGNS[design][1]
 
 
 def _identity_schedule(probe):
@@ -50,8 +53,8 @@ def _identity_schedule(probe):
 
 def counters(line, probe, name):
     from http3_delivery_counts import verified_counters
-    return verified_counters(line, probe, "both" if name == IDENTITY else name,
-                             allow_late=not probe, identity=name == IDENTITY)
+    shared = name in (IDENTITY, WORKER)
+    return verified_counters(line, probe, "both" if shared else name, allow_late=not probe, identity=shared)
 
 
 def _identity_accounting(row, probe):
@@ -86,9 +89,60 @@ def _identity_accounting(row, probe):
     return True
 
 
+def _worker_schedule(probe):
+    result = []
+    for i in range(1 if probe else 12):
+        order = [WORKER_ARMS[(n + i) % 4] for n in (0, 1, 3, 2)]
+        workloads = ["large_json", "file_download"]
+        if (i + i // 4) % 2:
+            workloads.reverse()
+        result.append({"number": i + 1, "order": list(WORKER_ARMS) if probe else order, "design": WORKER,
+                       "modes": ["warm", "fresh"] if probe else ["warm"], "workloads": workloads,
+                       "n": 32 if probe else 256})
+    return result
+
+
+def checked_workers(report):
+    require(report.keys() == {"limit", "active", "peak", "admitted", "completed", "failed", "fallback", "chunk"})
+    require(all(integer(n) for n in report.values()))
+    require(report["limit"] == 8 and report["chunk"] == 65536 and 0 < report["peak"] <= 8)
+    require(report["active"] == report["failed"] == report["fallback"] == 0)
+    require(report["admitted"] == report["completed"] > 0)
+    return report
+
+
+def _worker_accounting(row, probe):
+    name, mode, cells = row["name"], row["mode"], row["cells"]
+    require(name in WORKER_ARMS and mode in ("warm", "fresh") and row["released"])
+    require(len(cells) == 2 and {c["workload"] for c in cells} == {"file_download", "large_json"})
+    require(all(c["mode"] == mode for c in cells) and ("workers" in row) == (name == WORKER))
+    if name in (IDENTITY, WORKER):
+        report = row["counters"]
+        require(clean(report) and ("delivery" in report) == probe)
+    if not all(complete(c) for c in cells):
+        return False
+    if name not in (IDENTITY, WORKER):
+        return True
+    n = sum(c["n"] + len(c["primes"]) for c in cells)
+    leases = report["private_reads"]
+    require(all(leases[k] == 0 for k in IDENTITY_FIELDS))
+    late = leases.get("late_empty_fresh", 0)
+    require(integer(late) and (not probe or not late))
+    require(leases["dials"] > 0 and leases["dials"] + leases["hits"] + late == n)
+    require((mode == "fresh") == (leases["hits"] == 0))
+    if name == WORKER:
+        require(checked_workers(row["workers"])["completed"] == n - late)
+    if probe:
+        size = sum((c["n"] + len(c["primes"])) * c["expected_bytes"] for c in cells)
+        _meter(report["delivery"], n, n, size, "both", leases)
+    return True
+
+
 def schedule(mode, design=BASE):
     require(mode in ("probe", "timing"))
-    require(design in (BASE, IDENTITY))
+    require(design in DESIGNS)
+    if design == WORKER:
+        return _worker_schedule(mode == "probe")
     if design == IDENTITY:
         return _identity_schedule(mode == "probe")
     blocks = []
@@ -127,6 +181,8 @@ def _meter(m, files, n, size, name, leases):
 def accounting(row, probe):
     if row.get("design") == IDENTITY:
         return _identity_accounting(row, probe)
+    if row.get("design") == WORKER:
+        return _worker_accounting(row, probe)
     name, mode = row["name"], row["mode"]
     values: Sequence = row["cells"]
     require(name in ARMS and mode in ("warm", "fresh") and row["released"] and len(values) == len(WORKLOADS))

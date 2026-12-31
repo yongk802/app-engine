@@ -47,7 +47,7 @@ def tags(name, probe):
 def build(root, name, revision, probe):
     flags = tags(name, probe)
     args = ["-tags=" + ",".join(flags)] if flags else []
-    binary = root / name
+    binary = root / "bin" / name
     target = "./cmd/cell-client" if name == "driver" else "."
     require(not binary.exists())
     stage.run("go", "build", "-p", "1", "-mod=readonly", "-trimpath", *args, "-o", binary, target,
@@ -71,6 +71,7 @@ def inputs(docker, root, version, mode, design=study.BASE):
     stage.run("git", "merge-base", "--is-ancestor", server.REFERENCE, revision)
     require(stage.run("go", "mod", "verify", cwd=GO) == "all modules verified")
     caddy(docker, root)
+    (root / "bin").mkdir(mode=0o700)
     builds = {name: build(root, name, revision, mode == "probe") for name in ("driver", *study.builds(design))}
     archive = {}
     for role, commit in (("candidate", revision), ("reference", server.REFERENCE)):
@@ -102,7 +103,7 @@ def payload(root, config):
             _file(bundle, keys / name, "identity/" + name, stage.sha(keys / name))
         _file(bundle, root / "caddy", "caddy", config["caddy"], True)
         for name, pin in config["builds"].items():
-            _file(bundle, root / name, name, pin["sha256"], True)
+            _file(bundle, root / "bin" / name, "bin/" + name, pin["sha256"], True)
         for name, digest in config["scripts"].items():
             _file(bundle, stage.ROOT / name, name, digest)
         for label, digest in config["archive"].items():

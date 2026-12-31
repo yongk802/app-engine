@@ -72,3 +72,20 @@ def test_identity_breakdown_must_match_every_lease(study):
     p.update(identity_hits=1, identity_dials=255, hits=1, dials=255)
     with pytest.raises(ValueError):
         study.study.accounting(a, False)
+
+def test_ephemeral_identity_directory_and_arm_binary_are_disjoint(study, tmp_path):
+    import io
+    import tarfile
+
+    binary = tmp_path / "bin"
+    binary.mkdir()
+    (binary / "identity").write_bytes(b"demo")
+    (tmp_path / "caddy").write_bytes(b"demo")
+    digest = study.runner.stage.sha(tmp_path / "caddy")
+    inputs = dict(caddy=digest, builds={"identity": {"sha256": digest}}, scripts={}, archive={})
+    data, _ = study.inputs.payload(tmp_path, inputs)
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as files:
+        assert sorted(files.getnames()) == [
+            "bin/identity", "caddy", "identity/ca.pem", "identity/server.key", "identity/server.pem"]
+        assert files.getmember("bin/identity").mode == 0o700
+        assert files.getmember("identity/server.key").mode == 0o600

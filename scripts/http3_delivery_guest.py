@@ -51,7 +51,7 @@ def runtime():
             "starlette": metadata.version("starlette"), "arch": platform.machine(), "kernel": platform.release(),
             "server_cpus": available[:2], "driver_cpus": available[2:4],
             "quota": Path("/sys/fs/cgroup/cpu.max").read_text().strip(),
-            "cert_sha256": sha(KEYS / "server.pem"), "client_sha256": sha(ROOT / "driver")}
+            "cert_sha256": sha(KEYS / "server.pem"), "client_sha256": sha(ROOT / "bin/driver")}
 
 
 @contextmanager
@@ -119,7 +119,7 @@ def launch(row, spec, clock, host, probe, root):
     go = name in study.builds(spec.get("design", study.BASE))
     source = SOURCES / ("candidate" if go else "reference")
     role = "go_h3" if go else "nginx_h2" if name == "nginx" else "caddy_h3"
-    binary = ROOT / name
+    binary = ROOT / "bin" / name
     server._guard(role, source, root, binary, KEYS)
     seed_fixture(root, SIZE)
     with ExitStack() as files:
@@ -131,7 +131,7 @@ def launch(row, spec, clock, host, probe, root):
             require(all(os.sched_getaffinity(pid) == set(host["server_cpus"]) for pid in stack.values()))
             with affinity(host["driver_cpus"]):
                 for profile in study.expected(spec, name, row["mode"]):
-                    args = driver.command(ROOT / "driver", profile, spec["n"], port, KEYS / "ca.pem", allow_h3=True)
+                    args = driver.command(ROOT / "bin/driver", profile, spec["n"], port, KEYS / "ca.pem", allow_h3=True)
                     before = cgroup()
                     cell = driver.drive(args, profile, spec["n"], clock, stack, allow_h3=True, measure=measure)
                     cell["cgroup"] = {k: v - before[k] for k, v in cgroup().items()}

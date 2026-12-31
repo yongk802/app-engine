@@ -124,10 +124,27 @@ def inspect_launcher(page, host, row, captures):
         session.detach()
 
 
-def sign_out(page, host, role):
+def sign_out(page, host, role, row):
     path = "/admin" if role == "owner" else "/sign-in"
-    page.get_by_role("button", name="Sign out", exact=True).click()
-    page.wait_for_url(f"https://{host}{path}")
+    target = "/admin/sign-out" if role == "owner" else "/sign-out"
+    expected = f"https://{host}{path}"
+    action = f"https://{host}{target}"
+    navigation = row["sign_out_navigation"] = []
+
+    def observe(response):
+        if response.request.is_navigation_request() and len(navigation) < 5:
+            kind = "submit" if response.url == action else "login" if response.url == expected else "other"
+            navigation.append([kind, response.status])
+
+    page.on("response", observe)
+    try:
+        page.get_by_role("button", name="Sign out", exact=True).click()
+        page.wait_for_url(expected)
+        require(navigation == [["submit", 303], ["login", 200]])
+    finally:
+        page.remove_listener("response", observe)
+        row["login_page"] = page.url == expected
+        row["cookie_retained"] = any(c["name"] == "app_engine_session" for c in page.context.cookies())
     require(page.evaluate("async () => (await fetch('/api/apps')).status") == 401)
     require(not any(c["name"] == "app_engine_session" for c in page.context.cookies()))
 
@@ -215,7 +232,7 @@ def exercise(report, root, host, browser, captures):
                     inspect_launcher(pages[role], host, row, captures)
                     if mode != "advertised":
                         report["stage"] = "sign_out"
-                        sign_out(pages[role], host, role)
+                        sign_out(pages[role], host, role, row)
                         row["after_sign_out"] = 401
                     require(not errors)
                 if mode != "advertised":

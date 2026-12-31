@@ -124,6 +124,16 @@ async def test_real_static_access_then_rebind_and_deny(engine_file, monkeypatch)
     assert events[0]["status"] == 200 and events[-1]["body"] == b"dynamic" and hits == ["file.json"]
     assert MARKER not in dict(events[0]["headers"])
     obj.entry_point = ""
+    file = obj.root / "file.json"
+    alias = file.rename(obj.root / "other.json")
+    file.symlink_to(alias)
+    assert (await call(app, _scope("lease")))[0]["status"] == 412
+    assert MARKER not in dict((await call(app, _scope("probe")))[0]["headers"])
+    file.unlink()
+    file.mkdir()
+    (file / "index.html").write_text("index")
+    assert (await call(app, _scope("lease")))[0]["status"] == 412
+    assert MARKER not in dict((await call(app, _scope("probe")))[0]["headers"])
     with monkeypatch.context() as patch:
         patch.setattr(engine, "_served_on_app_origin", lambda *_: False)
         assert (await call(app, _scope("lease")))[0]["status"] == 403

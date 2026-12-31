@@ -1,0 +1,79 @@
+"""Constrain the diagnostic runner before loading an instrumented edge."""
+import json
+from pathlib import Path
+
+import pytest
+
+
+@pytest.fixture
+def lab(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    import run_http3_delivery_profile
+    return run_http3_delivery_profile
+
+
+def _valid(lab):
+    cell = dict(issued=32, successes=32, n=32, prime_errors=0, errors=0, exit=0,
+                cpu={"valid": True}, expected_bytes=1024, primes=[{}] * 4)
+    row = {**lab.SIZES, **dict.fromkeys(lab.LOANS, 4)}
+    for key, limit in lab.LIMITS.items():
+        row[key] = {"peak": 4, "active": 0, "limit": limit, "refused": 0}
+    row["delivery"] = dict.fromkeys(lab.METER, 0)
+    row["delivery"].update(transfers=36, responses=36, verified_hybrid=36, dials=4, tls_starts=4,
+                           tls_ok=4, tls_ns=50, transport_reuse=32, reads=36, writes=36, flushes=36,
+                           read_bytes=36864, write_bytes=36864)
+    return cell, row
+
+
+def test_account_for_all_primes_private_handshakes_and_writes(lab):
+    assert len(lab.specs()) == 12
+    for key in ("transfers", "verified_hybrid", "read_bytes", "write_bytes", "flushes", "tls_starts",
+                "transport_reuse", "response_errors", "write_errors", "flush_errors"):
+        cell, row = _valid(lab)
+        assert lab.accounted(row, cell)
+        row["delivery"][key] += -1 if row["delivery"][key] else 1
+        assert not lab.accounted(row, cell)
+    cell, row = _valid(lab)
+    row["exchanges"]["active"] = 1
+    assert not lab.accounted(row, cell)
+    row["exchanges"]["active"] = 0
+    cell.update(issued=31)
+    assert not lab.accounted(row, cell)
+
+
+def test_shutdown_schema_only_and_no_unexpected_observation(lab, tmp_path):
+    path = tmp_path / "private"
+    _, row = _valid(lab)
+
+    def line():
+        return "app-engine edge resources " + json.dumps(row) + "\n"
+
+    path.write_text("other message\n" + line())
+    assert lab.counters(path, True) == row
+    with pytest.raises(ValueError):
+        lab.counters(path, False)
+    path.write_text(line() * 2)
+    with pytest.raises(ValueError):
+        lab.counters(path, True)
+    for key, val in [("leak", 8), ("writes", True), ("writes", "arbitrary"), ("writes", -1)]:
+        _, row = _valid(lab)
+        row["delivery"][key] = val
+        path.write_text(line())
+        with pytest.raises(ValueError):
+            lab.counters(path, True)
+
+
+def test_preserve_failed_attempt(lab, tmp_path, monkeypatch):
+    def stop(root, client, record, name):
+        record["arms"].append({"accounted": False})
+        raise ValueError("private value")
+
+    monkeypatch.setattr(lab, "environment", lambda _: {"go_default": False})
+    folder = tmp_path.resolve() / "attempt"
+    with pytest.raises(ValueError):
+        lab.capture(folder, None, "stock", stop)
+    record = lab.ref.load(folder / "result.json.gz")
+    assert record["status"] == "stopped" and record["arms"] == [{"accounted": False}]
+    assert record["error"] == "ValueError" and "private value" not in str(record)
+    with pytest.raises(FileExistsError):
+        lab.capture(folder, None, "stock", stop)

@@ -34,7 +34,7 @@ def test_every_position_and_order_three_times(study):
 
 def test_ledger_rejects_missing_or_extra_enrollment(study):
     workers = {"admitted": 520, "completed": 520, "failed": 0, "active": 0, "peak": 4,
-               "fallback": 0, "limit": 8, "chunk": 65536}
+               "fallback": 0, "limit": 8, "chunk": 65536, "failed_before_eof": 0, "failed_at_terminal": 0}
     for key, bad in (("admitted", 521), ("completed", 519), ("failed", 1), ("active", 1), ("peak", 9),
                      ("fallback", 1), ("limit", 9), ("chunk", 131072), ("peak", False), ("other", 1)):
         with pytest.raises(ValueError):

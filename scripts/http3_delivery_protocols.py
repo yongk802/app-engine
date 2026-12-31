@@ -102,9 +102,16 @@ def _worker_schedule(probe):
     return result
 
 
-def checked_workers(report):
-    require(report.keys() == {"limit", "active", "peak", "admitted", "completed", "failed", "fallback", "chunk"})
+def worker_snapshot(report):
+    require(report.keys() == {"limit", "active", "peak", "admitted", "completed", "failed", "fallback", "chunk",
+                              "failed_before_eof", "failed_at_terminal"})
     require(all(integer(n) for n in report.values()))
+    return report
+
+
+def checked_workers(report):
+    worker_snapshot(report)
+    require(report["failed_at_terminal"] + report["failed_before_eof"] <= report["failed"])
     require(report["limit"] == 8 and report["chunk"] == 65536 and 0 < report["peak"] <= 8)
     require(report["active"] == report["failed"] == report["fallback"] == 0)
     require(report["admitted"] == report["completed"] > 0)

@@ -121,7 +121,7 @@ def _read(log, row, probe):
     require(len(files) == int(name == study.WORKER))
     if files:
         # Only a bounded set of nonnegative integer counts may leave this process.
-        row["workers"] = study.checked_workers(decode(files[0], 1024))
+        row["workers"] = study.worker_snapshot(decode(files[0], 1024))
 
 
 def launch(row, spec, clock, host, probe, root):

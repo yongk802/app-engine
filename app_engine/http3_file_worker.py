@@ -52,6 +52,7 @@ class _Reader:
         self.lock = threading.Lock()
         self.pending: asyncio.Future | None = None
         self.finished = False
+        self.returned = 0
         self.worker = self.loop.run_in_executor(pool, self._serve, path)
         self.worker.add_done_callback(self._finished)
 
@@ -99,6 +100,7 @@ class _Reader:
         self.wake.set()
         try:
             data = await ticket
+            self.returned += len(data)
             self.finished = len(data) < CHUNK
             return data
         finally:
@@ -144,6 +146,7 @@ class FileWorkers:
         self._active: set[_Reader] = set()
         self._closed = False
         self._admitted = self._completed = self._failed = self._peak = self._fallback = 0
+        self._before_eof = self._terminal = 0
 
     def response(self, path, **kwargs):
         return _FileResponse(self, path, **kwargs)
@@ -151,7 +154,8 @@ class FileWorkers:
     def counts(self):
         return {"limit": LIMIT, "active": len(self._active), "peak": self._peak,
                 "admitted": self._admitted, "completed": self._completed, "failed": self._failed,
-                "fallback": self._fallback, "chunk": CHUNK}
+                "fallback": self._fallback, "chunk": CHUNK,
+                "failed_before_eof": self._before_eof, "failed_at_terminal": self._terminal}
 
     @asynccontextmanager
     async def acquire(self, path, expected):
@@ -193,6 +197,11 @@ class FileWorkers:
             self._completed += 1
         else:
             self._failed += 1
+            if reader.returned == reader.expected.st_size:
+                if reader.finished:
+                    self._terminal += 1
+                else:
+                    self._before_eof += 1
 
     def __enter__(self):
         return self

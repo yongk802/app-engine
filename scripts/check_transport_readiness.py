@@ -137,17 +137,60 @@ def verify(review, root=ROOT):
             "files": count, "overall": overall}
 
 
+def review_cells(review, root=ROOT):
+    """Export retrospective gate/lane judgements, never substitute them for lab runs."""
+    outcome = verify(review, root)
+    matrix = load(ROOT / "docs/transport/qualification-matrix.v1.json", MATRIX)
+    required = set(matrix["cell_receipt"]["required_fields"])
+    require(tuple(matrix["cell_receipt"]["status_precedence"]) == PRECEDENCE, "status order")
+    canonical = json.dumps(review, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    digest = hashlib.sha256(canonical.encode()).hexdigest()
+    cases = []
+    for check in matrix["checks"]:
+        gate = check["gate_id"]
+        for lane in check["lane_ids"]:
+            row = review["gates"][gate]["lanes"][lane]
+            case = {
+                "run_id": "review-" + digest,
+                "test_id": check["test_id"],
+                "gate_id": gate,
+                "lane_id": lane,
+                "cohort_id": f"review-{review['subject']}-{lane}",
+                "status": row["status"],
+                "reason": row["basis"],
+                "evidence": row["evidence"],
+            }
+            require(case.keys() == required, "cell fields")
+            cases.append(case)
+    require(len(cases) == outcome["required_lanes"], "case count")
+    return {
+        "schema": "app-engine.transport-review-cells.v1",
+        "scope": "retrospective_gate_lane_review",
+        "subject": review["subject"],
+        "matrix_id": matrix["matrix_id"],
+        "matrix_sha256": MATRIX,
+        "gate_set": matrix["gate_set"],
+        "gate_sha256": GATES,
+        "review_sha256": digest,
+        "evidence": review["evidence"],
+        "decisions": cases,
+        "overall": outcome["overall"],
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("review", type=Path)
+    parser.add_argument("--cells", action="store_true", help="emit the reviewed gate and lane cases with evidence")
     args = parser.parse_args()
     try:
-        result = verify(load(args.review))
+        review = load(args.review)
+        result = review_cells(review) if args.cells else verify(review)
     except (OSError, ValueError, KeyError, TypeError, RecursionError, RuntimeError):
         print("Invalid review, incomplete proof or incorrect totals", file=sys.stderr)
         return 2
     # A consistent no-go report is a successful audit. Never authorize changes here.
-    print(json.dumps(result, sort_keys=True))
+    print(json.dumps(result, sort_keys=True, indent=2 if args.cells else None))
     return 0
 
 

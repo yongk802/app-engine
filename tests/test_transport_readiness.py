@@ -125,3 +125,32 @@ def test_duplicate_fields_rejected(audit, tmp_path):
     item.write_text('{"v": {"status":"FAIL","status":"PASS"}}')
     with pytest.raises(ValueError):
         audit.load(item)
+
+
+def test_review_export_binds_the_named_matrix_cases_without_granting_a_release(audit, review, tmp_path):
+    row = review["gates"]["R01"]
+    lane = next(iter(row["lanes"]))
+    record = row["lanes"][lane]
+    record.update(status="FAIL", basis="Observed result disagreed with the declared effect count.")
+    row["status"] = review["dimensions"]["reliability"] = review["overall"] = "FAIL"
+    result = audit.review_cells(review, tmp_path)
+    assert result["scope"] == "retrospective_gate_lane_review"
+    assert result["overall"] == "FAIL" and result["subject"] == review["subject"]
+    assert result["evidence"] == review["evidence"]
+    assert result["matrix_sha256"] == audit.MATRIX and result["gate_sha256"] == audit.GATES
+    ids = {(row["test_id"], row["lane_id"]) for row in result["decisions"]}
+    assert len(ids) == len(result["decisions"]) == 38
+    assert {r["run_id"] for r in result["decisions"]} == {"review-" + result["review_sha256"]}
+    assert len({r["cohort_id"] for r in result["decisions"]}) == 6
+    item, = [r for r in result["decisions"] if r["status"] == "FAIL"]
+    assert item["test_id"] == "Q-R01" and item["gate_id"] == "R01" and item["lane_id"] == lane
+    assert item["reason"] == record["basis"] and item["evidence"] == ["example"]
+    assert audit.review_cells(dict(reversed(review.items())), tmp_path) == result
+    record.update(basis="Clarified result.")
+    assert audit.review_cells(review, tmp_path)["review_sha256"] != result["review_sha256"]
+
+
+def test_review_export_refuses_an_unbound_case(audit, review, tmp_path):
+    (tmp_path / "benchmarks/results/probe.json").write_bytes(b"{}")
+    with pytest.raises(ValueError, match="digest"):
+        audit.review_cells(review, tmp_path)

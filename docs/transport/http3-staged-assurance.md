@@ -235,3 +235,28 @@ run_transport_fixture 305f5ade48ddfc1c0f62eb28df91c4e105803bc6 verify_mcp_revoca
 
 The [offline checks](../../tests/test_transport_supplemental_evidence.py)
 replay both sets of outcomes, the contract cases and the supplemental H3 trial.
+
+## Independent review of the reference
+
+The review compared the frozen [test definitions](qualification-matrix.v1.json)
+with the fixture source, the reports above and the exact-revision receipts.
+Two independent read-only reviewers checked the scope and attribution.
+This was an evidence review. It did not repeat the live runs or provide a
+release security assessment.
+
+| Gate | Scope of the finding on `e9502dd` | Result |
+| --- | --- | --- |
+| S03 | The machine gateway requires the mTLS role and bearer. The external check revoked a grant before a **new** request. The [in-process test](../../tests/test_mcp_capabilities.py) also checks authority at dispatch. A separate in-process player fixture paused the body, outside the machine claim. | PASS |
+| S04 | The [Linux ARM64 enforce check](application-permissions.md#separation-between-applications-and-principals) separated process owners, state, source, services, approvals and secrets. Only one scoped secret rotated. The broker grants stayed fixed. | PASS |
+| R01 | The prepared save returned one authorized outcome after losing the acknowledgement. Completion won the observed race. A live cancellation win and arbitrary external side effects remain outside this result. | PASS |
+| L02 | The [independent FastAPI fixture](independent-consumer.md) and staged package used the same ASGI helper. This checks compatibility at the versioned boundary only. | PASS |
+| S09 | The [reference startup canary](diagnostic-redaction.md) exposed scope names. The corrected verifier reproduced this on the reference. A separate inventory mismatch on the count-only build did not cause that disclosure. A later clean result belongs to the corrected build. | FAIL |
+| F01 and S02 | The [launcher](http3-launcher.md) used a null Origin and both conventional builds refused sign-out before revocation. The launcher bytes matched. The corrected client passed, while complete release platform and app coverage remains missing. | BLOCKED |
+
+The reference has an observed security failure. The supported path stays
+in place. The remaining qualification work includes other native clients,
+deployment providers, authenticated failure and restoration across a
+partition, and all release artifact and log sinks. The 1% per-direction
+loss condition for the original impaired profile is outside authorization.
+Any replacement needs a separately agreed profile, controls and results.
+A blocked or failed result carries no approval to activate the edge.

@@ -252,3 +252,8 @@ eight dedicated workers fill. It keeps this earlier series intact.
 The [larger confirmation](http3-overflow-scheduling.md#confirmation-on-20-new-blocks)
 then found a joint H2 file gain against the original reader, with
 some H3 tail intervals still inconclusive.
+
+On [a separate Linux path with 50 ms round-trip delay and loss](http3-delivery-path.md),
+the candidate delivered files 52.2% faster than nginx H2 at 3.39
+times the CPU per file. It gained 4.1% in throughput and saved
+11.8% CPU on files against the earlier Go control.

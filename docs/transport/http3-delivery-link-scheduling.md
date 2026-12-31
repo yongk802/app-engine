@@ -154,3 +154,7 @@ The test uses the existing `appengine_schedtrial` build tag only
 in the lab. Omit the tag and its linker option to remove the
 scheduling experiment. Leave all experimental settings disabled
 to keep the conventional service.
+
+The [follow-up CPU investigation](http3-delivery-edge-cpu.md)
+measured actual UDP batching, profiled the Linux edge and tested
+profile-guided compilation with the same delivery protections.

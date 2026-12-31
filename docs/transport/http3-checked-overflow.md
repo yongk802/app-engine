@@ -212,3 +212,65 @@ No build qualifies for use outside the lab.
 | H3 file | 1.003 [0.964, 1.021] | 1.020 [0.991, 1.033] | 1.017 [0.915, 1.139] | 0.987 [0.944, 1.011] |
 | H3 JSON | 1.001 [0.975, 1.021] | 0.997 [0.977, 1.030] | 0.967 [0.937, 1.015] | 1.004 [0.977, 1.027] |
 | H3 metadata | 0.971 [0.937, 0.992] | 0.974 [0.931, 1.067] | 1.019 [0.972, 1.109] | 1.019 [0.972, 1.109] |
+
+## Fourth comparison with a pinned descriptor
+
+The [one-descriptor design](../superpowers/specs/2026-12-31-http3-overflow-descriptor.md)
+at `92d85575b0d00b34d6fc3f04ff69aba4dcca9606` removed
+repeated opens and closes without dropping the before and after
+checks. No descriptor or bytes cross requests. An interrupted
+transfer continues to occupy a slot until its outstanding read and
+close are finished. This retains up to one read-only file per
+overflow response, including outstanding cleanup, plus a temporary
+directory descriptor while opening. The 56 overflow slots and
+eight dedicated workers do not change.
+
+The [results](../../benchmarks/results/http3-static-delivery/mac-overflow-descriptor/)
+and [replay](../../tests/test_http3_checked_overflow_descriptor_evidence.py)
+verify every one of the 55,296 timed responses and 3,456 primes,
+plus 576 preflight responses and 288 preflight primes. In the timed
+blocks including primes, ordinary, reopened and retained overflow
+transfers numbered 2,710, 2,232 and 2,078. No late FIN event, failure,
+refusal or retained worker was reported. Reproduce with the same
+commands on this revision and a fresh output directory.
+
+**The cost saving did not resolve the tail.** Versus reopening, H2
+CPU fell 4.7% for files and 6.3% for JSON. File completion p95 rose
+4.5%, with the lower bound 1.011. JSON completion p95 was uncertain.
+Against ordinary reads the H2 p95 penalties were 30.7% and 23.8%.
+Both intervals exceeded the margin. The H3 file completion interval
+also allowed a regression beyond 10%. Do not use this variant as
+a performance pass.
+
+### Retained descriptor divided by ordinary
+
+| Case | Rate | CPU / success | First data p95 | Completion p95 |
+|---|---:|---:|---:|---:|
+| H2 file | 0.999 [0.962, 1.107] | 1.010 [0.939, 1.055] | 0.730 [0.662, 0.798] | 1.307 [1.186, 1.399] |
+| H2 JSON | 1.057 [0.987, 1.111] | 0.987 [0.955, 1.037] | 0.792 [0.625, 0.835] | 1.238 [1.136, 1.292] |
+| H2 metadata | 1.017 [0.980, 1.077] | 0.970 [0.941, 1.029] | 0.972 [0.883, 1.046] | 0.972 [0.883, 1.047] |
+| H3 file | 1.007 [0.969, 1.031] | 0.992 [0.962, 1.009] | 0.940 [0.893, 1.050] | 1.022 [0.967, 1.226] |
+| H3 JSON | 0.993 [0.984, 1.035] | 0.991 [0.983, 1.032] | 0.916 [0.843, 1.058] | 1.008 [0.938, 1.038] |
+| H3 metadata | 1.021 [0.992, 1.045] | 0.993 [0.941, 1.011] | 0.960 [0.933, 1.018] | 0.960 [0.933, 1.018] |
+
+### Retained descriptor divided by reopening
+
+| Case | Rate | CPU / success | First data p95 | Completion p95 |
+|---|---:|---:|---:|---:|
+| H2 file | 1.050 [0.997, 1.094] | 0.953 [0.907, 0.988] | 1.011 [0.952, 1.075] | 1.045 [1.011, 1.100] |
+| H2 JSON | 1.027 [0.986, 1.090] | 0.937 [0.897, 0.967] | 0.993 [0.917, 1.095] | 1.058 [0.960, 1.154] |
+| H2 metadata | 1.017 [0.987, 1.050] | 0.973 [0.949, 1.006] | 0.964 [0.937, 1.016] | 0.964 [0.937, 1.016] |
+| H3 file | 0.999 [0.949, 1.050] | 0.993 [0.965, 1.024] | 1.042 [0.868, 1.280] | 1.005 [0.918, 1.243] |
+| H3 JSON | 0.999 [0.976, 1.061] | 0.986 [0.967, 1.025] | 1.014 [0.870, 1.075] | 1.005 [0.931, 1.036] |
+| H3 metadata | 0.988 [0.944, 1.041] | 0.990 [0.964, 1.050] | 0.990 [0.965, 1.060] | 0.990 [0.965, 1.060] |
+
+### Reopening divided by ordinary in the same blocks
+
+| Case | Rate | CPU / success | First data p95 | Completion p95 |
+|---|---:|---:|---:|---:|
+| H2 file | 0.940 [0.918, 1.083] | 1.062 [0.994, 1.123] | 0.763 [0.620, 0.817] | 1.267 [1.119, 1.307] |
+| H2 JSON | 1.012 [0.967, 1.050] | 1.050 [0.997, 1.108] | 0.732 [0.633, 0.805] | 1.165 [1.089, 1.308] |
+| H2 metadata | 1.010 [0.948, 1.086] | 1.011 [0.941, 1.070] | 1.019 [0.895, 1.087] | 1.017 [0.895, 1.088] |
+| H3 file | 0.996 [0.966, 1.044] | 0.990 [0.974, 1.031] | 0.978 [0.927, 1.086] | 1.020 [0.933, 1.052] |
+| H3 JSON | 0.983 [0.963, 1.025] | 1.008 [0.987, 1.023] | 0.910 [0.846, 1.054] | 1.024 [0.958, 1.091] |
+| H3 metadata | 1.034 [0.982, 1.053] | 0.975 [0.963, 1.009] | 0.966 [0.946, 1.048] | 0.966 [0.946, 1.048] |

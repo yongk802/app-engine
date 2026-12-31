@@ -121,6 +121,23 @@ hashes. Treat incomplete status reports as missing evidence.
    the [prepared-write rules](execution-recovery.md). Never replay an
    arbitrary side effect just because a connection ended.
 
+## Troubleshooting before another run
+
+Record the package digest, client version, role, listener profile and
+individual outcomes. Keep all attempts separate. The [signal
+guide](observability.md#read-the-records) covers process events, queue
+counters and ambiguous writes. Use the following checks in the disposable
+lab before interpreting performance.
+
+| Symptom | Check | Safe response |
+| --- | --- | --- |
+| The compiler or embedded version differs | Compare `go env GOVERSION` in the module with `go version -m "$edge"`, the [SDK selection](http3-go-lab.md#controls) and the release proof. | Use the verified SDK in the lab shell. Rebuild all participating binaries together. Keep the previous measurements on their original toolchain. |
+| HTTPS works but a browser stays on H2 | Verify certificate name, full chain, client trust, advertisement lifetime and TCP and UDP on the same authority. Check the actual browser response and a separate H3-only request. | Record H2 as the fallback. Check [browser trust](http3-browser-trust.md) and the [public chain](http3-packaged-lab.md#public-chain-browser-checks). Never disable verification or infer H3 from a UDP bind. |
+| Strict mode refuses to bind or negotiate | Compare the provider's group API, offered groups, certificate policy and [private-hop evidence](http3-private-policy.md) for each role. | Keep strict mode closed. Restore the authorized conventional profile without weakening its policy. |
+| Browser succeeds but machine MCP fails | Check the dedicated gateway, client certificate, scope, protocol version and application and tool grants. Reconcile the two private listeners with one state owner. | Reproduce one authorized and one refused action from [standard MCP](standard-mcp.md). Never route around the gateway. |
+| A scheduled request has no HTTP status | Separate a late wake or busy client worker from a dispatched request. Compare the [client timeline](http3-dispatch.md) with the host, engine and admission counters. | Retain missed offers in the workload count. Avoid increasing worker limits or replaying side effects to fill the gap. |
+| Queue samples disagree or uploads slow down | Check clock alignment, socket coverage and stable revision brackets against the [independent probes](http3-periodic-proof.md). Inspect latency and delivery by protocol. | Keep the original reader as a control. An unobserved interval cannot prove a zero queue. Hold the run if any bound is unverified. |
+
 ## Where the evidence applies
 
 | Target | What has been exercised | Remaining qualification |

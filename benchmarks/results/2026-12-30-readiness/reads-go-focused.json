@@ -1,0 +1,128 @@
+{
+  "clean": true,
+  "go": "go1.27.5",
+  "go_default": false,
+  "release": "BLOCKED",
+  "results": [
+    {
+      "argv": [
+        "go",
+        "test",
+        "-p=1",
+        "-count=1",
+        "-v",
+        "-run",
+        "^TestPrivateRead",
+        "-timeout=80s",
+        "."
+      ],
+      "exit": 0,
+      "failures": [],
+      "passed": 11,
+      "race": false,
+      "sha256": "bb0aef92d60f9917e4291a1b7ae0e42e2a37ff1421333f13336ee6f9d7b625af",
+      "skipped": 0,
+      "variant": "fresh",
+      "wire": [
+        [
+          "http/1.1",
+          8,
+          8,
+          8,
+          false
+        ],
+        [
+          "h2",
+          8,
+          8,
+          8,
+          false
+        ],
+        [
+          "h3",
+          8,
+          8,
+          8,
+          false
+        ]
+      ]
+    },
+    {
+      "argv": [
+        "go",
+        "test",
+        "-p=1",
+        "-tags=appengine_readreuse",
+        "-count=1",
+        "-v",
+        "-run",
+        "^TestPrivateRead",
+        "-timeout=80s",
+        "."
+      ],
+      "exit": 0,
+      "failures": [],
+      "passed": 11,
+      "race": false,
+      "sha256": "cd21e5527fb15d240932cd1adbe7893479bc8fa31175fe04e5f699b209377a53",
+      "skipped": 0,
+      "variant": "reuse",
+      "wire": [
+        [
+          "http/1.1",
+          8,
+          8,
+          1,
+          true
+        ],
+        [
+          "h2",
+          8,
+          8,
+          1,
+          true
+        ],
+        [
+          "h3",
+          8,
+          8,
+          1,
+          true
+        ]
+      ]
+    }
+  ],
+  "revision": "e4d666655b206cdbaf3173bf639e47d66af18381",
+  "sources": {
+    "bridge.go": "de7bafbe5994d4ac4d752582f84855fdcf53f0b820434b1297923309af9950e0",
+    "config.go": "40442ed5c5e19aca3e8e4f2af738b35320329aa062fbf9673595a7f79392d6f1",
+    "credit_probes_test.go": "f7e5b81c98ae430313718d0a15314ad2709c63478d51b17123c646ce0a5ebd45",
+    "credit_socket_linux.go": "dbaecc97023867bb451c0fec2b64b58239c51766f5d035b6044726d248ba7d63",
+    "credit_socket_other.go": "96e6703c1e0c04b1ca5f6814ab0a29cb73e539a857a80fa38d190e52404ce72f",
+    "credits.go": "77f1c53d5f6c8f9cbaf38afaf90dfa4bde96dc1bed00d198d231e21562a00905",
+    "credits_config_test.go": "04f6d9082c4119436e80707da07cfd74dc13e1b94e6a34e7dd243773717ca24a",
+    "credits_test.go": "749d8c182f7ec0f7fee563126ee3819a6260f46ca528670f5fc4759ec9816ee9",
+    "diagnostics.go": "744809a87abb412f1c62ba7fa0d1aa4cfafd1dc4d49e95ce1d61d2462b20578f",
+    "diagnostics_test.go": "cc3e24c2222e43ee3eff477673f0b5a363256397f4926a43078cc5e3e79fdc53",
+    "lifecycle_test.go": "87c51b241db3bfc66d859b0877cb722f94c5970265d30bdbf77baa48895dd663",
+    "main.go": "306473b06ed1eb605882413fbca93cadea4a91b17c073219cf4bd2fcb9accc11",
+    "main_test.go": "1c875a39fa90ab5d1b3573900430d397cf496d2a4981ea95d011f308abd62531",
+    "policy_evidence_test.go": "2dd2b81142f2078e38f2965c13760b92ee4b95737f4458275cb0a51e41900b4d",
+    "private_tcp.go": "c2ffbcb0df9c84ce127b1ac35b2abc474db1e0e625cdf48b481d23f7215d5e6b",
+    "private_tcp_test.go": "f0f8530750e6fa3eb48abea992f9a17f236de61a4abbe6477c7ba476f27e368d",
+    "read_control.go": "ffb5107e299402c72af96cd4fa19cdedb26886fb44e6ba1aa58444119faba079",
+    "read_leases.go": "7942e1ff3b14dfb16f9d114e69cda9b2098cec820137777abe0f2a49f501fc5f",
+    "read_leases_test.go": "4319334302353297bdb1645d842e22656f08a7b0874b39bad2eaf6ff8d21592b",
+    "read_limits_test.go": "9512d8b75194d23c528c2d671b46930e773a7791f0b4118a4dabaaf241d8e84c",
+    "read_scope.go": "960ee04c5bc758871796d8a7d7a6a25c8990f17d1d289059df4064b9a7308714",
+    "read_study.go": "ce7ca640cde236797cee3f326a7227a8290d0b6cc748bd0053bd61222eabef5b",
+    "read_wire_test.go": "e6d31485fb09fbd564ce50721fd5f4f7b966b440a3b9e0d8063ff6ea5486de23",
+    "resource_bounds.go": "6e282991494a88762e2bb0088dd0283dd2a2e282269dd116a519b7dcff73a544",
+    "resource_bounds_test.go": "f3e04c2a8621e47a495e46d49896d9e09e5c2f0dfe2bd95c2db74c093c99e383",
+    "tls_policy_idle_test.go": "9e87b19c5468adad4f17f7531dda4d80593a283a9e4f3c12e76f0dc3b04adf08",
+    "tls_policy_test.go": "78d0180a6579657146b00dcea64a79153d6e11c43864687f6888e2250df4c277"
+  },
+  "status": "PASS",
+  "tree": "4317d0bf5f72bb4e86385e4bc79b690c9c2db207",
+  "unchanged": true
+}

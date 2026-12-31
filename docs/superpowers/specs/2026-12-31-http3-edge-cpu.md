@@ -72,3 +72,16 @@ and report both proxy comparisons. Use the original stricter joint
 gain condition for release discussions. This is a diagnostic on
 one guest with repeated network seeds. No release credit or change
 to defaults. Roll back by omitting the experimental build inputs.
+
+## Observer startup correction
+
+At `363a6bcf4cd7506dcf6f3121574bcbf25af437a2` the first
+[socket probe](../../../benchmarks/results/http3-static-delivery/linux-edge-cpu-stopped-1/block-01.json.gz)
+exited before traffic or shaping. The test executable used
+`main` in the linker options. In a test build the target variables
+belong to `app-engine-http3-edge`. Recompiling both ways and
+checking the symbol table confirmed the missing string definitions.
+Require those definitions before launch, including a check that
+the timed build has no test observer. The schedule, measurements,
+stop rule and thresholds stay unchanged. Retain the failed launch
+separately and begin the entire series on the corrected revision.

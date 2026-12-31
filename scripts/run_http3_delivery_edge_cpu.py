@@ -31,24 +31,42 @@ def observer_source(root):
     return overlay
 
 
+def ldflags(kind):
+    require(kind in ("cpu", "socket", "pgo"))
+    if kind == "pgo":
+        return "-ldflags=-X=main.studyProcs=1"
+    # go test -c gives package main to its own generated entry point.
+    return ("-ldflags=-X=app-engine-http3-edge.studyProcs=1 "
+            "-X=app-engine-http3-edge.linkMeasure=" + kind)
+
+
+def check_symbols(kind, symbols):
+    if kind == "pgo":
+        require("main.studyProcs.str" in symbols)
+        require(not any(s.endswith((".linkMeasure", ".linkMeasure.str", ".observeListener")) for s in symbols))
+    else:
+        require({"app-engine-http3-edge.studyProcs.str", "app-engine-http3-edge.linkMeasure.str"} <= symbols)
+        require(("app-engine-http3-edge.observeListener" in symbols) == (kind == "socket"))
+
+
 def compile_edge(root, source, kind, profile=None):
     require(kind in ("socket", "cpu", "pgo") and (kind == "pgo") == (profile is not None))
     binary = root / kind
     require(not binary.exists())
     action = ["test", "-c", "-buildvcs=true"] if profile is None else ["build"]
     tags = audit.METER_TAGS if profile is None else audit.TAGS
-    option = "-ldflags=-X=main.studyProcs=1"
+    option = ldflags(kind)
     flags = []
     if kind == "socket":
         flags.append("-overlay=" + str(observer_source(root)))
-    if profile is None:
-        option += " -X=main.linkMeasure=" + kind
-    else:
+    if profile is not None:
         require(profile == root / "training.pprof" and profile.is_file() and not profile.is_symlink())
         flags.append("-pgo=" + str(profile))
     stage.run("go", *action, "-p", "1", "-mod=readonly", "-trimpath", "-tags=" + ",".join(tags),
               option, *flags, "-o", binary, ".", cwd=inputs.GO, directory=root,
               flags={"GOOS": "linux", "GOARCH": "arm64"}, seconds=240)
+    symbols = stage.run("go", "tool", "nm", binary, directory=root)
+    check_symbols(kind, {line.split()[-1] for line in symbols.splitlines() if line.strip()})
     lines = stage.run("go", "version", "-m", binary).splitlines()
     target = "app-engine-http3-edge" + (".test" if profile is None else "")
     require(lines[1].split() == ["path", target])

@@ -57,3 +57,36 @@ def test_gain_requires_lower_cpu_and_preserved_latency_and_rate(proof):
     for key, limit in (("cpu", 1), ("p50", 1.101), ("first_p95", 1.101), ("p95", 1.101)):
         assert not proof.preserved(data | {key: {"lower": .9, "upper": limit}})
     assert not proof.preserved(data | {"throughput": {"lower": .949, "upper": 1.01}})
+
+
+def test_linker_must_resolve_the_real_test_package(proof):
+    import run_http3_delivery_edge_cpu as study
+    for kind in ("socket", "cpu"):
+        options = study.ldflags(kind)
+        assert options == ("-ldflags=-X=app-engine-http3-edge.studyProcs=1 "
+                           "-X=app-engine-http3-edge.linkMeasure=" + kind)
+        with pytest.raises(ValueError):
+            study.check_symbols(kind, {"app-engine-http3-edge.studyProcs", "app-engine-http3-edge.linkMeasure"})
+    assert study.ldflags("pgo") == "-ldflags=-X=main.studyProcs=1"
+    study.check_symbols("pgo", {"main.studyProcs.str"})
+    with pytest.raises(ValueError):
+        study.check_symbols("pgo", {"main.studyProcs.str", "main.linkMeasure.str"})
+
+
+def test_invalid_linker_target_stopped_before_traffic(proof):
+    from hashlib import sha256
+
+    directory = Path(__file__).resolve().parents[1] / "benchmarks/results/http3-static-delivery/linux-edge-cpu-stopped-1"
+    for filename, expected in (
+        ("plan.json.gz", "9e322bcb9eac18c7b6631cea8235ae87f9ed2692f7dcde237369df20a898c264"),
+        ("block-01.json.gz", "f207168e6804ca8e4986d6b11d521097380f67b12c85364f1741a5a9562098b8"),
+    ):
+        assert sha256((directory / filename).read_bytes()).hexdigest() == expected
+    plan = proof.ref.load(directory / "plan.json.gz")
+    assert plan["base"]["inputs"]["source"] == "363a6bcf4cd7506dcf6f3121574bcbf25af437a2"
+    block = proof.ref.load(directory / "block-01.json.gz")
+    assert block["status"] == "stopped" and block["phase"] == "socket"
+    arm, = block["arms"]
+    assert arm["status"] == "FAIL" and arm["stage"] == "listen"
+    assert arm["result"]["cells"] == [] and arm["cleanup"] == {"app": "absent"}
+    assert "before" not in arm and "after" not in arm

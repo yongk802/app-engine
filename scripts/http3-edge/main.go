@@ -102,17 +102,18 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 	var normalShutdown bool
 	defer func() {
 		report := struct {
-			Credits          map[string]any   `json:"credits,omitempty"`
-			PrivateReads     map[string]int   `json:"private_reads,omitempty"`
-			Connections      edgeGateSnapshot `json:"connections"`
-			Exchanges        edgeGateSnapshot `json:"exchanges"`
-			ResponseBuffers  int32            `json:"response_buffers_allocated"`
-			ResponseIdle     int              `json:"response_buffers_idle"`
-			ReceiveWindow    int              `json:"receive_window_per_connection_bytes"`
-			StreamWindow     int              `json:"receive_window_per_stream_bytes"`
-			MaximumStreams   int              `json:"max_request_streams_per_connection"`
-			UploadChunkBytes int              `json:"upload_chunk_bytes"`
-			CopyChunkBytes   int              `json:"response_copy_chunk_bytes"`
+			Delivery         map[string]uint64 `json:"delivery,omitempty"`
+			Credits          map[string]any    `json:"credits,omitempty"`
+			PrivateReads     map[string]int    `json:"private_reads,omitempty"`
+			Connections      edgeGateSnapshot  `json:"connections"`
+			Exchanges        edgeGateSnapshot  `json:"exchanges"`
+			ResponseBuffers  int32             `json:"response_buffers_allocated"`
+			ResponseIdle     int               `json:"response_buffers_idle"`
+			ReceiveWindow    int               `json:"receive_window_per_connection_bytes"`
+			StreamWindow     int               `json:"receive_window_per_stream_bytes"`
+			MaximumStreams   int               `json:"max_request_streams_per_connection"`
+			UploadChunkBytes int               `json:"upload_chunk_bytes"`
+			CopyChunkBytes   int               `json:"response_copy_chunk_bytes"`
 		}{
 			Connections: connections.snapshot(), Exchanges: handler.exchanges.snapshot(),
 			ResponseBuffers: handler.buffers.allocated.Load(), ResponseIdle: len(handler.buffers.idle),
@@ -121,6 +122,9 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 		}
 		if cfg.CreditDir != "" {
 			report.Credits = credits.snapshot(budget)
+		}
+		if traceDelivery && handler.delivery != nil {
+			report.Delivery = handler.delivery.counts()
 		}
 		if backend.reads != nil {
 			report.PrivateReads = backend.reads.counts()

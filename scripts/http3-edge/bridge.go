@@ -37,6 +37,7 @@ type bridgeHandler struct {
 	http.Handler
 	exchanges *resourceGate
 	buffers   *proxyBuffers
+	delivery  *deliveryMeter
 }
 
 func newBridge(target *url.URL, generation string, advertise bool, port int, transport http.RoundTripper) *bridgeHandler {
@@ -52,6 +53,11 @@ func buildBridge(target *url.URL, generation string, advertise bool, port int,
 	}
 	exchanges := &resourceGate{limit: maxExchanges}
 	buffers := &proxyBuffers{idle: make(chan []byte, maxExchanges), size: budget.chunk}
+	var delivery *deliveryMeter
+	if traceDelivery && directory == "" {
+		delivery = new(deliveryMeter)
+		transport = measuredPrivate{transport, delivery}
+	}
 	proxy := &httputil.ReverseProxy{
 		Transport:     transport,
 		BufferPool:    buffers,
@@ -169,6 +175,9 @@ func buildBridge(target *url.URL, generation string, advertise bool, port int,
 		} else if req.Body != nil && req.Body != http.NoBody {
 			req.Body = chunkedRequestBody{req.Body, budget.chunk}
 		}
+		if traceDelivery && delivery != nil {
+			w = measuredWriter{w, delivery}
+		}
 		response := edgeResponse{ResponseWriter: w}
 		if obs == nil {
 			proxy.ServeHTTP(response, req)
@@ -179,7 +188,7 @@ func buildBridge(target *url.URL, generation string, advertise bool, port int,
 			obs.Outcome = obs.result
 		}
 	})
-	return &bridgeHandler{Handler: handler, exchanges: exchanges, buffers: buffers}
+	return &bridgeHandler{Handler: handler, exchanges: exchanges, buffers: buffers, delivery: delivery}
 }
 
 func encodeBridgeContext(generation, authority, clientIP string, obs *observation) string {

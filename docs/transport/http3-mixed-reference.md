@@ -138,3 +138,7 @@ outer boundaries was 24,958 ns. These wall intervals cannot bound
 per-process CPU error. Replay both timing and workload assertions
 with the evidence test above. The hashes bind the probe to the
 controls and the controls to the two new triplets.
+
+The [delivery profile](http3-delivery-profile.md) covers first events,
+inter-event stalls, paced uploads and short requests on all sessions.
+It is an offline analysis of the same timestamps.

@@ -42,3 +42,50 @@ def test_phase_tables_reject_missing_or_impossible_times(render, change):
     change(row)
     with pytest.raises(ValueError):
         render.context([row] * 20)
+
+
+def test_order_summary_keeps_the_true_parity_after_the_instrument_stop(render):
+    numbers = [i for i in range(1, 22) if i != 12]
+
+    def rows(arm):
+        scaling = [1 if arm == "direct_a" else (3 if n % 2 else 2) for n in numbers]
+        return [{"issued": 1024, "successes": 1024, "prime_errors": 0, "rps": s,
+                 "p99_ns": 10 * s, "cpu": {"valid": True, "cpu_ns": 40 * s}} for s in scaling]
+
+    lookup = {(name, "plain", mode, workload, workers): rows(name)
+              for name in ("direct_a", "default") for mode in ("warm", "fresh")
+              for workload in render.LABELS for workers in (1, 4, 16)}
+    lines = render.order_lines(lookup)
+    primary, = [s for s in lines if s.startswith("| Conventional direct ")]
+    assert primary.count("3.000 (18/18) / 2.000 (18/18)") == 3
+    lookup["default", "plain", "warm", "small_json", 4][0]["cpu"]["valid"] = False
+    line, = [s for s in render.order_lines(lookup) if s.startswith("| Conventional direct ")]
+    assert line.endswith("| 3.000 (17/18) / 2.000 (17/18) |")
+    assert line.count("(18/18)") == 4
+    lookup["direct_a", "plain", "warm", "large_json", 16][15] = {
+        "issued": 0, "successes": 0, "prime_errors": 2,
+    }
+    line, = [s for s in render.order_lines(lookup) if s.startswith("| Conventional direct ")]
+    assert line.count("(17/18)") == 4
+    assert line.endswith("| 3.000 (16/18) / 2.000 (16/18) |")
+
+
+def test_cpu_shares_use_the_processes_in_each_same_block(render):
+    def row(scale, engine, edge=None):
+        processes = {"engine": {"user_ticks": engine - 1, "system_ticks": 1}}
+        if edge is not None:
+            processes["edge"] = {"user_ticks": edge, "system_ticks": 0}
+        return dict(issued=1024, successes=1024, prime_errors=0,
+                    cpu=dict(valid=True, cpu_ns=scale * 1024 * 1000, processes=processes))
+
+    # The block medians are not the product of independent median costs and shares.
+    rows = [row(40, 2, 2), row(200, 4, 1), row(500, 1, 9), row(100, 3, 1)] * 5
+    assert render.cpu_split(rows) == ["62.50", "32.50"]
+    assert render.cpu_split([row(111, 3)] * 20) == ["111.00", "—"]
+    assert render.cpu_split(rows[:-1]) == ["unavailable", "unavailable"]
+    with pytest.raises(ValueError):
+        render.cpu_split([row(40, 2), *rows[1:]])
+    with pytest.raises(ValueError):
+        render.cpu_split([row(40, 2, 0), *rows[1:]])
+    rows[0]["cpu"]["valid"] = False
+    assert render.cpu_split(rows) == ["unavailable", "unavailable"]

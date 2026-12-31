@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 from statistics import median
 
+from continue_http3_static_reference import REVIEW, STOP
 from http3_static_cells import require
 
 GROUPS = {
@@ -77,6 +78,23 @@ def context(rows):
     return [*times, f"{max(rss) / (1 << 20):.1f}"]
 
 
+def cpu_split(rows):
+    """Attribute the calibrated stack CPU by per-process ticks in each block."""
+    if not valid(rows) or not all(r["cpu"]["valid"] for r in rows):
+        return ["unavailable"] * 2
+    names = set(rows[0]["cpu"]["processes"])
+    require(names in ({"engine"}, {"engine", "edge"}))
+    costs = {k: [] for k in names}
+    for r in rows:
+        cpu = r["cpu"]
+        ticks = {k: p["user_ticks"] + p["system_ticks"] for k, p in cpu["processes"].items()}
+        require(ticks.keys() == names and min(ticks.values()) > 0 and cpu["cpu_ns"] > 0)
+        per_response = cpu["cpu_ns"] / r["successes"] / 1000
+        for k, v in ticks.items():
+            costs[k].append(per_response * v / sum(ticks.values()))
+    return [f"{median(costs[k]):.2f}" if k in names else "—" for k in ("engine", "edge")]
+
+
 def context_lines(lookup):
     paths = {
         ("direct_a", "plain"): "Uvicorn incumbent",
@@ -89,7 +107,7 @@ def context_lines(lookup):
         ("hidden_h3", "h2"): "Go H2, UDP on",
     }
     lines = [
-        "", "## Setup, delivery and resident memory at four clients", "",
+        "", "## Setup, delivery, CPU and resident memory at four clients", "",
         "The middle concurrency gives context for the full set of decisions above.",
         "Each time is in milliseconds. Take a median in each of the 20 blocks,",
         "then a median across blocks. Completion p50 and p95 instead use the",
@@ -103,6 +121,11 @@ def context_lines(lookup):
         "private TLS, app work and verification. Finish is the remaining time",
         "including body verification and close. The separate medians need not",
         "add to the total. None of these durations isolates the private handshake.", "",
+        "Engine and edge columns give CPU microseconds per successful response.",
+        "Divide each calibrated stack total in proportion to process user plus",
+        "system ticks within each block before taking medians. The dash means",
+        "there was no edge. These columns locate process costs. They cannot",
+        "isolate algorithms or attribute costs to a particular handshake.", "",
         "RSS is the largest summed serving-process snapshot in MiB among the",
         "40 start and end observations per row. Pages may be shared. The samples",
         "can miss peaks and reflect earlier workloads on the same processes.",
@@ -110,17 +133,66 @@ def context_lines(lookup):
     ]
     for workload, title in LABELS.items():
         lines += ["", "### Four clients, " + title, "",
-                  "| Path | Mode | TCP | TLS | First data | Other | Finish | p50 | p95 | RSS |",
-                  "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+                  "| Path | Mode | TCP | TLS | First data | Other | Finish | p50 | p95 | RSS | Engine | Edge |",
+                  "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
         for (arm, proto), name in paths.items():
             for mode in ("warm", "fresh"):
-                data = context(lookup[arm, proto, mode, workload, 4])
+                rows = lookup[arm, proto, mode, workload, 4]
+                data = context(rows) + cpu_split(rows)
                 lines.append("| " + " | ".join([name, mode, *data]) + " |")
     return lines
 
 
+def order_lines(lookup):
+    lines = [
+        "", "## Sensitivity to collection order", "",
+        "Each entry shows **incumbent first / candidate first**. Within each",
+        "workload cell, split paired candidate-to-incumbent ratios into the",
+        "11 forward and nine reverse blocks. Take the median of the available",
+        "cell medians in each order. Parentheses give the count of cells with",
+        "all 20 matched observations. The two HTTP/2 rows omit the cell with",
+        "failed priming in both halves of this descriptive table only. Its",
+        "failures remain in the grade. This describes order sensitivity and drift",
+        "on a shared host. It cannot separate their effects, reweight the run,",
+        "or replace the confidence interval for an individual cell.", "",
+        "| Candidate and client | Throughput | p99 latency | CPU per response |",
+        "| --- | ---: | ---: | ---: |",
+    ]
+    numbers = [i for i in range(1, 22) if i != STOP]
+    for (arm, proto), label in GROUPS.items():
+        metrics = []
+        for field in METRICS:
+            halves = [[], []]
+            for (key, wire, mode, load, workers), right in lookup.items():
+                if (key, wire) != (arm, proto):
+                    continue
+                left = lookup["direct_a" if proto == "plain" else "nginx_a", wire, mode, load, workers]
+                if not valid(left) or not valid(right):
+                    continue
+                if field == "cpu" and not all(r["cpu"]["valid"] for r in (*left, *right)):
+                    continue
+                ratios = [ratio(a, b, field) for a, b in zip(left, right, strict=True)]
+                for j, part in enumerate(halves):
+                    ordered = zip(numbers, ratios, strict=True)
+                    part.append(median(x for i, x in ordered if i % 2 == 1 - j))
+            metrics.append(" / ".join(
+                f"{median(p):.3f} ({len(p)}/18)" if p else "unavailable" for p in halves
+            ))
+        lines.append("| " + " | ".join([label, *metrics]) + " |")
+    return lines
+
+
+def ratio(control, candidate, field):
+    if field == "cpu":
+        return ((candidate["cpu"]["cpu_ns"] / candidate["successes"]) /
+                (control["cpu"]["cpu_ns"] / control["successes"]))
+    key = {"p99": "p99_ns", "throughput": "rps"}[field]
+    return candidate[key] / control[key]
+
+
 def table(cells, summary):
-    require(summary["complete_blocks"] == 20 and not summary["partial"] and not summary["faults"]
+    require(summary["complete_blocks"] == 20 and summary["attempts"] == 21 and not summary["partial"]
+            and summary["faults"] == [{"number": STOP, "fault_sha256": REVIEW}]
             and len(cells) == 20 * 144 and len(summary["cells"]) == 90)
     counts = tally(summary)
     lines = [
@@ -130,6 +202,16 @@ def table(cells, summary):
         "for inputs, versions, repetition checks and gaps. All results use the",
         "standalone Apple Silicon lab on loopback. HTTP/3 traffic is outside",
         "these tables. The last two groups have UDP enabled with no advertisement.",
+        "The [instrument stop](../superpowers/specs/2026-12-31-http3-static-interruption.md)",
+        "before any work in attempt 12 leaves 20 complete blocks in 21 attempts.",
+        "Eleven blocks ran in forward order and nine in reverse. No order correction",
+        "or change to the registered statistical method was applied.",
+        "",
+        "Two nginx HTTP/2 warm-up responses returned 502 in block 17 before",
+        "the 16-client, 1 MiB JSON run. The control could not start its 1,024",
+        "measurements. Both Go comparisons share that control. Each of their",
+        "three affected metrics fails with 19 pairs and no interval. All",
+        "six decisions trace to one control failure.",
         "",
         "## Counts of decisions",
         "",
@@ -176,5 +258,6 @@ def table(cells, summary):
                     require(len(left) == len(right) == 20)
                     values = [describe(r[m], left, right, m) for m in METRICS]
                     lines.append("| " + " | ".join([mode.title(), label, str(workers), *values]) + " |")
+    lines.extend(order_lines(lookup))
     lines.extend(context_lines(lookup))
     return "\n".join(lines) + "\n"

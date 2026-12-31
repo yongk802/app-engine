@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -317,5 +318,42 @@ func TestStaticLeaseFrontRetirementDuringCopy(t *testing.T) {
 	}
 	if p.counts()["idle"] != 0 || p.counts()["active"] != 0 {
 		t.Fatal("idle socket returned after close")
+	}
+}
+
+// File replacement may change eligibility without changing authorization.
+// Deliver the response once and retire a now-ineligible private socket.
+func TestStaticLeaseFileSizeChange(t *testing.T) {
+	for _, size := range []int{0, 32768} {
+		t.Run(strconv.Itoa(size), func(t *testing.T) {
+			var calls atomic.Int32
+			modes := make(chan string, 6)
+			want := bytes.Repeat([]byte{'y'}, size)
+			bridge, p := leaseBridge(t, func(w http.ResponseWriter, r *http.Request) {
+				c := inspectLease(t, r)
+				modes <- c.mode
+				if calls.Add(1) != 2 {
+					leaseBody(w, c.id)
+					return
+				}
+				w.Header().Set(staticHeader, c.id)
+				w.Header().Set("Content-Length", strconv.Itoa(size))
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(200)
+				_, _ = w.Write(want)
+			})
+			ctx := readConnection(t.Context())
+			sendStatic(t, bridge, staticExample().WithContext(ctx), 200)
+			w := httptest.NewRecorder()
+			bridge.ServeHTTP(w, staticExample().WithContext(ctx))
+			if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), want) || w.Header().Get(staticHeader) != "" ||
+				p.counts()["idle"] != 0 || calls.Load() != 2 {
+				t.Fatalf("resized file %d, status %d", size, w.Code)
+			}
+			sendStatic(t, bridge, staticExample().WithContext(ctx), 200)
+			if calls.Load() != 3 || <-modes != "probe" || <-modes != "lease" || <-modes != "probe" {
+				t.Fatal("incorrect reuse after resize")
+			}
+		})
 	}
 }

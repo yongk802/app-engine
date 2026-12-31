@@ -62,3 +62,24 @@ def test_batch_profile(lab):
     assert m["reads"] == 64 * 272 and m["writes"] == 33 * 272 and m["flushes"] == 34 * 272
     small = total(arms, False)
     assert small["static_probes"] == 0 and small["transfers"] == small["writes"] == 136
+
+
+@pytest.mark.parametrize("treatment,tags,pin", [
+    ("lease", ("appengine_staticlease",), "ad7e0ca3f85cf263fd56f1faa0df6dc9049a3e84efc782be0e1b8072e56243b4"),
+    ("both", ("appengine_staticbatch", "appengine_staticlease"), "c4618118f80369d4007bbec9b9afe00cc7bd25588365ddf2c1f4964d5cf63df1"),
+])
+def test_preliminary_lease_profiles(lab, treatment, tags, pin):
+    arms = load(lab, f"meter-{treatment}-01.json.gz", pin, "817699bd9074a1366f8f8bc8e9f28d0b9a8c632c",
+                treatment, tags)
+    check_leases(arms, treatment == "both")
+
+
+def check_leases(arms, batch):
+    for mode, requests, dials in [("warm", 144, 16), ("fresh", 128, 128)]:
+        group = [a for a in arms if a["cells"][0]["mode"] == mode]
+        m = total(group, True)
+        assert m["transfers"] == requests and m["tls_ok"] == dials
+        assert sum(a["counters"]["private_reads"]["hits"] for a in group) == requests - dials
+        assert m["writes"] == (33 if batch else 64) * requests
+        assert m["flushes"] == (34 if batch else 65) * requests
+    assert total(arms, False)["static_probes"] == 0

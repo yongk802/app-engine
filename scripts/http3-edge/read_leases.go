@@ -190,13 +190,13 @@ func (p *readLeases) send(r *http.Request, k readScope) (*http.Response, error) 
 	}
 	eligible := resp.StatusCode == http.StatusOK && !resp.Close && resp.ProtoMajor == 1
 	if p.static {
-		confirmed := staticProof(resp, read)
+		confirmed := staticIdentity(resp, read)
 		if c.reused && !confirmed && resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			_ = resp.Body.Close()
 			p.release(c, false)
 			return nil, errors.New("missing proof for reused static response")
 		}
-		eligible = eligible && confirmed
+		eligible = eligible && confirmed && staticSize(resp.ContentLength)
 	}
 	resp.Body = &readResponse{ReadCloser: resp.Body, owner: p, lease: c,
 		ctx: r.Context(), eligible: eligible, failed: failed}

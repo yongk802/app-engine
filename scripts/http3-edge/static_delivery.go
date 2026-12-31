@@ -96,9 +96,19 @@ func oneField(headers http.Header, name, value string) bool {
 }
 
 func staticProof(resp *http.Response, read *staticRead) bool {
+	return staticSize(resp.ContentLength) && staticIdentity(resp, read)
+}
+
+func staticSize(n int64) bool {
+	return n >= 64<<10 && n <= 16<<20
+}
+
+// Authentication and unambiguous framing are independent of whether
+// the new file size still warrants a delivery optimization.
+func staticIdentity(resp *http.Response, read *staticRead) bool {
 	if read == nil || resp.StatusCode != http.StatusOK || resp.ProtoMajor != 1 || resp.ProtoMinor != 1 ||
-		resp.Body == nil || resp.Body == http.NoBody || !verifiedPrivate(resp.TLS) ||
-		resp.ContentLength < 64<<10 || resp.ContentLength > 16<<20 || resp.Uncompressed ||
+		resp.Body == nil || (resp.Body == http.NoBody && resp.ContentLength != 0) || !verifiedPrivate(resp.TLS) ||
+		resp.ContentLength < 0 || resp.Uncompressed ||
 		len(resp.TransferEncoding) != 0 || len(resp.Trailer) != 0 ||
 		!oneField(resp.Header, staticHeader, read.envelope.RequestID) ||
 		!oneField(resp.Header, "Content-Type", read.media) ||

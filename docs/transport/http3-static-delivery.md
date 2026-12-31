@@ -94,3 +94,51 @@ paths stay outside. The first read is unchanged. Following reads combine
 up to two fragments in the same 32 KiB buffer. There is no extra producer
 or second loan. Disable the flag and use a standard untagged edge to
 roll back. Standard startup keeps conventional Uvicorn.
+
+## Private connection reuse
+
+The `appengine_staticlease` tag enables a distinct treatment, selected
+with `--name lease`. Use `--name both` for coalescing plus leases. Neither
+requires the earlier managed read experiment. Combining either with
+managed read reuse in the static profile is rejected.
+
+The edge holds at most one idle HTTP/1.1 socket per frontend and 16
+such sockets across all frontends. Metadata retains the other 16 idle
+slots. Handshakes and all other private connections share the original
+128-socket limit. Reuse requires the same frontend, canonical authority,
+path and allowed header values. Each attempt has a new authenticated
+envelope and request ID. No session tickets or automatic retries. Idle
+expiry is one second, absolute expiry ten seconds. Expiry is checked at
+checkout and return. A connection with an active request never accepts
+a concurrent request.
+
+A changed binding cannot enter dynamic execution on a leased socket.
+The engine repeats the normal checks and refuses an entry point, alias
+or index fallback on that socket. A fresh probe may return the ordinary
+dynamic result but cannot retain the connection. Downstream short writes,
+failed flushes, closed clients, cancellation, access failure or invalid
+proof retire the socket. A known-dead idle socket can be replaced before
+dispatch. A lost reply fails that exchange with no second attempt.
+
+### Preliminary measurements and a corrected regression
+
+At `817699bd9074a1366f8f8bc8e9f28d0b9a8c632c`, the
+[lease profile](../../benchmarks/results/http3-static-delivery/meter-lease-01.json.gz)
+and [combined profile](../../benchmarks/results/http3-static-delivery/meter-both-01.json.gz)
+both completed 12 launches and 408 verified exchanges. Private handshakes
+for warm large transfers fell from 144 to 16 including primes. All 128
+fresh large transfers required new private handshakes. The combined arm
+also reduced body writes to 33 per MiB. All private read and socket
+counts returned to zero. Digests are pinned in the
+[replay tests](../../tests/test_http3_static_delivery_records.py).
+
+Those workloads did not change files. Independent review identified a
+compatibility error in this revision. The new regression test reproduced
+two incorrect 502 responses when an enrolled 64 KiB file was replaced
+with a 32 KiB or zero-byte file. A valid response outside the size bounds
+now passes through without batching and the connection retires. Missing
+proof or invalid framing on a reused success still fails closed. Both
+replacements, changed permissions, changed credentials, missing and stale
+proof, interrupted bodies, lost replies, known-closed sockets and failed
+downstream writes are covered in the
+[lease tests](../../scripts/http3-edge/static_lease_test.go).

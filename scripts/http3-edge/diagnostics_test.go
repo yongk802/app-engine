@@ -18,8 +18,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/quic-go/quic-go/http3"
 )
 
 func TestDiagnosticsBootstrap(t *testing.T) {
@@ -356,7 +354,7 @@ func TestDiagnosticsGracefulShutdown(t *testing.T) {
 					settings.NextProtos = []string{protocol}
 					var transport http.RoundTripper = &http.Transport{Protocols: protos, TLSClientConfig: settings}
 					if protocol == "h3" {
-						h3 := &http3.Transport{TLSClientConfig: settings}
+						h3 := localH3(t, fmt.Sprintf("127.0.0.1:%d", ready.Port), settings)
 						defer h3.Close()
 						transport = h3
 					}

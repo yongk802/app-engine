@@ -12,8 +12,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/quic-go/quic-go/http3"
 )
 
 const managedGet = "/api/app-engine/sessions/fixture/proxy/short"
@@ -47,7 +45,7 @@ func TestPrivateReadWire(t *testing.T) {
 		settings.NextProtos = []string{proto}
 		var client http.RoundTripper
 		if proto == "h3" {
-			h3 := &http3.Transport{TLSClientConfig: settings}
+			h3 := localH3(t, addr.String(), settings)
 			defer h3.Close()
 			client = h3
 		} else {

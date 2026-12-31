@@ -21,8 +21,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/quic-go/quic-go/http3"
 )
 
 func tlsFixture(t *testing.T, clientAuth tls.ClientAuthType, backendStatus int, groups ...tls.CurveID) (config, *url.URL, *tls.Config) {
@@ -159,7 +157,8 @@ func verifyProtocolsAndDrain(t *testing.T, profile string) {
 	h1, h2 := tcp(false, group), tcp(true, group)
 	defer h1.CloseIdleConnections()
 	defer h2.CloseIdleConnections()
-	h3 := &http3.Transport{TLSClientConfig: trust.Clone()}
+	positive := new(rejectionCount)
+	h3 := positive.client(t, address, trust.Clone())
 	defer h3.Close()
 	for _, trial := range []struct {
 		name      string
@@ -172,14 +171,20 @@ func verifyProtocolsAndDrain(t *testing.T, profile string) {
 			client := &http.Client{Transport: trial.transport, Timeout: 3 * time.Second}
 			resp, err := client.Get("https://" + address + "/api/engine")
 			if err != nil {
+				if trial.transport == h3 {
+					positive.failure(t, "H3 request failed", err)
+				}
 				t.Fatal(err)
 			}
 			defer resp.Body.Close()
+			if trial.transport == h3 && !positive.verifiedSocket() {
+				t.Fatal("unverified local H3 socket")
+			}
 			data, err := io.ReadAll(resp.Body)
 			if err != nil || resp.StatusCode != http.StatusOK || string(data) != "verified bridge" ||
 				resp.Proto != trial.name || resp.TLS.NegotiatedProtocol != trial.alpn ||
 				resp.TLS.Version != tls.VersionTLS13 || resp.TLS.CurveID != group || !strings.Contains(resp.Header.Get("Alt-Svc"), "ma=60") {
-				t.Fatalf("unexpected protocol response: %s %v %s (%v)", resp.Proto, resp.TLS, data, err)
+				t.Fatalf("protocol, TLS or body verification failed for %s", trial.name)
 			}
 		})
 	}
@@ -191,7 +196,7 @@ func verifyProtocolsAndDrain(t *testing.T, profile string) {
 		legacyTLS := trust.Clone()
 		legacyTLS.CurvePreferences = []tls.CurveID{tls.X25519}
 		count := new(rejectionCount)
-		legacyH3 := count.client(legacyTLS)
+		legacyH3 := count.client(t, address, legacyTLS)
 		defer legacyH3.Close()
 		for _, transport := range []http.RoundTripper{legacyH1, legacyH2, legacyH3} {
 			client := http.Client{Transport: transport, Timeout: 3 * time.Second}
@@ -200,8 +205,8 @@ func verifyProtocolsAndDrain(t *testing.T, profile string) {
 				resp.Body.Close()
 				t.Fatalf("%T accepted an X25519-only client under the hybrid-required profile", transport)
 			}
-			if transport == legacyH3 {
-				count.check(t, err)
+			if transport == legacyH3 && !count.refused(err) {
+				count.failure(t, "missing remote handshake refusal", err)
 			}
 			if errors.Is(err, context.DeadlineExceeded) {
 				t.Fatalf("%T timed out instead of refusing an X25519-only client", transport)

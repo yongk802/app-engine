@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"github.com/quic-go/quic-go"
-	"github.com/quic-go/quic-go/http3"
+
 	"golang.org/x/net/http2"
 )
 
@@ -328,7 +328,7 @@ func TestWireShutdownReclaimsActiveStreams(t *testing.T) {
 	}))
 	h2 := &http.Transport{TLSClientConfig: trust.Clone(), ForceAttemptHTTP2: true}
 	defer h2.CloseIdleConnections()
-	h3 := &http3.Transport{TLSClientConfig: trust.Clone()}
+	h3 := localH3(t, addr, trust.Clone())
 	defer h3.Close()
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()

@@ -14,6 +14,10 @@ to anonymous metadata and large static files. These results give no
 performance verdict on managed sessions, mixed uploads and streams,
 MCP, remote desktop, mobile networks, Atrium or sustained memory.
 
+Later [repeated startup and TLS checks](http3-lab-port-selection.md)
+identified two loopback port assignment problems. Their startup and
+test corrections are separate from the measured build.
+
 The [original release decision](native-readiness.md) stands. The
 [security and performance gates](acceptance-gates.md) and primary
 managed profile are unchanged. The owner requires less than 1% loss

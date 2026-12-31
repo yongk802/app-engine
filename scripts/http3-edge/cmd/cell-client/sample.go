@@ -90,11 +90,12 @@ func (t *trace) hooks() *httptrace.ClientTrace {
 
 type worker struct {
 	cell
-	id      int
-	open    func() connection
-	current connection
-	primed  net.Conn
-	buf     [32 << 10]byte
+	id       int
+	open     func() connection
+	current  connection
+	primed   net.Conn
+	primedH3 any
+	buf      [32 << 10]byte
 }
 
 func (w *worker) close() {
@@ -107,6 +108,9 @@ func (w *worker) close() {
 func (w *worker) checkTrace(t *trace, s *sample, reuse bool) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if enableH3 && w.Protocol == "h3" {
+		return t.writes == 1 && !t.writeFailed && w.checkH3(s, reuse)
+	}
 	s.Dials, s.Handshakes, s.Reused = t.dials, t.handshakes, t.info.Reused
 	s.ConnectNS, s.HandshakeNS = t.connectNS, t.handshakeNS
 	if t.connections != 1 || t.writes != 1 || t.writeFailed || t.info.Conn == nil || reuse != s.Reused {
@@ -127,12 +131,43 @@ func (w *worker) checkTrace(t *trace, s *sample, reuse bool) bool {
 	return s.Handshakes == 1 && s.HandshakeNS > 0
 }
 
+// In QUIC the connect and TLS phases overlap. Keep socket creation in
+// connect_ns, followed by the entire verified QUIC dial in handshake_ns.
+type h3Event struct {
+	id                  any
+	reused              bool
+	dials, handshakes   int
+	bindNS, handshakeNS int64
+}
+
+func (w *worker) checkH3(s *sample, reuse bool) bool {
+	observed, ok := w.current.(interface{ lastH3Event() h3Event })
+	if !ok {
+		return false
+	}
+	ev := observed.lastH3Event()
+	s.Dials, s.Handshakes, s.Reused = ev.dials, ev.handshakes, ev.reused
+	s.ConnectNS, s.HandshakeNS = ev.bindNS, ev.handshakeNS
+	if ev.id == nil || reuse != ev.reused {
+		return false
+	}
+	if reuse {
+		return ev.id == w.primedH3 && s.Dials == 0 && s.Handshakes == 0 && s.ConnectNS == 0 && s.HandshakeNS == 0
+	}
+	if w.Mode == "warm" {
+		w.primedH3 = ev.id
+	}
+	return s.Dials == 1 && s.Handshakes == 1 && s.ConnectNS > 0 && s.HandshakeNS > 0
+}
+
 func (w *worker) checkResponse(resp *http.Response, s *sample) string {
 	s.Status = resp.StatusCode
 	if resp.ProtoMajor == 1 && resp.ProtoMinor == 1 {
 		s.HTTP = "HTTP/1.1"
 	} else if resp.ProtoMajor == 2 && resp.ProtoMinor == 0 {
 		s.HTTP = "HTTP/2.0"
+	} else if enableH3 && resp.ProtoMajor == 3 && resp.ProtoMinor == 0 {
+		s.HTTP = "HTTP/3.0"
 	}
 	if state := resp.TLS; state != nil {
 		s.Resumed = state.DidResume
@@ -141,7 +176,8 @@ func (w *worker) checkResponse(resp *http.Response, s *sample) string {
 		if state.Version == tls.VersionTLS13 {
 			s.TLS = "TLS1.3"
 		}
-		if state.NegotiatedProtocol == "http/1.1" || state.NegotiatedProtocol == "h2" {
+		if state.NegotiatedProtocol == "http/1.1" || state.NegotiatedProtocol == "h2" ||
+			(enableH3 && state.NegotiatedProtocol == "h3") {
 			s.ALPN = state.NegotiatedProtocol
 		}
 		if !state.HandshakeComplete || w.verifyTLS(*state) != nil {
@@ -150,7 +186,8 @@ func (w *worker) checkResponse(resp *http.Response, s *sample) string {
 	} else if w.alpn != "" {
 		return "tls"
 	}
-	if s.HTTP == "" || (w.Protocol == "h2") != (resp.ProtoMajor == 2) {
+	if s.HTTP == "" || (w.Protocol == "h2") != (resp.ProtoMajor == 2) ||
+		(w.Protocol == "h3") != (resp.ProtoMajor == 3) {
 		return "protocol"
 	}
 	if s.Status != http.StatusOK {

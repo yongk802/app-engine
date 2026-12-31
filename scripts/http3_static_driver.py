@@ -41,8 +41,8 @@ class Receiver:
         require(not self.buffer and not self.read(1))
 
 
-def command(binary, spec, n, port, ca):
-    cells.check_profile(spec, n)
+def command(binary, spec, n, port, ca, *, allow_h3=False):
+    cells.check_profile(spec, n, allow_h3=allow_h3)
     require(integer(port, 1024) and port <= 65535 and Path(binary).is_absolute())
     require((ca is None) == (spec["protocol"] == "plain"))
     args = [str(binary), "--port", str(port), "--requests", str(n)]
@@ -68,8 +68,8 @@ def _driver(args):
                 child.wait(timeout=3)
 
 
-def drive(args, spec, n, clock, servers):
-    cells.check_profile(spec, n)
+def drive(args, spec, n, clock, servers, *, allow_h3=False, measure=measurement):
+    cells.check_profile(spec, n, allow_h3=allow_h3)
     with _driver(args) as child:
         pipe = Receiver(child.stdout, 615)
         ready = pipe.frame(4096)
@@ -89,12 +89,12 @@ def drive(args, spec, n, clock, servers):
             require(end.keys() == {"event", "elapsed_ns", "successes", "errors"} and end["event"] == "end")
             require(all(integer(end[k]) for k in ("elapsed_ns", "successes", "errors")))
             require(0 < end["elapsed_ns"] <= right - left)
-            extra.update(cpu=measurement(before, after, clock.timebase), bracket_ns=right - left,
+            extra.update(cpu=measure(before, after, clock.timebase), bracket_ns=right - left,
                          sampling_ns=left - started + finished - right)
         result = pipe.frame(6 << 20)
         pipe.finish()
         status = child.wait(timeout=5)
-        record = cells.compact(spec, n, result)
+        record = cells.compact(spec, n, result, allow_h3=allow_h3)
         require(ready["errors"] == record["prime_errors"])
         if not ready["errors"]:
             require(all(end[k] == record[k] for k in ("successes", "errors", "elapsed_ns")))

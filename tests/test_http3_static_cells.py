@@ -91,3 +91,22 @@ def test_line_frames_are_bounded_and_cannot_be_forged_by_extra_keys(cells):
             cells.decode(data, 4096)
     with pytest.raises(ValueError):
         cells.decode(b'{"event":"ready"}\n', 10)
+
+
+@pytest.mark.parametrize("mode", ["warm", "fresh"])
+def test_h3_requires_explicit_delivery_study_and_actual_wire_proof(cells, mode):
+    spec, report = make(cells, "h3", mode)
+    with pytest.raises(ValueError):
+        cells.compact(spec, 1, report, allow_h3=True)
+    for row in report["warmups"] + report["samples"]:
+        row.update(http="HTTP/3.0", alpn="h3")
+    with pytest.raises(ValueError):
+        cells.compact(spec, 1, report)
+    good = cells.compact(spec, 1, report, allow_h3=True)
+    assert good["http"] == "HTTP/3.0" and good["alpn"] == "h3"
+    for key, value in [("group", "X25519"), ("alpn", "h2"), ("http", "HTTP/2.0"),
+                       ("resumed", True), ("reused", mode != "warm"), ("bytes", 1)]:
+        bad = copy.deepcopy(report)
+        bad["samples"][0][key] = value
+        with pytest.raises(ValueError):
+            cells.compact(spec, 1, bad, allow_h3=True)

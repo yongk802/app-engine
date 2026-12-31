@@ -8,6 +8,7 @@ import random
 
 WORKLOADS = ("small_json", "large_json", "file_download")
 WIRE = {"plain": ("HTTP/1.1", ""), "h1": ("HTTP/1.1", "http/1.1"), "h2": ("HTTP/2.0", "h2")}
+DELIVERY_WIRE = {**WIRE, "h3": ("HTTP/3.0", "h3")}
 REASONS = frozenset(("deadline", "timeout", "request", "transport", "tls", "protocol", "status",
                      "encoding", "body", "close", "connection"))
 SIZE = 1 << 20
@@ -78,8 +79,9 @@ _RESULT = {*_PROFILE, "event", "requests", "expected_bytes", "expected_sha256", 
            "successes", "errors", "samples", "warmups"}
 
 
-def check_profile(spec, n):
-    require(spec.keys() == _PROFILE and spec["protocol"] in WIRE and spec["workload"] in WORKLOADS)
+def check_profile(spec, n, *, allow_h3=False):
+    wire = DELIVERY_WIRE if allow_h3 else WIRE
+    require(spec.keys() == _PROFILE and spec["protocol"] in wire and spec["workload"] in WORKLOADS)
     require(spec["mode"] in ("fresh", "warm") and integer(spec["workers"]) and spec["workers"] in (1, 4, 16))
     require(integer(n, spec["workers"]) and n <= 10000)
 
@@ -94,7 +96,7 @@ def _check_row(row, index, spec, reuse, size):
     protocol = spec["protocol"]
     tls = protocol != "plain"
     require(row["status"] == 200 and row["bytes"] == size and not row["resumed"])
-    require((row["http"], row["alpn"]) == WIRE[protocol])
+    require((row["http"], row["alpn"]) == DELIVERY_WIRE[protocol])
     require((row["tls"], row["group"], row["cipher"]) == (
         ("TLS1.3", "X25519MLKEM768", "TLS_AES_128_GCM_SHA256") if tls else ("", "", "")))
     require(row["reused"] == reuse and row["dials"] == int(not reuse))
@@ -110,9 +112,9 @@ def _stats(values):
             for name, rank, minimum in [("p50", 500, 1), ("p95", 950, 200), ("p99", 990, 1000), ("p999", 999, 10000)]}
 
 
-def compact(spec, n, report):
+def compact(spec, n, report, *, allow_h3=False):
     """Retain every measured timing in request order and allowlist error details."""
-    check_profile(spec, n)
+    check_profile(spec, n, allow_h3=allow_h3)
     require(type(report) is dict and report.keys() == _RESULT and report["event"] == "result")
     require(all(report[k] == value for k, value in spec.items()))
     require(all(integer(report[k]) for k in ("requests", "workers", "successes", "errors", "expected_bytes", "elapsed_ns")))
@@ -144,8 +146,8 @@ def compact(spec, n, report):
             "prime_errors": prime_errors, "dials": sum(r["dials"] for r in rows),
             "handshakes": sum(r["handshakes"] for r in rows), "reused": sum(r["reused"] for r in rows),
             "resumed": sum(r["resumed"] for r in rows), "elapsed_ns": elapsed,
-            "http": WIRE[spec["protocol"]][0] if values else None,
-            "alpn": WIRE[spec["protocol"]][1] if values else None,
+            "http": DELIVERY_WIRE[spec["protocol"]][0] if values else None,
+            "alpn": DELIVERY_WIRE[spec["protocol"]][1] if values else None,
             "tls": {"version": "TLS1.3", "group": "X25519MLKEM768", "cipher": "TLS_AES_128_GCM_SHA256"}
             if values and spec["protocol"] != "plain" else None,
             "rps": len(values) * 1_000_000_000 / elapsed if elapsed else None, **_stats(values)}

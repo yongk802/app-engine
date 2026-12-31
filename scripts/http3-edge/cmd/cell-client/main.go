@@ -66,6 +66,11 @@ func parse(args []string) (cell, bool) {
 		c.alpn = "http/1.1"
 	case "h2":
 		c.alpn = "h2"
+	case "h3":
+		if !enableH3 {
+			return cell{}, false
+		}
+		c.alpn = "h3"
 	default:
 		return cell{}, false
 	}
@@ -269,7 +274,12 @@ func main() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	d := &net.Dialer{Timeout: timeout}
-	ok = drive(ctx, c, os.Stdin, os.Stdout, func() connection { return c.transport(roots, d.DialContext) })
+	ok = drive(ctx, c, os.Stdin, os.Stdout, func() connection {
+		if enableH3 && c.Protocol == "h3" {
+			return openH3(c, roots)
+		}
+		return c.transport(roots, d.DialContext)
+	})
 	cancel()
 	if !ok {
 		os.Exit(1)

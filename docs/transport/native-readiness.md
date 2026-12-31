@@ -58,6 +58,11 @@ overall average can override a required check.
 | L02 | Independent versioned transport consumer | **PASS** | An [independent FastAPI app](independent-consumer.md) used the versioned ASGI boundary with the same helper bytes. |
 | O01 | Independent disable and rollback | **BLOCKED** | [Switch and rollback](operator-guide.md) succeeded on the measured ARM64 profiles including the [launcher correction](http3-packaged-lab.md#launcher-and-startup-corrections). One installed console shutdown failure remains unexplained. |
 
+The [later delivery experiments](http3-delivery-confirmation.md)
+found gains on selected Go paths and remaining losses to the controls.
+The new evidence applies to a private experimental build. It leaves the
+package decisions above and the requirements below unchanged.
+
 ## Conditions for a first opt-in trial
 
 1. Select one corrected build. Reproduce startup redaction, review

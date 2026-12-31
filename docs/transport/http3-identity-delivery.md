@@ -8,6 +8,9 @@ bodyless metadata requests. With a new private connection on every
 request, the warm metadata cell spent more CPU than the conventional
 and H3 controls.
 
+The later [strict timing comparison](http3-delivery-confirmation.md#linux-http3-metadata)
+repeats this experiment after correcting the decision deadline.
+
 ## Scope
 
 The [experiment](../superpowers/specs/2026-12-31-http3-identity-reads.md)

@@ -152,6 +152,14 @@ time from issue to the app marker was 13.810 ms. A separate
 account lookup and 44.760 µs per 1 MiB upload in offline fixtures.
 These measurements describe different builds and costs.
 
+The subsequent [static and identity confirmation](http3-delivery-confirmation.md)
+found a large warm HTTP/3 metadata gain from reusing a verified
+private socket. A bounded file reader improved large-response
+throughput by about 9% relative to the same Go binary without it.
+The gains did not carry through consistently against both external
+controls. The limited paths exclude managed traffic and public MCP.
+Keep the release decision and mandatory profiles unchanged.
+
 Four separate results constrain interpretation of the
 [missed requests](http3-isolated-client.md). The original 36 offers
 never left the generator. Moving the generator to a separate guest CPU

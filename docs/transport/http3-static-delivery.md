@@ -6,6 +6,10 @@
 and keep the [qualification gates](acceptance-gates.md) unchanged.
 All arms run only in a private lab. No change to the default server.
 
+The [20-block confirmation](http3-delivery-confirmation.md) adds the
+corrected file reader and H3 identity path. It compares them with
+the stock, incumbent and Caddy controls on their respective hosts.
+
 ## Instrumented control
 
 Source `ce2add450ad04d41c326eb209d27bf5a4693fb04`, [raw counters and client records](../../benchmarks/results/http3-static-delivery/meter-stock-01.json.gz)

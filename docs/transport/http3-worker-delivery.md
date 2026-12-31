@@ -35,6 +35,9 @@ accounting past event-loop teardown. Retain these results as observations
 of this build. Verify the corrections on an independent series before
 drawing further conclusions.
 
+The [larger study after both corrections](http3-delivery-confirmation.md)
+includes first body and completion p99. It preserves all prior measurements.
+
 ## Ratios
 
 Higher throughput and lower CPU and latencies are preferable. Values

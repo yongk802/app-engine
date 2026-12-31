@@ -254,8 +254,11 @@ identities and three separate state scopes. Five cross-scope approvals
 and four cross-session attempts were refused. The fixtures verified
 read-only source, scoped secrets, separation of state even for the same
 app with a different principal, and six allowed and six denied service
-requests. Quotas were checked twice. Rotating the grant invalidated the
-old session. The unavailable broker refused launch before starting any
+requests. Quotas were checked twice. Rotating one principal's
+[application secret](../../security_tests/separation.py) invalidated
+the old session. Only that scope started a replacement service unit. The
+[operator grants](../../scripts/transport-guest/separation.py) stayed
+unchanged. The unavailable broker refused launch before starting any
 unit. No managed units remained after cleanup.
 
 This evidence applies to the enforced Linux broker in a disposable guest

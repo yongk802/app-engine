@@ -97,3 +97,6 @@ and recompute counts and trial eligibility offline.
 ```sh
 "$py" -B -m pytest -q tests/test_http3_delivery_cost_evidence.py
 ```
+
+The [follow-up scheduling screen](http3-delivery-scheduling.md) tested
+these leads without CPU sampling and retained every workload result.

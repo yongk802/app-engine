@@ -77,6 +77,9 @@ func buildBridge(target *url.URL, generation string, advertise bool, port int,
 			}
 			clientIP, _, _ := net.SplitHostPort(req.In.RemoteAddr)
 			req.Out.Header.Set(contextHeader, encodeBridgeContext(generation, req.In.Host, clientIP, observationFor(req.In)))
+			if studyPrivateReads && directory == "" {
+				scopeRead(req)
+			}
 		},
 		ModifyResponse: func(resp *http.Response) error {
 			if stats != nil && resp.StatusCode == http.StatusBadGateway {
@@ -118,6 +121,9 @@ func buildBridge(target *url.URL, generation string, advertise bool, port int,
 	}
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if studyPrivateReads && directory == "" && req.ProtoMajor == 3 {
+			req = keepOriginalTrailers(req)
+		}
 		req, obs := beginObservation(req)
 		if obs != nil {
 			defer obs.finish(req.Context())
@@ -219,18 +225,25 @@ func (b *altSvcFilteredBody) Close() error {
 }
 
 type backendTransports struct {
-	pooled *http.Transport
-	fresh  *http.Transport
+	pooled  *http.Transport
+	fresh   *http.Transport
+	reads   *readLeases
+	sockets chan struct{}
 }
 
 func (t backendTransports) RoundTrip(r *http.Request) (*http.Response, error) {
-	// Go can retry a reused socket on eligible requests. Reuse only the
-	// read-only engine metadata call so unknown application effects never
-	// enter that retry path, even with an Idempotency-Key supplied by a caller.
+	// The general HTTP pool can retry. Only engine metadata may enter
+	// that path, even with an Idempotency-Key supplied by a caller.
+	// The separate read experiment uses one explicit ClientConn attempt.
 	if (r.Method == http.MethodGet || r.Method == http.MethodHead) &&
 		r.URL.EscapedPath() == "/api/engine" && r.URL.RawQuery == "" &&
 		!r.URL.ForceQuery && (r.Body == nil || r.Body == http.NoBody) {
 		return t.pooled.RoundTrip(r)
+	}
+	if t.reads != nil {
+		if k, ok := r.Context().Value(readKey{}).(readScope); ok {
+			return t.reads.send(r, k)
+		}
 	}
 	return t.fresh.RoundTrip(r)
 }
@@ -292,10 +305,19 @@ func newBackendTransports(cfg config, target *url.URL) (backendTransports, error
 	}
 	fresh := pooled.Clone()
 	fresh.DisableKeepAlives = true
-	return backendTransports{pooled: pooled, fresh: fresh}, nil
+	backends := backendTransports{pooled: pooled, fresh: fresh, sockets: sockets}
+	if studyPrivateReads && cfg.CreditDir == "" {
+		pooled.MaxIdleConns -= readIdleLimit
+		pooled.MaxIdleConnsPerHost -= readIdleLimit
+		backends.reads = newReadLeases(pooled, target.Host)
+	}
+	return backends, nil
 }
 
 func (t backendTransports) close() {
+	if t.reads != nil {
+		t.reads.close()
+	}
 	t.pooled.CloseIdleConnections()
 	t.fresh.CloseIdleConnections()
 }

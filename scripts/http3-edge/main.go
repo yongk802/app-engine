@@ -103,6 +103,7 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 	defer func() {
 		report := struct {
 			Credits          map[string]any   `json:"credits,omitempty"`
+			PrivateReads     map[string]int   `json:"private_reads,omitempty"`
 			Connections      edgeGateSnapshot `json:"connections"`
 			Exchanges        edgeGateSnapshot `json:"exchanges"`
 			ResponseBuffers  int32            `json:"response_buffers_allocated"`
@@ -120,6 +121,11 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 		}
 		if cfg.CreditDir != "" {
 			report.Credits = credits.snapshot(budget)
+		}
+		if backend.reads != nil {
+			report.PrivateReads = backend.reads.counts()
+			backend.close()
+			report.PrivateReads["remaining_sockets"] = len(backend.sockets)
 		}
 		var resourceLine, diagnosticLine []byte
 		if data, err := json.Marshal(report); err == nil {
@@ -150,8 +156,19 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 	}
 	if cfg.Diagnostics {
 		diagnostics = newEdgeDiagnostics()
+	}
+	connectionContext := func(ctx context.Context) context.Context {
+		if diagnostics != nil {
+			ctx = diagnostics.connection(ctx)
+		}
+		if backend.reads != nil {
+			ctx = readConnection(ctx)
+		}
+		return ctx
+	}
+	if diagnostics != nil || backend.reads != nil {
 		tcp.ConnContext = func(ctx context.Context, _ net.Conn) context.Context {
-			return diagnostics.connection(ctx)
+			return connectionContext(ctx)
 		}
 	}
 	serveErrors := make(chan error, 2)
@@ -189,9 +206,9 @@ func runWithReports(ctx context.Context, cfg config, target *url.URL, ready, rep
 			IdleTimeout:    idleTimeout,
 			MaxHeaderBytes: 64 * 1024,
 		}
-		if diagnostics != nil {
+		if diagnostics != nil || backend.reads != nil {
 			h3.ConnContext = func(ctx context.Context, _ *quic.Conn) context.Context {
-				return diagnostics.connection(ctx)
+				return connectionContext(ctx)
 			}
 		}
 		go func() { serveErrors <- h3.ServeListener(h3Listener) }()

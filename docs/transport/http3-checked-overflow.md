@@ -154,3 +154,61 @@ dispatch benchmark.
 | H3 file | 1.000 [0.968, 1.049] | 1.014 [0.999, 1.034] | 0.960 [0.871, 0.988] | 0.978 [0.928, 1.031] |
 | H3 JSON | 0.996 [0.986, 1.012] | 1.003 [0.992, 1.010] | 1.023 [0.921, 1.164] | 1.012 [0.977, 1.037] |
 | H3 metadata | 1.013 [1.006, 1.065] | 0.971 [0.915, 1.010] | 0.996 [0.949, 1.070] | 0.996 [0.949, 1.070] |
+
+## Third comparison with independent completion
+
+The [separate completion signal](../superpowers/specs/2026-12-31-http3-overflow-completion.md)
+at `5548a4aeae6cc8841cd0958ff0c41c45b08f9e40` allowed
+the response task to await the data directly. A cancelled response
+could discard the result immediately, with the slot still owned
+until the file operation settled. All checks, queue bounds and file
+operations were unchanged. The [saved run](../../benchmarks/results/http3-static-delivery/mac-overflow-completion/)
+and [offline verifier](../../tests/test_http3_checked_overflow_completion_evidence.py)
+cover 55,296 timed requests plus 3,456 primes and the separate
+576 preflight requests plus 288 primes. Every response succeeded.
+There were 2,683 ordinary, 1,892 shielded and 2,270 new overflow
+transfers in the timed blocks including primes. No late FIN,
+refusal, failure or retained resource was observed. Reproduce
+as above from the third revision and a fresh output directory.
+
+**Keep the completion change for the next experiment.** Against
+the previous queue, H2 completion p95 improved by 14.7% and 20.1%
+for files and JSON. Both intervals favor the separate completion
+signal. Against the ordinary fallback p95 was still 15.6% and 22.5%
+higher. The JSON interval was entirely above the 10% margin. Both
+H2 rate intervals crossed the 5% margin. H3 metadata rate and p95
+and JSON first-data p95 were uncertain against the ordinary arm.
+No build qualifies for use outside the lab.
+
+### Direct result divided by ordinary
+
+| Case | Rate | CPU / success | First data p95 | Completion p95 |
+|---|---:|---:|---:|---:|
+| H2 file | 1.013 [0.944, 1.062] | 1.013 [0.983, 1.050] | 0.737 [0.618, 0.805] | 1.156 [1.093, 1.251] |
+| H2 JSON | 0.988 [0.934, 1.065] | 1.060 [1.008, 1.079] | 0.733 [0.667, 0.805] | 1.225 [1.104, 1.343] |
+| H2 metadata | 1.021 [0.974, 1.060] | 1.007 [0.967, 1.077] | 0.955 [0.933, 1.031] | 0.953 [0.936, 1.032] |
+| H3 file | 0.998 [0.968, 1.016] | 1.013 [1.003, 1.026] | 0.981 [0.947, 1.035] | 0.989 [0.923, 1.035] |
+| H3 JSON | 0.993 [0.989, 1.015] | 1.006 [0.987, 1.015] | 1.010 [0.973, 1.117] | 0.989 [0.973, 1.016] |
+| H3 metadata | 0.957 [0.921, 1.010] | 1.016 [0.989, 1.046] | 1.023 [1.001, 1.243] | 1.023 [1.001, 1.243] |
+
+### Direct result divided by the shielded queue
+
+| Case | Rate | CPU / success | First data p95 | Completion p95 |
+|---|---:|---:|---:|---:|
+| H2 file | 0.988 [0.940, 1.060] | 0.995 [0.951, 1.023] | 0.981 [0.933, 1.097] | 0.853 [0.814, 0.927] |
+| H2 JSON | 1.043 [0.955, 1.109] | 0.989 [0.903, 1.016] | 1.003 [0.825, 1.040] | 0.799 [0.742, 0.849] |
+| H2 metadata | 1.005 [0.989, 1.049] | 0.981 [0.956, 1.016] | 0.988 [0.945, 1.035] | 0.990 [0.945, 1.034] |
+| H3 file | 1.004 [0.970, 1.050] | 1.002 [0.970, 1.028] | 0.982 [0.847, 1.065] | 0.979 [0.947, 1.062] |
+| H3 JSON | 0.999 [0.978, 1.027] | 1.002 [0.975, 1.015] | 1.043 [0.996, 1.082] | 1.001 [0.958, 1.027] |
+| H3 metadata | 1.016 [0.967, 1.029] | 1.057 [0.990, 1.076] | 1.006 [0.925, 1.045] | 1.006 [0.924, 1.045] |
+
+### Shielded queue divided by ordinary in the same blocks
+
+| Case | Rate | CPU / success | First data p95 | Completion p95 |
+|---|---:|---:|---:|---:|
+| H2 file | 1.031 [0.976, 1.065] | 1.023 [0.987, 1.071] | 0.724 [0.607, 0.769] | 1.343 [1.303, 1.432] |
+| H2 JSON | 0.958 [0.884, 1.099] | 1.077 [1.017, 1.133] | 0.763 [0.697, 0.815] | 1.562 [1.309, 1.672] |
+| H2 metadata | 1.006 [0.953, 1.044] | 1.029 [0.958, 1.106] | 0.953 [0.936, 1.034] | 0.954 [0.932, 1.034] |
+| H3 file | 1.003 [0.964, 1.021] | 1.020 [0.991, 1.033] | 1.017 [0.915, 1.139] | 0.987 [0.944, 1.011] |
+| H3 JSON | 1.001 [0.975, 1.021] | 0.997 [0.977, 1.030] | 0.967 [0.937, 1.015] | 1.004 [0.977, 1.027] |
+| H3 metadata | 0.971 [0.937, 0.992] | 0.974 [0.931, 1.067] | 1.019 [0.972, 1.109] | 1.019 [0.972, 1.109] |

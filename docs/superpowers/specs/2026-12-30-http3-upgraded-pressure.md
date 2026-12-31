@@ -69,3 +69,24 @@ at `b7d1761` reproduced all 784,291 bytes of the original result. To
 verify this separately, run the recorded command and compare its standard
 output to the recorded historical file with `cmp`. This checks for a
 change in the original verdict. It gives no new compiler or release credit.
+
+## Preflights with both readers
+
+The two separate networkless Linux ARM64 guests ran the verified
+1.27.5 control binaries at `9589f65`, four vCPUs and 6 GiB of RAM.
+Each checked 51 applicable conditions, passed 23 placement audits,
+released both leases, refused both released sessions, removed the child
+and returned zero active launches. Neither guest recorded a late failure,
+an invalid success or an OOM kill.
+
+| Reader | Measured successes / offers | Dropped toward server | Dropped toward client | Result |
+| --- | ---: | ---: | ---: | --- |
+| [ss only](../../../benchmarks/results/2026-12-30-readiness/gop-smoke-control-1-summary.json.gz) | 728 / 728 | 47 / 9,579 | 156 / 31,202 | PREFLIGHT_ONLY |
+| [ss and fixed](../../../benchmarks/results/2026-12-30-readiness/gop-smoke-fixed-1-summary.json.gz) | 732 / 732 | 48 / 9,696 | 158 / 31,612 | PREFLIGHT_ONLY |
+
+These denominators belong to 20-second measured windows. The
+[retained checks](../../../tests/test_http3_pressure_replay_evidence.py)
+validate the build pin, environment, order, drop counters, outcomes
+and cleanup. The fixed reader completed its additional checks. Neither
+preflight supplies a single sustained five-minute window. Both single
+guest commands correctly exited with status 1 and an empty blocker list.

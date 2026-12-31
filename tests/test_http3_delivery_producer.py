@@ -95,3 +95,28 @@ async def test_worker_failure_wakes_reader(profile):
         with pytest.raises(OSError, match="fixture"):
             await reader.close()
         assert reader.worker.done()
+
+
+def test_producer_profile_pins_and_replay(profile):
+    import hashlib
+
+    folder = Path(__file__).resolve().parents[1] / "benchmarks/results/http3-static-delivery/producer-scheduling"
+    pins = (
+        ("plan.json.gz", "79c6e8e8730c27f09707c3a78ffe13e1376a58cd15f776ae2663b5dd64d5ca34"),
+        ("blocks.json.gz", "4e41de46628c57cf6d119ea0626edfed560fc8ea7b93393a1a0fe430f82836a6"),
+        ("summary.json.gz", "866b896768869ef845e54da7d4a033f5bc2b403d59c29f28687114ea7789d55b"),
+    )
+    for name, digest in pins:
+        assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == digest
+    data = profile.ref.load(folder / "blocks.json.gz")
+    assert data["plan"] == profile.ref.load(folder / "plan.json.gz")
+    assert data["plan"]["source"] == "a15fb2d457b88612093999455f413f57b6e3cf38"
+    result = profile.analyze(data)
+    assert result == profile.ref.load(folder / "summary.json.gz")
+    assert result["release"] == "BLOCKED"
+    assert result["pairs"]["demand/ordinary"]["throughput"]["lower"] > 1
+    assert result["pairs"]["demand/ordinary"]["cpu"]["upper"] < 1
+    assert result["pairs"]["executor/ordinary"]["cpu"]["upper"] >= 1
+    data["blocks"][0][0]["timings"].pop()
+    with pytest.raises(ValueError):
+        profile.analyze(data)

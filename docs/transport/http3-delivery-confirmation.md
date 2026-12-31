@@ -16,7 +16,9 @@ MCP, remote desktop, mobile networks, Atrium or sustained memory.
 
 Later [repeated startup and TLS checks](http3-lab-port-selection.md)
 identified two loopback port assignment problems. Their startup and
-test corrections are separate from the measured build.
+test corrections are separate from the measured build. A subsequent
+[CPU profile](http3-delivery-cost.md) investigated the remaining cost
+of flushing, private handshakes and Go scheduling.
 
 The [original release decision](native-readiness.md) stands. The
 [security and performance gates](acceptance-gates.md) and primary

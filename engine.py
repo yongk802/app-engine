@@ -115,7 +115,7 @@ from app_engine.public_origin import (
     startup_warnings,
 )
 from app_engine.registry import InvalidRegistryError, ModelRegistry
-from app_engine.request_limits import RequestLimits
+from app_engine.request_limits import STATIC_DELIVERY, RequestLimits
 from app_engine.response_headers import Nosniff
 from app_engine.routes import create_app_engine_router
 from app_engine.runtime import DefaultAppEngineRuntime, LocalHostAdapter
@@ -1189,6 +1189,12 @@ async def serve_app(app_id: str, request: Request, path: str = "") -> Response:
     if not _served_on_app_origin(request, app_id):
         raise HTTPException(403, "app must be opened on its isolated origin")
 
+    # This hint comes only from private ingress. Always repeat the normal
+    # access, discovery and origin checks, including on a reused connection.
+    delivery = request.scope.get(STATIC_DELIVERY)
+    if delivery is not None and delivery.reused and (_PUBLIC or app_obj.entry_point):
+        raise HTTPException(412, "static response no longer available")
+
     # entry_point apps: reverse-proxy everything to their own backend.
     if app_obj.entry_point:
         return await _proxy_entry_point(app_obj, path, request)
@@ -1206,8 +1212,10 @@ async def serve_app(app_id: str, request: Request, path: str = "") -> Response:
         full = full / "index.html"
     if not full.is_file():
         raise HTTPException(404)
-    return FileResponse(full, media_type=asset_media_type(full),
-                    headers=_SEC_HEADERS)
+    response = FileResponse(full, media_type=asset_media_type(full), headers=_SEC_HEADERS)
+    if delivery is not None and not _PUBLIC:
+        delivery.confirmed = True
+    return response
 
 
 # ── Launcher UI ───────────────────────────────────────────────────────────────

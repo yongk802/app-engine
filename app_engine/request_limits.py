@@ -4,12 +4,22 @@ from __future__ import annotations
 import asyncio
 import math
 import re
+from dataclasses import dataclass
 
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 
 # Internal ASGI callback supplied by the opted-in ingress and called after authorization.
 MANAGED_PROXY_ADMISSION = "app_engine.managed_proxy_admission"
+STATIC_DELIVERY = "app_engine.static_delivery"
+
+
+@dataclass(slots=True)
+class StaticDelivery:
+    """Private per-request routing evidence. Never an authorization grant."""
+
+    reused: bool
+    confirmed: bool = False
 
 
 class _BudgetExceeded(BaseException):

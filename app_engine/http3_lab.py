@@ -412,6 +412,7 @@ def run_lab(
     mcp_backhaul: MCPBackhaul | None = None,
     credit_directory: Path | None = None,
     private_nodelay: bool = True,
+    static_lab: bool = False,
     diagnostics=None,
 ) -> None:
     """Run the explicitly selected loopback lab from the standalone launcher."""
@@ -421,6 +422,8 @@ def run_lab(
         raise ValueError("Go lab requires an IPv4 loopback listener and a valid port")
     if advertise and not udp:
         raise ValueError("Go lab advertisement requires HTTP/3")
+    if static_lab and (tls_profile != HYBRID_REQUIRED or credit_directory is not None or mcp_backhaul is not None):
+        raise ValueError("static lab requires isolated hybrid-required ingress without credit mode")
     if "ssl_context_factory" not in inspect.signature(uvicorn.Config).parameters:
         raise SystemExit("app-engine: go-lab requires Uvicorn with ssl_context_factory (tested with 0.54.0)")
     if mcp_backhaul and (not 0 < mcp_backhaul.port <= 65535 or mcp_backhaul.port == port):
@@ -436,7 +439,8 @@ def run_lab(
         backend_port = listener.getsockname()[1]
         browser_app = diagnostics.wrap(app, "edge") if diagnostics is not None else app
         browser_config = _uvicorn_config(
-            authenticated_lab_app(browser_app, generation), backend_port, credentials.server_context,
+            authenticated_lab_app(browser_app, generation, allow_static=static_lab),
+            backend_port, credentials.server_context,
             timeout_graceful_shutdown, lifespan="auto",
         )
         if credit_directory is not None:
@@ -476,6 +480,8 @@ def run_lab(
             bootstrap["diagnostics"] = True
         if tls_profile == HYBRID_REQUIRED:
             bootstrap["tls_profile"] = tls_profile
+        if static_lab:
+            bootstrap["static_lab"] = True
 
         async def serve() -> None:
             stopped = asyncio.Event()

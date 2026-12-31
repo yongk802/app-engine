@@ -13,13 +13,17 @@ import json
 import re
 from collections.abc import Mapping
 
-from .request_limits import MANAGED_PROXY_ADMISSION
-from .transport import EXTENSION, VERSION, ASGIApp, Receive, Scope, Send
+from .request_limits import MANAGED_PROXY_ADMISSION, STATIC_DELIVERY, StaticDelivery
+from .transport import EXTENSION, VERSION, ASGIApp, Message, Receive, Scope, Send
 
 _MANAGED_REQUESTS_PER_IDENTITY = 16
 _HEADER = b"x-app-engine-lab-context"
-_STRIP = frozenset({_HEADER, b"forwarded", b"x-real-ip", b"x-app-engine-mtls-proxy", b"early-data"})
+_STATIC = b"x-app-engine-lab-static"
+_STRIP = frozenset({_HEADER, _STATIC, b"forwarded", b"x-real-ip", b"x-app-engine-mtls-proxy", b"early-data"})
 _FIELDS = frozenset({"version", "generation", "request_id", "scheme", "authority", "client_ip"})
+_STATIC_FIELDS = _FIELDS | {"static_read"}
+_STATIC_PATH = re.compile(r"/apps/([a-z0-9][a-z0-9-]{0,62})/[A-Za-z0-9][A-Za-z0-9_-]{0,127}\.(?:json|bin)")
+_STATIC_HEADERS = frozenset({_HEADER, b"host", b"accept", b"user-agent", b"accept-encoding", b"connection"})
 _ID = re.compile(r"[0-9a-f]{32}")
 _ENVELOPE = re.compile(rb"[A-Za-z0-9_-]{1,1024}")
 _AUTHORITY = re.compile(r"(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(?::([0-9]{1,5}))?")
@@ -63,7 +67,7 @@ def _decode(raw: bytes, generation: str) -> dict[str, str]:
     if base64.urlsafe_b64encode(decoded).rstrip(b"=") != raw:
         raise ValueError("noncanonical envelope")
     payload = json.loads(decoded.decode("ascii"), object_pairs_hook=_unique_fields)
-    if not isinstance(payload, dict) or payload.keys() != _FIELDS:
+    if not isinstance(payload, dict) or payload.keys() not in (_FIELDS, _STATIC_FIELDS):
         raise ValueError("invalid envelope fields")
     if not all(isinstance(value, str) for value in payload.values()):
         raise ValueError("invalid envelope values")
@@ -74,11 +78,40 @@ def _decode(raw: bytes, generation: str) -> dict[str, str]:
     return payload
 
 
-def _verified_scope(scope: Scope, generation: str) -> Scope:
+def _static_request(scope: Scope, context: dict[str, str], headers: list[tuple[bytes, bytes]]) -> StaticDelivery:
+    # These are policy hints from the authenticated, generation-bound edge.
+    # Independently constrain them to bodyless, credential-free local reads.
+    path = scope.get("path", "")
+    match = _STATIC_PATH.fullmatch(path)
+    fields = dict(headers)
+    if (not match or context["static_read"] not in ("probe", "lease") or
+            context["authority"].partition(":")[0] != match[1] + ".localhost" or
+            not context["authority"].partition(":")[2] or not _ip(context["client_ip"]).is_loopback or
+            scope.get("method") != "GET" or scope.get("raw_path") != path.encode("ascii") or
+            scope.get("query_string") != b"" or len(fields) != len(headers) or
+            not fields.keys() <= _STATIC_HEADERS or fields.get(b"connection", b"close").lower() != b"close" or
+            fields.get(b"accept-encoding", b"identity") != b"identity"):
+        raise ValueError("invalid static request")
+    return StaticDelivery(reused=context["static_read"] == "lease")
+
+
+def _static_send(send: Send, delivery: StaticDelivery, request_id: str) -> Send:
+    async def checked(event: Message) -> None:
+        if event["type"] in ("http.response.start", "http.response.trailers"):
+            headers = [(k, v) for k, v in event.get("headers", ()) if k.lower() != _STATIC]
+            if event["type"] == "http.response.start" and event["status"] == 200 and delivery.confirmed:
+                headers.append((_STATIC, request_id.encode("ascii")))
+            event = {**event, "headers": headers}
+        await send(event)
+
+    return checked
+
+
+def _verified_scope(scope: Scope, generation: str, allow_static: bool = False) -> Scope:
     if scope.get("scheme") != "https" or not _loopback(scope.get("server")) or not _loopback(scope.get("client")):
         raise ValueError("bridge endpoint must be TLS on loopback")
     extensions = scope.get("extensions", {})
-    if not isinstance(extensions, Mapping) or EXTENSION in extensions:
+    if not isinstance(extensions, Mapping) or EXTENSION in extensions or STATIC_DELIVERY in scope:
         raise ValueError("bridge requires a single context producer")
 
     headers = [(key.lower(), value) for key, value in scope["headers"]]
@@ -89,6 +122,10 @@ def _verified_scope(scope: Scope, generation: str) -> Scope:
     context = _decode(envelope[0], generation)
     if hosts[0] != context["authority"].encode("ascii"):
         raise ValueError("authority does not match the edge request")
+    if "static_read" in context:
+        if not allow_static:
+            raise ValueError("static delivery unavailable")
+        scope = {**scope, STATIC_DELIVERY: _static_request(scope, context, headers)}
     return {
         **scope,
         "scheme": context["scheme"],
@@ -102,7 +139,7 @@ def _verified_scope(scope: Scope, generation: str) -> Scope:
     }
 
 
-def authenticated_lab_app(app: ASGIApp, generation: str) -> ASGIApp:
+def authenticated_lab_app(app: ASGIApp, generation: str, *, allow_static: bool = False) -> ASGIApp:
     """Forward only well-formed requests from the configured, authenticated edge."""
     if not _ID.fullmatch(generation):
         raise ValueError("invalid lab generation")
@@ -119,7 +156,7 @@ def authenticated_lab_app(app: ASGIApp, generation: str) -> ASGIApp:
             await app(scope, receive, send)
             return
         try:
-            adapted = _verified_scope(scope, generation)
+            adapted = _verified_scope(scope, generation, allow_static)
         except ValueError:
             await send({"type": "http.response.start", "status": 400, "headers": []})
             await send({"type": "http.response.body", "body": b""})
@@ -138,6 +175,8 @@ def authenticated_lab_app(app: ASGIApp, generation: str) -> ASGIApp:
             return True
 
         adapted[MANAGED_PROXY_ADMISSION] = admit
+        if STATIC_DELIVERY in adapted:
+            send = _static_send(send, adapted[STATIC_DELIVERY], adapted["extensions"][EXTENSION]["request_id"])
         try:
             await app(adapted, receive, send)
         finally:

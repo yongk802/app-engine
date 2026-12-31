@@ -70,19 +70,18 @@ def resolve_http3_lab(
     tls_profile = environ.get("APP_ENGINE_HTTP3_TLS_PROFILE", COMPATIBILITY)
     if tls_profile not in {COMPATIBILITY, HYBRID_REQUIRED}:
         raise SystemExit("app-engine: APP_ENGINE_HTTP3_TLS_PROFILE must be compatibility or hybrid-required")
-    flags = ("APP_ENGINE_NATIVE_HTTP3", "APP_ENGINE_HTTP3_ADVERTISE")
-    udp_value, advertise_value = (environ.get(name, "0") for name in flags)
-    for name, value in zip(flags, (udp_value, advertise_value), strict=True):
-        if value not in {"0", "1"}:
-            raise SystemExit(f"app-engine: {name} must be 0 or 1")
-    udp, advertise = udp_value == "1", advertise_value == "1"
+    udp = _flag(environ, "APP_ENGINE_NATIVE_HTTP3")
+    advertise = _flag(environ, "APP_ENGINE_HTTP3_ADVERTISE")
+    static = _flag(environ, "APP_ENGINE_HTTP3_STATIC_LAB")
     combined = any(name in environ for name in (_MCP_PORT, *_MCP_FILES.values()))
     if profile == "conventional":
-        if udp or advertise or combined or tls_profile == HYBRID_REQUIRED:
+        if udp or advertise or combined or static or tls_profile == HYBRID_REQUIRED:
             raise SystemExit("app-engine: HTTP/3 lab controls require the go-lab profile")
         return None
     if advertise and not udp:
         raise SystemExit("app-engine: HTTP/3 advertisement requires the UDP listener")
+    if static and (combined or tls_profile != HYBRID_REQUIRED):
+        raise SystemExit("app-engine: static lab requires standalone hybrid-required ingress")
     if listen_host != "127.0.0.1":
         raise SystemExit("app-engine: go-lab requires APP_ENGINE_HOST=127.0.0.1")
     if asgi_mode != "0":
@@ -103,5 +102,13 @@ def resolve_http3_lab(
     return {
         "listen_host": listen_host, "port": port, "udp": udp, "advertise": advertise, "tls_profile": tls_profile,
         "mcp_backhaul": mcp_backhaul,
+        **({"static_lab": True} if static else {}),
         **{key: Path(environ[variable]).expanduser() for key, variable in inputs.items()},
     }
+
+
+def _flag(environ: Mapping[str, str], name: str) -> bool:
+    value = environ.get(name, "0")
+    if value not in {"0", "1"}:
+        raise SystemExit(f"app-engine: {name} must be 0 or 1")
+    return value == "1"

@@ -503,3 +503,55 @@ before granting a successful identity check. The [packaging
 tests](../../tests/test_http3_packaged_evidence.py) compare the retained
 fields. A successful identity probe cannot establish authenticated
 launcher behavior.
+
+## Launcher and startup corrections
+
+The [launcher package](../../benchmarks/results/2026-12-30-readiness/package-643ceed.json) at
+`643ceed115afacfc06f439b9bdfb86cd14c851b2` includes the startup
+scope and browser sign-out fixes. Its package receipt SHA-256 is
+`e84f165ee3e060dc262a23fbc193942708d9b78e988fb759a98f506ade329425`.
+The [sign-out test](http3-launcher.md) and
+[log check](diagnostic-redaction.md#launcher-package-recheck)
+used this source. Each earlier result stays with its own artifact.
+
+**The [first wheel check](../../benchmarks/results/2026-12-30-readiness/installed-643ceed-failed.json) failed
+during shutdown.** Both default commands passed on macOS ARM64. The
+strict console launch returned the identity, launcher and verified
+1 MiB payload over H1.1, H2 and H3. It then recorded a `CheckFailed`
+after the 359.174 ms exit observation. The finalizer confirmed the
+owner was reaped, its group gone and known ports released. There was
+no completed shutdown record. The strict module check had not started.
+
+Three bounded diagnostic runs
+([one](../../benchmarks/results/2026-12-30-readiness/installed-643ceed-check-1.json),
+[two](../../benchmarks/results/2026-12-30-readiness/installed-643ceed-check-2.json),
+[three](../../benchmarks/results/2026-12-30-readiness/installed-643ceed-check-3.json))
+passed all four launch combinations with the same artifact and original
+assertions. They did not reproduce or resolve the earlier failure.
+The [diagnostic recipe](../superpowers/specs/2026-12-31-http3-installed-check.md)
+explains what is known and how future checks report a safe identifier.
+The [legacy fixture](../../benchmarks/results/2026-12-30-readiness/legacy-643ceed.json) used the clean source
+and the package edge. It exercised session, app, approval and transfer
+behavior and recorded the expected HTTP 400 for a generic upgrade.
+
+| Staged switch | Modes | Events | Bytes verified | Drain | Restored authorization |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [macOS ARM64](../../benchmarks/results/2026-12-30-readiness/switch-643ceed.json) | 6 / 6 | 24 | 197,462 | 1.403 s | 4.219 s |
+| [Linux ARM64 container](../../benchmarks/results/2026-12-30-readiness/linux-switch-643ceed.json) | 6 / 6 | 24 | 197,462 | 1.365 s | 3.068 s |
+
+Each row represents one six-mode sequence. Events, bytes and drain refer
+to the advertised phase. Restoration measures rollback trigger to the
+verified response on the restored conventional path. These single trials
+are within the 5 s drain and 120 s rollback budgets. The private Linux
+container cannot establish native Linux host or x86-64 coverage.
+
+To reproduce from a clean checkout of the above revision, follow the
+[Apple Silicon recipe](#reproduce-on-apple-silicon) with the pinned SDK,
+dependencies and Linux image. Use that package and its receipt for all
+steps. Run the redaction recheck, installed verification, legacy check,
+staged switch and isolated Linux switch separately. After the initial
+wheel failure, the independent legacy and switch checks completed before
+the three diagnostic repetitions. Keep
+the default path after the test. Verify the retained results offline
+with `python -m pytest -q tests/test_http3_packaged_evidence.py`.
+No replacement of the reference qualification or release is implied.

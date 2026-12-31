@@ -9,7 +9,7 @@ authorizes a public bind, a production change, or an Atrium deployment.
 
 | Need | Path | Limits |
 | --- | --- | --- |
-| Existing apps, ordinary HTTP clients and protocol upgrades | Use the [normal launcher](../../README.md#run). Leave transport controls unset. | Keep the site's existing approved TLS and access policy. |
+| Existing apps and ordinary HTTP clients | Use the [normal launcher](../../README.md#run). Leave transport controls unset. | Keep the site's existing approved TLS and access policy. The original app gateway also refused generic WebSocket upgrades. |
 | Inspect the ASGI boundary with Uvicorn | Set `APP_ENGINE_ASGI_ADAPTER=1` in a private conventional run. | Unset to return to the direct FastAPI callable. Keep any required identity check enforced. |
 | Compare HTTPS over H1, H2 and H3 | Use the [staged rehearsal](http3-packaged-lab.md#reproduce-on-apple-silicon). | Requires a separate Go process. IPv4 loopback only. The edge refuses HTTP upgrades, including WebSockets. |
 | Machine MCP in public-origin mode | Keep the separate certificate-authenticated [nginx gateway](http3-go-lab.md#combined-lab-with-a-dedicated-mcp-gateway) and a scoped bearer. | The two private listeners share one FastAPI state owner. Never aim the browser edge at the machine listener. |
@@ -34,6 +34,11 @@ The [launcher revision](http3-launcher.md) at
 `643ceed115afacfc06f439b9bdfb86cd14c851b2` also fixes a
 pre-existing sign-out failure. For a matching browser experiment
 use its [own package](../../benchmarks/results/2026-12-30-readiness/package-643ceed.json).
+The [same-build rehearsal](http3-packaged-lab.md#launcher-and-startup-corrections)
+covers the legacy app and two six-mode switch sequences. The installed
+console failed one shutdown check. All three diagnostic repeats passed.
+Treat that failure as unresolved. Preserve the original result separately.
+No evidence transfers to the earlier package at `e9502dd`.
 On either earlier build, a null Origin can leave the user signed in.
 Treat a retained session as active. Keep the server's origin check
 intact, end the disposable test session and verify an unauthorized
@@ -144,7 +149,9 @@ lab before interpreting performance.
 | HTTPS works but a browser stays on H2 | Verify certificate name, full chain, client trust, advertisement lifetime and TCP and UDP on the same authority. Check the actual browser response and a separate H3-only request. | Record H2 as the fallback. Check [browser trust](http3-browser-trust.md) and the [public chain](http3-packaged-lab.md#public-chain-browser-checks). Never disable verification or infer H3 from a UDP bind. |
 | Strict mode refuses to bind or negotiate | Compare the provider's group API, offered groups, certificate policy and [private-hop evidence](http3-private-policy.md) for each role. | Keep strict mode closed. Restore the authorized conventional profile without weakening its policy. |
 | Browser succeeds but machine MCP fails | Check the dedicated gateway, client certificate, scope, protocol version and application and tool grants. Reconcile the two private listeners with one state owner. | Reproduce one authorized and one refused action from [standard MCP](standard-mcp.md). Never route around the gateway. |
+| The wheel exits but shutdown verification fails | Retain the failed receipt. Check `shutdown_check`, the reported exit time, ports and process group. Older receipts may lack the check identifier. | Keep activation on hold. Use the [bounded diagnostic procedure](../superpowers/specs/2026-12-31-http3-installed-check.md) on the matching package. A missing record is not proof of a leak or a clean drain. |
 | A scheduled request has no HTTP status | Separate a late wake or busy client worker from a dispatched request. Compare the [client timeline](http3-dispatch.md) with the host, engine and admission counters. | Retain missed offers in the workload count. Avoid increasing worker limits or replaying side effects to fill the gap. |
+| The warm-up fails before measurement | Check the worker statuses, handshake counts, start signal and CPU bracket. See the [nginx 502s](http3-reference-series.md#coverage-and-the-failed-control). | Keep failed warm-ups and unissued requests in separate counts. Preserve the failed comparison and withhold its interval. |
 | Queue samples disagree or uploads slow down | Check clock alignment, socket coverage and stable revision brackets against the [independent probes](http3-periodic-proof.md). Inspect latency and delivery by protocol. | Keep the original reader as a control. An unobserved interval cannot prove a zero queue. Hold the run if any bound is unverified. |
 
 ## Where the evidence applies
@@ -169,6 +176,15 @@ on their own pinned sources. Keep a count of scheduled, attempted and
 delivered work. Preserve missed offers and unavailable percentiles. The
 authorized 0.5% per-direction loss is a diagnostic treatment. It cannot
 satisfy an unchanged 1% requirement.
+
+Keep the [private read study](http3-private-read-study.md) separate from
+packaging. Its `appengine_readreuse` build tag did not meet the
+short-request latency bound. Omit it from normal builds. For a delay
+during upload, check [per-session delivery](http3-delivery-profile.md)
+from scheduled offer through first app marker and completion. The
+short-admission pilot improved delivery in one arm. Sustained capacity
+and full queue accounting remain open. Do not start another load run as
+part of an install or rollback rehearsal.
 
 For a component-level trial without the edge, run the
 [independent FastAPI consumer](independent-consumer.md#reproduction).

@@ -259,3 +259,25 @@ was one byte longer. This accounts for the extra byte in the engine
 file and overall byte count. All other fields matched. The [offline
 replay](../../tests/test_transport_redaction_evidence.py) checks the two
 reproductions without storing the original logs.
+
+## Launcher package recheck
+
+The [643ceed recheck](../../benchmarks/results/2026-12-30-readiness/redaction-643ceed-replay-run.json)
+found zero canary hits across six files and 21,156 bytes.
+The [pinned inputs and output](../../benchmarks/results/2026-12-30-readiness/redaction-643ceed-replay-pins.json)
+bind the same external test fixture and the corrected engine to this
+package's own macOS edge. This covers the synthetic direct, adapter,
+browser edge and machine gateway sinks. Other deployments and logs
+still need separate review.
+
+Repeat the [two-subject procedure](#recheck-different-subjects-without-modifying-either-one)
+in a clean checkout of the launcher revision. Pass the verified package
+`darwin-arm64` path as the edge argument. Replace only the
+`24c4f0b` entry in the command's expected map with the entry below.
+Keep the fixture checkout, the reference entry and all checks unchanged.
+
+```python
+    "643ceed115afacfc06f439b9bdfb86cd14c851b2": (
+        "b83a90b3c248b0db3a5f97699fd830a7b6a0cdbe7dc438812c3424075e0c8897",
+        "81220fe897cda1cba06f20ad7707dfb73cfa7482933bff0328ec0c69c7418e43"),
+```

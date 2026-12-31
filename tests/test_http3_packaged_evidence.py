@@ -10,6 +10,15 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "benchmarks/results/2026-12-30-readiness"
 PINS = {
+    "redaction-643ceed-replay-run.json": "d2c8458d660ce0f9eab0ea7bc393a5cfc4301a8311328e2ad380e188eab2dd32",
+    "redaction-643ceed-replay-pins.json": "cf7eff068ec2e9a17516754aa4dd6dfb491bde364c3b3bdd0cd68d5c56d0bddf",
+    "installed-643ceed-failed.json": "339ba6ab263326dea56e84793c338fe839dfe8575f4bfdd01847a1372bfebedb",
+    "legacy-643ceed.json": "99d28afeaa34dded41b1df74d64a3a659e718e2e2aafcfe2631ba8cab225ad7f",
+    "switch-643ceed.json": "aaeeefd83ff808a041ecbdf3b58d4e172308fc667a0c9e908baa774d74fa7458",
+    "linux-switch-643ceed.json": "61fab8b470cff547951af67aa9dc83323c0f95ec5054094f58109a7b62fd985e",
+    "installed-643ceed-check-1.json": "2048f62e3f9ade46dab8e48051f4b75aeb9eb7d20a0d34c3f0179827e7eecf1d",
+    "installed-643ceed-check-2.json": "f5ac25b40635c2fa994c44f8fe0029a4e305e57c2117598b8d1758611017d329",
+    "installed-643ceed-check-3.json": "e0f78545a71eee89f97c955864d781814a18d1b73cf0bdab8456ac78c0994790",
     "launcher-origin-original.json": "488cb61e608a8edeb59558d72eb7c8832735cf0fe7dcf4a43cffb8874e2b0e35",
     "launcher-origin-reference.json": "81e16ee72f53fba20b4b6b4fd9f6e0bf29d088db4d05045eaae4e9b4b8e214b4",
     "launcher-origin-fixed.json": "f9f31cee6351c97b96f781c9c149439afac6de0b4475049df3abc1fb2dc14583",
@@ -86,6 +95,7 @@ PINS = {
     "compiler-tests-e691a0d.json": "50093e125167f2d7138e40719c540297fa974b1d29de4040f5ffc992ebe4f10e",
 }
 REVISIONS = {
+    "643ceed": "643ceed115afacfc06f439b9bdfb86cd14c851b2",
     "24c4f0b": "24c4f0bd7e05464ef115c05f4d069c0867787ed3",
     "de585eb": "de585eb7850bffe7df05377e622f976b7cd9e316",
     "e9502dd": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
@@ -134,10 +144,13 @@ def test_redaction_rebuild_is_a_separate_artifact():
         assert binary["sha256"] != previous["edges"][target]["sha256"]
 
 
-@pytest.mark.parametrize("rev", REVISIONS)
+@pytest.mark.parametrize("rev", [r for r in REVISIONS if r != "643ceed"])
 def test_offline_build_and_installed_launchers(rev):
+    check_installed(rev, read("installed-" + rev))
+
+
+def check_installed(rev, live):
     stage = read("package-" + rev)
-    live = read("installed-" + rev)
     for data in (stage, live):
         passing(data)
         assert data["platform"] == ["Darwin", "arm64"] and data["stage"] == "complete"
@@ -175,7 +188,7 @@ def test_offline_build_and_installed_launchers(rev):
                 assert "handshake" not in row
 
 
-@pytest.mark.parametrize("rev", ["773840f", "e691a0d", "de585eb", "e9502dd", "24c4f0b"])
+@pytest.mark.parametrize("rev", ["773840f", "e691a0d", "de585eb", "e9502dd", "24c4f0b", "643ceed"])
 def test_six_mode_switch_from_independent_pins(rev, monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     import transport_switch_records as records
@@ -203,7 +216,7 @@ def test_go_patch_builds():
     assert tests["arms"]["scripts/http3-edge"]["go_mod"] == new["pins"]["scripts/http3-edge/go.mod"]
 
 
-@pytest.mark.parametrize("rev", ["de585eb", "e9502dd", "24c4f0b"])
+@pytest.mark.parametrize("rev", ["de585eb", "e9502dd", "24c4f0b", "643ceed"])
 def test_six_mode_linux_switch_matches_staged_proof(rev, monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     monkeypatch.syspath_prepend(str(ROOT / "scripts/transport-guest"))
@@ -264,11 +277,12 @@ def test_pinned_provider_on_both_hosts(mode):
         assert gateway["private"]["role"] == "gateway" and gateway["private"]["status"] == 200
 
 
-def test_conventional_and_go_sessions_release_all_listeners():
-    live = read("legacy-e9502dd")
+@pytest.mark.parametrize("rev", ["e9502dd", "643ceed"])
+def test_conventional_and_go_sessions_release_all_listeners(rev):
+    live = read("legacy-" + rev)
     passing(live)
-    assert live["inputs"]["source"] == REVISIONS["e9502dd"] and live["removed"] and live["websocket_refusal"] == 400
-    assert live["inputs"]["edge_sha256"] == read("package-e9502dd")["edges"]["darwin-arm64"]["sha256"]
+    assert live["inputs"]["source"] == REVISIONS[rev] and live["removed"] and live["websocket_refusal"] == 400
+    assert live["inputs"]["edge_sha256"] == read("package-" + rev)["edges"]["darwin-arm64"]["sha256"]
     assert live["approval"] == {"unapproved_open": 409, "owner": 204, "player": 404}
     modes = {"conventional": "http/1.1", "go_h1": "http/1.1", "go_h2": "h2", "go_h3": "h3"}
     assert set(live["cases"]) == set(modes)
@@ -484,7 +498,7 @@ def test_public_owner_sign_out_failed_on_authenticated_conventional_h2():
             assert check["cookie_retained"] and not check["login_page"]
 
 
-SIGN_OUT = "643ceed115afacfc06f439b9bdfb86cd14c851b2"
+SIGN_OUT = REVISIONS["643ceed"]
 
 
 def test_rebuilt_launcher_and_both_real_browser_implementations():
@@ -593,3 +607,71 @@ def test_direct_browser_reproduces_the_same_sign_out_failure_on_the_incumbent_an
     replay = read("launcher-origin-offline-65339ad")
     assert replay["source"] == rows[-1]["source"] and replay["unchanged_source"]
     assert replay["result"].startswith("57 passed")
+
+
+
+def test_corrected_launcher_package_scans_all_log_sinks_in_the_fixture():
+    stage = read("package-643ceed")
+    preflight = read("redaction-643ceed-replay-pins")
+    result = read("redaction-643ceed-replay-run")
+    assert preflight["go_default"] is False and preflight["release"] == "BLOCKED"
+    assert preflight["source"] == preflight["inputs"]["source"] == stage["source"] == SIGN_OUT
+    assert preflight["postflight"] and preflight["engine_sha256"] == (
+        "81220fe897cda1cba06f20ad7707dfb73cfa7482933bff0328ec0c69c7418e43"
+    )
+    assert preflight["fixture"] == "b7d1761f04cecdb2d4a5aed4380f4981327a569e"
+    assert preflight["fixture_sha256"] == "1adafe3fa92d4ee1585e38ef6c9c410199c173b6481facee036f1851754dbde6"
+    assert preflight["receipt_sha256"] == PINS["redaction-643ceed-replay-run.json"]
+    assert preflight["inputs"] == result["inputs"]
+    assert result["inputs"]["edge_sha256"] == stage["edges"]["darwin-arm64"]["sha256"]
+    assert result["inputs"]["curl_sha256"] == stage["curl_sha256"]
+    assert result["inputs"]["go"] == "1.27.5"
+    passing(result)
+    assert result["canary_hits"] == 0 and result["log_files"] == 6
+    assert 0 < result["log_bytes"] == sum(sum(p["files"].values()) for p in result["profiles"].values())
+    assert set(result["profiles"]) == {"direct", "asgi", "edge", "gateway"}
+    for role, expected in {
+        "direct": (6, 3, 1, 0, 1, 0), "asgi": (6, 3, 1, 0, 1, 0),
+        "edge": (6, 3, 3, 6, 2, 1), "gateway": (9, 4, 3, 1, 4, 1),
+    }.items():
+        profile = result["profiles"][role]
+        assert profile["write_events"] == 3
+        assert tuple(profile[k] for k in (
+            "canaries", "mcp_200", "mcp_401", "joined_edge", "tcp_released", "udp_rebound",
+        )) == expected
+        for wire in profile["edge_tls"]:
+            for leg in ("frontend", "backhaul"):
+                assert wire[leg]["group"] == "X25519MLKEM768" and wire[leg]["version"] == "TLS1.3"
+
+
+def test_console_shutdown_failure_remains_part_of_the_launcher_package_history():
+    failed = read("installed-643ceed-failed")
+    package = read("package-643ceed")
+    assert failed["inputs"] == {
+        "artifact_report_sha256": PINS["package-643ceed.json"],
+        **{k: inputs(package)[k] for k in ("source", "manifest_sha256", "curl_sha256", "edge_sha256")},
+    }
+    assert failed["status"] == "FAIL" and failed["error"] == "CheckFailed"
+    assert failed["go_default"] is False and failed["release"] == "BLOCKED"
+    assert failed["stage"] == "console_strict" and "shutdown_check" not in failed
+    assert set(failed["modes"]) == {"console_default", "module_default", "console_strict"}
+    for name in ("console_default", "module_default"):
+        complete = failed["modes"][name]
+        assert complete["stage"] == "complete" and complete["default_udp_unused"]
+    partial = failed["modes"]["console_strict"]
+    assert partial["stage"] == "shutdown" and partial["exit_ns"] == 359_173_791
+    assert all(partial[k] for k in ("group_gone", "owner_reaped", "ports_known", "ports_released"))
+    assert "edge_observed" not in partial and "runtime_active" not in partial
+    assert set(partial["responses"]) == {"1.1", "2", "3"}
+    for result in partial["responses"].values():
+        assert result["identity"] and result["launcher"] and result["payload_bytes"] == 1 << 20
+        assert result["payload_sha256"] == "07db94279f373ed4ba3dd75f963c557424d204c35d405bbbf63b1a7eb1d6da52"
+        assert result["handshake"]["tls"] == "TLSv1.3" and result["handshake"]["group"] == "X25519MLKEM768"
+
+
+@pytest.mark.parametrize("attempt", [1, 2, 3])
+def test_launcher_package_diagnostics_do_not_replace_the_first_failure(attempt):
+    wrapper = read(f"installed-643ceed-check-{attempt}")
+    assert wrapper["check_observations"] == {}
+    check_installed("643ceed", wrapper["report"])
+    assert wrapper["report"]["inputs"] == read("installed-643ceed-failed")["inputs"]

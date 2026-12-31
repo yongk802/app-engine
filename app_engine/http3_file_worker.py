@@ -8,6 +8,7 @@ from importlib.metadata import version
 import json
 import os
 from pathlib import Path
+import queue
 import stat
 import threading
 
@@ -136,14 +137,101 @@ def _checked_pull(path, expected, offset):
         return data
 
 
+class _SharedPulls:
+    """Run a bounded burst of already requested reads in the ordinary AnyIO pool."""
+
+    def __init__(self):
+        self.jobs = queue.Queue(maxsize=OVERFLOW_LIMIT)
+        self.tasks: set[asyncio.Task] = set()
+        self.watch: asyncio.TimerHandle | None = None
+        self.last_progress = 0.0
+
+    def submit(self, reader):
+        loop = asyncio.get_running_loop()
+        ticket = loop.create_future()
+        self.jobs.put_nowait((reader, reader.returned, ticket))
+        if not self.tasks:
+            self.last_progress = loop.time()
+            self._start(loop)
+        if self.watch is None:
+            self.watch = loop.call_later(0.005, self._check_progress, loop)
+        return ticket
+
+    def _check_progress(self, loop):
+        self.watch = None
+        # A blocked file must not occupy the only route to the shared pool.
+        # Allow one other worker on queued reads, never duplicate an operation.
+        if self.tasks and not self.jobs.empty():
+            if len(self.tasks) == 1 and loop.time() - self.last_progress >= 0.005:
+                self._start(loop)
+            self.watch = loop.call_later(0.005, self._check_progress, loop)
+
+    def _start(self, loop):
+        task = loop.create_task(anyio.to_thread.run_sync(self._run, loop))
+        self.tasks.add(task)
+        task.add_done_callback(self._done)
+
+    def _done(self, task):
+        self.tasks.remove(task)
+        if task.cancelled() or task.exception() is not None:
+            # If the pool refuses work, fail queued demands and wake their owners.
+            while True:
+                try:
+                    _, _, ticket = self.jobs.get_nowait()
+                except queue.Empty:
+                    break
+                self._deliver(ticket, None, OSError("overflow file queue unavailable"))
+        if not self.tasks:
+            if not self.jobs.empty():
+                self._start(task.get_loop())
+            elif self.watch is not None:
+                self.watch.cancel()
+                self.watch = None
+
+    def _run(self, loop):
+        # Yield the pool token after at most one full queue of work. Never
+        # wait in a thread for a client or prefetch the next chunk.
+        for _ in range(OVERFLOW_LIMIT):
+            try:
+                reader, offset, ticket = self.jobs.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                if reader.stopped:
+                    raise OSError("overflow reader stopped")
+                data = _checked_pull(reader.path, reader.expected, offset)
+            except Exception as error:  # static-gate: allow-silent-fallback re-raised on the owning read future
+                loop.call_soon_threadsafe(self._deliver, ticket, None, error.with_traceback(None))
+            else:
+                loop.call_soon_threadsafe(self._deliver, ticket, data, None)
+                del data
+
+    def _deliver(self, ticket, data, error):
+        self.jobs.task_done()
+        self.last_progress = ticket.get_loop().time()
+        if not ticket.done():
+            if error is not None:
+                ticket.set_exception(error)
+            else:
+                ticket.set_result(data)
+
+    async def drain(self):
+        while self.tasks:
+            await asyncio.gather(*(asyncio.shield(job) for job in self.tasks), return_exceptions=True)
+            await asyncio.sleep(0)
+        if not self.jobs.empty() or self.watch is not None:
+            raise RuntimeError("private overflow queue still active")
+
+
 class _OverflowReader:
     """Use the ordinary AnyIO worker pool and verify each requested chunk."""
 
-    def __init__(self, path, expected):
+    def __init__(self, path, expected, pulls):
         self.path, self.expected = path, expected
+        self.pulls = pulls
         self.returned = 0
         self.finished = self.stopped = False
-        self.pending: asyncio.Task | None = None
+        self.pending: asyncio.Future | None = None
 
     async def read(self, size):
         if size != CHUNK or self.pending is not None or self.stopped or self.finished:
@@ -151,9 +239,7 @@ class _OverflowReader:
         if self.returned == self.expected.st_size:
             self.finished = True
             return b""
-        self.pending = asyncio.create_task(anyio.to_thread.run_sync(
-            _checked_pull, self.path, self.expected, self.returned,
-        ))
+        self.pending = self.pulls.submit(self)
         # If cancelled, leave pending attached for the owner's release callback.
         data = await asyncio.shield(self.pending)
         self.pending = None
@@ -197,6 +283,7 @@ class FileWorkers:
         self._pool = ThreadPoolExecutor(max_workers=LIMIT, thread_name_prefix="lab-file")
         self._active: set[_Reader] = set()
         self._overflow: set[_OverflowReader] = set()
+        self._pulls = _SharedPulls()
         self._shared_completed = self._shared_failed = self._shared_peak = self._refused = 0
         self._closed = False
         self._admitted = self._completed = self._failed = self._peak = self._fallback = 0
@@ -254,7 +341,7 @@ class FileWorkers:
         if len(self._overflow) >= OVERFLOW_LIMIT:
             self._refused += 1
             raise RuntimeError("private overflow reader capacity reached")
-        reader = _OverflowReader(path, expected)
+        reader = _OverflowReader(path, expected, self._pulls)
         self._overflow.add(reader)
         self._fallback += 1
         self._shared_peak = max(self._shared_peak, len(self._overflow))
@@ -310,6 +397,8 @@ class FileWorkers:
             with anyio.CancelScope(shield=True):
                 await asyncio.gather(*(asyncio.shield(job) for job in jobs), return_exceptions=True)
                 await asyncio.sleep(0)
+        with anyio.CancelScope(shield=True):
+            await self._pulls.drain()
         if self._active or self._overflow:
             raise RuntimeError("private file transfers still owned at shutdown")
 

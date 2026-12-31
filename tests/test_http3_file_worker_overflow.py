@@ -234,3 +234,117 @@ async def test_each_short_read_aborts_in_place(source, after, monkeypatch):
             assert provider.counts()["shared_failed"] == 1
             assert provider.counts()["shared_active"] == 0
         await provider.drain()
+
+
+async def test_blocked_file_leaves_room_for_an_independent_checked_transfer(source, monkeypatch):
+    other = source.with_suffix(".other")
+    other.write_bytes(b"b" * (2 * CHUNK + 11))
+    entered, unblock = threading.Event(), threading.Event()
+    hold = workers._checked_pull
+    calls = []
+
+    def slow(path, info, offset):
+        calls.append((path.name, offset))
+        if path == source and offset == 0:
+            entered.set()
+            assert unblock.wait(5)
+        return hold(path, info, offset)
+
+    monkeypatch.setattr(workers, "_checked_pull", slow)
+    with workers.FileWorkers() as provider:
+        async with saturated(provider, source):
+            task = asyncio.create_task(events(provider.response(source)))
+            try:
+                assert await asyncio.to_thread(entered.wait, 2)
+                output = await asyncio.wait_for(events(provider.response(other)), 2)
+                assert output == await events(FileResponse(other))
+                assert not task.done() and provider.counts()["shared_active"] == 1
+                assert 1 <= len(provider._pulls.tasks) <= 2
+            finally:
+                unblock.set()
+            assert await asyncio.wait_for(task, 2) == await events(FileResponse(source))
+            assert len(calls) == len(set(calls)) == 6
+        await provider.drain()
+        assert not provider._pulls.tasks and provider._pulls.watch is None
+        assert provider._pulls.jobs.empty() and provider.counts()["shared_completed"] == 2
+
+
+async def test_cancelled_queued_pull_is_not_dispatched_or_retired_early(source, monkeypatch):
+    entered = [threading.Event(), threading.Event()]
+    unblock = threading.Event()
+    hold = workers._checked_pull
+    calls = []
+
+    def slow(path, info, offset):
+        if offset == 0:
+            index = len(calls)
+            calls.append(path)
+            entered[index].set()
+            assert unblock.wait(5)
+        return hold(path, info, offset)
+
+    monkeypatch.setattr(workers, "_checked_pull", slow)
+    with workers.FileWorkers() as provider:
+        async with saturated(provider, source):
+            tasks = []
+            try:
+                for started in entered:
+                    tasks.append(asyncio.create_task(events(provider.response(source))))
+                    assert await asyncio.to_thread(started.wait, 2)
+                async with provider.acquire(source, source.stat()) as queued:
+                    waiting = asyncio.create_task(queued.read(CHUNK))
+                    await asyncio.sleep(0)
+                    assert provider._pulls.jobs.qsize() == 1 and len(provider._pulls.tasks) == 2
+                    waiting.cancel()
+                    with pytest.raises(asyncio.CancelledError):
+                        await waiting
+                assert provider.counts()["shared_active"] == 3 and len(calls) == 2
+            finally:
+                unblock.set()
+            await asyncio.wait_for(asyncio.gather(*tasks), 3)
+        await provider.drain()
+        assert len(calls) == 2 and provider.counts()["shared_active"] == 0
+        assert provider.counts()["shared_failed"] == 1 and provider.counts()["shared_completed"] == 2
+
+
+async def test_pool_failure_wakes_readers_and_does_not_keep_a_slot(source, monkeypatch):
+    async def refuse(*_):
+        raise RuntimeError("shared pool refused work")
+
+    with workers.FileWorkers() as provider:
+        async with saturated(provider, source):
+            with monkeypatch.context() as patch:
+                patch.setattr(workers.anyio.to_thread, "run_sync", refuse)
+                async with provider.acquire(source, source.stat()) as reader:
+                    with pytest.raises(OSError, match="unavailable"):
+                        await asyncio.wait_for(reader.read(CHUNK), 1)
+            assert provider.counts()["shared_failed"] == 1 and provider.counts()["shared_active"] == 0
+            assert await events(provider.response(source)) == await events(FileResponse(source))
+        await provider.drain()
+
+
+async def test_queue_preserves_distinct_bodies_and_uses_bounded_bursts(source, monkeypatch):
+    paths = []
+    for i in range(1, 25):
+        path = source.with_suffix("." + str(i))
+        path.write_bytes(bytes([i]) * (6 * CHUNK + i))
+        paths.append(path)
+    calls = []
+    original = workers._checked_pull
+
+    def record(path, expected, offset):
+        calls.append((path.name, offset))
+        return original(path, expected, offset)
+
+    monkeypatch.setattr(workers, "_checked_pull", record)
+    with workers.FileWorkers() as provider:
+        async with saturated(provider, source):
+            results = await asyncio.gather(*(events(provider.response(path)) for path in paths))
+            for path, result in zip(paths, results, strict=True):
+                assert result == await events(FileResponse(path))
+            assert len(calls) == len(set(calls)) == 7 * len(paths)
+            assert provider.counts()["shared_completed"] == len(paths)
+            assert provider._pulls.jobs.maxsize == 56
+        await provider.drain()
+        assert not provider._pulls.tasks and provider._pulls.jobs.unfinished_tasks == 0
+        assert provider._pulls.watch is None

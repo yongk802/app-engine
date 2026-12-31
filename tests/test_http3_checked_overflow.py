@@ -61,3 +61,28 @@ def test_partial_or_failed_shared_receipts_rejected(trial):
             check(base | shared | patch, 75 if "shared_peak" in patch and patch["shared_peak"] == 57 else 20)
     with pytest.raises(ValueError):
         trial.study.checked_workers(base | shared | {"fallback": 0, "shared_refused": 1})
+
+
+def test_three_reader_design_balances_all_orders(trial):
+    probe, *timed = trial.schedule(True)
+    assert probe["n"] == 32 and len(timed) == 12 and len(probe["order"]) == 3
+    orders = Counter(tuple(spec["order"]) for spec in timed)
+    assert len(orders) == 6 and set(orders.values()) == {2}
+    assert all(set(s["order"]) == {"ordinary", "per_pull", "checked"} for s in timed)
+    assert sum(s["n"] * len(s["cells"]) * 3 for s in timed) == 55296
+    assert sum(c["workers"] * 3 for s in timed for c in s["cells"]) == 3456
+
+
+def test_three_identifiable_readers_and_only_worker_changes(trial, monkeypatch, tmp_path):
+    trees = {rev: {trial.WORKER: char * 64, "bar": "a" * 64}
+             for rev, char in zip([trial.EARLIER, trial.FIRST_CHECKED, "new"], "abc", strict=True)}
+    monkeypatch.setattr(trial.stage, "collect", lambda p, _: trees[p.name])
+    report = trial.archives(tmp_path, "new", queued=True)
+    assert set(report) == set(trial.THREE)
+    assert report["per_pull"]["worker"] == "b" * 64
+    trees["new"]["bar"] = "c" * 64
+    with pytest.raises(ValueError):
+        trial.archives(tmp_path, "new", queued=True)
+    trees["new"] = trees[trial.FIRST_CHECKED]
+    with pytest.raises(ValueError):
+        trial.archives(tmp_path, "new", queued=True)

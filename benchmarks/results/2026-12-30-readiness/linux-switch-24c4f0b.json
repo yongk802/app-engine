@@ -1,0 +1,265 @@
+{
+  "daemon": "linux aarch64 29.9.2",
+  "disposition": {
+    "stage": "complete"
+  },
+  "elapsed_s": 12.379,
+  "evidence": {
+    "go_default": false,
+    "inputs": {
+      "arch": "aarch64",
+      "curl": "8.23.0",
+      "curl_sha256": "d23409adc63e86465a5175bd6b1740269de9d12276bb9cb41518092d173b26b7",
+      "edge_sha256": "fbcb15d015559e07ca2b6feda97ad353ba13727f9ff13a7794a4edce3f940fca",
+      "files_checked": 359,
+      "manifest_sha256": "eb62f91a00a9b300de6b85dcb1d9d07e3f962b84e8d6fd482f6e4417dd435feb",
+      "nginx": "1.26.3",
+      "nginx_sha256": "5f5d56e6e5e649505f6a371e4abaa4bd3a819e02c01d0b7c57fcc11a73cb3601",
+      "openssl": [
+        3,
+        5,
+        0,
+        10,
+        0
+      ],
+      "os": "linux",
+      "python": "3.15.2",
+      "source": "24c4f0bd7e05464ef115c05f4d069c0867787ed3"
+    },
+    "modes": {
+      "advertised": {
+        "active_exchanges": 0,
+        "advertisement_seconds": 60,
+        "approved_after_preview": true,
+        "browser_origin_verified": true,
+        "bytes_verified": 197462,
+        "cached": {
+          "advertisement": "h3",
+          "http": "3",
+          "status": 200,
+          "tls_verified": true
+        },
+        "capability_checked": true,
+        "checkpoint": "complete",
+        "drain_ns": 1357962334,
+        "events": 24,
+        "events_at_probe": 1,
+        "groups_released": true,
+        "h1": {
+          "advertisement": "h3",
+          "http": "1.1",
+          "status": 200,
+          "tls_verified": true
+        },
+        "h2": {
+          "advertisement": "h3",
+          "http": "2",
+          "status": 200,
+          "tls_verified": true
+        },
+        "h3": {
+          "advertisement": "h3",
+          "http": "3",
+          "status": 200,
+          "tls_verified": true
+        },
+        "legacy_static": true,
+        "managed_child_released": true,
+        "managed_echo": true,
+        "managed_ledger_empty": true,
+        "origin_denied": true,
+        "release_ns": 1358961417,
+        "save_verified": true,
+        "scoped_grant": true,
+        "single_host_headers": true,
+        "status": "PASS",
+        "tcp_closed": 3
+      },
+      "default": {
+        "active_exchanges": 0,
+        "advertisement": "none",
+        "approved_after_preview": true,
+        "browser_origin_verified": true,
+        "capability_checked": true,
+        "checkpoint": "complete",
+        "groups_released": true,
+        "http": "1.1",
+        "legacy_static": true,
+        "managed_child_released": true,
+        "managed_echo": true,
+        "managed_ledger_empty": true,
+        "origin_denied": true,
+        "release_ns": 165788459,
+        "save_written": true,
+        "scoped_grant": true,
+        "single_host_headers": true,
+        "status": "PASS",
+        "tcp_closed": 2,
+        "udp_available": true
+      },
+      "hidden_h3": {
+        "active_exchanges": 0,
+        "checkpoint": "complete",
+        "groups_released": true,
+        "h1": {
+          "advertisement": "none",
+          "http": "1.1",
+          "status": 200,
+          "tls_verified": true
+        },
+        "h2": {
+          "advertisement": "none",
+          "http": "2",
+          "status": 200,
+          "tls_verified": true
+        },
+        "h3": {
+          "advertisement": "none",
+          "http": "3",
+          "status": 200,
+          "tls_verified": true
+        },
+        "managed_ledger_empty": true,
+        "release_ns": 219112250,
+        "status": "PASS",
+        "tcp_closed": 2
+      },
+      "occupied": {
+        "bind_failed_closed": true,
+        "checkpoint": "complete",
+        "groups_released": true,
+        "managed_ledger_empty": true,
+        "release_ns": 734218959,
+        "status": "PASS",
+        "tcp_closed": 1
+      },
+      "rollback": {
+        "active_exchanges": 0,
+        "after_clear": {
+          "advertisement": "clear",
+          "http": "2",
+          "status": 200,
+          "tls_verified": true
+        },
+        "after_clear_udp_attempts": 0,
+        "approved_after_preview": true,
+        "browser_origin_verified": true,
+        "cached": {
+          "advertisement": "clear",
+          "http": "2",
+          "status": 200,
+          "tls_verified": true
+        },
+        "capability_checked": true,
+        "checkpoint": "complete",
+        "fresh": {
+          "advertisement": "clear",
+          "http": "1.1",
+          "status": 200,
+          "tls_verified": true
+        },
+        "fresh_udp_attempts": 0,
+        "grant_revoked": true,
+        "groups_released": true,
+        "legacy_static": true,
+        "managed_child_released": true,
+        "managed_echo": true,
+        "managed_ledger_empty": true,
+        "origin_denied": true,
+        "prior_udp_attempts": 2,
+        "release_ns": 150748833,
+        "same_authority": true,
+        "save_verified": true,
+        "scoped_grant": true,
+        "single_host_headers": true,
+        "status": "PASS",
+        "tcp_closed": 3
+      },
+      "tcp_only": {
+        "active_exchanges": 0,
+        "checkpoint": "complete",
+        "groups_released": true,
+        "h1": {
+          "advertisement": "none",
+          "http": "1.1",
+          "status": 200,
+          "tls_verified": true
+        },
+        "h2": {
+          "advertisement": "none",
+          "http": "2",
+          "status": 200,
+          "tls_verified": true
+        },
+        "h3": {
+          "exit": 28,
+          "status": 0
+        },
+        "managed_ledger_empty": true,
+        "release_ns": 216217750,
+        "status": "PASS",
+        "tcp_closed": 2,
+        "udp_attempts": 4
+      }
+    },
+    "native_release_ns": 1358961417,
+    "release": "BLOCKED",
+    "restored_release_ns": 151309958,
+    "rollback_ns": 2783774376,
+    "schema": "app-engine.switch.v1",
+    "scope": "staged-loopback-legacy",
+    "stage": "complete",
+    "status": "PASS",
+    "test_id": "Q-O01",
+    "timeline_ns": {
+      "authorized": 10329315546,
+      "cached": 9490857671,
+      "cleared": 9496306171,
+      "eof": 8540641837,
+      "fresh": 9501246921,
+      "released": 8904502587,
+      "removed": 10480630796,
+      "retire": 10329320838,
+      "sent": 7545553712,
+      "stopped": 8903503504,
+      "tcp_ready": 9376459004,
+      "trigger": 7545541170
+    }
+  },
+  "exit": 0,
+  "go_default": false,
+  "images": {
+    "client": "sha256:8c0ec383696f98e8467fe3e8641eeca8e2a7191d29021618de1c69c9e3f91485",
+    "debian": "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff"
+  },
+  "markers": [
+    "guard",
+    "locks",
+    "inputs",
+    "exercise",
+    "finished"
+  ],
+  "proof_sha256": "ac0cf5b0a25bd139527c0193cdad3bbc939ef9a32d868a80936716342499523d",
+  "release": "BLOCKED",
+  "runner": "24c4f0bd7e05464ef115c05f4d069c0867787ed3",
+  "schema": "app-engine.linux-switch.v1",
+  "scope": "linux-arm64-offline-container",
+  "source": "24c4f0bd7e05464ef115c05f4d069c0867787ed3",
+  "stage": "complete",
+  "status": "PASS",
+  "stdout_sha256": "7a721706d7c464f9942b443a0ac340b5a6ab6592bfc201471d7eba2e305cb720",
+  "tools": {
+    "edge": "fbcb15d015559e07ca2b6feda97ad353ba13727f9ff13a7794a4edce3f940fca",
+    "lib/ld-musl-aarch64.so.1": "1e01f32ad9b66a36909e11849beb51b961ac55547847d461aa6f6452c3300e1f",
+    "manifest.json": "eb62f91a00a9b300de6b85dcb1d9d07e3f962b84e8d6fd482f6e4417dd435feb",
+    "payload": "181ac7408bacf796aef93b526b79e4268cf21c44f53d88dde4625be6e5ad915f",
+    "run-switch.sh": "fc93c688595d2bfeecdce86c7666eee24f0e0419170cad4c40460ec97672826b",
+    "usr/lib/libcrypto.so.3": "5536091b6cf0ce5b032307435398d6901035beec70a19ba89f5ec756b03e9d09",
+    "usr/lib/libnghttp2.so.14": "1f559d770daa23c67d61114358f8bc22cc0b951fc7b705e5e9049b0ed7425c20",
+    "usr/lib/libnghttp3.so.9": "da78eb4e46df839d3c18ff75cf51cd9a5bd1cce90fce3a4517e71c735291246e",
+    "usr/lib/libssl.so.3": "1f86582514acae44a48026b0114510fdd1f325682f82935c0def3ab0e23beb3f",
+    "usr/lib/libz.so.1": "5f05cb927503c68316a56a1588611cb72b7d05c160b780d92bfa6b8cfccda762",
+    "usr/local/bin/curl": "787b61b1319e39f73c37e2f7c7bea6a448a48860f27041c45f1cf18247bff2b6",
+    "wrapper": "d23409adc63e86465a5175bd6b1740269de9d12276bb9cb41518092d173b26b7"
+  }
+}

@@ -87,8 +87,9 @@ machine front door accepted a client certificate with classical X25519.
 Its private gateway hop used hybrid mTLS in strict mode. Both strict private
 contexts rejected a classical-only offer in socket-pair tests. Private
 HTTP was 1.1 without negotiated ALPN, including all 96 paired Mac legacy
-requests. The public-chain browser and sustained-load series use their
-own pinned revisions. They cannot certify these upgraded binaries.
+requests. Earlier public-chain and sustained-load results are bound to
+their own revisions. See the [new browser checks](#public-chain-browser-checks)
+for the two separately verified Go 1.27.5 builds.
 
 ## Isolated Linux ARM64 guest
 
@@ -360,3 +361,96 @@ was `c0264b129478d3f3d9aac6a111c76617f5b4342b5dfafa61179bbbc4619a2adc`.
 A nonzero audit exit needs investigation. Preserve all evidence, including
 skipped packages and failed runs. For offline replay of the pinned snapshot,
 use the recorded package test above. Online results may change over time.
+
+## Count-only rebuild, 31 December 2026 UTC
+
+The [new package](../../benchmarks/results/2026-12-30-readiness/package-24c4f0b.json) at
+`24c4f0bd7e05464ef115c05f4d069c0867787ed3` includes the
+[logging correction](diagnostic-redaction.md#same-verifier-two-engine-revisions).
+The toolchain remains Go 1.27.5 with quic-go v0.67.0 and CPython 3.15.2.
+The new wheel and binaries have distinct digests. The
+[installed Mac launchers](../../benchmarks/results/2026-12-30-readiness/installed-24c4f0b.json)
+passed the console and module entry points in default and strict modes.
+Use the Apple Silicon reproduction commands above with this revision
+and its own package proof.
+
+| Rehearsal | Modes | Advertised stream drained | Authorized rollback response |
+| --- | ---: | ---: | ---: |
+| [macOS ARM64](../../benchmarks/results/2026-12-30-readiness/switch-24c4f0b.json) | 6 / 6 | 1.295 s | 3.415 s |
+| [Linux ARM64 container](../../benchmarks/results/2026-12-30-readiness/linux-switch-24c4f0b.json) | 6 / 6 | 1.358 s | 2.784 s |
+
+Both verified the original mode, TCP only, hidden HTTP/3, advertised
+HTTP/3, unavailable UDP port and restored conventional path. Each
+advertised drain checked 197,462 bytes. The earlier guest, emulation,
+load, client and provider reports retain their own subjects.
+
+## Public-chain browser checks
+
+The [reference](../../benchmarks/results/2026-12-30-readiness/public-browser-e9502dd.json)
+and [count-only rebuild](../../benchmarks/results/2026-12-30-readiness/public-browser-24c4f0b.json)
+each ran the packaged Linux ARM64 edge with an existing publicly trusted
+chain. Each used a separate read-only Debian container with an isolated
+network namespace. The certificate hostname resolved only to loopback.
+There was no host port, live site request or change to a user profile.
+Both runs verified the key pair, public chain and hostname before opening
+fresh disposable browser profiles. All recorded navigations returned 200
+and the expected application identity. Each mode also returned 200 on
+HTTP/1.1 and HTTP/2 with the conventional curl client.
+
+| Client | Conventional | Go compatibility | Go hybrid required |
+| --- | --- | --- | --- |
+| Chromium 156.0.8078.159 | h2 | h2 → h3 | h2 → h3 |
+| Firefox ESR 153.9.0 | h2 | h2 → h3 | h2 → h3 |
+
+The table records changes in navigation protocol. Repeated visits
+on the same protocol collapse to one entry. Chromium reported
+X25519MLKEM768 on each recorded connection.
+Firefox exposed the navigation protocol and status in this test. No
+independent Firefox key group observation is available. The version
+strings in the table come from the browsers. Some Debian package
+version fields were omitted by the restricted exporter and appear as
+null in the receipts. Use the pinned image digest for reproduction.
+The experiment verifies trusted discovery on these browser builds.
+It did not exercise the full launcher, mobile devices, forced UDP loss,
+a routed network or another operating system.
+
+### Reproduce the default-profile checks
+
+Use a verified local Docker Unix socket and the previously prepared
+deployment image. Start with the selected package proof and manifest.
+Compare the edge digest to the Linux ARM64 artifact and verify every
+source file against the manifest. Set `out` to that package directory,
+`lab_host` to the existing certificate DNS name, and `cert_dir` to
+its approved local directory. Use a fresh, private scratch directory.
+Only the two required files are mounted and both are read-only. The
+verifier's unfiltered output includes host and certificate metadata.
+Keep it private and exclude it from the repository.
+
+```bash
+set -euC
+umask 077
+unset SSLKEYLOGFILE
+image=sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff
+docker run --rm --pull never --network none --read-only \
+  --tmpfs /tmp:rw,exec,nosuid,nodev,size=512m --shm-size 256m \
+  --tmpfs /var/lib/nginx:rw,nosuid,nodev,size=16m \
+  --tmpfs /var/log/nginx:rw,nosuid,nodev,size=16m \
+  --cap-drop ALL --cap-add NET_BIND_SERVICE --cap-add SETUID --cap-add SETGID \
+  --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add KILL \
+  --add-host play.deployment.test:127.0.0.1 \
+  --add-host mcp.deployment.test:127.0.0.1 \
+  --add-host "$lab_host:127.0.0.1" \
+  --mount "type=bind,src=$out/source,dst=/repo,readonly" \
+  --mount "type=bind,src=$out/linux-arm64,dst=/edge,readonly" \
+  --mount "type=bind,src=$cert_dir/fullchain.pem,dst=/lab-cert/fullchain.pem,readonly" \
+  --mount "type=bind,src=$cert_dir/privkey.pem,dst=/lab-cert/privkey.pem,readonly" \
+  --workdir /repo --env HOME=/tmp --env PYTHONDONTWRITEBYTECODE=1 \
+  "$image" /opt/deployment-python/bin/python scripts/verify_http3_deployment_tls.py \
+  --edge /edge --public-browser-host "$lab_host" --public-browser-cert-dir /lab-cert \
+  > "$scratch/private-browser.json" 2> "$scratch/private-browser.stderr"
+```
+
+Check the verifier exit, public-chain result, all three mode results,
+both clients and actual protocol paths. Recheck the package, image and
+container cleanup. The [retained tests](../../tests/test_http3_packaged_evidence.py)
+verify the allowlisted records against independent package digests.

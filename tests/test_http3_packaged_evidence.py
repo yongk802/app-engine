@@ -10,6 +10,11 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "benchmarks/results/2026-12-30-readiness"
 PINS = {
+    "public-browser-e9502dd.json": "80f3791c0e6bd846fd1cdf4c134e8bacb7668858af33fccc1f628c89d77108b3",
+    "public-browser-24c4f0b.json": "2b8368ad255a3575bbfc1bbf4cc5112e5a66a11c9ef9ae82fc98afc684cde215",
+    "installed-24c4f0b.json": "dbe737208e4da927dff487500d2cf204b0029ef559047a78c14f72ea41365c04",
+    "switch-24c4f0b.json": "1f8a67590aafae7bd573aba1d04923a4773e492b638468427e5996a85f81150c",
+    "linux-switch-24c4f0b.json": "9349aa8f528dbdf332839d35824d16770bdf4bb337343fec2df961e091e667b7",
     "package-24c4f0b.json": "ac0cf5b0a25bd139527c0193cdad3bbc939ef9a32d868a80936716342499523d",
     "emulated-wheel-e9502dd.json": "4dfa85ce0ff8f5155510fb59364225e94acd397ce9efef6b96a68587f7a9ce34",
     "linux-wheel-emulated-tests-d3c9748.json": "858674c19b2f0a652e49edc826fb6d9f351e79639045084d7f1f3b4e879e4973",
@@ -61,6 +66,7 @@ PINS = {
     "compiler-tests-e691a0d.json": "50093e125167f2d7138e40719c540297fa974b1d29de4040f5ffc992ebe4f10e",
 }
 REVISIONS = {
+    "24c4f0b": "24c4f0bd7e05464ef115c05f4d069c0867787ed3",
     "de585eb": "de585eb7850bffe7df05377e622f976b7cd9e316",
     "e9502dd": "e9502dd0d6167bb3336f3373a328b7415c17e69c",
     "04606fe": "04606feb86fdadd36f1cb1fac4a96c8fc8ac883b",
@@ -149,7 +155,7 @@ def test_offline_build_and_installed_launchers(rev):
                 assert "handshake" not in row
 
 
-@pytest.mark.parametrize("rev", ["773840f", "e691a0d", "de585eb", "e9502dd"])
+@pytest.mark.parametrize("rev", ["773840f", "e691a0d", "de585eb", "e9502dd", "24c4f0b"])
 def test_six_mode_switch_from_independent_pins(rev, monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     import transport_switch_records as records
@@ -177,7 +183,7 @@ def test_go_patch_builds():
     assert tests["arms"]["scripts/http3-edge"]["go_mod"] == new["pins"]["scripts/http3-edge/go.mod"]
 
 
-@pytest.mark.parametrize("rev", ["de585eb", "e9502dd"])
+@pytest.mark.parametrize("rev", ["de585eb", "e9502dd", "24c4f0b"])
 def test_six_mode_linux_switch_matches_staged_proof(rev, monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     monkeypatch.syspath_prepend(str(ROOT / "scripts/transport-guest"))
@@ -374,3 +380,35 @@ def test_package_version_screening(monkeypatch):
     assert not any(row["review"] for row in report["go"].values())
     python = inventory.python_audit(stage["install"]["distributions"], read("python-advisories-e9502dd"))
     assert python == report["python"] == {"dependencies": 20, "review": []}
+
+@pytest.mark.parametrize("rev", ["e9502dd", "24c4f0b"])
+def test_two_default_browsers_use_the_staged_edge_with_a_public_chain(rev):
+    data = read("public-browser-" + rev)
+    package = read("package-" + rev)
+    passing(data)
+    assert data["source"] == package["source"] == REVISIONS[rev]
+    assert data["package_receipt_sha256"] == PINS[f"package-{rev}.json"]
+    assert data["edge_sha256"] == package["edges"]["linux-arm64"]["sha256"]
+    assert data["default_browser_trust"] and data["public_certificate_preflight"]
+    assert data["removed"] and data["exit"] == 0
+    assert data["architecture"] == "aarch64" and data["network"] == "loopback only"
+    assert data["go"] == "1.27.5" and data["image"] == "sha256:4da625807bec5fe28978962a107789ed36ae17e6f5baf65171a361c227f35dff"
+    assert set(data["lanes"]) == {"conventional", "compatibility", "hybrid-required"}
+    for mode, profiles in data["lanes"].items():
+        assert profiles["error"] is None and profiles["fallback_200"]
+        conventional = mode == "conventional"
+        for key, version in (("chromium", "156.0.8078.159"), ("firefox_esr", "153.9.0")):
+            observation = profiles[key]
+            assert observation["errors"] == [] and observation["error_type"] is None
+            assert observation["version"] == version
+            assert observation["http3_status"] == ("NOT EXPECTED" if conventional else "PASS")
+            path = observation["path"]
+            assert [n["http"] for n in path] == (["h2"] if conventional else ["h2", "h3"])
+            assert all(n["status"] == 200 for n in path)
+            if key == "chromium":
+                assert path[0]["tls"] == "TLS 1.3"
+                assert all(n["group"] == "X25519MLKEM768" for n in path)
+                if not conventional:
+                    assert path[1]["tls"] == "QUIC"
+            else:
+                assert all(set(n) == {"http", "status"} for n in path)

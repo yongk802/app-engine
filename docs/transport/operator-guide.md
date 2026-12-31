@@ -129,7 +129,7 @@ hashes. Treat incomplete status reports as missing evidence.
 | Linux ARM64 | [Networkless guest](http3-packaged-lab.md#isolated-linux-arm64-guest), [broker permissions](application-permissions.md#staged-transport-revision) and a [container install](http3-packaged-lab.md#linux-arm64-wheel) | Native host, supported deployment image, client and end-to-end isolation combinations |
 | Linux x86-64 | [Emulated provider and wheel server](http3-packaged-lab.md#linux-x86-64-under-emulation) with an ARM64 client | Native execution, performance, client and broker evidence |
 | macOS Intel, Windows and WSL | Conventional compatibility remains required. The Windows amd64 edge cross-compiles. | No supported native Go lab claim on these targets. Existing conventional CI and desktop behavior still need verification. |
-| Desktop browsers | [Earlier public-chain observations](http3-browser-trust.md) apply only to that setup. | Current Chromium and Firefox profiles, current trusted chain, actual launcher and forced TCP fallback |
+| Desktop browsers | [Public-chain checks](http3-packaged-lab.md#public-chain-browser-checks) on both 1.27.5 builds showed H2 then H3 in default Chromium and Firefox ESR profiles on Debian ARM64. | Actual launcher interactions, forced browser fallback and remaining operating systems |
 | Android and iOS | No measured device improvement | Require Android Chrome and iOS Safari on their respective devices before making a mobile claim. |
 
 ## Repeat an evaluation

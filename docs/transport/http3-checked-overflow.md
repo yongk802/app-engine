@@ -274,3 +274,58 @@ a performance pass.
 | H3 file | 0.996 [0.966, 1.044] | 0.990 [0.974, 1.031] | 0.978 [0.927, 1.086] | 1.020 [0.933, 1.052] |
 | H3 JSON | 0.983 [0.963, 1.025] | 1.008 [0.987, 1.023] | 0.910 [0.846, 1.054] | 1.024 [0.958, 1.091] |
 | H3 metadata | 1.034 [0.982, 1.053] | 0.975 [0.963, 1.009] | 0.966 [0.946, 1.048] | 0.966 [0.946, 1.048] |
+
+## Fifth comparison with two shared operations available immediately
+
+The [immediate dispatch experiment](../superpowers/specs/2026-12-31-http3-overflow-ready.md)
+used `84ab90d7282ced4bcf244adb2ecb2209c95f053d`. It removed
+the delay before starting the second pool worker. The measured
+[blocks](../../benchmarks/results/http3-static-delivery/mac-overflow-ready/)
+and [offline verification](../../tests/test_http3_checked_overflow_ready_evidence.py)
+cover 55,296 timed successes and 3,456 primes plus the separate
+576 preflight successes and 288 preflight primes. Ordinary, delayed
+and immediate arms reported 2,760, 2,107 and 2,083 overflows including
+timing primes. One delayed FIN in the delayed arm used a fresh
+connection. No missing work, failures, refusals or retained workers.
+Use the same commands with this revision and a fresh output directory.
+
+**The timer does not explain the tail.** H2 completion p95 ratios
+versus delayed scheduling were 1.003 and 0.984 with both intervals
+overlapping parity. Compared with ordinary the JSON completion p95
+ratio was 1.269 and its interval exceeded 1.10. File completion and
+JSON rate overlapped their margins. H3 was inside the margins in
+these blocks. Immediate scheduling is simpler and keeps the same
+two-operation ceiling. It did not qualify as a fix.
+
+### Immediate divided by ordinary
+
+| Case | Rate | CPU / success | First data p95 | Completion p95 |
+|---|---:|---:|---:|---:|
+| H2 file | 1.068 [0.980, 1.141] | 0.988 [0.951, 1.022] | 0.695 [0.495, 0.750] | 1.181 [0.996, 1.325] |
+| H2 JSON | 1.003 [0.949, 1.070] | 1.020 [0.963, 1.064] | 0.759 [0.671, 0.881] | 1.269 [1.148, 1.454] |
+| H2 metadata | 0.989 [0.974, 1.017] | 1.022 [0.964, 1.052] | 1.040 [1.017, 1.048] | 1.037 [1.018, 1.047] |
+| H3 file | 1.017 [1.006, 1.058] | 0.992 [0.952, 1.022] | 0.875 [0.783, 0.981] | 0.973 [0.936, 1.002] |
+| H3 JSON | 1.006 [0.991, 1.035] | 0.996 [0.968, 1.007] | 0.959 [0.920, 0.994] | 0.972 [0.948, 1.020] |
+| H3 metadata | 1.000 [0.968, 1.057] | 0.986 [0.965, 1.036] | 0.977 [0.922, 1.021] | 0.977 [0.922, 1.021] |
+
+### Immediate divided by delayed
+
+| Case | Rate | CPU / success | First data p95 | Completion p95 |
+|---|---:|---:|---:|---:|
+| H2 file | 1.001 [0.922, 1.032] | 1.022 [0.983, 1.072] | 0.909 [0.864, 0.962] | 1.003 [0.917, 1.072] |
+| H2 JSON | 0.962 [0.882, 1.030] | 1.018 [0.984, 1.072] | 1.010 [0.880, 1.137] | 0.984 [0.942, 1.155] |
+| H2 metadata | 1.011 [0.989, 1.035] | 0.996 [0.982, 1.031] | 1.026 [0.990, 1.069] | 1.024 [0.991, 1.070] |
+| H3 file | 1.008 [0.968, 1.042] | 1.004 [0.978, 1.024] | 0.972 [0.897, 1.096] | 1.009 [0.951, 1.055] |
+| H3 JSON | 1.013 [0.996, 1.049] | 0.991 [0.962, 1.001] | 0.947 [0.886, 1.018] | 0.960 [0.923, 1.003] |
+| H3 metadata | 1.053 [1.019, 1.087] | 0.962 [0.935, 1.035] | 0.955 [0.939, 1.022] | 0.955 [0.939, 1.022] |
+
+### Delayed divided by ordinary in the same blocks
+
+| Case | Rate | CPU / success | First data p95 | Completion p95 |
+|---|---:|---:|---:|---:|
+| H2 file | 1.036 [1.014, 1.218] | 1.000 [0.909, 1.012] | 0.721 [0.544, 0.801] | 1.182 [0.948, 1.378] |
+| H2 JSON | 1.040 [0.991, 1.073] | 0.998 [0.927, 1.025] | 0.740 [0.664, 0.815] | 1.239 [1.150, 1.342] |
+| H2 metadata | 0.987 [0.962, 0.999] | 1.019 [0.969, 1.047] | 1.020 [0.972, 1.037] | 1.021 [0.972, 1.037] |
+| H3 file | 1.029 [0.995, 1.050] | 0.986 [0.962, 1.011] | 0.900 [0.787, 1.013] | 0.943 [0.918, 0.988] |
+| H3 JSON | 0.985 [0.961, 1.002] | 0.999 [0.989, 1.026] | 1.044 [0.911, 1.084] | 1.028 [1.008, 1.055] |
+| H3 metadata | 0.982 [0.919, 1.032] | 1.031 [0.964, 1.067] | 0.976 [0.938, 1.041] | 0.976 [0.938, 1.041] |
